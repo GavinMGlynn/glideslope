@@ -1,4 +1,10 @@
-### A player flies the lesson herself, and is debriefed on her own flying, 2026-11-29
+### A player flies the lesson herself, and is debriefed on her own flying, 2026-11-29 — open: not yet verified end to end
+
+**Still open: the window-client tests of it have not been seen green.**
+The code is in and its unit tests pass; the every-lesson pieces and the
+lessons-screen test, changed to fly her own attempt, have not been run to
+the end since the last fix, and no deliberate break has been seen red yet.
+The item stays `[ ]` until they are.
 
 The Phase 12c item "No player can fly a lesson herself": since #434 a
 player chose any of the 42 lessons in the window client and the server's
@@ -54,7 +60,34 @@ demonstration's and nothing judged her own flying after it. Now it does.
 
 **Verification**
 
-To be filled in from the runs.
+- `after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefed_on_her_own_flying`
+  (unit, new): the C172P's turns lesson demonstrated through the
+  instructor and then flown by the scripted player's hands - well, 3 of 3
+  stages and nothing to do differently; badly, 3 of 3 and "Hold the bank
+  steady through the turn", which the demonstration's debrief did not say -
+  and the take-off lesson handed over 0.0 m from the threshold, 4.7 ft up,
+  0.2 kt, her attempt at its first stage, and stopped after 0 of 3 with
+  the stages she flew counted. Passed on linux-debug. Not yet seen red.
+- `the_lessons_screen_shows_every_state_for_every_lesson_of_every_class`:
+  nine states now; every stage of all 42 lessons walked a second time as
+  hers, her debrief with faults, none and stopped short, the
+  demonstration's kept apart. Passed; its check that the hand-over is held
+  five seconds before her first stage was added with that fix and **has
+  not been built or run yet**.
+- `every_refusal_the_document_names_for_a_lesson_is_refused`: the two new
+  parts' refusals and edges (196 refusals, 15 edges), and the version tests
+  moved to 23. Passed.
+- `every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame`
+  (now nine states, `--test-lesson-pilot well`): its first run showed the
+  whole path working - the client told `flying` stage 1, 2 and 3 of 3 and
+  `debriefed, 3 of 3 stages flown`, the screen drawn flying and debriefed,
+  flown to the book - but never drew the hand-over, which the server tells
+  on the same step as her first stage. Fixed (the hand-over shown five
+  seconds first); **not yet run again**.
+- **Not yet run**: the seven every-lesson pieces (her own flying of all
+  42, steady for 40, the light aeroplane's turns well and the airliner's
+  badly), the full linux-debug suite, and the Windows build. The machine's
+  heavy lock was held by other agents' suites for most of the afternoon.
 
 **Decisions**
 
