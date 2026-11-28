@@ -10,7 +10,9 @@
 # (`--lesson light-aircraft-turns`) and every state of the screen shot the
 # first time it is drawn (`--shot-lesson`): closed, before it is chosen; the
 # list, chosen; the instructor settling her, and demonstrating; handed over,
-# with the debrief. Then, by `--test-lesson-states fighter-turns`, a lesson
+# with the demonstration's debrief; she flying it herself, a scripted
+# player's hands (`--test-lesson-pilot well`), and her own debrief. Then, by
+# `--test-lesson-states fighter-turns`, a lesson
 # the server refuses for her class, and the turns again, taken back from the
 # instructor as it demonstrates: ended. Each frame is read back glyph by
 # glyph where the screen is drawn (glideslope_lesson_check) and held to what
@@ -31,7 +33,7 @@ endif()
 file(MAKE_DIRECTORY "${WORK}")
 set(_store "${WORK}/lesson-screen.sqlite")
 set(_prefix "${WORK}/screen")
-set(_states closed choosing settling demonstrating handed-over refused ended)
+set(_states closed choosing settling demonstrating handed-over flying debriefed refused ended)
 file(REMOVE "${_store}")
 foreach(_state IN LISTS _states)
     file(REMOVE "${_prefix}-${_state}.bmp" "${_prefix}-${_state}.txt")
@@ -57,7 +59,7 @@ set(_said "${WORK}/said.txt")
 file(REMOVE "${_said}")
 execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 640x480 --aircraft c172p
-            --lesson light-aircraft-turns --shot-lesson "${_prefix}"
+            --lesson light-aircraft-turns --shot-lesson "${_prefix}" --test-lesson-pilot well
             --test-lesson-states fighter-turns --stdout "${_said}" --connect-wait 120
             --after-ready "${_ready}" --server 127.0.0.1 ${PORT} --server-key ${_key}
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --players 1
@@ -81,7 +83,7 @@ if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the client exited ${_rc}:\n${_out}\n${_err}")
 endif()
 
-# **Every state, shot and read back**: seven, and the count stated.
+# **Every state, shot and read back**: nine, and the count stated.
 set(_shot 0)
 foreach(_state IN LISTS _states)
     if(NOT EXISTS "${_prefix}-${_state}.bmp" OR NOT EXISTS "${_prefix}-${_state}.txt")
@@ -98,7 +100,7 @@ foreach(_state IN LISTS _states)
     math(EXPR _shot "${_shot} + 1")
 endforeach()
 list(LENGTH _states _all)
-if(NOT _shot EQUAL _all OR NOT _all EQUAL 7)
+if(NOT _shot EQUAL _all OR NOT _all EQUAL 9)
     message(FATAL_ERROR "${_shot} of the screen's ${_all} states were shot and read")
 endif()
 
@@ -116,8 +118,11 @@ foreach(_want
         "choosing|F3 NEXT, RETURN FLY IT, F2 CLOSE\n"
         "settling|^TURNS IN A LIGHT AEROPLANE\nTHE INSTRUCTOR HAS CONTROL\nSETTLING HER BEFORE THE LESSON\n"
         "demonstrating|^TURNS IN A LIGHT AEROPLANE\nTHE INSTRUCTOR HAS CONTROL\nSTAGE 1 OF 3: "
-        "handed-over|^TURNS IN A LIGHT AEROPLANE\nHANDED OVER: YOU HAVE CONTROL\nDEBRIEF: 3 OF 3 STAGES FLOWN\n"
-        "handed-over|  FLOWN TO THE BOOK: NOTHING TO DO DIFFERENTLY\n")
+        "handed-over|^TURNS IN A LIGHT AEROPLANE\nHANDED OVER: YOU HAVE CONTROL\nDEMONSTRATION DEBRIEF: 3 OF 3 STAGES FLOWN\n"
+        "handed-over|  FLOWN TO THE BOOK: NOTHING TO DO DIFFERENTLY\n"
+        "flying|^TURNS IN A LIGHT AEROPLANE\nYOU HAVE CONTROL: FLY IT YOURSELF\nYOUR STAGE 1 OF 3: "
+        "debriefed|^TURNS IN A LIGHT AEROPLANE\nYOUR FLYING: 3 OF 3 STAGES FLOWN\n"
+        "debriefed|  FLOWN TO THE BOOK: NOTHING TO DO DIFFERENTLY\n")
     string(FIND "${_want}" "|" _bar)
     string(SUBSTRING "${_want}" 0 ${_bar} _state)
     math(EXPR _from "${_bar} + 1")
@@ -142,6 +147,9 @@ endif()
 foreach(_told "light-aircraft-turns: settling" "light-aircraft-turns: demonstrating, stage 1 of 3"
               "light-aircraft-turns: demonstrating, stage 3 of 3"
               "light-aircraft-turns: handed-over, 3 of 3 stages flown"
+              "light-aircraft-turns: flying, stage 1 of 3"
+              "light-aircraft-turns: flying, stage 3 of 3"
+              "light-aircraft-turns: debriefed, 3 of 3 stages flown\n"
               "fighter-turns: refused; c172p is light-aircraft, and fighter-turns teaches fighter"
               "light-aircraft-turns: ended; taken back from the instructor"
               "light-aircraft-turns: ended; handed to the AI")

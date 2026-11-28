@@ -2153,11 +2153,12 @@ What the client with the window does that the command-line client does, and what
       2026-10-30; shown to be the 2026-10-10 crash too on 2026-11-27.
 - [ ] **No player can fly a lesson herself.** Since 2026-11-28 a player
       chooses any of the 42 in the window client and the server's instructor
-      flies it, hands over and shows its debrief; missing: her own flying
-      after the hand-over is not staged or judged - the debrief is the
-      demonstration's.
-      *Verification: a player chooses a lesson in the window client, the
-      instructor flies it first and hands over, and the debrief is shown.*
+      flies it and hands over; since 2026-11-29 the server stages and judges
+      her own flying after the hand-over and her client shows her stage and
+      her own debrief, apart from the demonstration's.
+      *Verification: a player chooses a lesson, the instructor demonstrates
+      and hands over, she flies it herself, and the debrief shown is of her
+      own flying.*
 - [ ] **A lesson's loading is not told to the player's client.** The server
       flies her at the weight her lesson's figures were measured at, but her
       client still predicts her at the loading she joined with.

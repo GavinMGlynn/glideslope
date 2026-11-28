@@ -18,6 +18,19 @@
 # The server must say it handed her over. The count of lessons flown is
 # asserted against the count there are.
 #
+# **Then she flies it herself**: a scripted player (`--test-lesson-pilot`)
+# flies her from her own prediction, her inputs and nothing else, and the
+# client must be told her first stage and then her own debrief, drawn and
+# read back off its frame, with every stage the server told as hers below
+# the count. Every lesson but two is flown with a steady hand - wings level,
+# the height held - for 20 s of her flight before she is handed to the AI,
+# and debriefed on what she flew. Two turns lessons are flown to the end:
+# the light aeroplane's well (30 degrees of bank), which must be debriefed
+# with every stage flown and nothing to do differently; and the airliner's
+# badly (60 degrees), which must be debriefed with every stage flown and
+# "Hold the bank steady through the turn" - a fault the demonstration's
+# debrief did not name, so the debrief is hers.
+#
 # **Events, not times**: the client quits once its screen shows the lesson
 # handed over (`--quit-once-lesson-over`), and the server once its client
 # has gone (`--until-empty`). **The server runs ahead of real time**
@@ -101,6 +114,8 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 
 set(_given 0)
 set(_flown 0)
+set(_well 0)
+set(_badly 0)
 set(_index 0)
 foreach(_row IN LISTS _rows)
     math(EXPR _mine "(${_index} - ${FROM}) % ${EVERY}")
@@ -122,10 +137,21 @@ foreach(_row IN LISTS _rows)
     set(_prefix "${WORK}/${_lesson}")
     set(_said "${WORK}/${_lesson}-client.txt")
     set(_ready "${WORK}/flying")
-    file(REMOVE "${_ready}" "${_said}" "${_prefix}-handed-over.bmp" "${_prefix}-handed-over.txt")
+    file(REMOVE "${_ready}" "${_said}" "${_prefix}-handed-over.bmp" "${_prefix}-handed-over.txt"
+         "${_prefix}-debriefed.bmp" "${_prefix}-debriefed.txt")
+    # Her hand: well and badly for the two turns lessons flown to the end,
+    # steady for the rest.
+    if(_lesson STREQUAL "light-aircraft-turns")
+        set(_hand well)
+    elseif(_lesson STREQUAL "airliner-turns")
+        set(_hand badly)
+    else()
+        set(_hand steady)
+    endif()
     execute_process(
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
                 --aircraft ${_aircraft} --lesson ${_lesson} --quit-once-lesson-over
+                --test-lesson-pilot ${_hand}
                 --shot-lesson "${_prefix}" --stdout "${_said}" --connect-wait 120
                 --after-ready "${_ready}" --server 127.0.0.1 ${PORT} --server-key ${_key}
         COMMAND "${SERVER}" --port ${PORT} --seconds 3600 --until-empty --ai 1 --players 1
@@ -196,7 +222,7 @@ foreach(_row IN LISTS _rows)
                             "drawn:\n${_check_out}${_check_err}")
     endif()
     file(READ "${_prefix}-handed-over.txt" _screen)
-    if(NOT _screen MATCHES "HANDED OVER: YOU HAVE CONTROL\nDEBRIEF: ${_stages} OF ${_stages} STAGES FLOWN\n")
+    if(NOT _screen MATCHES "HANDED OVER: YOU HAVE CONTROL\nDEMONSTRATION DEBRIEF: ${_stages} OF ${_stages} STAGES FLOWN\n")
         message(FATAL_ERROR "${_lesson}: the screen does not show the hand-over and the "
                             "debrief:\n${_screen}")
     endif()
@@ -211,17 +237,96 @@ foreach(_row IN LISTS _rows)
         message(FATAL_ERROR "${_lesson} in the ${_aircraft}: the instructor's demonstration "
                             "is debriefed \"${_debrief}\", not flown to the book:\n${_server}")
     endif()
+
+    # **Her own flying**: her first stage told, then her own debrief.
+    if(NOT _out MATCHES "the server says of the lesson ${_lesson}: flying, stage 1 of ${_stages}\n")
+        message(FATAL_ERROR "${_lesson}: the client was never told she flies stage 1 of "
+                            "${_stages} herself:\n${_out}\n${_server}")
+    endif()
+    if(NOT _out MATCHES "the server says of the lesson ${_lesson}: debriefed, ([0-9]+) of ${_stages} stages flown([^\n]*)\n")
+        message(FATAL_ERROR "${_lesson}: the client was never told her own debrief:\n"
+                            "${_out}\n${_server}")
+    endif()
+    set(_hers ${CMAKE_MATCH_1})
+    string(REGEX REPLACE "^; " "" _own "${CMAKE_MATCH_2}")
+    if(NOT _server MATCHES "aircraft [0-9]+'s lesson ${_lesson}: her own flying debriefed at [0-9.]+ s, ${_hers} of ${_stages} stages flown")
+        message(FATAL_ERROR "${_lesson}: the server did not say it debriefed her own flying:\n"
+                            "${_server}")
+    endif()
+    # Every stage told as hers below the count, and as many as she began.
+    string(REGEX MATCHALL "client told of ${_lesson}: part 5, stage [0-9]+, stages [0-9]+"
+           _own_told "${_server}")
+    list(LENGTH _own_told _own_n)
+    if(_hers EQUAL _stages)
+        set(_began ${_stages})
+    else()
+        math(EXPR _began "${_hers} + 1")
+    endif()
+    if(NOT _own_n EQUAL _began)
+        message(FATAL_ERROR "${_lesson}: the server told ${_own_n} of her own stages, of the "
+                            "${_began} she began:\n${_own_told}")
+    endif()
+    foreach(_told IN LISTS _own_told)
+        string(REGEX MATCH "stage ([0-9]+), stages ([0-9]+)" _ "${_told}")
+        if(NOT CMAKE_MATCH_1 LESS CMAKE_MATCH_2)
+            message(FATAL_ERROR "${_lesson}: the server told a stage of hers past the count: "
+                                "${_told}")
+        endif()
+    endforeach()
+    if(NOT EXISTS "${_prefix}-debriefed.bmp")
+        message(FATAL_ERROR "${_lesson}: the screen was never drawn with her debrief:\n${_out}")
+    endif()
+    execute_process(COMMAND "${CHECK}" "${_prefix}-debriefed.bmp" "${_prefix}-debriefed.txt"
+                    RESULT_VARIABLE _check_rc OUTPUT_VARIABLE _check_out ERROR_VARIABLE _check_err)
+    if(NOT _check_rc EQUAL 0)
+        message(FATAL_ERROR "${_lesson}: the screen debriefed on the frame is not the one "
+                            "drawn:\n${_check_out}${_check_err}")
+    endif()
+    file(READ "${_prefix}-debriefed.txt" _own_screen)
+    if(NOT _own_screen MATCHES "\nYOUR FLYING: ${_hers} OF ${_stages} STAGES FLOWN\n")
+        message(FATAL_ERROR "${_lesson}: the screen does not show her own debrief:\n"
+                            "${_own_screen}")
+    endif()
+    # **Flown well, and badly**: to the end, and judged on her flying.
+    if(_hand STREQUAL "well")
+        if(NOT _hers EQUAL _stages OR NOT _own STREQUAL "")
+            message(FATAL_ERROR "${_lesson}: flown well, she was debriefed ${_hers} of "
+                                "${_stages} stages flown: '${_own}'\n${_out}")
+        endif()
+        math(EXPR _well "${_well} + 1")
+    elseif(_hand STREQUAL "badly")
+        if(NOT _hers EQUAL _stages OR NOT _own MATCHES "Hold the bank steady through the turn" OR
+           _debrief MATCHES "Hold the bank steady through the turn")
+            message(FATAL_ERROR "${_lesson}: flown badly, she was debriefed ${_hers} of "
+                                "${_stages} stages flown: '${_own}' (the demonstration's: "
+                                "'${_debrief}')\n${_out}")
+        endif()
+        string(REPLACE "\n" " " _flat_own "${_own_screen}")
+        string(REGEX REPLACE " +" " " _flat_own "${_flat_own}")
+        if(NOT _flat_own MATCHES "HOLD THE BANK STEADY THROUGH THE TURN")
+            message(FATAL_ERROR "${_lesson}: flown badly, the screen does not name the fault:\n"
+                                "${_own_screen}")
+        endif()
+        math(EXPR _badly "${_badly} + 1")
+    endif()
+    if(_own STREQUAL "")
+        set(_own "nothing to do differently")
+    endif()
     message(STATUS "${_lesson} in the ${_aircraft}: ${_stages} stages flown by the "
-                   "instructor, handed over at ${_at} s; debrief: ${_debrief}")
+                   "instructor, handed over at ${_at} s; debrief: ${_debrief}; she flew "
+                   "${_hers} of ${_stages} herself (${_hand}): ${_own}")
     math(EXPR _flown "${_flown} + 1")
 endforeach()
 
 # **Coverage, asserted**: every lesson this piece was given was flown, and
-# the pieces of one EVERY are the whole list.
+# the pieces of one EVERY are the whole list. The flights well and badly
+# are in whichever pieces hold those two lessons; between them the pieces
+# fly each once.
 math(EXPR _whole "(${_there} - ${FROM} + ${EVERY} - 1) / ${EVERY}")
 if(NOT _flown EQUAL _given OR NOT _given EQUAL _whole OR _there LESS 42)
     message(FATAL_ERROR "${_flown} of the ${_given} lessons given flown, of the ${_whole} this "
                         "piece holds of ${_there}")
 endif()
 message(STATUS "${_flown} of ${_given} lessons flown by the instructor, handed over and "
-               "debriefed: lessons ${FROM}, +${EVERY}, of ${_there}")
+               "debriefed, and flown by her and debriefed (${_well} well, ${_badly} badly): "
+               "lessons ${FROM}, +${EVERY}, of ${_there}")
