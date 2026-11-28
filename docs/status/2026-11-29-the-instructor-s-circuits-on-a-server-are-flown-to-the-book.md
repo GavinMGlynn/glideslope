@@ -65,8 +65,11 @@ lesson is begun at.
   restored, green (airliner-circuit handed over at 670.2 s, flown to the book).
 - The full linux-debug suite less `timing|nightly|gust_sweep`: with the
   circuits alone fixed, every test green but piece 1 of the every-lesson test,
-  red at `seaplane-turns` as above; with the in-the-air lessons fixed, the
-  lesson unit tests and all seven every-lesson pieces green again.
+  red at `seaplane-turns` as above. With the in-the-air lessons fixed, not
+  the whole suite again but the 232 lesson, instructor, turn and stall tests,
+  all seven every-lesson pieces among them: green, 42 of 42 debriefs flown to
+  the book. The stall unit tests now measure a recovery's height lost on the
+  altimeter too, as the lesson's allowance is judged (from #439's review).
 - The selftest hash does not move (the selftest tests green): no lesson is
   flown by it.
 

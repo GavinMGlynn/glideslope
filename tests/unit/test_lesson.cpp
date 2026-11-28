@@ -5332,6 +5332,11 @@ struct Result {
     double handed_over_pitch_deg = 0.0;
     double handed_over_fpm = 0.0;
     double recovery_lowest_ft = 1e9;
+    // The same two on the altimeter, which the lesson's allowance for the
+    // height a recovery may cost is judged on: the ground under a recovery
+    // is not level.
+    double handed_over_sl_ft = 0.0;
+    double recovery_lowest_sl_ft = 1e9;
     // Below the angle it stalled at, level or climbing, and at the speed the
     // lesson's recovery ends at, all at once.
     bool recovered = false;
@@ -5636,6 +5641,7 @@ struct RecoveryWatch {
     void hand_over(const glideslope::sim::Aircraft& a) {
         handed = true;
         out.handed_over_ft = a.property("position/h-agl-ft");
+        out.handed_over_sl_ft = a.property("position/h-sl-ft");
         out.handed_over_kts = a.property("velocities/vc-kts");
         out.handed_over_alpha_deg = a.property("aero/alpha-deg");
         out.handed_over_pitch_deg = a.property("attitude/theta-deg");
@@ -5653,6 +5659,8 @@ struct RecoveryWatch {
         ++steps;
         out.recovery_lowest_ft =
             std::min(out.recovery_lowest_ft, a.property("position/h-agl-ft"));
+        out.recovery_lowest_sl_ft =
+            std::min(out.recovery_lowest_sl_ft, a.property("position/h-sl-ft"));
         const double load = a.property("accelerations/Nz");
         loads.push_back(load);
         load_sum += load;
@@ -6155,7 +6163,7 @@ const std::map<std::string, std::string>& not_recovered_from_thirty_seconds() {
 // and sink need and 2 g, each with the tolerance in hand - so that a stale
 // name fails the test: "take her name off".
 bool recovers_within_the_thirty_second_bounds(const Result& r) {
-    const double lost_ft = r.handed_over_ft - r.recovery_lowest_ft;
+    const double lost_ft = r.handed_over_sl_ft - r.recovery_lowest_sl_ft;
     return r.handed_over_ft > 0.0 && r.recovered &&
            lost_ft * (1.0 + between_machines) <= height_bound_ft(r) &&
            r.peak_load_g * (1.0 + between_machines) <= flaps_down_most_g;
@@ -6214,7 +6222,7 @@ void every_stall_recovered_within(
         const auto entry = glideslope::sim::find_aircraft(data(), id);
         const double allowed_ft = recovery_allowance_ft(*lesson_for(entry, "stalls"));
         const Result r = fly_a_stall(id, left_s, false, true, at_the_warning);
-        const double lost_ft = r.handed_over_ft - r.recovery_lowest_ft;
+        const double lost_ft = r.handed_over_sl_ft - r.recovery_lowest_sl_ft;
         const double bound_ft = height_bound(r, allowed_ft);
         const Estimate e = kinematic_estimate(r);
         std::printf("  %-13s handed over at %6.0f ft, %5.1f kt (%4.0f ft/s true, recovers at "
@@ -7395,7 +7403,7 @@ GLIDESLOPE_TEST(an_autopilot_engaged_on_an_aeroplane_already_stalled_recovers_it
         std::printf("  %-13s handed to a new autopilot at %6.0f ft, alpha %5.1f; lost %5.0f ft, "
                     "peak %.2f g%s\n",
                     id.c_str(), left.handed_over_ft, left.handed_over_alpha_deg,
-                    left.handed_over_ft - left.recovery_lowest_ft, left.peak_load_g,
+                    left.handed_over_sl_ft - left.recovery_lowest_sl_ft, left.peak_load_g,
                     left.recovered ? "" : ", NOT RECOVERED");
         const auto not_judged = not_recovered_from_thirty_seconds().find(id);
         if (not_judged != not_recovered_from_thirty_seconds().end()) {
@@ -14415,7 +14423,7 @@ GLIDESLOPE_TEST(an_instructor_demonstrating_a_stall_recovers_a_b2_left_thirty_se
     const std::string id = "b2";
     Result r;
     const Demonstrated shown = demonstrate_a_stall(id, 30.0, &r);
-    const double lost_ft = r.handed_over_ft - r.recovery_lowest_ft;
+    const double lost_ft = r.handed_over_sl_ft - r.recovery_lowest_sl_ft;
     const double bound_ft = height_bound_ft(r);
     std::printf("  %s demonstrated from %.0f ft, %.1f kt, alpha %.1f, %.0f ft/min: lost %.0f ft "
                 "against %.0f, peak %.2f g%s; %zu/%zu stages\n",
