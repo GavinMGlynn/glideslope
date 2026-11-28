@@ -84,32 +84,59 @@ std::optional<std::string> LessonsScreen::ask() {
     return asked_;
 }
 
+LessonsScreen::State LessonsScreen::state_of(net::LessonPart part) {
+    switch (part) {
+    case net::LessonPart::refused:
+        return State::refused;
+    case net::LessonPart::settling:
+        return State::settling;
+    case net::LessonPart::demonstrating:
+        return State::demonstrating;
+    case net::LessonPart::handed_over:
+        return State::handed_over;
+    case net::LessonPart::ended:
+        return State::ended;
+    case net::LessonPart::flying:
+        return State::flying;
+    case net::LessonPart::debriefed:
+        return State::debriefed;
+    }
+    return State::closed;
+}
+
 void LessonsScreen::told(const net::LessonTold& told) {
+    const bool hers =
+        told.part == net::LessonPart::flying || told.part == net::LessonPart::debriefed;
+    if (hers && (!waiting_.empty() || (state_ == State::handed_over &&
+                                        hand_over_for_s_ < hand_over_shown_s))) {
+        waiting_.push_back(told);
+        return;
+    }
+    // Anything else - another lesson asked for, refused - is shown at once,
+    // and what waited for the hand-over is let go.
+    if (!hers) {
+        waiting_.clear();
+    }
+    show(told);
+}
+
+void LessonsScreen::show(const net::LessonTold& told) {
     last_ = told;
     asked_.reset();
-    switch (told.part) {
-    case net::LessonPart::refused:
-        state_ = State::refused;
-        break;
-    case net::LessonPart::settling:
-        state_ = State::settling;
-        break;
-    case net::LessonPart::demonstrating:
-        state_ = State::demonstrating;
-        break;
-    case net::LessonPart::handed_over:
-        state_ = State::handed_over;
+    state_ = state_of(told.part);
+    if (told.part == net::LessonPart::handed_over) {
         demonstration_debrief_ = told.lines;
-        break;
-    case net::LessonPart::ended:
-        state_ = State::ended;
-        break;
-    case net::LessonPart::flying:
-        state_ = State::flying;
-        break;
-    case net::LessonPart::debriefed:
-        state_ = State::debriefed;
-        break;
+        hand_over_for_s_ = 0.0;
+    }
+}
+
+void LessonsScreen::pass(double seconds) {
+    hand_over_for_s_ += seconds;
+    if (hand_over_for_s_ >= hand_over_shown_s && !waiting_.empty()) {
+        for (const net::LessonTold& told : waiting_) {
+            show(told);
+        }
+        waiting_.clear();
     }
 }
 

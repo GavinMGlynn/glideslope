@@ -69,8 +69,17 @@ public:
     std::optional<std::string> ask();
     bool asked() const { return asked_.has_value(); }
 
-    // **What the server said**, for its own aircraft: the screen shows it.
+    // **What the server said**, for its own aircraft: the screen shows it -
+    // but **the hand-over is shown for `hand_over_shown_s` first**, with the
+    // demonstration's debrief, before her own first stage, which the server
+    // says on the same step: what she flies herself waits behind it, in
+    // order, and is shown as `pass` lets the time go by.
     void told(const net::LessonTold& told);
+    // Seconds of her flight gone by, for the hand-over's showing.
+    void pass(double seconds);
+    static constexpr double hand_over_shown_s = 5.0;
+    // The state a part of the lesson is shown in.
+    static State state_of(net::LessonPart part);
 
     // **The words shown**, a line each; none while closed.
     std::vector<std::string> lines() const;
@@ -91,8 +100,14 @@ private:
     State state_ = State::closed;
     std::size_t chosen_ = 0;
     std::optional<std::string> asked_;
+    void show(const net::LessonTold& told);
+
     net::LessonTold last_;
     std::vector<std::string> demonstration_debrief_;
+    // Her own flying told while the hand-over is still shown, and how long
+    // it has been.
+    std::vector<net::LessonTold> waiting_;
+    double hand_over_for_s_ = 0.0;
 };
 
 } // namespace glideslope::frontend
