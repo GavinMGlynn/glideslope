@@ -558,8 +558,12 @@ void Instructor::stop_the_attempt(bool flight_over) {
     if (part_ != Part::handed_over || attempt_over()) {
         return;
     }
+    // Counted before a flight over is judged, which takes the lesson to its
+    // end: a wreck is not every stage flown.
+    attempt_flown_ = attempt_.completed();
     if (flight_over) {
         attempt_.ended(*aircraft_, tick_);
+        attempt_wrecked_ = true;
     }
     attempt_stopped_ = true;
 }

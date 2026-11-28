@@ -431,7 +431,7 @@ Hers fly_it_herself(const std::string& id, glideslope::frontend::LessonTestHand 
         (void)instructor.step();
     }
     out.over = instructor.attempt_over();
-    out.completed = instructor.attempt().completed();
+    out.completed = instructor.attempt_flown();
     out.demonstration = instructor.run().debrief_lines();
     out.debrief = instructor.attempt().debrief_lines();
     return out;
@@ -498,7 +498,9 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
           "handed over on the threshold, stopped, to fly the take-off from the start");
     check(instructor.attempt().stage() == 0 && !instructor.attempt_over(),
           "her own attempt begins at its first stage");
-    // Full throttle and nothing else for twenty seconds, then stopped.
+    // Full throttle and nothing else for twenty seconds, then her flight
+    // over part-way, as a wreck ends it: judged as it stood, and counted as
+    // the stages she had flown, not the lesson's end the judging takes it to.
     glideslope::sim::Controls hands;
     hands.throttle = 1.0;
     for (int i = 0; i < 20 * steps_per_second; ++i) {
@@ -506,9 +508,9 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
         (void)instructor.step();
     }
     const std::size_t flown = instructor.attempt().completed();
-    instructor.stop_the_attempt(false);
+    instructor.stop_the_attempt(true);
     std::printf("  take-off stopped after %zu of %zu stages\n", flown, take_off->stages.size());
-    check(instructor.attempt_over() && instructor.attempt().completed() == flown &&
-              flown < take_off->stages.size(),
-          "stopped part-way, her attempt is over with the stages she flew");
+    check(instructor.attempt_over() && instructor.attempt_flown() == flown &&
+              instructor.attempt_wrecked() && flown < take_off->stages.size(),
+          "ended part-way, her attempt is over with the stages she flew");
 }

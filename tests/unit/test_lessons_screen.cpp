@@ -122,8 +122,8 @@ GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_c
             seen.insert(screen.state());
             lines = screen.lines();
             check(has(lines, "Handed over: you have control") &&
-                      has(lines, "Demonstration debrief: " + std::to_string(lesson.stages.size()) + " of " +
-                                     std::to_string(lesson.stages.size()) + " stages flown") &&
+                      has(lines, "The instructor flew " + std::to_string(lesson.stages.size()) + " of " +
+                                     std::to_string(lesson.stages.size()) + " stages") &&
                       has(lines, "  Flown to the book: nothing to do differently"),
                   lesson.id + ": handed over, flown to the book");
             told.lines = {"too fast on final", "flared late"};
