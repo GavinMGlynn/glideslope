@@ -143,6 +143,13 @@ public:
     const LessonRun& attempt() const { return attempt_; }
     // Her attempt over: every stage flown, or stopped (`stop_the_attempt`).
     bool attempt_over() const;
+    // How many stages she flew: those she had finished when it stopped, not
+    // the end a wreck's judging takes the lesson to.
+    std::size_t attempt_flown() const {
+        return attempt_stopped_ ? attempt_flown_ : attempt_.completed();
+    }
+    // Whether her flight ended part-way (`stop_the_attempt(true)`).
+    bool attempt_wrecked() const { return attempt_wrecked_; }
     // **She stopped flying it** - handed to the AI, another lesson asked
     // for, gone - or, `flight_over`, her flight ended part-way (wrecked),
     // when what the stage she was on needed is judged as it stands
@@ -192,6 +199,8 @@ private:
     LessonRun run_;
     LessonRun attempt_;
     bool attempt_stopped_ = false;
+    bool attempt_wrecked_ = false;
+    std::size_t attempt_flown_ = 0;
     Demonstration demonstration_ = Demonstration::turns;
     Part part_ = Part::settling;
     std::int64_t tick_ = 0;

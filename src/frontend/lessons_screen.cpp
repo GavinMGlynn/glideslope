@@ -132,11 +132,11 @@ void LessonsScreen::show(const net::LessonTold& told) {
 
 void LessonsScreen::pass(double seconds) {
     hand_over_for_s_ += seconds;
+    // One a pass, in order, so that each stage she flew meanwhile is drawn
+    // before the next.
     if (hand_over_for_s_ >= hand_over_shown_s && !waiting_.empty()) {
-        for (const net::LessonTold& told : waiting_) {
-            show(told);
-        }
-        waiting_.clear();
+        show(waiting_.front());
+        waiting_.erase(waiting_.begin());
     }
 }
 
@@ -204,8 +204,8 @@ std::vector<std::string> LessonsScreen::lines() const {
     case State::handed_over:
         out.push_back(name);
         out.push_back("Handed over: you have control");
-        out.push_back("Demonstration debrief: " + std::to_string(last_.stage) + " of " + of +
-                      " stages flown");
+        out.push_back("The instructor flew " + std::to_string(last_.stage) + " of " + of +
+                      " stages");
         if (last_.lines.empty()) {
             out.push_back("  Flown to the book: nothing to do differently");
         }

@@ -2465,6 +2465,13 @@ static int run_program(int argc, char** argv) {
                 controls.elevator = (*o.hold_stick)[1];
                 controls.rudder = (*o.hold_stick)[2];
             }
+            // **A scripted player's gear lever is down from the start**: the
+            // server flies her own levers from the hand-over's step, before
+            // the first input worked out below arrives, and a lever left up
+            // retracts a retractable gear on the runway she is put back on.
+            if (!o.test_lesson_pilot.empty()) {
+                controls.gear = 1.0;
+            }
             // **A scripted player flying her lesson herself**
             // (`--test-lesson-pilot`): from her own prediction, once she
             // is told a stage of her own, her inputs and nothing else.
