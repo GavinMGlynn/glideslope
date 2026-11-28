@@ -23,7 +23,9 @@
 // **The demonstration is judged as it is flown** by the lesson's own
 // `LessonRun`, and once that is over the controls are handed to the pilot
 // on the next step. The pilot's controls are the caller's to set
-// (`controller().set_pilot`) from then on - a person's hands, or a test's.
+// (`controller().set_pilot`) from then on - a person's hands, or a test's -
+// and **her own flying of the lesson is judged by it too** (`attempt`),
+// apart from the demonstration's.
 //
 // This is the simulation's: it reads and flies an aircraft, and draws
 // nothing.
@@ -79,7 +81,7 @@ public:
     enum class Part {
         settling,      // in the air, the autopilot settling her before the lesson
         demonstrating, // the instructor flying the lesson, judged as it goes
-        handed_over,   // the pilot's
+        handed_over,   // the pilot's, flying the lesson herself, judged as she goes
     };
 
     // **The lesson begun**: `entry`'s aeroplane built from `data`, over
@@ -132,6 +134,21 @@ public:
     // The stage being flown, or nothing once the lesson is over.
     const LessonStage* stage() const;
 
+    // **Her own flying of the lesson, after the hand-over**: the same
+    // lesson's stages judged against what her hands do, from where the
+    // lesson begins - a lesson begun on the runway or on the approach puts
+    // her back there at the hand-over, while the instructor still has her;
+    // one in the air is flown on from where the demonstration left her.
+    // Its debrief is hers, kept apart from the demonstration's (`run`).
+    const LessonRun& attempt() const { return attempt_; }
+    // Her attempt over: every stage flown, or stopped (`stop_the_attempt`).
+    bool attempt_over() const;
+    // **She stopped flying it** - handed to the AI, another lesson asked
+    // for, gone - or, `flight_over`, her flight ended part-way (wrecked),
+    // when what the stage she was on needed is judged as it stands
+    // (LessonRun::ended). Nothing before the hand-over or once over.
+    void stop_the_attempt(bool flight_over);
+
     // **For a test that watches a stall's recovery**: the instructor leaves
     // her this long in the stall before asking for the recovery; and keeps
     // the demonstration going past the lesson's end for as long as `showing`
@@ -155,6 +172,8 @@ public:
 private:
     void begin(const Lesson& lesson);
     void begin_in_the_air(double agl_ft, double flaps);
+    void put_on_the_threshold();
+    void put_on_the_approach();
     void make_controller(const Controls& held);
     void instruct();
 
@@ -171,6 +190,8 @@ private:
     // Where the controller is made, while the lesson begins.
     std::unique_ptr<Controller>* making_ = nullptr;
     LessonRun run_;
+    LessonRun attempt_;
+    bool attempt_stopped_ = false;
     Demonstration demonstration_ = Demonstration::turns;
     Part part_ = Part::settling;
     std::int64_t tick_ = 0;

@@ -23,6 +23,10 @@ const char* LessonsScreen::name_of(State state) {
         return "handed-over";
     case State::ended:
         return "ended";
+    case State::flying:
+        return "flying";
+    case State::debriefed:
+        return "debriefed";
     }
     return "?";
 }
@@ -95,9 +99,16 @@ void LessonsScreen::told(const net::LessonTold& told) {
         break;
     case net::LessonPart::handed_over:
         state_ = State::handed_over;
+        demonstration_debrief_ = told.lines;
         break;
     case net::LessonPart::ended:
         state_ = State::ended;
+        break;
+    case net::LessonPart::flying:
+        state_ = State::flying;
+        break;
+    case net::LessonPart::debriefed:
+        state_ = State::debriefed;
         break;
     }
 }
@@ -130,13 +141,16 @@ std::vector<std::string> LessonsScreen::lines() const {
         out.push_back("The instructor has control");
         out.push_back("Settling her before the lesson");
         return out;
-    case State::demonstrating: {
+    case State::demonstrating:
+    case State::flying: {
         out.push_back(name);
-        out.push_back("The instructor has control");
+        out.push_back(state_ == State::flying ? "You have control: fly it yourself"
+                                              : "The instructor has control");
         const sim::LessonStage* stage =
             lesson != nullptr && last_.stage < lesson->stages.size() ? &lesson->stages[last_.stage]
                                                                       : nullptr;
-        out.push_back("Stage " + std::to_string(last_.stage + 1) + " of " + of +
+        out.push_back((state_ == State::flying ? "Your stage " : "Stage ") +
+                      std::to_string(last_.stage + 1) + " of " + of +
                       (stage != nullptr ? ": " + stage->name : std::string()));
         if (stage != nullptr) {
             for (const std::string& doing : stage->doing) {
@@ -145,10 +159,26 @@ std::vector<std::string> LessonsScreen::lines() const {
         }
         return out;
     }
+    case State::debriefed: {
+        out.push_back(name);
+        const bool all = last_.stage >= last_.stages;
+        out.push_back("Your flying: " + std::to_string(last_.stage) + " of " + of +
+                      " stages flown");
+        if (last_.lines.empty()) {
+            out.push_back(all ? "  Flown to the book: nothing to do differently"
+                              : "  Stopped before the end: nothing to do differently so far");
+        }
+        for (const std::string& line : last_.lines) {
+            out.push_back("  " + line);
+        }
+        out.push_back("F2 close");
+        return out;
+    }
     case State::handed_over:
         out.push_back(name);
         out.push_back("Handed over: you have control");
-        out.push_back("Debrief: " + std::to_string(last_.stage) + " of " + of + " stages flown");
+        out.push_back("Demonstration debrief: " + std::to_string(last_.stage) + " of " + of +
+                      " stages flown");
         if (last_.lines.empty()) {
             out.push_back("  Flown to the book: nothing to do differently");
         }

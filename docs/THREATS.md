@@ -474,7 +474,13 @@ is), so at worst eight such restarts a second for its own aircraft; nothing
 caches the figures or limits lessons more tightly than that. **`LESSON` is the
 server's alone**: a hostile server could tell a client a stage or a
 debrief that is not so, which is words she reads; its reader refuses any
-byte outside printable ASCII and any count past the limits.
+byte outside printable ASCII and any count past the limits. Since protocol
+`17` it also tells her own flying of the lesson (`FLYING`, `DEBRIEFED`):
+the same fields read by the same rules, so no new surface - and nothing a
+client sends is judged but its inputs, which fly her as any inputs do. Her
+lesson begun on the runway or the approach is put back where it began at
+the hand-over, once a lesson: that is the same move `ASK_LESSON` already
+buys, bounded the same way, and adds no request of its own.
 
 **So `CONTROLLER_SWAP`, `WATCH`, `COPILOT_ROUTE` and `ASK_LESSON` are the
 four with a client-to-server threat surface**, and the readers for the other twelve matter in the opposite

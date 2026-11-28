@@ -32,7 +32,9 @@ bool has(const std::vector<std::string>& lines, const std::string& line) {
 // of her class's lessons and no other's, one chosen and moved round by F3,
 // asked once; refused and why; settling; each stage of each lesson with its
 // words from the client's own copy; handed over with a debrief of faults
-// and with none; ended and why; and closed, showing nothing. Every class
+// and with none; each stage again as she flies it herself, and her own
+// debrief - faults, none, and stopped short - with the demonstration's
+// kept apart; ended and why; and closed, showing nothing. Every class
 // in the catalogue is walked, and every lesson of each through every stage
 // it has; the count of each is stated.
 GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_class) {
@@ -47,6 +49,7 @@ GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_c
     std::set<LessonsScreen::State> seen;
     std::size_t lessons_walked = 0;
     std::size_t stages_walked = 0;
+    std::size_t own_stages_walked = 0;
     for (const auto& entry : first_of) {
         LessonsScreen screen(all, entry.aircraft_class, entry.id);
         seen.insert(screen.state());
@@ -119,7 +122,7 @@ GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_c
             seen.insert(screen.state());
             lines = screen.lines();
             check(has(lines, "Handed over: you have control") &&
-                      has(lines, "Debrief: " + std::to_string(lesson.stages.size()) + " of " +
+                      has(lines, "Demonstration debrief: " + std::to_string(lesson.stages.size()) + " of " +
                                      std::to_string(lesson.stages.size()) + " stages flown") &&
                       has(lines, "  Flown to the book: nothing to do differently"),
                   lesson.id + ": handed over, flown to the book");
@@ -129,6 +132,57 @@ GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_c
             check(has(lines, "  too fast on final") && has(lines, "  flared late") &&
                       !has(lines, "  Flown to the book: nothing to do differently"),
                   lesson.id + ": handed over, with what to do differently");
+            // **Then she flies it herself**: every stage, said as hers, and
+            // her own debrief - the demonstration's kept apart.
+            for (std::size_t k = 0; k < lesson.stages.size(); ++k) {
+                told.part = glideslope::net::LessonPart::flying;
+                told.stage = static_cast<std::uint8_t>(k);
+                told.lines.clear();
+                screen.told(told);
+                seen.insert(screen.state());
+                lines = screen.lines();
+                const auto& stage = lesson.stages[k];
+                check(screen.state() == LessonsScreen::State::flying &&
+                          has(lines, "You have control: fly it yourself") &&
+                          has(lines, "Your stage " + std::to_string(k + 1) + " of " +
+                                         std::to_string(lesson.stages.size()) + ": " +
+                                         stage.name) &&
+                          lines.size() == 3 + stage.doing.size(),
+                      lesson.id + ": her stage " + std::to_string(k + 1) +
+                          " said with its name and its words");
+                for (const std::string& doing : stage.doing) {
+                    check(has(lines, "  " + doing), lesson.id + ": hers, " + doing);
+                }
+                ++own_stages_walked;
+            }
+            told.part = glideslope::net::LessonPart::debriefed;
+            told.stage = told.stages;
+            told.lines = {"Hold the bank steady through the turn"};
+            screen.told(told);
+            seen.insert(screen.state());
+            lines = screen.lines();
+            check(screen.state() == LessonsScreen::State::debriefed &&
+                      has(lines, "Your flying: " + std::to_string(lesson.stages.size()) +
+                                     " of " + std::to_string(lesson.stages.size()) +
+                                     " stages flown") &&
+                      has(lines, "  Hold the bank steady through the turn") &&
+                      !has(lines, "  too fast on final"),
+                  lesson.id + ": her own debrief, and not the demonstration's");
+            check(screen.demonstration_debrief() ==
+                      std::vector<std::string>{"too fast on final", "flared late"},
+                  lesson.id + ": the demonstration's debrief kept apart");
+            told.lines.clear();
+            screen.told(told);
+            check(has(screen.lines(), "  Flown to the book: nothing to do differently"),
+                  lesson.id + ": hers, flown to the book");
+            told.stage = 0;
+            screen.told(told);
+            check(has(screen.lines(), "Your flying: 0 of " +
+                                          std::to_string(lesson.stages.size()) +
+                                          " stages flown") &&
+                      has(screen.lines(),
+                          "  Stopped before the end: nothing to do differently so far"),
+                  lesson.id + ": hers, stopped before the end");
             told.lines = {"taken back from the instructor"};
             told.part = glideslope::net::LessonPart::ended;
             told.stage = 0;
@@ -169,5 +223,6 @@ GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_c
     check(lessons_walked == all.size() && all.size() == 42,
           "every lesson of every class walked: " + std::to_string(lessons_walked));
     check(stages_walked == all_stages, "every stage of every lesson walked");
+    check(own_stages_walked == all_stages, "every stage of every lesson walked as hers");
     check(seen.size() == LessonsScreen::states, "every state of the screen was reached");
 }

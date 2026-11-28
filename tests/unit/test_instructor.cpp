@@ -4,6 +4,7 @@
 
 #include "harness.hpp"
 
+#include "frontend/lesson_test_pilot.hpp"
 #include "sim/catalogue.hpp"
 #include "sim/instructor.hpp"
 #include "sim/lesson.hpp"
@@ -392,4 +393,122 @@ GLIDESLOPE_TEST(a_lesson_the_instructor_cannot_demonstrate_is_refused_and_says_w
         said_where = std::string(e.what()).find("line 3") != std::string::npos;
     }
     check(said_where, "an instructor line naming no exercise is refused at its line");
+}
+
+namespace {
+
+// **One lesson demonstrated in the Cessna, and then flown by a scripted
+// player's hands** (frontend::LessonTestPilot, as the window client's
+// `--test-lesson-pilot` flies them) until her own attempt is over, or
+// twenty-five minutes of simulated time.
+struct Hers {
+    bool over = false;
+    std::size_t completed = 0;
+    std::vector<std::string> demonstration;
+    std::vector<std::string> debrief;
+};
+
+Hers fly_it_herself(const std::string& id, glideslope::frontend::LessonTestHand hand) {
+    const auto lessons = glideslope::sim::read_lessons(data());
+    const auto lesson = std::find_if(lessons.begin(), lessons.end(),
+                                     [&](const Lesson& l) { return l.id == id; });
+    check(lesson != lessons.end(), "there is a lesson " + id);
+    Instructor instructor(data(), glideslope::sim::find_aircraft(data(), "c172p"), *lesson,
+                          a_runway(),
+                          std::make_shared<glideslope::sim::FunctionTerrain>(
+                              [](double, double) { return 0.0; }));
+    glideslope::frontend::LessonTestPilot pilot(hand);
+    Hers out;
+    for (std::int64_t tick = 0; tick < 1500 * steps_per_second; ++tick) {
+        if (instructor.part() == Instructor::Part::handed_over) {
+            if (instructor.attempt_over()) {
+                break;
+            }
+            instructor.controller().set_pilot(pilot.fly(instructor.aircraft().state(),
+                                                         glideslope::sim::Controls{},
+                                                         1.0 / steps_per_second));
+        }
+        (void)instructor.step();
+    }
+    out.over = instructor.attempt_over();
+    out.completed = instructor.attempt().completed();
+    out.demonstration = instructor.run().debrief_lines();
+    out.debrief = instructor.attempt().debrief_lines();
+    return out;
+}
+
+bool names(const std::vector<std::string>& lines, const std::string& fault) {
+    return std::find(lines.begin(), lines.end(), fault) != lines.end();
+}
+
+} // namespace
+
+// **After the hand-over she flies the lesson herself, and is judged on her
+// own flying**, apart from the demonstration's: the turns lesson in the
+// Cessna flown well (30 degrees of bank) to every stage and nothing to do
+// differently, and badly (60 degrees) to every stage and "Hold the bank
+// steady through the turn", which the demonstration did not say; and a
+// take-off lesson put back on the threshold, stopped, for her to fly from
+// the start, and stopped part-way (as handing her to the AI stops it) with
+// the stages she flew counted.
+GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefed_on_her_own_flying) {
+    using glideslope::frontend::LessonTestHand;
+    const std::string bank_fault = "Hold the bank steady through the turn";
+    const Hers well = fly_it_herself("light-aircraft-turns", LessonTestHand::well);
+    std::printf("  well: %zu of 3, %zu to do differently\n", well.completed, well.debrief.size());
+    for (const auto& line : well.debrief) {
+        std::printf("    %s\n", line.c_str());
+    }
+    check(well.over && well.completed == 3 && well.debrief.empty(),
+          "flown well, all three stages and nothing to do differently");
+    const Hers badly = fly_it_herself("light-aircraft-turns", LessonTestHand::badly);
+    std::printf("  badly: %zu of 3, %zu to do differently\n", badly.completed,
+                badly.debrief.size());
+    for (const auto& line : badly.debrief) {
+        std::printf("    %s\n", line.c_str());
+    }
+    check(badly.over && badly.completed == 3 && names(badly.debrief, bank_fault),
+          "flown badly, all three stages and the bank named");
+    check(!names(badly.demonstration, bank_fault),
+          "and the demonstration's debrief does not name it: the debrief is hers");
+
+    // **A take-off begins on the threshold again**, stopped, for her.
+    const auto lessons = glideslope::sim::read_lessons(data());
+    const auto take_off = std::find_if(lessons.begin(), lessons.end(), [](const Lesson& l) {
+        return l.id == "light-aircraft-take-off";
+    });
+    check(take_off != lessons.end(), "there is a light aeroplane's take-off lesson");
+    Instructor instructor(data(), glideslope::sim::find_aircraft(data(), "c172p"), *take_off,
+                          a_runway(),
+                          std::make_shared<glideslope::sim::FunctionTerrain>(
+                              [](double, double) { return 0.0; }));
+    std::int64_t tick = 0;
+    while (instructor.part() != Instructor::Part::handed_over && tick < 600 * steps_per_second) {
+        (void)instructor.step();
+        ++tick;
+    }
+    const auto at = instructor.aircraft().state();
+    const double off_m = std::hypot((at.latitude_deg - a_runway().threshold_lat_deg) * 111000.0,
+                                    (at.longitude_deg - a_runway().threshold_lon_deg) * 92000.0);
+    std::printf("  take-off handed over %.1f m from the threshold, %.1f ft up, %.1f kt\n", off_m,
+                at.height_above_ground_ft, at.airspeed_kts);
+    check(instructor.part() == Instructor::Part::handed_over && instructor.run().finished(),
+          "the take-off was demonstrated and handed over");
+    check(off_m < 30.0 && at.height_above_ground_ft < 10.0 && at.airspeed_kts < 5.0,
+          "handed over on the threshold, stopped, to fly the take-off from the start");
+    check(instructor.attempt().stage() == 0 && !instructor.attempt_over(),
+          "her own attempt begins at its first stage");
+    // Full throttle and nothing else for twenty seconds, then stopped.
+    glideslope::sim::Controls hands;
+    hands.throttle = 1.0;
+    for (int i = 0; i < 20 * steps_per_second; ++i) {
+        instructor.controller().set_pilot(hands);
+        (void)instructor.step();
+    }
+    const std::size_t flown = instructor.attempt().completed();
+    instructor.stop_the_attempt(false);
+    std::printf("  take-off stopped after %zu of %zu stages\n", flown, take_off->stages.size());
+    check(instructor.attempt_over() && instructor.attempt().completed() == flown &&
+              flown < take_off->stages.size(),
+          "stopped part-way, her attempt is over with the stages she flew");
 }

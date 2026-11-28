@@ -12,7 +12,9 @@
 //
 // **The words of a stage are the client's own copy of the lesson's**: the
 // server says which stage, and the debrief - which is the server's alone,
-// because only the server flew it.
+// because only the server flew it. **After the hand-over she flies it
+// herself**: each stage as she begins it, and then her own debrief, never
+// the demonstration's, which the hand-over showed.
 
 #include "net/messages.hpp"
 #include "sim/lesson.hpp"
@@ -32,11 +34,13 @@ public:
         refused,       // the server would not begin it, and why
         settling,      // the instructor settling her in the air first
         demonstrating, // the instructor flying a stage
-        handed_over,   // hers, and the debrief
+        handed_over,   // hers, and the demonstration's debrief
         ended,         // ended before the hand-over, and why
+        flying,        // she flies a stage herself
+        debriefed,     // her own flying over, and her debrief
     };
     // Every state, in that order, for a test that walks them.
-    static constexpr std::size_t states = 7;
+    static constexpr std::size_t states = 9;
     static const char* name_of(State state);
 
     // `lessons` are every lesson there is; the screen keeps those for
@@ -71,6 +75,13 @@ public:
     // **The words shown**, a line each; none while closed.
     std::vector<std::string> lines() const;
 
+    // **The demonstration's debrief**, as the hand-over said it, kept
+    // apart from hers: what the instructor's flying left. Empty until the
+    // hand-over of the lesson shown.
+    const std::vector<std::string>& demonstration_debrief() const {
+        return demonstration_debrief_;
+    }
+
 private:
     const sim::Lesson* find(const std::string& id) const;
 
@@ -81,6 +92,7 @@ private:
     std::size_t chosen_ = 0;
     std::optional<std::string> asked_;
     net::LessonTold last_;
+    std::vector<std::string> demonstration_debrief_;
 };
 
 } // namespace glideslope::frontend

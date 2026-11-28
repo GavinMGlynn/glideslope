@@ -87,7 +87,10 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // (`16`): the same ground, and a lesson asked for its own aircraft by a
 // client (`ASK_LESSON`), and what the server's instructor says of it as it
 // goes - refused, each stage, and the hand-over with the debrief (`LESSON`).
-inline constexpr std::uint8_t protocol_version = 22;
+// Version 23 (`17`): the same ground, and her own flying of the lesson after
+// the hand-over told as she flies it - each stage, and her own debrief, apart
+// from the demonstration's (`LESSON`'s parts `FLYING` and `DEBRIEFED`).
+inline constexpr std::uint8_t protocol_version = 23;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

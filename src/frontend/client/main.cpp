@@ -25,6 +25,7 @@
 
 #include "flight.hpp"
 #include "frontend/briefs.hpp"
+#include "frontend/lesson_test_pilot.hpp"
 #include "frontend/lessons_screen.hpp"
 #include "frontend/held_levers.hpp"
 #include "frontend/players_copilot.hpp"
@@ -302,8 +303,16 @@ struct Options {
     // (`--shot-lesson PREFIX`).
     std::string shot_lesson;
     // For a test: quit once the lessons screen has shown the lesson over -
-    // handed over, refused or ended (`--quit-once-lesson-over`).
+    // handed over, refused or ended; with a scripted player, debriefed on
+    // her own flying, refused or ended (`--quit-once-lesson-over`).
     bool quit_once_lesson_over = false;
+    // For a test: after a lesson's hand-over, her inputs are a scripted
+    // player's, worked out from her own prediction (frontend::
+    // LessonTestPilot) - `well`, `badly` or `steady` - and a steady one
+    // hands her to the AI after this many seconds of her flight
+    // (`--test-lesson-pilot HAND`, `--test-lesson-pilot-for S`).
+    std::string test_lesson_pilot;
+    double test_lesson_pilot_for_s = 20.0;
     // For a test: once the lesson is handed over, ask for this one, which
     // the server refuses, and then the first again, taken back from the
     // instructor as it demonstrates, and again, handed to the AI as it
@@ -465,7 +474,13 @@ void usage(std::FILE* out) {
         "                screen the first time it is drawn to PREFIX-STATE.bmp,\n"
         "                and what it says to PREFIX-STATE.txt (for tests)\n"
         "  --quit-once-lesson-over  on a server, quit once the lessons screen\n"
-        "                shows the lesson handed over, refused or ended (for tests)\n"
+        "                shows the lesson handed over, refused or ended - with\n"
+        "                --test-lesson-pilot, her own flying debriefed (for tests)\n"
+        "  --test-lesson-pilot HAND  on a server, after a lesson's hand-over fly\n"
+        "                her with a scripted player's inputs: well, badly (a turn\n"
+        "                to the left, banked 30 or 60 degrees) or steady (for tests)\n"
+        "  --test-lesson-pilot-for S  a steady scripted player hands her to the\n"
+        "                AI after S seconds of her flight (default 20; for tests)\n"
         "  --test-lesson-states BAD  with --lesson, once it is handed over, ask\n"
         "                for lesson BAD, which the server refuses, and then the\n"
         "                first again, taken back as it is demonstrated, and again,\n"
@@ -889,6 +904,22 @@ static int run_program(int argc, char** argv) {
             o.shot_lesson = std::string(args[++i]);
         } else if (a == "--quit-once-lesson-over") {
             o.quit_once_lesson_over = true;
+        } else if (a == "--test-lesson-pilot" && has_value) {
+            o.test_lesson_pilot = std::string(args[++i]);
+            if (!glideslope::frontend::lesson_test_hand(o.test_lesson_pilot)) {
+                std::fprintf(stderr,
+                             "glideslope: --test-lesson-pilot wants well, badly or steady, "
+                             "not '%s'\n",
+                             o.test_lesson_pilot.c_str());
+                return 2;
+            }
+        } else if (a == "--test-lesson-pilot-for" && has_value) {
+            o.test_lesson_pilot_for_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
+            if (!(o.test_lesson_pilot_for_s > 0.0)) {
+                std::fputs("glideslope: --test-lesson-pilot-for wants seconds above 0\n",
+                           stderr);
+                return 2;
+            }
         } else if (a == "--test-lesson-states" && has_value) {
             o.test_lesson_states = std::string(args[++i]);
         } else if (a == "--shot-once-landed") {
@@ -1809,6 +1840,13 @@ static int run_program(int argc, char** argv) {
         std::set<glideslope::frontend::LessonsScreen::State> lesson_shot;
         int lesson_states_step = 0;
         bool lesson_over_quit = false;
+        // The scripted player flying her lesson after its hand-over
+        // (`--test-lesson-pilot`), made when she is first told a stage of
+        // her own, and the time on her flight's clock it began at.
+        std::optional<glideslope::frontend::LessonTestPilot> lesson_pilot;
+        double lesson_pilot_from_s = 0.0;
+        double lesson_pilot_last_s = 0.0;
+        bool lesson_pilot_gave_up = false;
         // Whether the learnt landing had its own aircraft at the last look:
         // said when it changes.
         bool learnt_had_it = false;
@@ -2426,6 +2464,41 @@ static int run_program(int argc, char** argv) {
                 controls.elevator = (*o.hold_stick)[1];
                 controls.rudder = (*o.hold_stick)[2];
             }
+            // **A scripted player flying her lesson herself**
+            // (`--test-lesson-pilot`): from her own prediction, once she
+            // is told a stage of her own, her inputs and nothing else.
+            if (!o.test_lesson_pilot.empty() && lessons && online && joined && flight &&
+                flight->predicting() && !online->own_ai_flying() &&
+                lessons->state() == glideslope::frontend::LessonsScreen::State::flying) {
+                const glideslope::sim::AircraftState her = flight->state();
+                if (!lesson_pilot) {
+                    lesson_pilot.emplace(*glideslope::frontend::lesson_test_hand(o.test_lesson_pilot));
+                    lesson_pilot_from_s = her.sim_time_s;
+                    lesson_pilot_last_s = her.sim_time_s;
+                    std::printf("glideslope: the scripted player (%s) flies her lesson from "
+                                "%.1f s\n",
+                                o.test_lesson_pilot.c_str(), her.sim_time_s);
+                    std::fflush(stdout);
+                }
+                controls = lesson_pilot->fly(her, controls,
+                                             std::max(0.0, her.sim_time_s - lesson_pilot_last_s));
+                lesson_pilot_last_s = her.sim_time_s;
+                // A steady hand stops after its while; any hand after three
+                // minutes, so that a lesson it cannot finish is debriefed
+                // rather than waited on for ever. Counted on her flight's
+                // own clock: simulated time.
+                const double flown_s = her.sim_time_s - lesson_pilot_from_s;
+                const bool steady = o.test_lesson_pilot == "steady";
+                if (!lesson_pilot_gave_up &&
+                    flown_s >= (steady ? o.test_lesson_pilot_for_s : 180.0)) {
+                    lesson_pilot_gave_up = true;
+                    std::printf("glideslope: the scripted player stops after %.1f s of her "
+                                "flight, %.0f degrees turned\n",
+                                flown_s, lesson_pilot->turned_deg());
+                    std::fflush(stdout);
+                    hand_over(true);
+                }
+            }
             // Whether its own was predicted up to this pass - flown here on
             // every tick, so that the prediction's clocks' difference holds -
             // before what this pass hears changes it.
@@ -2770,11 +2843,13 @@ static int run_program(int argc, char** argv) {
                     std::printf("glideslope: the server says of the lesson %s: %s",
                                 told.lesson.c_str(),
                                 glideslope::frontend::LessonsScreen::name_of(lessons->state()));
-                    if (told.part == glideslope::net::LessonPart::demonstrating) {
+                    if (told.part == glideslope::net::LessonPart::demonstrating ||
+                        told.part == glideslope::net::LessonPart::flying) {
                         std::printf(", stage %u of %u", static_cast<unsigned>(told.stage) + 1U,
                                     static_cast<unsigned>(told.stages));
                     }
-                    if (told.part == glideslope::net::LessonPart::handed_over) {
+                    if (told.part == glideslope::net::LessonPart::handed_over ||
+                        told.part == glideslope::net::LessonPart::debriefed) {
                         std::printf(", %u of %u stages flown", static_cast<unsigned>(told.stage),
                                     static_cast<unsigned>(told.stages));
                     }
@@ -2790,7 +2865,11 @@ static int run_program(int argc, char** argv) {
                 // instructor once its demonstration is shot.
                 if (!o.test_lesson_states.empty()) {
                     using State = glideslope::frontend::LessonsScreen::State;
-                    if (lesson_states_step == 2 && lesson_shot.count(State::handed_over) > 0) {
+                    // Handed over, she flies it herself (the scripted
+                    // player, `--test-lesson-pilot`) to her own debrief.
+                    if (lesson_states_step == 2 && lesson_shot.count(State::handed_over) > 0 &&
+                        lesson_shot.count(State::flying) > 0 &&
+                        lesson_shot.count(State::debriefed) > 0) {
                         lesson_states_step = 3;
                         online->ask_lesson(o.test_lesson_states);
                         std::printf("glideslope: asked the server for the lesson %s\n",
@@ -3669,8 +3748,9 @@ static int run_program(int argc, char** argv) {
                 const State now = lessons->state();
                 const bool over = !o.test_lesson_states.empty()
                                       ? now == State::ended && lesson_states_step == 7
-                                      : now == State::handed_over || now == State::refused ||
-                                            now == State::ended;
+                                      : (o.test_lesson_pilot.empty() ? now == State::handed_over
+                                                                     : now == State::debriefed) ||
+                                            now == State::refused || now == State::ended;
                 if (over) {
                     lesson_over_quit = true;
                     std::printf("glideslope: the lessons screen shows the lesson over, %s; "
