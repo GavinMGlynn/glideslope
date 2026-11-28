@@ -73,7 +73,7 @@ public:
     // but **the hand-over is shown for `hand_over_shown_s` first**, with the
     // demonstration's debrief, before her own first stage, which the server
     // says on the same step: what she flies herself waits behind it, in
-    // order, and is shown as `pass` lets the time go by.
+    // order, and is shown as `pass` lets the time go by, one a pass.
     void told(const net::LessonTold& told);
     // Seconds of her flight gone by, for the hand-over's showing.
     void pass(double seconds);

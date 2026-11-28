@@ -222,7 +222,7 @@ foreach(_row IN LISTS _rows)
                             "drawn:\n${_check_out}${_check_err}")
     endif()
     file(READ "${_prefix}-handed-over.txt" _screen)
-    if(NOT _screen MATCHES "HANDED OVER: YOU HAVE CONTROL\nDEMONSTRATION DEBRIEF: ${_stages} OF ${_stages} STAGES FLOWN\n")
+    if(NOT _screen MATCHES "HANDED OVER: YOU HAVE CONTROL\nTHE INSTRUCTOR FLEW ${_stages} OF ${_stages} STAGES\n")
         message(FATAL_ERROR "${_lesson}: the screen does not show the hand-over and the "
                             "debrief:\n${_screen}")
     endif()

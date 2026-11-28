@@ -2305,9 +2305,13 @@ public:
             }
             if (in.attempt_over()) {
                 told.part = glideslope::net::LessonPart::debriefed;
-                told.stage = static_cast<std::uint8_t>(
-                    std::min<std::size_t>(in.attempt().completed(), 255));
+                told.stage =
+                    static_cast<std::uint8_t>(std::min<std::size_t>(in.attempt_flown(), 255));
                 told.lines = in.attempt().debrief_lines();
+                // **A wreck is said**, last: the lesson ended in it.
+                if (in.attempt_wrecked()) {
+                    told.lines.push_back("She was wrecked before the end of the lesson");
+                }
                 break;
             }
             told.part = glideslope::net::LessonPart::flying;
@@ -2334,6 +2338,10 @@ public:
         } else if (told.part == glideslope::net::LessonPart::handed_over) {
             announced_.push_back({a.index, glideslope::net::Controller::person, now_s()});
             handed_a_lesson_over_ = true;
+            // Put back where the lesson began, perhaps: her crash judge
+            // begins again there, as at the lesson's start, and does not
+            // read the move as a strike.
+            a.judge.reset();
             std::printf("aircraft %u's lesson %s: handed over at %.1f s, %u of %u stages "
                         "flown; debrief: %s\n",
                         static_cast<unsigned>(a.index), told.lesson.c_str(), now_s(),
