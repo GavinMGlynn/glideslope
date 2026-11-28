@@ -132,6 +132,18 @@ GLIDESLOPE_TEST(the_lessons_screen_shows_every_state_for_every_lesson_of_every_c
             check(has(lines, "  too fast on final") && has(lines, "  flared late") &&
                       !has(lines, "  Flown to the book: nothing to do differently"),
                   lesson.id + ": handed over, with what to do differently");
+            // **The hand-over is shown for its while first**: her first
+            // stage, told on the same step, waits behind it.
+            told.part = glideslope::net::LessonPart::flying;
+            told.stage = 0;
+            told.lines.clear();
+            screen.told(told);
+            screen.pass(LessonsScreen::hand_over_shown_s / 2.0);
+            check(screen.state() == LessonsScreen::State::handed_over,
+                  lesson.id + ": the hand-over is still shown, her stage waiting");
+            screen.pass(LessonsScreen::hand_over_shown_s / 2.0);
+            check(screen.state() == LessonsScreen::State::flying,
+                  lesson.id + ": and then her first stage");
             // **Then she flies it herself**: every stage, said as hers, and
             // her own debrief - the demonstration's kept apart.
             for (std::size_t k = 0; k < lesson.stages.size(); ++k) {

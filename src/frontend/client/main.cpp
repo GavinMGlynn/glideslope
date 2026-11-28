@@ -1847,6 +1847,7 @@ static int run_program(int argc, char** argv) {
         double lesson_pilot_from_s = 0.0;
         double lesson_pilot_last_s = 0.0;
         bool lesson_pilot_gave_up = false;
+        std::int64_t lesson_ticks_passed = 0;
         // Whether the learnt landing had its own aircraft at the last look:
         // said when it changes.
         bool learnt_had_it = false;
@@ -2469,7 +2470,8 @@ static int run_program(int argc, char** argv) {
             // is told a stage of her own, her inputs and nothing else.
             if (!o.test_lesson_pilot.empty() && lessons && online && joined && flight &&
                 flight->predicting() && !online->own_ai_flying() &&
-                lessons->state() == glideslope::frontend::LessonsScreen::State::flying) {
+                (lessons->state() == glideslope::frontend::LessonsScreen::State::handed_over ||
+                 lessons->state() == glideslope::frontend::LessonsScreen::State::flying)) {
                 const glideslope::sim::AircraftState her = flight->state();
                 if (!lesson_pilot) {
                     lesson_pilot.emplace(*glideslope::frontend::lesson_test_hand(o.test_lesson_pilot));
@@ -2838,11 +2840,17 @@ static int run_program(int argc, char** argv) {
                         lesson_states_step = lesson_states_step == 3 ? 4 : lesson_states_step == 5 ? 6 : 2;
                     }
                 }
+                // The hand-over shown for its while before her own first
+                // stage (LessonsScreen::pass), on the client's ticks.
+                lessons->pass(static_cast<double>(ticks - lesson_ticks_passed) /
+                              static_cast<double>(glideslope::sim::steps_per_second));
+                lesson_ticks_passed = ticks;
                 for (const glideslope::net::LessonTold& told : online->lessons()) {
                     lessons->told(told);
                     std::printf("glideslope: the server says of the lesson %s: %s",
                                 told.lesson.c_str(),
-                                glideslope::frontend::LessonsScreen::name_of(lessons->state()));
+                                glideslope::frontend::LessonsScreen::name_of(
+                                    glideslope::frontend::LessonsScreen::state_of(told.part)));
                     if (told.part == glideslope::net::LessonPart::demonstrating ||
                         told.part == glideslope::net::LessonPart::flying) {
                         std::printf(", stage %u of %u", static_cast<unsigned>(told.stage) + 1U,
