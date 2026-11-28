@@ -2155,7 +2155,8 @@ What the client with the window does that the command-line client does, and what
       chooses any of the 42 in the window client and the server's instructor
       flies it and hands over; since 2026-11-29 the server stages and judges
       her own flying after the hand-over and her client shows her stage and
-      her own debrief, apart from the demonstration's.
+      her own debrief, apart from the demonstration's; missing: the
+      window-client tests of her own flying not yet seen green or red.
       *Verification: a player chooses a lesson, the instructor demonstrates
       and hands over, she flies it herself, and the debrief shown is of her
       own flying.*
