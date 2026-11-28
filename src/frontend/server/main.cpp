@@ -442,7 +442,8 @@ void print_usage(std::FILE* out) {
         "                     that a test can put the server behind real time\n"
         "  --test-pace F      run the simulation's clock at F times real time, above\n"
         "                     0 and at most 16: a server behind by a set factor,\n"
-        "                     or ahead, for tests\n"
+        "                     or ahead, for tests - until a lesson is handed\n"
+        "                     over to its person, then at real time\n"
         "  --test-stopped-once S MS  run nothing for MS milliseconds at S\n"
         "                     seconds on the session's clock, as a machine\n"
         "                     that stops it does, for tests\n"
@@ -2291,13 +2292,32 @@ public:
             told.stage = static_cast<std::uint8_t>(std::min<std::size_t>(in.run().stage(), 254));
             break;
         case glideslope::sim::Instructor::Part::handed_over:
-            told.part = glideslope::net::LessonPart::handed_over;
-            told.stage = static_cast<std::uint8_t>(std::min<std::size_t>(in.run().completed(), 255));
-            told.lines = in.run().debrief_lines();
+            // **The hand-over first**, with the demonstration's debrief;
+            // then her own flying, each stage as she begins it, and her
+            // debrief once it is over - kept apart.
+            if (a.lesson_part_told != glideslope::net::LessonPart::handed_over &&
+                a.lesson_part_told != glideslope::net::LessonPart::flying) {
+                told.part = glideslope::net::LessonPart::handed_over;
+                told.stage =
+                    static_cast<std::uint8_t>(std::min<std::size_t>(in.run().completed(), 255));
+                told.lines = in.run().debrief_lines();
+                break;
+            }
+            if (in.attempt_over()) {
+                told.part = glideslope::net::LessonPart::debriefed;
+                told.stage = static_cast<std::uint8_t>(
+                    std::min<std::size_t>(in.attempt().completed(), 255));
+                told.lines = in.attempt().debrief_lines();
+                break;
+            }
+            told.part = glideslope::net::LessonPart::flying;
+            told.stage =
+                static_cast<std::uint8_t>(std::min<std::size_t>(in.attempt().stage(), 254));
             break;
         }
         if (a.lesson_part_told == told.part &&
-            (told.part != glideslope::net::LessonPart::demonstrating ||
+            ((told.part != glideslope::net::LessonPart::demonstrating &&
+              told.part != glideslope::net::LessonPart::flying) ||
              a.lesson_stage_told == told.stage)) {
             return;
         }
@@ -2312,6 +2332,8 @@ public:
             std::printf("aircraft %u's lesson %s: the instructor settles her, at %.1f s\n",
                         static_cast<unsigned>(a.index), told.lesson.c_str(), now_s());
         } else if (told.part == glideslope::net::LessonPart::handed_over) {
+            announced_.push_back({a.index, glideslope::net::Controller::person, now_s()});
+            handed_a_lesson_over_ = true;
             std::printf("aircraft %u's lesson %s: handed over at %.1f s, %u of %u stages "
                         "flown; debrief: %s\n",
                         static_cast<unsigned>(a.index), told.lesson.c_str(), now_s(),
@@ -2319,9 +2341,37 @@ public:
                         told.lines.empty() ? "flown to the book"
                                            : (std::to_string(told.lines.size()) + " to do "
                                               "differently").c_str());
+        } else if (told.part == glideslope::net::LessonPart::flying) {
+            std::printf("aircraft %u's lesson %s: she flies stage %u of %u herself, %s, at "
+                        "%.1f s\n",
+                        static_cast<unsigned>(a.index), told.lesson.c_str(),
+                        static_cast<unsigned>(told.stage) + 1U,
+                        static_cast<unsigned>(told.stages),
+                        in.lesson().stages[told.stage].name.c_str(), now_s());
+        } else if (told.part == glideslope::net::LessonPart::debriefed) {
+            std::string said;
+            for (const std::string& line : told.lines) {
+                said += (said.empty() ? "" : "; ") + line;
+            }
+            std::printf("aircraft %u's lesson %s: her own flying debriefed at %.1f s, %u of %u "
+                        "stages flown; debrief: %s\n",
+                        static_cast<unsigned>(a.index), told.lesson.c_str(), now_s(),
+                        static_cast<unsigned>(told.stage), static_cast<unsigned>(told.stages),
+                        said.empty() ? "flown to the book" : said.c_str());
         }
         std::fflush(stdout);
+        const bool over = told.part == glideslope::net::LessonPart::debriefed;
         lesson_news_.push_back(std::move(told));
+        if (over) {
+            a.lesson.reset();
+            a.lesson_part_told.reset();
+        }
+    }
+
+    // **The instructor has her**: the lesson begun and not yet handed over.
+    // Once handed over she flies it herself, a person's aircraft like any.
+    static bool instructed(const Aircraft& a) {
+        return a.lesson && a.lesson->part() != glideslope::sim::Instructor::Part::handed_over;
     }
 
     // **A lesson ended before its hand-over** - her person took her back,
@@ -2329,6 +2379,16 @@ public:
     // why. Her controller stays: whoever has her now flies it.
     void end_lesson(Aircraft& a, const std::string& why) {
         if (!a.lesson) {
+            return;
+        }
+        // **Her own flying stopped**: debriefed on what she flew - a
+        // wreck's stage judged as it stood (sim::Instructor::stop_the_attempt).
+        if (!instructed(a)) {
+            std::printf("aircraft %u's lesson %s: her own flying stopped: %s\n",
+                        static_cast<unsigned>(a.index), a.lesson->lesson().id.c_str(),
+                        why.c_str());
+            a.lesson->stop_the_attempt(why == wrecked_why);
+            tell_lesson(a);
             return;
         }
         glideslope::net::LessonTold told;
@@ -2345,6 +2405,10 @@ public:
         a.lesson.reset();
         a.lesson_part_told.reset();
     }
+
+    // **A lesson handed over to its person**, on this server, ever: from
+    // then her client predicts her, at real time (`--test-pace`).
+    bool handed_a_lesson_over() const { return handed_a_lesson_over_; }
 
     // **What each person's client is to be told of her lesson**, since
     // last asked.
@@ -2369,14 +2433,19 @@ public:
             // she is doing (to_ai), not what the instructor last asked - a
             // stall's entry flown on to the stall. Its controller is the AI's
             // already, so nothing else changes hands and no swap is said.
-            if (a.lesson && to_ai) {
+            if (instructed(a) && to_ai) {
                 end_lesson(a, "handed to the AI");
                 a.controller->to_ai();
                 std::printf("aircraft %u handed to the AI\n", static_cast<unsigned>(index));
                 std::fflush(stdout);
                 return true;
             }
-            end_lesson(a, "taken back from the instructor");
+            if (instructed(a)) {
+                end_lesson(a, "taken back from the instructor");
+            } else if (to_ai) {
+                // Flying it herself, and handed to the AI: she stopped.
+                end_lesson(a, "handed to the AI");
+            }
             if (to_ai == ai_flying(a)) {
                 return false;
             }
@@ -3869,7 +3938,7 @@ public:
                 a.aircraft->has_lift_system()) {
                 a.controller = controller_for(*a.aircraft, a.model, a.flown_on.value_or(a.held));
             }
-            if (a.lesson) {
+            if (instructed(a)) {
                 // **The instructor's**: the lesson's step, through her own
                 // controller, which the instructor hands to her person the
                 // step after the lesson ends.
@@ -3907,16 +3976,14 @@ public:
             a.aircraft->step();
             if (a.lesson) {
                 a.lesson->stepped();
+                // **Handed over** (said once, by tell_lesson): a controller
+                // swap, said to every client as any is - her controller
+                // flies her person's inputs from the next step - and the
+                // lesson goes on, judging her own flying of it until it is
+                // over. The hand-over told first, then the first stage she
+                // flies, on the same step.
                 tell_lesson(a);
-                if (a.lesson->part() == glideslope::sim::Instructor::Part::handed_over) {
-                    // **Handed over**: a controller swap, said to every
-                    // client as any is, and the instructor gone - her
-                    // controller flies her person's inputs from the next
-                    // step.
-                    announced_.push_back(
-                        {a.index, glideslope::net::Controller::person, now_s});
-                    a.lesson.reset();
-                }
+                tell_lesson(a);
             }
             a.most_roll_deg =
                 std::max(a.most_roll_deg, std::abs(a.aircraft->state().roll_deg));
@@ -3965,7 +4032,7 @@ public:
         }
         for (Aircraft& a : flown_) {
             if (a.lesson && a.wrecked_at_s >= 0.0) {
-                end_lesson(a, "she was wrecked");
+                end_lesson(a, wrecked_why);
             }
         }
         return happened;
@@ -4136,6 +4203,9 @@ public:
     // flies again (REQUIREMENTS.md 6.4: a crash costs the flight, not the
     // session).
     static constexpr double wreck_s = 5.0;
+    // Why a lesson ends when she is wrecked: her own flying of it, judged
+    // as it stood (end_lesson).
+    static constexpr const char* wrecked_why = "she was wrecked";
     // **How far from its threshold anything flying keeps a planned aircraft
     // from taking off again**, metres, in a straight line: an aeroplane just
     // gone is this far along its climb, not on the runway. See `may_fly_again`.
@@ -4891,7 +4961,7 @@ private:
             // **Nor one being taught**: the instructor flies the lesson as
             // it is written, as a person would, and is given way to.
             t.gives_way = ai_flying(a) && a.controller->autopilot_flying() &&
-                          !a.operators_course && !a.lesson;
+                          !a.operators_course && !instructed(a);
             if (t.gives_way) {
                 t.held_ft = a.controller->autopilot()->modes().altitude_ft;
                 t.squeezed = a.squeezed;
@@ -5352,6 +5422,9 @@ private:
     std::map<std::string, glideslope::sim::Lesson> lessons_;
     // What each person's client is to be told of her lesson (`LESSON`).
     std::vector<glideslope::net::LessonTold> lesson_news_;
+    // Whether any lesson has been handed over to its person, who flies it
+    // herself from then on, predicted by her client (`--test-pace`).
+    bool handed_a_lesson_over_ = false;
     double player_airspeed_kts_ = 0.0;
     bool player_seaplane_ = false;
     std::int64_t steps_ = 0;
@@ -6926,9 +6999,12 @@ int run(const Options& o) {
         // become due is taken, and the aircraft are stepped together so that
         // they share one clock.
         if (fleet) {
-            // At a set fraction of real time, for a test (`--test-pace`).
+            // At a set fraction of real time, for a test (`--test-pace`) -
+            // until a lesson is handed over to its person, who flies it
+            // herself, her client predicting her at real time.
+            const double pace = fleet->handed_a_lesson_over() ? 1.0 : o.test_pace;
             const auto gap = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                (now - last) * o.test_pace);
+                (now - last) * pace);
             std::int64_t slipped = owed.came_due(
                 clock.advance(gap), std::chrono::duration<double>(gap).count(), steps_last_pass,
                 static_cast<double>(glideslope::sim::steps_per_second));

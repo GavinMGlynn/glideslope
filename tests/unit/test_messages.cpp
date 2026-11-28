@@ -1736,12 +1736,13 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_traffic_instruction_is_re
 // **Every refusal the document names for `ASK_LESSON` and `LESSON`**, each
 // built on purpose past the writer, which cuts what it would send wrong: an
 // id empty, of 65 bytes, or with a byte outside `a`-`z`, `0`-`9` and `-`;
-// a part of 5; no stages, but refused; a stage flown at or past the count,
-// or one said while settling, refused or ended; a count flown past the
-// stages; lines said while settling or demonstrating; none, or two, refused
-// or ended; seven debrief lines; a line of 161 bytes; a line with a byte
-// outside printable ASCII. And every edge read: an id of 64, every part with
-// what it may carry, six lines of 160.
+// a part of 7; no stages, but refused; a stage flown at or past the count,
+// demonstrated or flown by her, or one said while settling, refused or
+// ended; a count flown past the stages, handed over or debriefed; lines said
+// while settling, demonstrating or flying; none, or two, refused or ended;
+// seven debrief lines, the demonstration's or hers; a line of 161 bytes; a
+// line with a byte outside printable ASCII. And every edge read: an id of
+// 64, every part with what it may carry, six lines of 160.
 GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
     struct Built {
         std::string id = "light-aircraft-turns";
@@ -1817,14 +1818,16 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
     // The part.
     {
         Built b;
-        b.part = 5;
-        refused(b, "a part of 5");
+        b.part = 7;
+        refused(b, "a part of 7");
     }
     // The stages.
-    for (const std::uint8_t part : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
+    for (const std::uint8_t part : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3},
+                                    std::uint8_t{4}, std::uint8_t{5}, std::uint8_t{6}}) {
         Built b;
         b.part = part;
         b.stages = 0;
+        b.lines = part == 4 ? std::vector<std::string>{"why"} : std::vector<std::string>{};
         refused(b, "no stages, part " + std::to_string(part));
     }
     {
@@ -1834,12 +1837,13 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
         b.lines = {"this server has no lesson x"};
         read_back(b, "no stages, refused");
     }
-    {
+    for (const std::uint8_t part : {std::uint8_t{2}, std::uint8_t{5}}) {
         Built b;
+        b.part = part;
         b.stage = 3;
-        refused(b, "a stage flown at the count");
+        refused(b, "a stage flown at the count, part " + std::to_string(part));
         b.stage = 2;
-        read_back(b, "the last stage flown");
+        read_back(b, "the last stage flown, part " + std::to_string(part));
     }
     for (const std::uint8_t part : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{4}}) {
         Built b;
@@ -1850,16 +1854,16 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
         b.stage = 0;
         read_back(b, "part " + std::to_string(part) + " as it is said");
     }
-    {
+    for (const std::uint8_t part : {std::uint8_t{3}, std::uint8_t{6}}) {
         Built b;
-        b.part = 3;
+        b.part = part;
         b.stage = 4;
-        refused(b, "four stages flown of three");
+        refused(b, "four stages flown of three, part " + std::to_string(part));
         b.stage = 3;
-        read_back(b, "all three flown");
+        read_back(b, "all three flown, part " + std::to_string(part));
     }
     // The lines.
-    for (const std::uint8_t part : {std::uint8_t{1}, std::uint8_t{2}}) {
+    for (const std::uint8_t part : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{5}}) {
         Built b;
         b.part = part;
         b.lines = {"a line"};
@@ -1873,19 +1877,19 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
         b.lines = {"one", "two"};
         refused(b, "two reasons with part " + std::to_string(part));
     }
-    {
+    for (const std::uint8_t part : {std::uint8_t{3}, std::uint8_t{6}}) {
         Built b;
-        b.part = 3;
+        b.part = part;
         b.stage = 3;
         b.lines.assign(glideslope::net::most_debrief_lines + 1, "fault");
-        refused(b, "seven debrief lines");
+        refused(b, "seven debrief lines, part " + std::to_string(part));
         b.lines.assign(glideslope::net::most_debrief_lines,
                        std::string(glideslope::net::most_reason_bytes, 'x'));
-        read_back(b, "six debrief lines of 160 bytes");
+        read_back(b, "six debrief lines of 160 bytes, part " + std::to_string(part));
         b.lines = {std::string(glideslope::net::most_reason_bytes + 1, 'x')};
-        refused(b, "a debrief line of 161 bytes");
+        refused(b, "a debrief line of 161 bytes, part " + std::to_string(part));
         b.lines = {};
-        read_back(b, "a debrief of none, flown to the book");
+        read_back(b, "a debrief of none, flown to the book, part " + std::to_string(part));
     }
     std::size_t unprintable = 0;
     for (int c = 0; c < 256; ++c) {
@@ -1900,13 +1904,17 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
     }
     check(unprintable == 161, "every unprintable byte was tried: " + std::to_string(unprintable));
     // **The space built, stated**: ten id cases (five in each kind), the
-    // part, three counts of none, a stage at the count, three stages said
-    // where none is, one count flown past, two lines where none is, four
-    // reasons wrong, seven lines, a line too long, and every unprintable
-    // byte; and eleven edges.
-    check(refusals == 10 + 1 + 3 + 1 + 3 + 1 + 2 + 4 + 1 + 1 + 161,
+    // part, six counts of none (every part but refused), a stage at the
+    // count twice (demonstrated, hers), three stages said where none is,
+    // a count flown past twice, three lines where none is, four reasons
+    // wrong, seven lines twice, a line too long twice, and every
+    // unprintable byte; and the edges: two ASK_LESSON ids, a LESSON id, no
+    // stages refused, the last stage twice, three parts as said, all three
+    // flown twice, six of 160 twice and none twice.
+    check(refusals == 10 + 1 + 6 + 2 + 3 + 2 + 3 + 4 + 2 + 2 + 161,
           "every refusal was built: " + std::to_string(refusals));
-    check(edges == 11, "every edge was read: " + std::to_string(edges));
+    check(edges == 2 + 1 + 1 + 2 + 3 + 2 + 2 + 2,
+          "every edge was read: " + std::to_string(edges));
     // And the writer cuts rather than sending what the reader refuses.
     glideslope::net::LessonTold long_one;
     long_one.lesson = "light-aircraft-turns";

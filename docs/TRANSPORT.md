@@ -121,6 +121,10 @@ Said first, because a transport's limits matter more than its features.
   for a lesson for its own aircraft (`ASK_LESSON`, below), and whose server
   tells it how the lesson goes - refused, settling, each stage the
   instructor flies, the hand-over with the debrief, or ended (`LESSON`).
+  Version `17` is on the same ground, and is the first whose server tells
+  her client of her own flying of the lesson after the hand-over - each
+  stage as she flies it, and her own debrief, apart from the
+  demonstration's (`LESSON`'s `FLYING` and `DEBRIEFED`).
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -131,7 +135,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `16` |
+| 4 | 1 | version | `17` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -178,7 +182,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `16`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `17`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1235,20 +1239,24 @@ flying that aircraft and to no other: when it is refused, when the
 instructor begins settling her (a lesson in the air begins with her
 autopilot settling her for some seconds), when each stage of the lesson
 begins as the instructor flies it, when she is handed over, and when it
-ends before the hand-over. A client draws a stage's words from its own
-copy of the lesson; **the debrief is the server's alone**, because only
-the server flew it: what to do differently, a line a fault, in the order
-it happened, and none for a lesson flown to the book. There is no score.
+ends before the hand-over; and (since `17`) **her own flying of it after
+the hand-over**: each stage as she begins it herself, and her own debrief
+once she has flown every stage, stopped flying it, or been wrecked. A
+client draws a stage's words from its own copy of the lesson; **a debrief
+is the server's alone**, because only the server flew it - the
+demonstration's at the hand-over, hers at the end, never one for the
+other: what to do differently, a line a fault, in the order it happened,
+and none for a lesson flown to the book. There is no score.
 
 | written as | field |
 | --- | --- |
 | `u8` | `10`, the kind |
 | `u8` | the aircraft's number |
 | text | the lesson's id, as asked: 1 to 64 bytes of `a`-`z`, `0`-`9` and `-` |
-| `u8` | the part: `00` `REFUSED`, `01` `SETTLING`, `02` `DEMONSTRATING`, `03` `HANDED_OVER`, `04` `ENDED` |
-| `u8` | `DEMONSTRATING`: the stage being flown, from 0, below the count; `HANDED_OVER`: how many stages were flown, at most the count; otherwise `00` |
+| `u8` | the part: `00` `REFUSED`, `01` `SETTLING`, `02` `DEMONSTRATING`, `03` `HANDED_OVER`, `04` `ENDED`, and since `17` `05` `FLYING`, `06` `DEBRIEFED` |
+| `u8` | `DEMONSTRATING` and `FLYING`: the stage being flown, from 0, below the count; `HANDED_OVER` and `DEBRIEFED`: how many stages were flown, at most the count; otherwise `00` |
 | `u8` | the count of the lesson's stages: 1 or more, or for `REFUSED` 0 or more (0 where the server did not look the lesson up: it has no such lesson, or it was asked for another client's aircraft) |
-| `u8` | how many lines follow: `REFUSED` and `ENDED` 1, why; `HANDED_OVER` 0 to 6, the debrief; `SETTLING` and `DEMONSTRATING` 0 |
+| `u8` | how many lines follow: `REFUSED` and `ENDED` 1, why; `HANDED_OVER` 0 to 6, the demonstration's debrief; `DEBRIEFED` 0 to 6, her own; `SETTLING`, `DEMONSTRATING` and `FLYING` 0 |
 | text, each | a line, 0 to 160 bytes of printable ASCII (`20` to `7E`) |
 
 **`ENDED`** is a lesson the instructor was flying that ended before it
@@ -1258,13 +1266,27 @@ sent a copilot's route, took over another aircraft, asked for another
 lesson, or left; or she was wrecked. **`HANDED_OVER` is a controller
 swap**: the server announces `CONTROLLER_SWAP` to `PERSON` for her at the
 same step, and her client predicts her from the next state update, as at
-any taking back.
+any taking back. **She flies the lesson herself from there**: a lesson
+begun on the runway or on the approach is put back where it began - the
+threshold, or two miles out - on the hand-over's step, while the
+instructor still has her, since the demonstration ended elsewhere; one in
+the air is flown on from where the demonstration left her. From the
+hand-over nothing moves her but her own inputs.
+**`FLYING`** is the stage she is on, said as she begins each, the first
+on the hand-over's step. **`DEBRIEFED`** is her own flying judged, the
+lesson's stages against what her inputs did, and ends the lesson: every
+stage flown, or fewer - she stopped flying it (handed her to the AI,
+asked for the learnt landing, sent a copilot's route, took over another
+aircraft or asked for another lesson; a stage she was on is not judged),
+or she was wrecked (what the stage she was on needed is judged as it
+stood). A client that has gone is told nothing.
 A server cuts a debrief longer than six lines at six, and a line longer
 than 160 bytes at 160, and writes any byte outside printable ASCII as `?`.
-A reader refuses a part past `04`; a stage or a count of lines not as the
-part says; a stage at or past the count while demonstrating, or a count
-flown past it; a count of nought but for `REFUSED`; more than six lines;
-and a line longer than 160 bytes or with a byte outside printable ASCII.
+A reader refuses a part past `06`; a stage or a count of lines not as the
+part says; a stage at or past the count while demonstrating or flying, or
+a count flown past it; a count of nought but for `REFUSED`; more than six
+lines; and a line longer than 160 bytes or with a byte outside printable
+ASCII.
 
 ### What a reader must refuse
 

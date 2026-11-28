@@ -213,7 +213,7 @@ void refuse_what_cannot_be_taught(const CatalogueEntry& entry, const Lesson& les
 Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& entry,
                        Lesson lesson, const Runway& runway, std::shared_ptr<Terrain> terrain)
     : data_(data), entry_(entry), runway_(runway), speeds_(lesson_speeds(data, entry.model)),
-      run_(lesson, speeds_), demonstration_(demonstrated_as(lesson)) {
+      run_(lesson, speeds_), attempt_(lesson, speeds_), demonstration_(demonstrated_as(lesson)) {
     refuse_what_cannot_be_taught(entry, lesson, speeds_);
     own_aircraft_ = std::make_unique<Aircraft>(data / "jsbsim", entry.model);
     aircraft_ = own_aircraft_.get();
@@ -227,7 +227,7 @@ Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& 
                        Lesson lesson, const Runway& runway, Aircraft& aircraft,
                        std::unique_ptr<Controller>& controller)
     : data_(data), entry_(entry), runway_(runway), speeds_(lesson_speeds(data, entry.model)),
-      run_(lesson, speeds_), demonstration_(demonstrated_as(lesson)) {
+      run_(lesson, speeds_), attempt_(lesson, speeds_), demonstration_(demonstrated_as(lesson)) {
     refuse_what_cannot_be_taught(entry, lesson, speeds_);
     aircraft_ = &aircraft;
     making_ = &controller;
@@ -268,28 +268,7 @@ void Instructor::begin(const Lesson& lesson) {
     switch (demonstration_) {
     case Demonstration::take_off:
     case Demonstration::circuit: {
-        // On the threshold, lined up, the engine running.
-        InitialConditions ic;
-        ic.latitude_deg = runway_.threshold_lat_deg;
-        ic.longitude_deg = runway_.threshold_lon_deg;
-        ic.altitude_ft = runway_.elevation_ft + (entry_.seaplane ? 6.0 : 0.0);
-        ic.terrain_elevation_ft = runway_.elevation_ft;
-        ic.heading_deg = runway_.heading_deg;
-        ic.airspeed_kts = 0.0;
-        ic.engine_running = true;
-        ic.gear = 1.0;
-        // **A circuit is flown at the weight its approach speed belongs
-        // to**: a training circuit is flown light, and the approach at the
-        // end of it is judged against a third above the landing stall.
-        if (demonstration_ == Demonstration::circuit) {
-            load_for_the_approach(*aircraft_, data_, entry_.model);
-        } else {
-            load_for_the_take_off(*aircraft_, data_, entry_.model);
-        }
-        aircraft_->initialize(ic);
-        if (entry_.seaplane) {
-            settle_afloat(*aircraft_);
-        }
+        put_on_the_threshold();
         make_controller(Controls{});
         if (demonstration_ == Demonstration::take_off) {
             controller_->to_ai_take_off(runway_, *dep);
@@ -311,32 +290,7 @@ void Instructor::begin(const Lesson& lesson) {
         break;
     }
     case Demonstration::approach: {
-        // **Two miles out on the glidepath, established**: the landing flap
-        // down and coming down the path, at the weight her reference speed
-        // was measured at.
-        load_as_its_figures_were_measured(*aircraft_, data_, entry_.model);
-        const double out_m = 2.0 * metres_per_nm;
-        const double heading = runway_.heading_deg / degrees;
-        InitialConditions ic;
-        ic.latitude_deg = runway_.threshold_lat_deg +
-                          (-out_m * std::cos(heading)) /
-                              metres_per_degree_latitude(runway_.threshold_lat_deg);
-        ic.longitude_deg = runway_.threshold_lon_deg +
-                           (-out_m * std::sin(heading)) /
-                               metres_per_degree_longitude(runway_.threshold_lat_deg);
-        ic.altitude_ft = runway_.elevation_ft +
-                         (out_m + approach_.aim_m) * std::tan(3.0 / degrees) * feet_per_metre;
-        ic.terrain_elevation_ft = runway_.elevation_ft;
-        ic.heading_deg = runway_.heading_deg;
-        ic.airspeed_kts = approach_.vref_kts;
-        ic.engine_running = true;
-        ic.gear = 1.0;
-        load_for_the_approach(*aircraft_, data_, entry_.model);
-        ic.flaps = approach_.flap;
-        ic.speedbrake = approach_.speedbrake;
-        ic.flight_path_deg = -3.0;
-        ic.trim = true;
-        aircraft_->initialize(ic);
+        put_on_the_approach();
         Controls flying;
         flying.throttle = 0.4;
         flying.gear = 1.0;
@@ -367,6 +321,60 @@ void Instructor::begin(const Lesson& lesson) {
 }
 
 Instructor::~Instructor() = default;
+
+// **On the threshold, lined up, the engine running.**
+void Instructor::put_on_the_threshold() {
+    InitialConditions ic;
+    ic.latitude_deg = runway_.threshold_lat_deg;
+    ic.longitude_deg = runway_.threshold_lon_deg;
+    ic.altitude_ft = runway_.elevation_ft + (entry_.seaplane ? 6.0 : 0.0);
+    ic.terrain_elevation_ft = runway_.elevation_ft;
+    ic.heading_deg = runway_.heading_deg;
+    ic.airspeed_kts = 0.0;
+    ic.engine_running = true;
+    ic.gear = 1.0;
+    // **A circuit is flown at the weight its approach speed belongs
+    // to**: a training circuit is flown light, and the approach at the
+    // end of it is judged against a third above the landing stall.
+    if (demonstration_ == Demonstration::circuit) {
+        load_for_the_approach(*aircraft_, data_, entry_.model);
+    } else {
+        load_for_the_take_off(*aircraft_, data_, entry_.model);
+    }
+    aircraft_->initialize(ic);
+    if (entry_.seaplane) {
+        settle_afloat(*aircraft_);
+    }
+}
+
+void Instructor::put_on_the_approach() {
+    // **Two miles out on the glidepath, established**: the landing flap
+    // down and coming down the path, at the weight her reference speed
+    // was measured at.
+    load_as_its_figures_were_measured(*aircraft_, data_, entry_.model);
+    const double out_m = 2.0 * metres_per_nm;
+    const double heading = runway_.heading_deg / degrees;
+    InitialConditions ic;
+    ic.latitude_deg = runway_.threshold_lat_deg +
+                      (-out_m * std::cos(heading)) /
+                          metres_per_degree_latitude(runway_.threshold_lat_deg);
+    ic.longitude_deg = runway_.threshold_lon_deg +
+                       (-out_m * std::sin(heading)) /
+                           metres_per_degree_longitude(runway_.threshold_lat_deg);
+    ic.altitude_ft = runway_.elevation_ft +
+                     (out_m + approach_.aim_m) * std::tan(3.0 / degrees) * feet_per_metre;
+    ic.terrain_elevation_ft = runway_.elevation_ft;
+    ic.heading_deg = runway_.heading_deg;
+    ic.airspeed_kts = approach_.vref_kts;
+    ic.engine_running = true;
+    ic.gear = 1.0;
+    load_for_the_approach(*aircraft_, data_, entry_.model);
+    ic.flaps = approach_.flap;
+    ic.speedbrake = approach_.speedbrake;
+    ic.flight_path_deg = -3.0;
+    ic.trim = true;
+    aircraft_->initialize(ic);
+}
 
 void Instructor::begin_in_the_air(double agl_ft, double flaps) {
     InitialConditions ic;
@@ -503,6 +511,18 @@ Controls Instructor::fly() {
         part_ = Part::demonstrating;
     }
     if (part_ == Part::demonstrating && run_.finished() && !(showing_ && showing_())) {
+        // **Her turn, from where the lesson begins**: a lesson begun on the
+        // runway or on the approach ended somewhere else - in the climb, or
+        // stopped on the runway - so she is put back where it began, as she
+        // was when it was asked for, while the instructor still has her. A
+        // lesson in the air is flown on from where the demonstration left
+        // her. From the hand-over nothing moves her but her own hands.
+        if (demonstration_ == Demonstration::take_off ||
+            demonstration_ == Demonstration::circuit) {
+            put_on_the_threshold();
+        } else if (demonstration_ == Demonstration::approach) {
+            put_on_the_approach();
+        }
         part_ = Part::handed_over;
         handed_over_at_ = tick_;
         controller_->to_pilot();
@@ -523,8 +543,25 @@ Controls Instructor::fly() {
 void Instructor::stepped() {
     if (part_ == Part::demonstrating) {
         run_.update(*aircraft_, tick_);
+    } else if (part_ == Part::handed_over && !attempt_over()) {
+        // **Her own flying, judged as she flies it**, by the same lesson.
+        attempt_.update(*aircraft_, tick_);
     }
     ++tick_;
+}
+
+bool Instructor::attempt_over() const {
+    return attempt_stopped_ || attempt_.finished();
+}
+
+void Instructor::stop_the_attempt(bool flight_over) {
+    if (part_ != Part::handed_over || attempt_over()) {
+        return;
+    }
+    if (flight_over) {
+        attempt_.ended(*aircraft_, tick_);
+    }
+    attempt_stopped_ = true;
 }
 
 } // namespace glideslope::sim

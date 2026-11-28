@@ -355,6 +355,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_pa28_is_demonstrated_every_lesson_of_her_class_and_handed_over
     the_short_s23_is_demonstrated_every_lesson_of_her_class_and_handed_over
     a_lesson_the_instructor_cannot_demonstrate_is_refused_and_says_why
+    after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefed_on_her_own_flying
     an_instructor_demonstrates_an_approach_and_hands_it_over
     an_approach_taken_back_at_the_touch_is_landed_to_a_stop
     an_approach_taken_back_at_half_speed_is_landed_to_a_stop
@@ -4947,7 +4948,8 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_learnt)
 
 # **Every state of the window client's lessons screen is drawn and reads
 # back off its frame as what it is**: closed, the list, the instructor
-# settling her and demonstrating, handed over with the debrief, refused,
+# settling her and demonstrating, handed over with the demonstration's
+# debrief, she flying it herself and her own debrief, refused,
 # and ended. See cmake/client_lesson_screen.cmake.
 add_test(NAME every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
@@ -4961,7 +4963,8 @@ set_tests_properties(every_state_of_the_lessons_screen_is_drawn_and_reads_back_o
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_screen)
 
 # **Every lesson there is, chosen in the client with the window, is flown by
-# the server's instructor, handed over and debriefed**: in seven pieces of
+# the server's instructor, handed over, flown by her and debriefed on her
+# own flying**: in seven pieces of
 # six, each every seventh lesson of the list from its own, so that ctest runs
 # them side by side; each asserts how many it flew of how many it holds. The
 # list is each class's six exercises in turn, so a stride of seven gives
@@ -4974,7 +4977,7 @@ set(_lesson_ports 24857 24861 24875 24889 24907 24915 24919)
 foreach(_piece RANGE 0 6)
     list(GET _lesson_ports ${_piece} _port)
     math(EXPR _first "${_piece} + 1")
-    set(_name every_lesson_from_${_first}_by_sevens_is_chosen_in_the_window_client_demonstrated_handed_over_and_debriefed)
+    set(_name every_lesson_from_${_first}_by_sevens_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying)
     add_test(NAME ${_name}
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>

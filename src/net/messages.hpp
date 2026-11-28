@@ -311,12 +311,16 @@ enum class LessonPart : std::uint8_t {
     demonstrating = 2, // the instructor flying `stage`, of `stages`
     handed_over = 3,   // handed to its pilot: `lines` is the debrief
     ended = 4,         // ended before the hand-over: `lines` is why, one line
+    // Since protocol version 23, her own flying after the hand-over:
+    flying = 5,    // she flies `stage`, of `stages`, herself
+    debriefed = 6, // her own flying over: `stage` is how many she flew, `lines` her debrief
 };
 
 // **A lesson, as it goes** (protocol version 22), sent by the server to the
 // client flying `aircraft` and to no other: the lesson asked for, refused
 // or begun, each stage the instructor flies as it begins, and the hand-over
-// with the debrief. A client draws the stage's words from its own copy of
+// with the demonstration's debrief; then (version 23) each stage as she
+// flies it herself, and her own debrief. A client draws the stage's words from its own copy of
 // the lesson; the debrief is the server's alone, because only the server
 // flew it. The debrief is what to do differently, a line a fault, in the
 // order it happened; none is a lesson flown to the book.
@@ -324,13 +328,14 @@ struct LessonTold {
     std::uint8_t aircraft = 0;
     std::string lesson; // its id, as asked
     LessonPart part = LessonPart::refused;
-    // Demonstrating: the stage being flown, from 0, below `stages`. Handed
-    // over: how many stages were flown, at most `stages`. Otherwise 0.
+    // Demonstrating or flying: the stage being flown, from 0, below
+    // `stages`. Handed over or debriefed: how many stages were flown, at
+    // most `stages`. Otherwise 0.
     std::uint8_t stage = 0;
     std::uint8_t stages = 0; // how many the lesson has, 1 or more; refused, 0 or more:
                              // 0 where the server did not look it up
-    // Refused or ended: why, one line. Handed over: the debrief, 0 to
-    // most_debrief_lines. Otherwise none. Each up to most_reason_bytes of
+    // Refused or ended: why, one line. Handed over: the demonstration's
+    // debrief; debriefed, hers: 0 to most_debrief_lines. Otherwise none. Each up to most_reason_bytes of
     // printable ASCII, cut there by whoever writes it.
     std::vector<std::string> lines;
 };

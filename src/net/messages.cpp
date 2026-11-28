@@ -724,7 +724,7 @@ bool read(std::span<const std::uint8_t> body, LessonTold& out) {
     for (std::size_t i = 0; i < lines; ++i) {
         got.lines.push_back(r.text(most_reason_bytes));
     }
-    if (!r.done() || !lesson_id_readable(got.lesson) || part > 4 || (got.stages == 0 && part != 0) ||
+    if (!r.done() || !lesson_id_readable(got.lesson) || part > 6 || (got.stages == 0 && part != 0) ||
         !std::all_of(got.lines.begin(), got.lines.end(), all_printable)) {
         return false;
     }
@@ -741,9 +741,11 @@ bool read(std::span<const std::uint8_t> body, LessonTold& out) {
         fits = got.stage == 0 && got.lines.empty();
         break;
     case LessonPart::demonstrating:
+    case LessonPart::flying:
         fits = got.stage < got.stages && got.lines.empty();
         break;
     case LessonPart::handed_over:
+    case LessonPart::debriefed:
         fits = got.stage <= got.stages;
         break;
     }
