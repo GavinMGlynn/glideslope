@@ -35,7 +35,8 @@ jobs:
   # on 2026-11-12 it had run 85 of them when it was. Seven shards held about
   # 83 minutes of measured work each; with the 2026-11-19 train's multi-process tests
   # they would hold 90.8, past three quarters of their 120, so there are
-  # eight (about 79 each), and
+  # eight (about 79 each) - nine later, and ten since 2026-11-29, when her own
+  # flying of every lesson put nine past 90 minutes each - and
   # tests/cmake/ci_shards.cmake deals them on every pull request and fails
   # one that would put a shard past that - so a job that grows fails a pull
   # request before it fails a night. Four at a time, the test preset's jobs,
@@ -51,15 +52,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-debug, shard: 1, of: 9 }
-          - { preset: linux-debug, shard: 2, of: 9 }
-          - { preset: linux-debug, shard: 3, of: 9 }
-          - { preset: linux-debug, shard: 4, of: 9 }
-          - { preset: linux-debug, shard: 5, of: 9 }
-          - { preset: linux-debug, shard: 6, of: 9 }
-          - { preset: linux-debug, shard: 7, of: 9 }
-          - { preset: linux-debug, shard: 8, of: 9 }
-          - { preset: linux-debug, shard: 9, of: 9 }
+          - { preset: linux-debug, shard: 1, of: 10 }
+          - { preset: linux-debug, shard: 2, of: 10 }
+          - { preset: linux-debug, shard: 3, of: 10 }
+          - { preset: linux-debug, shard: 4, of: 10 }
+          - { preset: linux-debug, shard: 5, of: 10 }
+          - { preset: linux-debug, shard: 6, of: 10 }
+          - { preset: linux-debug, shard: 7, of: 10 }
+          - { preset: linux-debug, shard: 8, of: 10 }
+          - { preset: linux-debug, shard: 9, of: 10 }
+          - { preset: linux-debug, shard: 10, of: 10 }
     env:
       # The tests whose names say they run programs against each other: the
       # dealing and the run pick the same ones by it.
