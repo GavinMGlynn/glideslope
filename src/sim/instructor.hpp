@@ -155,9 +155,12 @@ public:
     // **Put back where the lesson begins at the hand-over**, for her own
     // attempt - the server's lessons, which she flies herself. Off, she is
     // handed over where the demonstration ended, as the command line and
-    // the demonstration tests fly it. (Put back on the tests' flat ground,
-    // the Learjet's take-off once failed a JSBSim table's assertion: the
-    // server's runs did not, and that is a tail of its own.)
+    // the demonstration tests fly it unless they ask it (the take-off,
+    // approach and circuit tests do, for every aeroplane). (Put back with
+    // the AI's gear-up lever and no squat switch, the Learjet's gear went
+    // up on the runway, she sat on her nose, and her wheels let down into
+    // the ground diverged her to NaN, which JSBSim's ground-effect table
+    // then asserted on - its docs/status/ file of 2026-11-29.)
     void put_back_for_her_turn(bool on) { put_back_ = on; }
     // **Putting her back can fail** as any start can - JSBSim refusing the
     // initial conditions, or a trim that does not converge in the air
