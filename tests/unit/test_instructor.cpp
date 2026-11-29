@@ -548,4 +548,54 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
                 gear_at_end, least_gear, jet.aircraft().state().height_above_ground_ft);
     check(gear_at_end < 0.5, "the demonstration ended with her gear up");
     check(least_gear > 0.99, "put back on the threshold, her gear stays down");
+
+    // **An approach is put back two miles out, on the path, with its flap**,
+    // and a circuit on the threshold, stopped, as each lesson begins - each
+    // in the Cessna, at its hand-over's step.
+    const auto put_back = [&](const std::string& id) {
+        const auto found = std::find_if(lessons.begin(), lessons.end(),
+                                        [&](const Lesson& l) { return l.id == id; });
+        check(found != lessons.end(), "there is a lesson " + id);
+        auto in = std::make_unique<Instructor>(
+            data(), glideslope::sim::find_aircraft(data(), "c172p"), *found, a_runway(),
+            std::make_shared<glideslope::sim::FunctionTerrain>(
+                [](double, double) { return 0.0; }));
+        in->put_back_for_her_turn(true);
+        std::int64_t t = 0;
+        while (in->part() != Instructor::Part::handed_over && t < 1500 * steps_per_second) {
+            (void)in->step();
+            ++t;
+        }
+        check(in->part() == Instructor::Part::handed_over, id + " was handed over");
+        return in;
+    };
+    const auto from_threshold_m = [](const glideslope::sim::AircraftState& s) {
+        return std::hypot((s.latitude_deg - a_runway().threshold_lat_deg) * 111000.0,
+                          (s.longitude_deg - a_runway().threshold_lon_deg) * 92000.0);
+    };
+    {
+        const auto approach = put_back("light-aircraft-approach-and-landing");
+        const auto s = approach->aircraft().state();
+        const double flap = approach->aircraft().property("fcs/flap-pos-norm");
+        const double wanted =
+            glideslope::sim::approach_speeds(data(), "c172p").flap;
+        std::printf("  approach handed over %.0f m from the threshold, %.0f ft up, %.1f kt, "
+                    "flap %.2f of %.2f\n",
+                    from_threshold_m(s), s.height_above_ground_ft, s.airspeed_kts, flap, wanted);
+        check(std::abs(from_threshold_m(s) - 2.0 * 1852.0) < 150.0 &&
+                  s.height_above_ground_ft > 500.0 && s.height_above_ground_ft < 800.0,
+              "the approach is put back two miles out on the glidepath");
+        check(std::abs(flap - wanted) < 0.05, "with her landing flap set");
+        check(approach->attempt().stage() == 0, "her approach begins at its first stage");
+    }
+    {
+        const auto circuit = put_back("light-aircraft-circuit");
+        const auto s = circuit->aircraft().state();
+        std::printf("  circuit handed over %.1f m from the threshold, %.1f ft up, %.1f kt\n",
+                    from_threshold_m(s), s.height_above_ground_ft, s.airspeed_kts);
+        check(from_threshold_m(s) < 30.0 && s.height_above_ground_ft < 10.0 &&
+                  s.airspeed_kts < 5.0,
+              "the circuit is put back on the threshold, stopped");
+        check(circuit->attempt().stage() == 0, "her circuit begins at its first stage");
+    }
 }

@@ -48,6 +48,12 @@
 //                                give it, a test says; her file says where
 //                                it is from, or that it stands in for one
 //                                not published
+//   squat-switch                 her gear does not retract while any wheel
+//                                bears weight, whatever the lever says: a
+//                                squat (weight-on-wheels) switch, or locks
+//                                the load holds. Every aircraft whose model's
+//                                gear retracts must say it, a test says; her
+//                                file says where it is from
 //   flap-limit DEG KCAS          her flap limit speed, VFE, for her flap at
 //                                DEG degrees: the fastest she may fly with
 //                                it out that far. One line for each setting
@@ -113,6 +119,11 @@ struct CatalogueEntry {
     std::optional<double> reverse_idle_kts;
     // Her gear-extended speed, VLE, knots; none where her file gives none.
     std::optional<double> gear_extended_kts;
+    // **Her gear does not retract while any wheel bears her weight** - a
+    // squat (weight-on-wheels) switch, or a geometric lock the load holds:
+    // the lever may be moved up on the ground, and nothing happens until
+    // she is off it. Her file's `squat-switch`, with its source beside it.
+    bool squat_switch = false;
     // Her flap limit speeds, VFE: each setting's flap, degrees, and the
     // fastest she may fly with it, knots, least flap first; empty where her
     // file gives none.

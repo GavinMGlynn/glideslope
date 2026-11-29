@@ -705,6 +705,15 @@ std::vector<std::uint8_t> write(const LessonTold& m) {
     return w.take();
 }
 
+std::vector<std::string> debrief_ending_with(std::vector<std::string> faults,
+                                             const std::string& last) {
+    if (faults.size() + 1 > most_debrief_lines) {
+        faults.resize(most_debrief_lines - 1);
+    }
+    faults.push_back(last);
+    return faults;
+}
+
 bool read(std::span<const std::uint8_t> body, LessonTold& out) {
     bool is_kind = false;
     MessageReader r = after_kind(body, Message::lesson, is_kind);

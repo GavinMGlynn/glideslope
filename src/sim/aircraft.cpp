@@ -271,6 +271,7 @@ CatalogueFacts from_catalogue(const std::filesystem::path& data, const std::stri
         found.reverse_idle_kts = e.reverse_idle_kts;
         found.yaw_damper_per_degps = e.yaw_damper_per_degps;
         found.brakes = e.brakes;
+        found.squat_switch = e.squat_switch;
         found.rudder_integral_rate = e.rudder_integral_rate;
         const std::filesystem::path figures = data / "figures" / (model + ".xml");
         if (std::filesystem::is_regular_file(figures)) {
@@ -546,7 +547,7 @@ Aircraft::Aircraft(const std::filesystem::path& jsbsim_root, const std::string& 
       rudder_integral_rate_(catalogue.rudder_integral_rate),
       go_around_flaps_(catalogue.go_around_flaps),
       throttle_lag_s_(catalogue.throttle_lag_s),
-      wheel_brakes_(catalogue.brakes),
+      wheel_brakes_(catalogue.brakes), squat_switch_(catalogue.squat_switch),
       model_(model),
       exec_(quiet_exec()) {
     nodes_ = PropertyNodes(exec_->GetPropertyManager()->GetNode());
@@ -1514,7 +1515,26 @@ void Aircraft::set_controls(const Controls& c) {
     }
     set("fcs/flap-cmd-norm", c.flaps);
     if (retractable_gear(*exec_)) {
-        set("gear/gear-cmd-norm", c.gear);
+        // **Her squat switch** (catalogue `squat-switch`): while any wheel
+        // bears weight the gear is not driven up, whatever the lever says -
+        // held where it is - and follows the lever again once she is off.
+        // Nor while she is slower than `squat_switch_below_kcas`, as an
+        // airspeed safety switch holds it, so that a wheel off the ground
+        // for a moment at a standstill - settling onto her wheels at a start
+        // - does not let it go. Both read her state alone, so a prediction
+        // flown again from a snapshot holds it just as the server did.
+        double gear = c.gear;
+        if (squat_switch_) {
+            const auto ground = exec_->GetGroundReactions();
+            bool weight = exec_->GetPropertyValue("velocities/vc-kts") < squat_switch_below_kcas;
+            for (int i = 0; i < ground->GetNumGearUnits(); ++i) {
+                weight = weight || ground->GetGearUnit(i)->GetWOW();
+            }
+            if (weight) {
+                gear = std::max(gear, exec_->GetPropertyValue("gear/gear-pos-norm"));
+            }
+        }
+        set("gear/gear-cmd-norm", gear);
     }
     // Only a model that declares them has speedbrakes or ground spoilers.
     for (const char* spoilers : {"fcs/speedbrake-cmd-norm", "fcs/spoiler-cmd-norm"}) {

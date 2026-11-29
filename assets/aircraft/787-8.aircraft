@@ -26,6 +26,12 @@ reversers 60
 # Her gear-extended speed, VLE, knots (src/sim/catalogue.hpp): a crews' study set: 270 kt/M.82, extended and operating alike; no
 # limitations page was found.
 gear-extended 270
+# Her gear does not retract while any wheel bears weight (src/sim/catalogue.hpp):
+# a squat (weight-on-wheels) switch, as almost every retractable gear has -
+# with weight on the gear the retraction is disabled even with the lever up
+# (AOPA, "Retractable landing gear"; X-Plane's notes on hydraulic gear
+# systems, docs/ASSETS.md). Her own manual's wording is not to hand.
+squat-switch
 # Her flap limit speeds, VFE, knots, by flap (src/sim/catalogue.hpp).
 # **Secondary**: her type certificate data sheet, EASA IM.A.115 (issue 30),
 # says "For other airspeed limits, see the appropriate EASA approved

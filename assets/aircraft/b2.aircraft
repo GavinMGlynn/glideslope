@@ -30,3 +30,9 @@ brakes 224 fully-modulating
 # Her gear-extended speed, VLE, knots (src/sim/catalogue.hpp): NOT PUBLISHED: no figure was found, her flight manual being not public.
 # 250 kt stands in, the F-15C's and the lowest of the jets' published limits.
 gear-extended 250
+# Her gear does not retract while any wheel bears weight (src/sim/catalogue.hpp):
+# a squat (weight-on-wheels) switch, as almost every retractable gear has -
+# with weight on the gear the retraction is disabled even with the lever up
+# (AOPA, "Retractable landing gear"; X-Plane's notes on hydraulic gear
+# systems, docs/ASSETS.md). Her own manual's wording is not to hand.
+squat-switch

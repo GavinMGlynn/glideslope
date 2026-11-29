@@ -2159,14 +2159,11 @@ What the client with the window does that the command-line client does, and what
       *Verification: a player chooses a lesson, the instructor demonstrates
       and hands over, she flies it herself, and the debrief shown is of her
       own flying.* Done 2026-11-29.
-- [ ] **Her own levers fly her from a lesson's hand-over.** A gear lever left
-      up when she is handed over on the runway retracts her gear there.
-      *Verification: handed over on the runway with her gear lever up, her
-      gear stays down until she moves it.*
-- [ ] **A lesson's put-back is the server's alone.** Put back on the
-      demonstration tests' flat ground, the Learjet's take-off once failed a
-      JSBSim table assertion; the command line still hands over where the
-      demonstration ended.
+- [ ] **An unexplained JSBSim table assertion is reachable on a lesson's
+      put-back.** Put back on the threshold on the demonstration tests' flat
+      ground (with the AI's levers carried in, before the fix that makes her
+      controller afresh), the Learjet's take-off failed `FGTable::GetValue`'s
+      assertion; the server's put-back is the same code. Cause not found.
       *Verification: every aeroplane's demonstration test hands over put
       back where its lesson began, with no assertion.*
 - [ ] **A lesson's loading is not told to the player's client.** The server

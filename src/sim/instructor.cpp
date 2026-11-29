@@ -525,6 +525,10 @@ Controls Instructor::fly() {
         // the AI's last levers, gear up in the climb, which retracted a
         // retractable gear on the runway in the half second before her
         // first input.
+        if (put_back_ && fail_put_back_ && demonstration_ != Demonstration::climb_and_descent &&
+            demonstration_ != Demonstration::stalls && demonstration_ != Demonstration::turns) {
+            throw std::runtime_error("trim failed (a test's)");
+        }
         if (put_back_ && (demonstration_ == Demonstration::take_off ||
                           demonstration_ == Demonstration::circuit)) {
             put_on_the_threshold();
