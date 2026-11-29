@@ -99,6 +99,15 @@ if(NOT _rows_n EQUAL _there)
     message(FATAL_ERROR "${_rows_n} rows read of the ${_there} lessons listed:\n${_list}")
 endif()
 
+# **The two flown to the end**, well and badly, by name: both must be in the
+# list, so that a lesson renamed cannot turn them silently steady.
+set(_well_lesson light-aircraft-turns)
+set(_badly_lesson airliner-turns)
+if(NOT _rows MATCHES "(^|;)${_well_lesson} " OR NOT _rows MATCHES "(^|;)${_badly_lesson} ")
+    message(FATAL_ERROR "the lessons flown well and badly, ${_well_lesson} and "
+                        "${_badly_lesson}, are not both in the list:\n${_rows}")
+endif()
+
 execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -116,6 +125,8 @@ set(_given 0)
 set(_flown 0)
 set(_well 0)
 set(_badly 0)
+set(_well_given 0)
+set(_badly_given 0)
 set(_index 0)
 foreach(_row IN LISTS _rows)
     math(EXPR _mine "(${_index} - ${FROM}) % ${EVERY}")
@@ -141,10 +152,12 @@ foreach(_row IN LISTS _rows)
          "${_prefix}-debriefed.bmp" "${_prefix}-debriefed.txt")
     # Her hand: well and badly for the two turns lessons flown to the end,
     # steady for the rest.
-    if(_lesson STREQUAL "light-aircraft-turns")
+    if(_lesson STREQUAL _well_lesson)
         set(_hand well)
-    elseif(_lesson STREQUAL "airliner-turns")
+        math(EXPR _well_given "${_well_given} + 1")
+    elseif(_lesson STREQUAL _badly_lesson)
         set(_hand badly)
+        math(EXPR _badly_given "${_badly_given} + 1")
     else()
         set(_hand steady)
     endif()
@@ -320,9 +333,14 @@ endforeach()
 
 # **Coverage, asserted**: every lesson this piece was given was flown, and
 # the pieces of one EVERY are the whole list. The flights well and badly
-# are in whichever pieces hold those two lessons; between them the pieces
-# fly each once.
+# are in whichever pieces hold those two lessons: a piece holding either
+# must have flown it so - so that a lesson renamed cannot turn them
+# silently steady - and the two must be in the list at all.
 math(EXPR _whole "(${_there} - ${FROM} + ${EVERY} - 1) / ${EVERY}")
+if(NOT _well EQUAL _well_given OR NOT _badly EQUAL _badly_given)
+    message(FATAL_ERROR "${_well} of ${_well_given} flown well and ${_badly} of "
+                        "${_badly_given} flown badly")
+endif()
 if(NOT _flown EQUAL _given OR NOT _given EQUAL _whole OR _there LESS 42)
     message(FATAL_ERROR "${_flown} of the ${_given} lessons given flown, of the ${_whole} this "
                         "piece holds of ${_there}")

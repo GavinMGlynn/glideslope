@@ -451,6 +451,12 @@ std::vector<std::uint8_t> write(const TrafficInstruction& m);
 std::vector<std::uint8_t> write(const RunwayConditions& m);
 std::vector<std::uint8_t> write(const AskLesson& m);
 std::vector<std::uint8_t> write(const LessonTold& m);
+// **A debrief that ends with a line it must keep** - a wreck said last - cut
+// to fit `most_debrief_lines` with that line kept, the faults before it
+// cut from the end rather than it: the writer cuts at the limit, and would
+// cut the last line first.
+std::vector<std::string> debrief_ending_with(std::vector<std::string> faults,
+                                             const std::string& last);
 
 // Which kind a body is, or nothing if it is empty or a kind this version
 // does not know.

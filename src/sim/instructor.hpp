@@ -159,6 +159,11 @@ public:
     // the Learjet's take-off once failed a JSBSim table's assertion: the
     // server's runs did not, and that is a tail of its own.)
     void put_back_for_her_turn(bool on) { put_back_ = on; }
+    // **Putting her back can fail** as any start can - JSBSim refusing the
+    // initial conditions, or a trim that does not converge in the air
+    // there is - and then `fly` throws, before she is handed over. For a
+    // test: the put-back throws so, as a failed trim would.
+    void fail_the_put_back_for_a_test() { fail_put_back_ = true; }
 
     // **She stopped flying it** - handed to the AI, another lesson asked
     // for, gone - or, `flight_over`, her flight ended part-way (wrecked),
@@ -213,6 +218,7 @@ private:
     LessonRun attempt_;
     bool attempt_stopped_ = false;
     bool put_back_ = false;
+    bool fail_put_back_ = false;
     bool attempt_wrecked_ = false;
     std::size_t attempt_flown_ = 0;
     Demonstration demonstration_ = Demonstration::turns;

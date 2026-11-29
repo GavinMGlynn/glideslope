@@ -29,6 +29,12 @@ reversers 60
 # Her gear-extended speed, VLE, knots (src/sim/catalogue.hpp): Boeing's 737-300/400/500 limitations, as operators' copies of them
 # publish it: gear extended 320 kt/M.82 (extension 270, retraction 235).
 gear-extended 320
+# Her gear does not retract while any wheel bears weight (src/sim/catalogue.hpp):
+# a squat (weight-on-wheels) switch, as almost every retractable gear has -
+# with weight on the gear the retraction is disabled even with the lever up
+# (AOPA, "Retractable landing gear"; X-Plane's notes on hydraulic gear
+# systems, docs/ASSETS.md). Her own manual's wording is not to hand.
+squat-switch
 # Her flap limit speeds, VFE, knots, by flap (src/sim/catalogue.hpp).
 # **Secondary**: her type certificate data sheets give none - FAA A16WE
 # (revision 64) and EASA IM.A.120 (issue 30) both say "See approved

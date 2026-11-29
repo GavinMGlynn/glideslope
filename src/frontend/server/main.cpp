@@ -269,6 +269,9 @@ struct Options {
     // machine fast enough to keep up with it, where one put behind by
     // sleeping (`test_step_ms`) is as far behind as the machine is slow.
     double test_pace = 1.0;
+    // For a test: putting her back where a lesson begins, for her own turn,
+    // fails as a trim can (`--test-put-back-fails`).
+    bool test_put_back_fails = false;
     // For a test: at S seconds on the session's clock, run nothing for MS
     // milliseconds, as a machine that stops it does (`--test-stopped-once S
     // MS`), and a client told the same moment is stopped with it; negative
@@ -444,6 +447,8 @@ void print_usage(std::FILE* out) {
         "                     0 and at most 16: a server behind by a set factor,\n"
         "                     or ahead, for tests - until a lesson is handed\n"
         "                     over to its person, then at real time\n"
+        "  --test-put-back-fails  putting her back where a lesson begins, for\n"
+        "                     her own turn, fails as a trim can (for tests)\n"
         "  --test-stopped-once S MS  run nothing for MS milliseconds at S\n"
         "                     seconds on the session's clock, as a machine\n"
         "                     that stops it does, for tests\n"
@@ -720,6 +725,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
                 return std::nullopt;
             }
             o.test_step_ms = *n;
+        } else if (a == "--test-put-back-fails") {
+            o.test_put_back_fails = true;
         } else if (a == "--test-pace") {
             if (!next(value)) return std::nullopt;
             const auto n = number(value);
@@ -2179,6 +2186,9 @@ public:
             a.lesson = std::make_unique<glideslope::sim::Instructor>(
                 data_, entry->second, lesson->second, *runway, *a.aircraft, a.controller);
             a.lesson->put_back_for_her_turn(true);
+            if (test_put_back_fails_) {
+                a.lesson->fail_the_put_back_for_a_test();
+            }
         } catch (const std::exception& e) {
             refuse(e.what());
             return;
@@ -2309,9 +2319,11 @@ public:
                 told.stage =
                     static_cast<std::uint8_t>(std::min<std::size_t>(in.attempt_flown(), 255));
                 told.lines = in.attempt().debrief_lines();
-                // **A wreck is said**, last: the lesson ended in it.
+                // **A wreck is said**, last, and kept within the six lines
+                // `LESSON` carries: the lesson ended in it.
                 if (in.attempt_wrecked()) {
-                    told.lines.push_back("She was wrecked before the end of the lesson");
+                    told.lines = glideslope::net::debrief_ending_with(
+                        std::move(told.lines), "She was wrecked before the end of the lesson");
                 }
                 break;
             }
@@ -2418,6 +2430,7 @@ public:
     // **A lesson handed over to its person**, on this server, ever: from
     // then her client predicts her, at real time (`--test-pace`).
     bool handed_a_lesson_over() const { return handed_a_lesson_over_; }
+    void put_back_fails_for_a_test(bool on) { test_put_back_fails_ = on; }
 
     // **What each person's client is to be told of her lesson**, since
     // last asked.
@@ -3947,11 +3960,22 @@ public:
                 a.aircraft->has_lift_system()) {
                 a.controller = controller_for(*a.aircraft, a.model, a.flown_on.value_or(a.held));
             }
+            // **Her turn that could not begin**: putting her back where the
+            // lesson begins is a start, and a start can fail - a trim in
+            // the air there, JSBSim refusing it. The lesson ends, told her
+            // why, and whoever has her flies on; the server goes on.
+            if (instructed(a)) {
+                try {
+                    a.lesson_flown = a.lesson->fly();
+                } catch (const std::exception& e) {
+                    end_lesson(a, std::string("her own turn could not begin: ") + e.what());
+                }
+            }
             if (instructed(a)) {
                 // **The instructor's**: the lesson's step, through her own
                 // controller, which the instructor hands to her person the
                 // step after the lesson ends.
-                const glideslope::sim::Controls flown = a.lesson->fly();
+                const glideslope::sim::Controls flown = a.lesson_flown;
                 a.aircraft->set_controls(flown);
                 if (const glideslope::sim::LiftSystem* lift = a.controller->lift()) {
                     (void)glideslope::sim::put_lift_system(*a.aircraft, *lift);
@@ -4182,6 +4206,8 @@ public:
         // her first, through her own controller, until it hands her over;
         // and how far the lesson had got when it was last told her client.
         std::unique_ptr<glideslope::sim::Instructor> lesson{};
+        // What the instructor flew this step, before the aircraft steps.
+        glideslope::sim::Controls lesson_flown{};
         std::optional<glideslope::net::LessonPart> lesson_part_told{};
         std::size_t lesson_stage_told = 0;
     };
@@ -5434,6 +5460,9 @@ private:
     // Whether any lesson has been handed over to its person, who flies it
     // herself from then on, predicted by her client (`--test-pace`).
     bool handed_a_lesson_over_ = false;
+    // For a test: putting her back for her own turn fails, as a trim can
+    // (`--test-put-back-fails`).
+    bool test_put_back_fails_ = false;
     double player_airspeed_kts_ = 0.0;
     bool player_seaplane_ = false;
     std::int64_t steps_ = 0;
@@ -6631,6 +6660,7 @@ int run(const Options& o) {
         fleet->fail_engines_at(o.fail_engine_at_s);
         fleet->move_taken_back(o.test_move_taken_back_s, o.test_move_taken_back_m);
         fleet->wrecks_wait_for_joins(o.test_wreck_waits_for_joins);
+        fleet->put_back_fails_for_a_test(o.test_put_back_fails);
         if (!o.ai_on_final.empty()) {
             const std::string refused = fleet->ai_on_final(o.ai_on_final);
             if (!refused.empty()) {

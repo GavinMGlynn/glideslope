@@ -403,6 +403,8 @@ struct CatalogueFacts {
     std::optional<double> go_around_flaps;
     double throttle_lag_s = 0.0;
     std::optional<WheelBrakes> brakes;
+    // Her gear held down while any wheel bears weight (`squat-switch`).
+    bool squat_switch = false;
 };
 
 // One aircraft: a JSBSim instance loaded from model files.
@@ -827,6 +829,11 @@ private:
     std::optional<double> go_around_flaps_;
     double throttle_lag_s_ = 0.0;
     std::optional<WheelBrakes> wheel_brakes_;
+    bool squat_switch_ = false;
+    // Slower than this, knots calibrated, her squat switch holds her gear
+    // down whether or not a wheel bears weight: slower than any of the
+    // retracting aircraft flies.
+    static constexpr double squat_switch_below_kcas = 40.0;
     std::vector<double> flap_notches_;
     bool flap_lever_ = false;
     std::string model_;

@@ -1263,7 +1263,9 @@ and none for a lesson flown to the book. There is no score.
 handed her over, and why: her client took her back or handed her to the
 AI (`taken back from the instructor`), asked for the learnt landing or
 sent a copilot's route, took over another aircraft, asked for another
-lesson, or left; or she was wrecked. **`HANDED_OVER` is a controller
+lesson, or left; or she was wrecked; or (since `17`) putting her back where
+the lesson begins, for her own turn, failed as a start can - a trim that
+does not converge there (`her own turn could not begin: ...`). **`HANDED_OVER` is a controller
 swap**: the server announces `CONTROLLER_SWAP` to `PERSON` for her at the
 same step, and her client predicts her from the next state update, as at
 any taking back. **She flies the lesson herself from there**: a lesson
@@ -1279,7 +1281,8 @@ stage flown, or fewer - she stopped flying it (handed her to the AI,
 asked for the learnt landing, sent a copilot's route, took over another
 aircraft or asked for another lesson; a stage she was on is not judged),
 or she was wrecked (what the stage she was on needed is judged as it
-stood). A client that has gone is told nothing.
+stood, and the debrief's last line says she was wrecked, kept within the
+six by cutting the faults before it). A client that has gone is told nothing.
 A server cuts a debrief longer than six lines at six, and a line longer
 than 160 bytes at 160, and writes any byte outside printable ASCII as `?`.
 A reader refuses a part past `06`; a stage or a count of lines not as the
