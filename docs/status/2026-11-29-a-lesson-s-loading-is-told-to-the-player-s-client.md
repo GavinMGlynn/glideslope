@@ -121,3 +121,10 @@ every lesson begun in the air, before the untold fuel was counted (the
 the c172p's, before her loading had a name (2,400 lb and 1,880); and on
 the S.23's, while the untold fuel was counted from the lesson rather than
 from her joining (40,475 lb plus 11 untold against 40,499).
+
+**Not ticked.** The item stays open until her client is told her tanks'
+contents: the hand-over check adds back the fuel no message tells her
+client, and in a lesson begun in the air that is up to 1,120 lb. The
+separate item first opened for it is folded back into this one, since
+closing the loading while her weight is still that far out would tick
+half of it.
