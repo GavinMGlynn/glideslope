@@ -2205,11 +2205,11 @@ What the client with the window does that the command-line client does, and what
       33.7 of their 33.75 minutes until they went from nine to ten.
       *Verification: the table is measured again from a night's run, and
       none of macOS debug's tests are unmeasured.*
-- [ ] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
-      looks for `<retractable>1</retractable>`, and her model writes it with
-      spaces. So her belly landing is judged as a fixed-gear aeroplane's.
+- [x] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
+      looked for `<retractable>1</retractable>`, and her model writes it with
+      spaces. Both wheels-up tests now ask the loaded model.
       *Verification: the test asks her model whether her gear retracts and
-      counts eleven aeroplanes that retract.*
+      counts eleven aeroplanes that retract; seen red at ten first.*
 - [ ] **The Learjet tips over onto her back on her belly.** Her only
       airframe contacts are her tip tanks and her ventral fin. With nothing
       ahead of them, she tips onto her nose and over.
