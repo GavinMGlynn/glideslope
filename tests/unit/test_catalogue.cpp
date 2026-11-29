@@ -532,13 +532,13 @@ void every_aircraft_is_trimmed_as_a_players_is_at(const double at_ft) {
     };
     const std::vector<LeftOut> left_out_list = {
         {"c172p", "her model's own", 10000.0, fastest},
-        {"c172p", "", 10000.0, fastest},
+        {"c172p", "gross", 10000.0, fastest},
         {"pa28", "her model's own", 10000.0, fastest},
-        {"pa28", "", 10000.0, start},
-        {"pa28", "", 10000.0, fastest},
+        {"pa28", "gross", 10000.0, start},
+        {"pa28", "gross", 10000.0, fastest},
         {"c182", "her model's own", 10000.0, fastest},
-        {"c182", "", 10000.0, start},
-        {"c182", "", 10000.0, fastest},
+        {"c182", "gross", 10000.0, start},
+        {"c182", "gross", 10000.0, fastest},
         {"j3cub", "her model's own", 10000.0, fastest},
         {"j3cub", "solo", 10000.0, fastest},
         {"j3cub", "trainer", 10000.0, start},
@@ -1108,7 +1108,7 @@ GLIDESLOPE_TEST(the_j3_cub_flown_solo_at_10000_ft_holds_her_derived_top_speed_wi
 // 2026-10-23); what is pinned is that it does not grow with height.
 GLIDESLOPE_TEST(the_cessna_182s_at_10000_ft_needs_her_books_power_for_her_books_cruise_speed) {
     const double book_hp = 0.66 * 230.0;
-    const auto aircraft = trimmed_at_10000_ft("c182", "", 114.4);
+    const auto aircraft = trimmed_at_10000_ft("c182", "gross", 114.4);
     const double hp = aircraft->property("propulsion/engine[0]/power-hp");
     const double ktas = aircraft->property("velocities/vtrue-kts");
     std::printf("  trimmed %d at %.1f KTAS: %.1f hp, the book's %.1f (%+.1f%%)\n",
@@ -1156,7 +1156,7 @@ GLIDESLOPE_TEST(a_ground_start_at_a_high_airfield_is_not_leaned_and_an_airborne_
 GLIDESLOPE_TEST(a_start_burns_no_fuel_however_long_her_engines_take_to_settle) {
     for (const auto& [model, loading, kcas] :
          {std::tuple<std::string, std::string, double>{"short_s23", "standard", 130.0},
-          std::tuple<std::string, std::string, double>{"c182", "", 110.0}}) {
+          std::tuple<std::string, std::string, double>{"c182", "gross", 110.0}}) {
         glideslope::sim::Aircraft weighed(data() / "jsbsim", model);
         weighed.load(glideslope::sim::read_published_figures(data() / "figures" / (model + ".xml"))
                          .loadings.at(loading)
