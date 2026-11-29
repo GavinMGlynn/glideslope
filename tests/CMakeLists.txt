@@ -1537,6 +1537,15 @@ set_tests_properties(
     more_than_a_reliable_sender_puts_on_the_wire_at_once_arrives_whole_and_in_order
     a_client_joining_32_stations_each_mid_blend_over_several_reports_flies_the_servers_air
     PROPERTIES COST 1)
+# **The belly-rest test, costed from its first CI run (46276851488)**: 1.3 to
+# 1.5 s on the release runners and windows-clang 3.0, 11.1 s on windows-debug,
+# 19.8 on linux-debug. COST 2 is 24 s on a debug preset, not the 60 s an
+# unmeasured test is given: at 60 it tipped macOS debug's night's way to
+# a hair over its 33.75 min (printed 33.7). macOS debug runs on no pull
+# request, so only a night's run can measure it there.
+set_tests_properties(
+    every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_up_with_the_lever_down_and_lowers_it_once_lifted_clear
+    PROPERTIES COST 2)
 # Flies a circuit after its go-around, in simulated time: 762 s on Linux
 # debug's runners (tests/ci_costs), and past the presets' 900 there in run
 # 41703342974. Nothing gives up on a slow machine sooner than it needs.
