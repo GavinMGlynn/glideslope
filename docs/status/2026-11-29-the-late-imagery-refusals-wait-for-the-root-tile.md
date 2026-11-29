@@ -34,7 +34,11 @@ followed one look later.
 That is still not proof against everything: a tile beneath the root whose
 imagery needs exactly the root's fetches would fail along with it, and could
 wedge. If that ever happens, the run fails saying the situation was not
-built. It does not pass, and it does not fail on some other check.
+built. It does not pass, and it does not fail on some other check. And if the
+root's imagery is never asked for at all, the gather holds until the
+existing 120 s backstop, which lets everything go and fails the test on its
+own message: that backstop, the one wall clock here, is how such a run
+ends.
 
 **Verification.**
 - The early gather was forced by making every look count as standing still
@@ -47,7 +51,8 @@ built. It does not pass, and it does not fail on some other check.
 - The new check was seen red: a deliberate bug (the give-up taken at once
   while the late fetches were held, reverted) failed the test with "the late
   situation was not built".
-- The test passed 20 of 20 on linux-debug. The other imagery-refused and
-  imagery tests pass.
+- The test passed 20 of 20 on linux-debug, and once on Windows debug
+  (`tools/windows_build.sh`). The 10 other imagery-refused and imagery tests
+  pass, 10 of 10.
 - The plan item stays open. Its clean week on CI restarts from the day this
   lands.
