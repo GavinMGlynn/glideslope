@@ -838,6 +838,10 @@ private:
     std::int64_t steps_since_standing_start_ = settling_steps;
     std::vector<double> flap_notches_;
     bool flap_lever_ = false;
+    // Where her flaps are wound by an integrator and not run by a
+    // kinematic (the S.23's motor), the property that sets where it starts
+    // (aircraft.cpp); empty for every other aeroplane.
+    std::string flap_integrator_start_;
     std::string model_;
     std::unique_ptr<JSBSim::FGFDMExec> exec_;
     bool trimmed_ = false;
