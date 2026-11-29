@@ -830,10 +830,12 @@ private:
     double throttle_lag_s_ = 0.0;
     std::optional<WheelBrakes> wheel_brakes_;
     bool squat_switch_ = false;
-    // Slower than this, knots calibrated, her squat switch holds her gear
-    // down whether or not a wheel bears weight: slower than any of the
-    // retracting aircraft flies.
-    static constexpr double squat_switch_below_kcas = 40.0;
+    // **Steps after a start on the ground that her squat switch holds her
+    // gear whether or not a wheel bears weight**: one second, while she
+    // settles onto her wheels; this project's choice. Counted in steps, so
+    // it is the same on every machine; a restore is no start.
+    static constexpr std::int64_t settling_steps = 120;
+    std::int64_t steps_since_standing_start_ = settling_steps;
     std::vector<double> flap_notches_;
     bool flap_lever_ = false;
     std::string model_;
