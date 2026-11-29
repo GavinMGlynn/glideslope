@@ -471,7 +471,11 @@ lesson begins - work the step that read it waits for. A client asking over
 and over is bounded only by its rate of requests
 (`net::session_requests_per_second`, 8 a second, as every reliable request
 is), so at worst eight such restarts a second for its own aircraft; nothing
-caches the figures or limits lessons more tightly than that. **`LESSON` is the
+caches the figures or limits lessons more tightly than that. **Each lesson
+that loads her otherwise sends her `AIRCRAFT` again to every client**
+(since 2026-11-29): asking two lessons of different loadings in turn costs
+each client at most eight more small reliable messages a second, from the
+same bound; only the asking client's own prediction is begun again by them. **`LESSON` is the
 server's alone**: a hostile server could tell a client a stage or a
 debrief that is not so, which is words she reads; its reader refuses any
 byte outside printable ASCII and any count past the limits. Since protocol

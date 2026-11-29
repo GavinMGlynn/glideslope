@@ -873,6 +873,18 @@ bool Online::own_learnt_landing() {
     return own_ai_flying_ && session_.last_swap(mine_) == net::Controller::learnt_landing;
 }
 
+std::optional<std::pair<std::string, std::string>> Online::own_loading() const {
+    const auto lock = held();
+    if (mine_ == net::no_aircraft || taken_ || rejoining_) {
+        return std::nullopt;
+    }
+    const auto found = session_.roster().find(mine_);
+    if (found == session_.roster().end()) {
+        return std::nullopt;
+    }
+    return std::pair{found->second.id, found->second.loading};
+}
+
 std::optional<Joined> Online::taken_over() {
     std::optional<Joined> out;
     out.swap(taken_);

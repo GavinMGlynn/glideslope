@@ -25,11 +25,18 @@ PublishedFigures figures_of(const std::filesystem::path& data, const std::string
     return read_published_figures(data / "figures" / (model + ".xml"));
 }
 
-void load_as_measured(Aircraft& aircraft, const PublishedFigures& figures,
-                      const FigureSpec* spec) {
+// The loading's name returned: the spec's, or the file's first, which a
+// figure naming none is flown at.
+std::string load_as_measured(Aircraft& aircraft, const PublishedFigures& figures,
+                             const FigureSpec* spec) {
     const std::string& name = spec != nullptr ? spec->loading : std::string();
     const auto it = figures.loadings.find(name);
-    aircraft.load(it != figures.loadings.end() ? it->second.loading : figures.loading);
+    if (it != figures.loadings.end()) {
+        aircraft.load(it->second.loading);
+        return name;
+    }
+    aircraft.load(figures.loading);
+    return figures.first_loading;
 }
 
 // The pilot's hands, before a person's are on the controls: somewhere a pilot
@@ -81,8 +88,9 @@ DepartureSpeeds book_departure_speeds(const std::filesystem::path& data,
     return speeds;
 }
 
-void load_as_its_figures_were_measured(Aircraft& aircraft, const std::filesystem::path& data,
-                                       const std::string& model) {
+std::string load_as_its_figures_were_measured(Aircraft& aircraft,
+                                              const std::filesystem::path& data,
+                                              const std::string& model) {
     try {
         const auto figures = figures_of(data, model);
         const FigureSpec* climb = nullptr;
@@ -92,26 +100,28 @@ void load_as_its_figures_were_measured(Aircraft& aircraft, const std::filesystem
             }
         }
         if (climb != nullptr) {
-            load_as_measured(aircraft, figures, climb);
-        } else if (!figures.approach_loading.empty()) {
+            return load_as_measured(aircraft, figures, climb);
+        }
+        if (!figures.approach_loading.empty()) {
             // With no climb figure, at her approach speed's loading: the
             // 747-400's speeds are Boeing's at her maximum landing weight.
             const auto it = figures.loadings.find(figures.approach_loading);
             if (it != figures.loadings.end()) {
                 aircraft.load(it->second.loading);
+                return figures.approach_loading;
             }
         }
     } catch (const std::exception&) {
     }
+    return {};
 }
 
-void load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data,
-                           const std::string& model) {
+std::string load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data,
+                                  const std::string& model) {
     const auto figures = figures_of(data, model);
     for (const auto& spec : figures.figures) {
         if (spec.flight == "takeoff_ground_roll" && spec.conditions.count("lift_off_kcas") != 0) {
-            load_as_measured(aircraft, figures, &spec);
-            return;
+            return load_as_measured(aircraft, figures, &spec);
         }
     }
     // A jet rotates from its stall at its field length's take-off flap, as
@@ -126,8 +136,7 @@ void load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data
             const auto at = spec.conditions.find("flaps_deg");
             if (spec.flight == "stall_speed" && at != spec.conditions.end() &&
                 std::abs(at->second - field_flap) < 0.5) {
-                load_as_measured(aircraft, figures, &spec);
-                return;
+                return load_as_measured(aircraft, figures, &spec);
             }
         }
     }
@@ -143,16 +152,16 @@ void load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data
             }
         }
     }
-    load_as_measured(aircraft, figures, chosen);
+    return load_as_measured(aircraft, figures, chosen);
 }
 
-void load_for_the_approach(Aircraft& aircraft, const std::filesystem::path& data,
-                           const std::string& model) {
+std::string load_for_the_approach(Aircraft& aircraft, const std::filesystem::path& data,
+                                  const std::string& model) {
     const auto figures = figures_of(data, model);
     // A manual's own approach speed is for the weight it names.
     if (figures.approach_kcas > 0.0) {
         aircraft.load(figures.loadings.at(figures.approach_loading).loading);
-        return;
+        return figures.approach_loading;
     }
     const FigureSpec* chosen = nullptr;
     double most_flap_deg = -1.0;
@@ -167,7 +176,7 @@ void load_for_the_approach(Aircraft& aircraft, const std::filesystem::path& data
             chosen = &spec;
         }
     }
-    load_as_measured(aircraft, figures, chosen);
+    return load_as_measured(aircraft, figures, chosen);
 }
 
 double a_climb_it_can_manage(const std::filesystem::path& data, const std::string& model,
@@ -339,9 +348,9 @@ void Instructor::put_on_the_threshold() {
     // to**: a training circuit is flown light, and the approach at the
     // end of it is judged against a third above the landing stall.
     if (demonstration_ == Demonstration::circuit) {
-        load_for_the_approach(*aircraft_, data_, entry_.model);
+        loading_ = load_for_the_approach(*aircraft_, data_, entry_.model);
     } else {
-        load_for_the_take_off(*aircraft_, data_, entry_.model);
+        loading_ = load_for_the_take_off(*aircraft_, data_, entry_.model);
     }
     aircraft_->initialize(ic);
     if (entry_.seaplane) {
@@ -370,7 +379,7 @@ void Instructor::put_on_the_approach() {
     ic.airspeed_kts = approach_.vref_kts;
     ic.engine_running = true;
     ic.gear = 1.0;
-    load_for_the_approach(*aircraft_, data_, entry_.model);
+    loading_ = load_for_the_approach(*aircraft_, data_, entry_.model);
     ic.flaps = approach_.flap;
     ic.speedbrake = approach_.speedbrake;
     ic.flight_path_deg = -3.0;
@@ -388,7 +397,7 @@ void Instructor::begin_in_the_air(double agl_ft, double flaps) {
     ic.airspeed_kts = entry_.start_airspeed_kts;
     ic.engine_running = true;
     ic.gear = 0.0;
-    load_as_its_figures_were_measured(*aircraft_, data_, entry_.model);
+    loading_ = load_as_its_figures_were_measured(*aircraft_, data_, entry_.model);
     aircraft_->initialize(ic);
 
     Controls held;
