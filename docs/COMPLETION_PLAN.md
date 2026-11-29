@@ -2168,12 +2168,23 @@ What the client with the window does that the command-line client does, and what
       every aeroplane they fly, the S.23's flap excepted (its own item).
       *Verification: every aeroplane's demonstration test hands over put
       back where its lesson began, with no assertion.* Done 2026-11-29.
-- [x] **The S.23 is put back on the approach with her flaps up.** Her
-      flaps are wound by a motor, which a start's stopped time did not move,
-      so she kept the flaps her landing left; a start now sets the motor's
-      flaps where it asks, and she is put back with them out.
+- [x] **The S.23 is put back on the approach with her flaps out, as her
+      lesson began.** Her flaps are wound by a motor, which a start's stopped
+      time did not move, so she kept the flaps her landing left; a start now
+      sets the motor's flaps where it asks, up or out.
       *Verification: the approach test checks the S.23's flap at the
-      put-back as every other aeroplane's.* Done 2026-11-29.
+      put-back as every other aeroplane's, and she started again after
+      flying with them out starts with them up when asked.* Done 2026-11-29.
+- [ ] **A client joining late starts the S.23 with her flaps up.** A state
+      put back (`restore`, and the prediction's replay) does not carry her
+      flap motor's integrator, so a late joiner's copy of her starts at 0.
+      *Verification: a client joining while her flaps are out shows them
+      out, and its prediction replays with them.*
+- [ ] **A start carries the last flight's flight-control integrators.**
+      Only the untrimmed path resets them, so the F-22A's rate integrators
+      and the S.23's boost-throttle integrators begin where her last flight
+      left them. *Verification: a start after a flight gives the same state
+      as the same start in a fresh aircraft.*
 - [ ] **A retracted gear let down while her airframe rests on the ground
       may throw her to NaN**, as the put-back's did: a gear-up landing,
       stopped, the lever put down. The squat switch holds a gear down. It

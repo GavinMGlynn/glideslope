@@ -170,6 +170,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_keyboard_selects_stovl_mode_with_h_and_conventional_flight_with_n
     a_binding_moves_every_lever_the_controls_have
     the_short_s23_in_coarse_pitch_at_normal_boost_turns_within_its_rated_rpm
+    the_short_s23_started_again_starts_with_the_flaps_asked_and_not_those_she_flew_with
     the_mosquitos_rpm_follows_its_propeller_lever
     with_nothing_lost_every_reliable_message_arrives_once_and_in_order
     under_every_pattern_of_loss_every_message_arrives_exactly_once_and_in_order

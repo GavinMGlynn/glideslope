@@ -515,7 +515,13 @@ std::string flap_integrator_in(JSBSim::Element* el) {
     if (el->GetName() == "integrator" || el->GetName() == "pid") {
         for (JSBSim::Element* output = el->FindElement("output"); output != nullptr;
              output = el->FindNextElement("output")) {
-            if (output->GetDataLine().find("fcs/flap-pos-norm") != std::string::npos) {
+            // The whole line, trimmed: an output named fcs/flap-pos-norm-x
+            // is not her flaps.
+            const std::string line = output->GetDataLine();
+            const std::size_t first = line.find_first_not_of(" \t\r\n");
+            const std::size_t last = line.find_last_not_of(" \t\r\n");
+            if (first != std::string::npos &&
+                line.substr(first, last - first + 1) == "fcs/flap-pos-norm") {
                 return el->GetAttributeValue("name");
             }
         }
@@ -869,8 +875,11 @@ void Aircraft::initialize(const InitialConditions& ic) {
     // RunIC stops, so the S.23 started again kept the flaps her last flight
     // left - put back on the approach after the AI's landing, 0.0004 where
     // the lesson began with 0.99 - and her motor wound them out from there.
+    // Her lever with them, up too: left out from her last flight, her motor
+    // wound them out to 0.015 in the start's own steps.
     const auto start_wound_flaps = [&] {
         if (!flap_integrator_start_.empty()) {
+            exec_->SetPropertyValue("fcs/flap-cmd-norm", ic.flaps);
             exec_->SetPropertyValue(flap_integrator_start_, ic.flaps);
         }
     };

@@ -307,6 +307,48 @@ GLIDESLOPE_TEST(the_short_s23_in_coarse_pitch_at_normal_boost_turns_within_its_r
 
 // **The Mosquito's rpm follows its lever.** A constant-speed airscrew governs
 // to the rpm the lever asks for, so moving the lever must move the engine.
+// **The S.23 started again starts with the flaps the start asks, either
+// way.** Her flaps are wound by a motor - an integrator, which a start's
+// stopped time does not move - so started again she kept the flaps her last
+// flight left: put back on the approach after the AI's landing she began at
+// 0.0004 where her lesson asked for full. Here she winds them out in the
+// air, then is started again with them up, and again with them out.
+GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_those_she_flew_with) {
+    const auto entry = glideslope::sim::find_aircraft(data(), "short_s23");
+    glideslope::sim::Aircraft aircraft(data() / "jsbsim", entry.model);
+    glideslope::sim::InitialConditions ic;
+    ic.latitude_deg = -33.9;
+    ic.longitude_deg = 151.2;
+    ic.altitude_ft = 5000.0;
+    ic.airspeed_kts = entry.start_airspeed_kts;
+    ic.engine_running = true;
+    ic.gear = 0.0;
+    aircraft.initialize(ic);
+    // Wound out by her own motor, a minute to full.
+    Controls out;
+    out.throttle = 0.7;
+    out.flaps = 1.0;
+    for (int i = 0; i < 70 * steps_per_second; ++i) {
+        aircraft.set_controls(out);
+        aircraft.step();
+    }
+    const double flown = aircraft.property("fcs/flap-pos-norm");
+    std::printf("  flown with the lever out for 70 s: flap %.4f\n", flown);
+    check(flown > 0.98, "her motor wound her flaps out, to " + std::to_string(flown));
+    // **Started again with them up**, as her take-off begins.
+    ic.flaps = 0.0;
+    aircraft.initialize(ic);
+    const double up = aircraft.property("fcs/flap-pos-norm");
+    std::printf("  started again with flaps 0: flap %.4f\n", up);
+    check(up < 0.001, "started with her flaps up, she has them at " + std::to_string(up));
+    // **And again with them out**, as her approach begins.
+    ic.flaps = 1.0;
+    aircraft.initialize(ic);
+    const double down = aircraft.property("fcs/flap-pos-norm");
+    std::printf("  started again with flaps 1: flap %.4f\n", down);
+    check(down > 0.999, "started with her flaps out, she has them at " + std::to_string(down));
+}
+
 GLIDESLOPE_TEST(the_mosquitos_rpm_follows_its_propeller_lever) {
     Controls flying;
     flying.throttle = 0.7;
