@@ -247,8 +247,9 @@ foreach(_row IN LISTS _rows)
     # **Handed over at the loading the server flies her at**: her client's
     # prediction names the server's, and where the lesson loaded her
     # otherwise than she joined, her client was told it and weighs her as
-    # her figures say that loading weighs, within the pound the figures'
-    # own check allows. Else the loading was hers from joining, and her
+    # her figures say that loading weighs, with the fuel she burned from the
+    # tanks it does not name added back, within the pound the figures' own
+    # check allows and a pound for rounding. Else the loading was hers from joining, and her
     # flight began at it.
     if(NOT _server MATCHES "aircraft [0-9]+'s lesson ${_lesson}: handed over at (the ([^ \n]+) loading|her model's own loading)\n")
         message(FATAL_ERROR "${_lesson}: the server did not say at what loading she was "
@@ -270,18 +271,24 @@ foreach(_row IN LISTS _rows)
     else()
         set(_loaded "the ${_server_loading} loading")
     endif()
-    if(_out MATCHES "the server loads her at the ${_server_loading} loading: she is predicted at ([0-9]+) lb\n")
+    if(_out MATCHES "the server loads her at the ${_server_loading} loading: she is predicted at ([0-9]+) lb, (-?[0-9]+) lb of fuel burned from tanks it does not name\n")
         set(_client_lbs ${CMAKE_MATCH_1})
+        set(_burned_lbs ${CMAKE_MATCH_2})
         if(NOT _server MATCHES "lesson ${_lesson} loads her at the ${_server_loading} loading, ([0-9]+) lb\n")
             message(FATAL_ERROR "${_lesson}: the client was told a loading the server did not "
                                 "say it loaded her at:\n${_out}\n${_server}")
         endif()
-        math(EXPR _off "${_client_lbs} - ${CMAKE_MATCH_1}")
-        if(_off GREATER 1 OR _off LESS -1)
+        # A loading naming no tank leaves her fuel as she burned it, since her
+        # flight began - which no message tells - so that is added back,
+        # and the rounding of the two figures allowed.
+        math(EXPR _off "${_client_lbs} + ${_burned_lbs} - ${CMAKE_MATCH_1}")
+        if(_off GREATER 2 OR _off LESS -2)
             message(FATAL_ERROR "${_lesson}: her client weighs her at ${_client_lbs} lb at "
-                                "${_loaded}, which weighs ${CMAKE_MATCH_1} lb")
+                                "${_loaded}, with ${_burned_lbs} lb of fuel burned from tanks "
+                                "it does not name, and the loading weighs ${CMAKE_MATCH_1} lb")
         endif()
-        string(APPEND _loaded ", told at the lesson's start, ${_client_lbs} lb")
+        string(APPEND _loaded ", told at the lesson's start, ${_client_lbs} lb "
+                              "(${_burned_lbs} lb burned)")
         math(EXPR _loading_told "${_loading_told} + 1")
     elseif(_out MATCHES "the ${_aircraft}'s flight begins at [0-9]+ lb, loaded (as her model is|[^ \n]+)\n")
         set(_began "${CMAKE_MATCH_1}")

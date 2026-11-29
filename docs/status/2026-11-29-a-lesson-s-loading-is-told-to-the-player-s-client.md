@@ -30,8 +30,9 @@ hand-over on, her client predicted her at the loading she joined with.
   up), puts it on her where she is and begins her prediction again from
   there (`Flight::load`) - a held step's replay state carries the tanks it
   was flown at, and a replay would put the old ones back. It prints the
-  weight she is predicted at, and at the hand-over the loading it predicts
-  her at.
+  weight she is predicted at, and the fuel burned since her flight began
+  from the tanks the loading does not name; and at the hand-over the
+  loading it predicts her at.
 
 **Not claimed.** No message carries a tank's contents. For a lesson begun
 in the air, the fuel the server burned between loading her and telling her
@@ -45,21 +46,31 @@ sends one so.
 **Verification.** `tests/cmake/client_every_lesson.cmake`, the seven
 `every_lesson_from_N_by_sevens_...` pieces: after every hand-over, the
 server's loading and her client's are the same name; where her client was
-told it, it weighs her within 1 lb of what the server says that loading
-weighs; otherwise her flight began at it. Each piece asserts that every
+told it, it weighs her within 2 lb of what the server says that loading
+weighs (the figures' own 1 lb and a pound for rounding), once the fuel she
+burned from the tanks it does not name is added back; otherwise her flight
+began at it. **That fuel is added back since the draft's first CI run**:
+the S.23's `standard` loading names no tank, and a slow Ubuntu debug
+runner had burned 2 and 3 lb of it before her lesson was asked (run
+46255212879, `seaplane-circuit` 40,498 lb and
+`seaplane-approach-and-landing` 40,497 lb against 40,500). Each piece asserts that every
 lesson it flew was one of the two, and prints the counts; the seven pieces
 cover the 42 lessons.
 
-Linux debug, 2026-11-29, all seven pieces green (1,242 s with `-j4`):
+Linux debug, 2026-11-29, all seven pieces green (1,218 s with `-j4`):
 42 of 42 lessons handed over with her client predicting her at the
 server's loading - 36 told it at the lesson's start, each weighing her as
-the figures' loading weighs (the 737's `landing`, 114,000 lb; the B-2's
-`light`, 177,160 lb, ...), and 6 at it already from joining (each piece's
-one lesson whose loading is the one she joined at).
+the figures' loading weighs (the 737-300's `landing`, 114,000 lb; the
+B-2's `light`, 177,160 lb; the S.23's `standard`, 40,500 lb, ...), 35 of
+them with nothing burned from unnamed tanks and one with 1 lb, and 6 at
+it already from joining (each piece's one lesson whose loading is the one
+she joined at).
 
 **Seen to fail.** The server comparing only the id and the model again
 (her `AIRCRAFT` not sent on a new loading): piece 1 red at its first
 lesson, "the server flies her at the loading 'landing' and her client
 predicts her at ''". The client's `Flight::load` not putting the loading
 on her: piece 1 red, "airliner-approach-and-landing: her client weighs her
-at 96538 lb at the landing loading" (114,000 lb). Both reverted.
+at 96538 lb at the landing loading" (114,000 lb). Both reverted. (The
+second was seen before the burned fuel was added back; adding it back
+loosens the check by exactly the fuel measured, 0 lb there.)
