@@ -1536,6 +1536,20 @@ void Aircraft::set_controls(const Controls& c) {
                 gear = std::max(gear, exec_->GetPropertyValue("gear/gear-pos-norm"));
             }
         }
+        // **And not let down while her airframe rests on the ground**: a
+        // real gear cannot come down through the ground, and its actuator
+        // cannot lift her on to it - one landed on her belly is lifted on
+        // jacks or air bags before her gear is lowered. Held where it is
+        // while anything of hers but a wheel touches and it is not yet down,
+        // and following the lever again once she is off. JSBSim counts a
+        // retractable wheel only once it is out (FGLGear: above 0.99), and
+        // then at its full length: let down on her belly, the wheels came
+        // back feet below the runway with their springs' whole force, and
+        // threw her - the Learjet's put-back to NaN (2026-11-29).
+        const double down = exec_->GetPropertyValue("gear/gear-pos-norm");
+        if (down < 1.0 && contact().airframe) {
+            gear = down;
+        }
         set("gear/gear-cmd-norm", gear);
     }
     // Only a model that declares them has speedbrakes or ground spoilers.

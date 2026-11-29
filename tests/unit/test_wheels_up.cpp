@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -242,4 +244,219 @@ GLIDESLOPE_TEST(every_aircraft_put_down_with_its_wheels_up_rests_on_its_airframe
     check(fixed == 5, "five cannot, not " + std::to_string(fixed));
     check(afloat == 1, "one is a flying boat and was left out, not " + std::to_string(afloat));
     check(retracting + fixed + afloat == roster.size(), "every aircraft was accounted for");
+}
+
+namespace {
+
+// **What her gear lever, put down while she rests on her belly, did.**
+struct LeverDown {
+    bool stopped = false;         // she came to rest on her airframe first
+    bool broke = false;           // her state stopped being a number
+    double rest_ft = 0.0;         // her centre of gravity's height at rest
+    double highest_ft = 0.0;      // and the highest it got with the lever down
+    double gear_from = 0.0;       // her gear's position at rest, 0 up
+    double gear_most = 0.0;       // and the furthest it came down
+    bool left_the_ground = false; // a step with nothing of her touching
+    double fastest_kts = 0.0;     // her ground speed with the lever down
+};
+
+constexpr double lever_down_seconds = 60.0;
+
+// **Landed gear-up and stopped, and her lever put down.** Built, not slid
+// into: a slide from her approach speed is a different flight in every
+// aeroplane and on every machine - the F-35B, put down at 8 ft and 108 kt,
+// flew off again and tumbled - so she is set down instead, at rest, level,
+// her gear up and her engines off, her lowest airframe point half a foot
+// above the runway, and left to settle on to her belly. Once she has been
+// still on her airframe for two seconds her lever is put down, and she is
+// flown a minute with it there - several times the slowest gear's travel. One
+// that never comes to rest on her airframe fails.
+LeverDown lever_down_on_her_belly(const glideslope::sim::CatalogueEntry& entry) {
+    glideslope::sim::Aircraft aircraft(data() / "jsbsim", entry.model);
+    aircraft.set_terrain(std::make_shared<glideslope::sim::FunctionTerrain>(
+        [](double, double) { return 0.0; }, [](double, double) { return false; }));
+    glideslope::sim::InitialConditions ic;
+    ic.latitude_deg = -33.9;
+    ic.longitude_deg = 151.2;
+    ic.airspeed_kts = 0.0;
+    ic.engine_running = false;
+    ic.gear = 0.0;
+    // Hung in the air first, where her centre of gravity can be read: before
+    // a start it reads 0.
+    ic.altitude_ft = 500.0;
+    aircraft.initialize(ic);
+    double lowest_in = std::numeric_limits<double>::infinity();
+    for (const auto& point : aircraft.contact_points()) {
+        if (!point.wheel) {
+            lowest_in = std::min(lowest_in, point.z_in);
+        }
+    }
+    ic.altitude_ft = (aircraft.property("inertia/cg-z-in") - lowest_in) / 12.0 + 0.5;
+    aircraft.initialize(ic);
+
+    LeverDown out;
+    glideslope::sim::Controls c;
+    c.throttle = 0.0;
+    c.gear = 0.0;
+    const auto finite = [&aircraft] {
+        const auto s = aircraft.state();
+        for (const double v : {s.altitude_ft, s.latitude_deg, s.longitude_deg, s.roll_deg,
+                               s.pitch_deg, s.heading_deg, s.u_fps, s.v_fps, s.w_fps,
+                               s.p_radps, s.q_radps, s.r_radps,
+                               aircraft.property("position/h-agl-ft"),
+                               aircraft.property("gear/gear-pos-norm")}) {
+            if (!std::isfinite(v)) {
+                return false;
+            }
+        }
+        return true;
+    };
+    constexpr int settle_steps = 30 * steps_per_second;
+    // Still: under half a foot a second along the ground and up or down - her
+    // airframe contacts are springs, and some rock slowly on them for a while.
+    int still_for = 0; // steps she has been still on her airframe
+    for (int tick = 0; tick < settle_steps && still_for < 2 * steps_per_second; ++tick) {
+        aircraft.set_controls(c);
+        aircraft.step();
+        if (!finite()) {
+            out.broke = true;
+            return out;
+        }
+        const bool still = std::abs(aircraft.property("velocities/vg-fps")) < 0.5 &&
+                           std::abs(aircraft.property("velocities/h-dot-fps")) < 0.5 &&
+                           aircraft.contact().airframe;
+        still_for = still ? still_for + 1 : 0;
+    }
+    if (still_for < 2 * steps_per_second) {
+        return out; // never came to rest on her belly
+    }
+    out.stopped = true;
+    out.rest_ft = aircraft.property("position/h-agl-ft");
+    out.highest_ft = out.rest_ft;
+    out.gear_from = aircraft.property("gear/gear-pos-norm");
+    out.gear_most = out.gear_from;
+
+    c.gear = 1.0; // the lever put down
+    const int steps = static_cast<int>(lever_down_seconds * steps_per_second);
+    for (int tick = 0; tick < steps; ++tick) {
+        aircraft.set_controls(c);
+        aircraft.step();
+        if (!finite()) {
+            out.broke = true;
+            return out;
+        }
+        out.highest_ft = std::max(out.highest_ft, aircraft.property("position/h-agl-ft"));
+        out.gear_most = std::max(out.gear_most, aircraft.property("gear/gear-pos-norm"));
+        const auto touching = aircraft.contact();
+        out.left_the_ground = out.left_the_ground || !(touching.wheels || touching.airframe);
+        out.fastest_kts = std::max(
+            out.fastest_kts, std::abs(aircraft.property("velocities/vg-fps")) / fps_per_knot);
+    }
+    return out;
+}
+
+} // namespace
+
+// **Every aeroplane whose gear retracts, landed gear-up and stopped, has her
+// lever put down and stays finite and on her belly, her gear where it was.**
+// A real gear cannot come down through the ground, and its actuator cannot
+// lift the aeroplane on to it: one landed on her belly is lifted on jacks or
+// air bags before her gear is lowered. JSBSim counts a retractable wheel only
+// once it is out (FGLGear: position above 0.99), and then at full length -
+// feet below the runway, with its spring's whole force. The Learjet's
+// put-back was thrown to NaN that way (docs/status/2026-11-29-the-put-back-s-
+// table-assertion-was-a-gear-let-down-into-the-ground.md). The squat switch
+// holds a gear down; this is the gear held up while she rests on her airframe.
+//
+// **Every aircraft in the catalogue is walked**: those whose model's gear
+// retracts are put down and held to it; those whose does not - fixed wheels,
+// or the flying boat's none - have no gear to lower, and are counted.
+GLIDESLOPE_TEST(every_retracting_aeroplane_landed_gear_up_and_stopped_has_her_lever_put_down_and_stays_finite_on_the_ground) {
+    const auto roster = glideslope::sim::read_catalogue(data());
+    check(roster.size() == 16, "the roster is sixteen aircraft, not " +
+                                   std::to_string(roster.size()));
+    // **Left out, by name: two that cannot rest on their bellies at all**,
+    // lever or no lever - their models' airframe contacts, not their gear.
+    // Each is its own plan item; this list must go empty with them, and a
+    // name on it that rests is reported as stale.
+    const std::map<std::string, std::string> cannot_rest{
+        // Set down still and level, she rolls on to her off-centre belly
+        // point and a wing tip, and her airframe's contacts throw her 150 ft
+        // up and tumbling, her gear up throughout.
+        {"f35b", "thrown off her belly by her airframe contacts"},
+        // Her only airframe contacts are her tip tanks and her ventral fin,
+        // and nothing ahead of them: resting on them she tips slowly on to
+        // her nose and over on to her back.
+        {"learjet35a", "tips over on to her back: no nose or belly contact"},
+    };
+    std::size_t retracting = 0, held = 0, left_out = 0;
+    std::vector<std::string> fixed, wrong;
+    for (const auto& entry : roster) {
+        if (!glideslope::sim::Aircraft(data() / "jsbsim", entry.model).gear_retracts()) {
+            fixed.push_back(entry.id);
+            continue;
+        }
+        ++retracting;
+        const LeverDown d = lever_down_on_her_belly(entry);
+        std::printf("  %-14s %-7s rest %6.2f ft, highest %6.2f ft, gear %.3f to %.3f, "
+                    "fastest %.2f kt%s\n",
+                    entry.id.c_str(),
+                    d.broke     ? "NaN"
+                    : d.stopped ? "stopped"
+                                : "moving",
+                    d.rest_ft, d.highest_ft, d.gear_from, d.gear_most, d.fastest_kts,
+                    d.left_the_ground ? ", left the ground" : "");
+        std::fflush(stdout);
+        std::vector<std::string> faults;
+        if (d.broke) {
+            faults.push_back("went to NaN");
+        } else if (!d.stopped) {
+            faults.push_back("never came to rest on her belly");
+        } else {
+            if (d.left_the_ground || d.highest_ft > d.rest_ft + 0.5) {
+                faults.push_back("rose " + std::to_string(d.highest_ft - d.rest_ft) +
+                                 " ft off her belly");
+            }
+            if (d.gear_most > d.gear_from + 0.01) {
+                faults.push_back("her gear came down through the ground, to " +
+                                 std::to_string(d.gear_most));
+            }
+            if (d.fastest_kts > 1.0) {
+                faults.push_back("moved at " + std::to_string(d.fastest_kts) + " kt");
+            }
+        }
+        const auto excuse = cannot_rest.find(entry.id);
+        if (excuse != cannot_rest.end()) {
+            ++left_out;
+            std::printf("  %-14s left out: %s\n", entry.id.c_str(), excuse->second.c_str());
+            if (faults.empty()) {
+                wrong.push_back(entry.id + " now rests on her belly: take her off the list");
+            }
+            continue;
+        }
+        ++held;
+        for (const std::string& fault : faults) {
+            wrong.push_back(entry.id + " " + fault);
+        }
+    }
+    std::string all;
+    for (const std::string& one : wrong) {
+        all += "\n  " + one;
+    }
+    check(wrong.empty(), "lowered on her belly:" + all);
+    // **The space walked, stated.** Sixteen aircraft: eleven whose gear
+    // retracts - nine held to it, two left out by name above - and five with
+    // none to lower - the C172P, C182, Cub and
+    // Cherokee on fixed wheels, and the S.23 flying boat on none.
+    std::string named;
+    for (const std::string& id : fixed) {
+        named += " " + id;
+    }
+    check(retracting == 11, "eleven aeroplanes' gear retracts, not " +
+                                std::to_string(retracting));
+    check(fixed.size() == 5, "five have no gear to lower, not:" + named);
+    check(held == 9 && left_out == 2,
+          "nine held to it and two left out by name, not " + std::to_string(held) + " and " +
+              std::to_string(left_out));
+    check(retracting + fixed.size() == roster.size(), "every aircraft was accounted for");
 }
