@@ -2165,7 +2165,7 @@ What the client with the window does that the command-line client does, and what
       down again into the ground threw her to NaN, which a ground-effect
       table was the first to look up. #440's fresh controller and squat switch
       stop it, and the take-off, approach and circuit tests now put back
-      every aeroplane they fly.
+      every aeroplane they fly, the S.23's flap excepted (its own item).
       *Verification: every aeroplane's demonstration test hands over put
       back where its lesson began, with no assertion.* Done 2026-11-29.
 - [ ] **The S.23 is put back on the approach with her flaps up.** Her

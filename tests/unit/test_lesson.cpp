@@ -7561,6 +7561,9 @@ struct Demonstrated {
     double handed_over_from_the_start_m = -1.0;
     double handed_over_kts_off_the_start = -1.0;
     double began_flap = -1.0;
+    // Her gear lever on the hand-over's step: the lesson's own, down - not
+    // the AI's last, up in the climb.
+    double handed_over_gear_lever = -1.0;
     // On her wheels, or her hull or floats on the water, in her first
     // second after the hand-over.
     bool handed_over_standing = false;
@@ -7650,6 +7653,7 @@ Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::s
                            (s.longitude_deg - began.longitude_deg) *
                                metres_per_degree_longitude(runway.threshold_lat_deg));
             out.handed_over_kts_off_the_start = std::abs(s.airspeed_kts - began.airspeed_kts);
+            out.handed_over_gear_lever = now.gear;
             out.handed_over_agl_ft = s.height_above_ground_ft;
             out.handed_over_kts = s.airspeed_kts;
             out.handed_over_flap = instructor.aircraft().property("fcs/flap-pos-norm");
@@ -7675,7 +7679,9 @@ Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::s
             const double step = worst_step(last, now);
             if (handed_over_now) {
                 // Put back, she is somewhere else with other levers: the
-                // step is a start's, not a swap's, and is not a hand's.
+                // step is a start's, not a swap's, and is not a hand's. Her
+                // levers there are checked instead (`where_she_was_put_back`),
+                // and each test swaps one aeroplane without a put-back.
                 out.worst_to_pilot = how.put_back ? 0.0 : step;
             } else if (tick == take_back) {
                 out.worst_to_ai = step;
@@ -7721,6 +7727,13 @@ std::string where_she_was_put_back(const std::string& id, const Demonstrated& sh
     }
     if (!shown.finite_after) {
         return id + " went to NaN after she was put back";
+    }
+    // **With the lesson's levers**: her gear lever down, as every lesson on
+    // the runway or the approach begins - the AI's gear-up lever carried in
+    // is what retracted the Learjet's gear on the runway.
+    if (shown.handed_over_gear_lever < 0.99) {
+        return id + " was handed over with her gear lever at " +
+               std::to_string(shown.handed_over_gear_lever) + ", not down";
     }
     // **Where the lesson began**: the same place and speed as before its
     // first step - for a flying boat, after the same half minute afloat
@@ -7813,12 +7826,12 @@ namespace {
 // **A take-off demonstrated, then handed over.** The aeroplane stands on the
 // runway and the AI pilot flies it off - which it could not do at all until
 // `Controller` was given the take-off autopilot - and the lesson watches.
-Demonstrated demonstrate_a_take_off(const std::string& id) {
+Demonstrated demonstrate_a_take_off(const std::string& id, bool put_back = true) {
     Handover how;
     how.tail_steps = steps_per_second;
     how.most_steps = 400 * steps_per_second;
     how.watch_swing = true;
-    how.put_back = true;
+    how.put_back = put_back;
     return demonstrate_with_the_instructor(id, "take-off", how);
 }
 
@@ -7866,6 +7879,14 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_a_take_off_and_hands_it_over) {
     check(walked == flown.size(),
           "every aeroplane taught the exercise demonstrated it: " +
               std::to_string(walked) + " of " + std::to_string(flown.size()));
+    // **And the swap itself, without a put-back**, in the C172P: handed
+    // over where the demonstration ended, as the command line hands her
+    // over, the hand-over's step is a hand's.
+    const Demonstrated swapped = demonstrate_a_take_off("c172p", false);
+    std::printf("  c172p without a put-back: worst step %.4f over\n", swapped.worst_to_pilot);
+    check(swapped.worst_to_pilot <= a_hands_pace,
+          "without a put-back, the c172p stepped " + std::to_string(swapped.worst_to_pilot) +
+              " handing over");
     // The 747-400 and the F-22A are left out, and named above: the lesson
     // names a rotate speed, which neither has.
     check(walked == 14, "fourteen aeroplanes demonstrated a take-off put back, not " +
@@ -7928,13 +7949,13 @@ void put_on_final(glideslope::sim::Aircraft& aircraft,
 // **An approach demonstrated, then handed over.** Two miles out on the
 // glidepath, flown down by the AI pilot through a `Controller` - which is
 // what makes it a demonstration rather than a frontend flying a Lander.
-Demonstrated demonstrate_an_approach(const std::string& id) {
+Demonstrated demonstrate_an_approach(const std::string& id, bool put_back = true) {
     Handover how;
     how.hold_steps = steps_per_second;
     how.tail_steps = steps_per_second / 2;
     how.most_steps = 600 * steps_per_second;
     how.watch_touch = true;
-    how.put_back = true;
+    how.put_back = put_back;
     return demonstrate_with_the_instructor(id, "approach-and-landing", how);
 }
 
@@ -7997,6 +8018,14 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_an_approach_and_hands_it_over) {
     check(walked == flown.size(),
           "every aeroplane taught the exercise demonstrated it: " +
               std::to_string(walked) + " of " + std::to_string(flown.size()));
+    // **And the swap itself, without a put-back**, in the C172P: handed
+    // over where the demonstration ended, as the command line hands her
+    // over, the hand-over's step is a hand's.
+    const Demonstrated swapped = demonstrate_an_approach("c172p", false);
+    std::printf("  c172p without a put-back: worst step %.4f over\n", swapped.worst_to_pilot);
+    check(swapped.worst_to_pilot <= a_hands_pace,
+          "without a put-back, the c172p stepped " + std::to_string(swapped.worst_to_pilot) +
+              " handing over");
     check(walked == 16, "sixteen aeroplanes demonstrated an approach, not " +
                             std::to_string(walked));
 }
@@ -14925,6 +14954,17 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_a_circuit_and_hands_it_over) {
     check(walked == flown.size(), "every aeroplane taught the circuit demonstrated it: " +
                                       std::to_string(walked) + " of " +
                                       std::to_string(flown.size()));
+    Handover plain;
+    plain.hold_steps = steps_per_second;
+    plain.tail_steps = steps_per_second / 2;
+    // **And the swap itself, without a put-back**, in the C172P: handed
+    // over where the demonstration ended, as the command line hands her
+    // over, the hand-over's step is a hand's.
+    const Demonstrated swapped = demonstrate_with_the_instructor("c172p", "circuit", plain);
+    std::printf("  c172p without a put-back: worst step %.4f over\n", swapped.worst_to_pilot);
+    check(swapped.worst_to_pilot <= a_hands_pace,
+          "without a put-back, the c172p stepped " + std::to_string(swapped.worst_to_pilot) +
+              " handing over");
     // The 747-400 and the F-22A are left out, and named above: the lesson
     // names a rotate speed and a climb speed, which they have not got.
     check(walked == 14, "fourteen aeroplanes demonstrated a circuit put back, not " +

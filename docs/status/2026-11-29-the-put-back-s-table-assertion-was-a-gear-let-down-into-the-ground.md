@@ -54,8 +54,13 @@ report of this assertion upstream (below).
   - Every control and her position, height and speed stay finite from the
     hand-over to the end.
 
+  - Her gear lever on the hand-over's step is down, the lesson's own, not
+    the AI's gear-up lever carried in.
+
   A put-back's control step at the hand-over is a start's, not a swap's, so
-  it is not held to a hand's pace. Watching her landing stops at the
+  it is not held to a hand's pace. To keep the swap itself checked, each of
+  the three tests also hands the C172P over without a put-back. Her
+  hand-over step is held to a hand's pace (0.0083 in the take-off). Watching her landing stops at the
   hand-over, which is where the demonstration's landing ends.
 - The counts are asserted: 14 take-offs, 16 approaches, 14 circuits.
   `everyone_taught` names who is left out: the 747-400 and the F-22A from
@@ -80,11 +85,22 @@ report of this assertion upstream (below).
   error, and it now compares her with the flap she began with. The S.23 then
   failed her flap: a real fault, left out by name (above) and made a plan
   item.
-- **Seen to fail, then reverted.** The runway put-back's
-  `put_on_the_threshold` call removed: "737-300 was handed over 3268 m and
-  174 kt from where the lesson began". The 787-8 failed a first version of
-  the check that judged standing by her centre of gravity's height (14.5
-  ft). Her wheels' contact is what is checked now.
+- **Seen to fail, then reverted.** Each was a temporary deliberate bug:
+  - The runway put-back's `put_on_the_threshold` call removed: "737-300 was
+    handed over 3268 m and 174 kt from where the lesson began".
+  - The NaN check never ran in the reproduction, because JSBSim's assertion
+    aborted first. It was seen red by injecting a NaN into the rudder of the
+    controls `Instructor::step` returns after the hand-over: "737-300 went to
+    NaN after she was put back".
+  - The AI's controller carried into the runway put-back, with the squat
+    switch on: "737-300 was handed over with her gear lever at 0.008333, not
+    down".
+  - The pilot's catch-up in `Controller::fly` skipped, so she snapped to the
+    pilot's hands: "without a put-back, the c172p stepped 0.440000
+    handing over".
+  - Not a deliberate bug: the 787-8 failed a first version of the check
+    that judged standing by her centre of gravity's height (14.5 ft). Her
+    wheels' contact is what is checked now.
 - The selftest hash does not move: no simulation code changed.
 
 **Searched.** "JSBSim FGTable::GetValue assertion Factor >= 0.0 && Factor <=
