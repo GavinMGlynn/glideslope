@@ -30,12 +30,26 @@ This applies to every retracting aeroplane, after the squat switch. With the
 gear already down it changes nothing.
 
 **Verification.**
-- `every_retracting_aeroplane_landed_gear_up_and_stopped_has_her_lever_put_down_and_stays_finite_on_the_ground`
+- `every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_up_with_the_lever_down_and_lowers_it_once_lifted_clear`
   (`tests/unit/test_wheels_up.cpp`). With the fix, all nine that rest keep
   their gear at 0.000, rise at most 0.01 ft and move at most 0.34 kt (the
-  747-400 rocking). Every state stays finite.
-- **Seen red.** With the fix's one assignment removed (a temporary
-  deliberate bug), the test failed for all nine as above. Reverted, it passes.
+  747-400 rocking). Then she is lifted clear: started again 3,000 ft up at
+  her catalogue airspeed, her gear where her belly left it (a test's
+  placing; nothing in the product moves her). With the lever still down,
+  her gear must come all the way to 1.0 within the minute.
+- **What the test pins, and what it does not.** It was seen red for her
+  gear coming down on her belly and lifting her off it, not for a NaN. On
+  flat ground, standing still, none of the nine went to NaN without the
+  fix. So the test is named for staying on the ground with her gear up.
+  Her state staying finite is checked too, on the side. That is not
+  evidence about the put-back's NaN, which needed her moving.
+- **Seen red, twice.** Each was a temporary deliberate bug, reverted after:
+  - The fix's one assignment removed: the test failed for all nine, as
+    above.
+  - The hold kept without its contact condition, so a gear stopped on her
+    belly stays up for good: all nine failed "lifted clear, her gear came
+    only to 0.000000". Reverted, it passes, and every one of the nine
+    lowers her gear to 1.000 once lifted.
 - **Coverage asserted.** All 16 aircraft are walked: 11 retract and 5 have
   no gear to lower (C172P, C182, Cub and Cherokee on fixed wheels, the S.23
   on none). Of the 11, nine are held to the check and two are left out by
@@ -79,5 +93,5 @@ lowered.
   passes the F-35B as "came to rest" on a moment under 1 ft/s. Put down
   there, she flies off and tumbles. Its `wheels_retract` also counts the
   Mosquito as fixed-gear: her model writes `<retractable> 1 </retractable>`
-  with spaces, and the search is for the unspaced form. Both belong to the
-  F-35B's item above, which will change that test.
+  with spaces, and the search is for the unspaced form. The first is named
+  in the F-35B's plan item. The second is a plan item of its own.

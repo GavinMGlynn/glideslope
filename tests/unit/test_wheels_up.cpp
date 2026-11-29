@@ -258,6 +258,10 @@ struct LeverDown {
     double gear_most = 0.0;       // and the furthest it came down
     bool left_the_ground = false; // a step with nothing of her touching
     double fastest_kts = 0.0;     // her ground speed with the lever down
+    // **And then lifted clear**: her gear's position once she was off the
+    // ground, lever still down, and the furthest it came down after.
+    double lifted_from = 0.0;
+    double lifted_most = 0.0;
 };
 
 constexpr double lever_down_seconds = 60.0;
@@ -352,14 +356,38 @@ LeverDown lever_down_on_her_belly(const glideslope::sim::CatalogueEntry& entry) 
         out.fastest_kts = std::max(
             out.fastest_kts, std::abs(aircraft.property("velocities/vg-fps")) / fps_per_knot);
     }
+
+    // **Lifted clear, her gear follows her lever again.** The jacks a real
+    // one is lifted on are stood in for by starting her again 3,000 ft up at
+    // her catalogue airspeed, her gear where her belly left it - a test's
+    // placing, not anything the product does. Her lever still down, the gear
+    // must come all the way down within the minute: a hold that outlived
+    // her belly's touch would leave it up for good.
+    ic.altitude_ft = 3000.0;
+    ic.airspeed_kts = entry.start_airspeed_kts;
+    ic.gear = aircraft.property("gear/gear-pos-norm");
+    aircraft.initialize(ic);
+    out.lifted_from = aircraft.property("gear/gear-pos-norm");
+    out.lifted_most = out.lifted_from;
+    for (int tick = 0; tick < steps && out.lifted_most < 1.0; ++tick) {
+        aircraft.set_controls(c);
+        aircraft.step();
+        if (!finite()) {
+            out.broke = true;
+            return out;
+        }
+        out.lifted_most = std::max(out.lifted_most, aircraft.property("gear/gear-pos-norm"));
+    }
     return out;
 }
 
 } // namespace
 
-// **Every aeroplane whose gear retracts, landed gear-up and stopped, has her
-// lever put down and stays finite and on her belly, her gear where it was.**
-// A real gear cannot come down through the ground, and its actuator cannot
+// **Every aeroplane whose gear retracts, at rest on her belly, keeps her gear
+// up with her lever down and stays on the ground; lifted clear, her gear comes
+// down.** What it was seen red for is her gear coming down and lifting her
+// (2 to 33 ft), not a NaN: on flat ground, standing still, none went to NaN.
+// That her state stays finite is checked too, on the side. A real gear cannot come down through the ground, and its actuator cannot
 // lift the aeroplane on to it: one landed on her belly is lifted on jacks or
 // air bags before her gear is lowered. JSBSim counts a retractable wheel only
 // once it is out (FGLGear: position above 0.99), and then at full length -
@@ -371,7 +399,7 @@ LeverDown lever_down_on_her_belly(const glideslope::sim::CatalogueEntry& entry) 
 // **Every aircraft in the catalogue is walked**: those whose model's gear
 // retracts are put down and held to it; those whose does not - fixed wheels,
 // or the flying boat's none - have no gear to lower, and are counted.
-GLIDESLOPE_TEST(every_retracting_aeroplane_landed_gear_up_and_stopped_has_her_lever_put_down_and_stays_finite_on_the_ground) {
+GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_up_with_the_lever_down_and_lowers_it_once_lifted_clear) {
     const auto roster = glideslope::sim::read_catalogue(data());
     check(roster.size() == 16, "the roster is sixteen aircraft, not " +
                                    std::to_string(roster.size()));
@@ -399,13 +427,13 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_landed_gear_up_and_stopped_has_her_le
         ++retracting;
         const LeverDown d = lever_down_on_her_belly(entry);
         std::printf("  %-14s %-7s rest %6.2f ft, highest %6.2f ft, gear %.3f to %.3f, "
-                    "fastest %.2f kt%s\n",
+                    "fastest %.2f kt, lifted %.3f to %.3f%s\n",
                     entry.id.c_str(),
                     d.broke     ? "NaN"
                     : d.stopped ? "stopped"
                                 : "moving",
                     d.rest_ft, d.highest_ft, d.gear_from, d.gear_most, d.fastest_kts,
-                    d.left_the_ground ? ", left the ground" : "");
+                    d.lifted_from, d.lifted_most, d.left_the_ground ? ", left the ground" : "");
         std::fflush(stdout);
         std::vector<std::string> faults;
         if (d.broke) {
@@ -423,6 +451,11 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_landed_gear_up_and_stopped_has_her_le
             }
             if (d.fastest_kts > 1.0) {
                 faults.push_back("moved at " + std::to_string(d.fastest_kts) + " kt");
+            }
+            if (d.lifted_most < 1.0) {
+                faults.push_back("lifted clear, her gear came only to " +
+                                 std::to_string(d.lifted_most) + " from " +
+                                 std::to_string(d.lifted_from));
             }
         }
         const auto excuse = cannot_rest.find(entry.id);
