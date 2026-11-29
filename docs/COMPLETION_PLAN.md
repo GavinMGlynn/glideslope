@@ -2168,12 +2168,12 @@ What the client with the window does that the command-line client does, and what
       every aeroplane they fly, the S.23's flap excepted (its own item).
       *Verification: every aeroplane's demonstration test hands over put
       back where its lesson began, with no assertion.* Done 2026-11-29.
-- [ ] **The S.23 is put back on the approach with her flaps up.** Her
-      approach lesson begins with her flaps at 0.99. Put back for her own
-      turn, she is handed over at 0.0004. The approach test leaves her flap
-      out by name until this is fixed.
+- [x] **The S.23 is put back on the approach with her flaps up.** Her
+      flaps are wound by a motor, which a start's stopped time did not move,
+      so she kept the flaps her landing left; a start now sets the motor's
+      flaps where it asks, and she is put back with them out.
       *Verification: the approach test checks the S.23's flap at the
-      put-back as every other aeroplane's.*
+      put-back as every other aeroplane's.* Done 2026-11-29.
 - [ ] **A retracted gear let down while her airframe rests on the ground
       may throw her to NaN**, as the put-back's did. Her gear is now held up
       while she rests on her airframe, as a real one is, and lowered once

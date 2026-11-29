@@ -7761,14 +7761,12 @@ std::string where_she_was_put_back(const std::string& id, const Demonstrated& sh
     const auto published = glideslope::sim::approach_speeds(data(), entry.model);
     const double path_ft =
         (2.0 * metres_per_nm + published.aim_m) * std::tan(3.0 / degrees) * feet_per_metre;
-    // **Left out of the flap's check: the S.23**, whose flaps are wound by
-    // an electric motor (her model's flaps system). Put back, hers read
-    // 0.0004 where the lesson began at 0.99 - a plan item of its own; her
-    // place, height and speed are checked as every other's are.
-    const bool flap_checked = id != "short_s23";
+    // Every aeroplane's flap is checked, the S.23's too: hers are wound by
+    // an electric motor, whose integrator a start sets where it asks
+    // (sim::Aircraft::initialize) - not where the AI's landing left it.
     if (std::abs(shown.handed_over_from_threshold_m - 2.0 * metres_per_nm) > 150.0 ||
         std::abs(shown.handed_over_agl_ft - path_ft) > 50.0 ||
-        (flap_checked && std::abs(shown.handed_over_flap - shown.began_flap) > 0.05)) {
+        std::abs(shown.handed_over_flap - shown.began_flap) > 0.05) {
         return id + " was handed over " + std::to_string(shown.handed_over_from_threshold_m) +
                " m out, " + std::to_string(shown.handed_over_agl_ft) + " ft up (the path " +
                std::to_string(path_ft) + "), flap " + std::to_string(shown.handed_over_flap) +

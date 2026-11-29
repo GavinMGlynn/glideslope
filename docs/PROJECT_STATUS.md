@@ -155,7 +155,7 @@ altimeter since 2026-11-29; her own
 flying after the hand-over is staged and judged by the server and shown as
 her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
 put back where her lesson began in every aeroplane's take-off, approach and
-circuit test, the S.23's approach flap excepted (the Learjet's JSBSim table assertion there was her gear let
+circuit test, the S.23's motor-wound flaps with them (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is
 lifted clear, checked
