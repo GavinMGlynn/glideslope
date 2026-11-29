@@ -361,6 +361,7 @@ void ClientSession::keep_joining_again(double now_s) {
             fresh_.clear();
             arrived_.clear();
             roster_.clear();
+            introductions_.clear();
             refusals_.clear();
             learnt_refusals_.clear();
             told_ = Told{};
@@ -466,6 +467,7 @@ bool ClientSession::read_datagram(double now_s) {
             AircraftDefinition d;
             if (read(all_of(message), d)) {
                 roster_[d.aircraft] = d;
+                ++introductions_[d.aircraft];
             }
             ControllerSwap swap;
             if (read(all_of(message), swap)) {

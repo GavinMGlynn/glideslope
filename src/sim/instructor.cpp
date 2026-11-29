@@ -333,6 +333,15 @@ void Instructor::begin(const Lesson& lesson) {
 
 Instructor::~Instructor() = default;
 
+void Instructor::loaded() {
+    ++loads_;
+    tanks_at_load_lbs_.clear();
+    for (std::size_t i = 0; i < aircraft_->tank_capacities_lbs().size(); ++i) {
+        tanks_at_load_lbs_.push_back(
+            aircraft_->property("propulsion/tank[" + std::to_string(i) + "]/contents-lbs"));
+    }
+}
+
 // **On the threshold, lined up, the engine running.**
 void Instructor::put_on_the_threshold() {
     InitialConditions ic;
@@ -352,6 +361,7 @@ void Instructor::put_on_the_threshold() {
     } else {
         loading_ = load_for_the_take_off(*aircraft_, data_, entry_.model);
     }
+    loaded();
     aircraft_->initialize(ic);
     if (entry_.seaplane) {
         settle_afloat(*aircraft_);
@@ -380,6 +390,7 @@ void Instructor::put_on_the_approach() {
     ic.engine_running = true;
     ic.gear = 1.0;
     loading_ = load_for_the_approach(*aircraft_, data_, entry_.model);
+    loaded();
     ic.flaps = approach_.flap;
     ic.speedbrake = approach_.speedbrake;
     ic.flight_path_deg = -3.0;
@@ -398,6 +409,7 @@ void Instructor::begin_in_the_air(double agl_ft, double flaps) {
     ic.engine_running = true;
     ic.gear = 0.0;
     loading_ = load_as_its_figures_were_measured(*aircraft_, data_, entry_.model);
+    loaded();
     aircraft_->initialize(ic);
 
     Controls held;

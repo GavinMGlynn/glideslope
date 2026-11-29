@@ -3455,7 +3455,9 @@ GLIDESLOPE_TEST(a_plans_loading_is_one_her_figures_name_or_the_plan_is_refused_b
                            "'s figures name") != std::string::npos,
               e.id + " refuses a loading her figures do not name, by name: " + unknown);
     }
-    check(named == 42, "the catalogue's aircraft name 42 loadings, not " + std::to_string(named) +
+    // 45 since 2026-11-30: the C172P's, C182's and PA-28's one loading each
+    // was unnamed until a lesson had to tell a client it (`gross`).
+    check(named == 45, "the catalogue's aircraft name 45 loadings, not " + std::to_string(named) +
                            ": a loading added or removed is counted here");
     check(aircraft == 16 && accepted == named && named > 0,
           "every named loading of the 16 aircraft is flown: " + std::to_string(accepted) +

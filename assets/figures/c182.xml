@@ -61,7 +61,7 @@
        the standard empty weight, 1,925 lb; pilot, front passenger and one
        in the back, 170 lb each; 113 lb of baggage; both tanks full, 46
        gallons each at 6 lb. -->
-  <loading total_lbs="3100">
+  <loading name="gross" total_lbs="3100">
     <pointmass index="0" lbs="170"/>
     <pointmass index="1" lbs="170"/>
     <pointmass index="2" lbs="170"/>
