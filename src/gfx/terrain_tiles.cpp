@@ -326,9 +326,10 @@ struct HeldImagery {
     // loaded, nor its imagery, which is no drawn tile's. The shot was taken
     // so, and drew coarser than without imagery, on CI's loaded Linux
     // release runners (runs 40733120388, 40811196271). Here it is so every
-    // run: the first fetches are gathered until everything else stands
-    // still, those at the shallowest level - the topmost tiles' - go, and
-    // every other tile's imagery is held in flight.
+    // run: the first fetches are gathered until the root tile's imagery has
+    // been asked for and everything else has stood still since, those at the
+    // shallowest level - the root's - go, and every other tile's imagery is
+    // held in flight.
     bool late = false;
     // The level-0 fetch, made when the first is gathered.
     std::function<void()> stranger;
@@ -348,6 +349,8 @@ struct HeldImagery {
     std::optional<Clock::time_point> first_asked;
     // Looks running at which everything else stood still.
     int still = 0;
+    // With late: whether the root tile's imagery has been seen asked for.
+    bool root_seen = false;
 
     // The level, row and column of an imagery fetch; level -1 for anything
     // else.
@@ -424,6 +427,21 @@ struct HeldImagery {
     bool holding() {
         const std::lock_guard<std::mutex> lock(mutex);
         return !open;
+    }
+
+    // With late: the root tile's imagery seen asked for. The first time,
+    // the looks at which everything stood still count again from none.
+    void root_asked() {
+        const std::lock_guard<std::mutex> lock(mutex);
+        if (!root_seen) {
+            root_seen = true;
+            still = 0;
+        }
+    }
+
+    bool root_was_asked() {
+        const std::lock_guard<std::mutex> lock(mutex);
+        return root_seen;
     }
 
     // One look: whether everything else has stood still for `still_for`
@@ -1434,6 +1452,22 @@ bool imagery_wedged(const Tile& tile) {
     return false;
 }
 
+// Whether `root`'s imagery has been asked for: its overlay tile loading, or
+// already settled. Its fetches go out from Cesium Native's workers, so once
+// everything has stood still after this, they have been made.
+bool root_imagery_asked(const Tile& root) {
+    using LoadState = CesiumRasterOverlays::RasterOverlayTile::LoadState;
+    for (const auto& mapped : root.getMappedRasterTiles()) {
+        const auto* loading = mapped.getLoadingTile();
+        if (mapped.getReadyTile() != nullptr ||
+            (loading != nullptr && loading->getState() != LoadState::Placeholder &&
+             loading->getState() != LoadState::Unloaded)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Every tile beneath `tile`, itself too, that is wedged now.
 void wedged_tiles(const Tile& tile, std::unordered_set<const Tile*>& out) {
     if (imagery_wedged(tile)) {
@@ -2062,10 +2096,25 @@ void TerrainTiles::let_held_imagery_go() {
     // Everything else stood still: what this pass's loading asked for has
     // been answered, the workers have done with it, and so at the look
     // before.
+    // **With late, not before the root tile's own imagery is among the
+    // gathered**: gathered before it was asked for, the shallowest were
+    // tiles beneath it, whose failures the root's then landed on, wedging
+    // them before the late fetches went - and the shot ended on the give-up,
+    // never at the moment the test builds (CI's Windows debug, run
+    // 46196226994). Everything must stand still again after it is seen
+    // asked for, so that its fetches have been made and gathered.
+    if (held.late) {
+        const Tile* root = impl_->tileset->getRootTile();
+        if (root != nullptr && root_imagery_asked(*root)) {
+            held.root_asked();
+        }
+    }
     const bool still = held.stood_still(impl_->workers->idle() && *impl_->requests == 0);
     if (still) {
         if (held.late) {
-            held.ask_shallowest_gathered();
+            if (held.root_was_asked()) {
+                held.ask_shallowest_gathered();
+            }
         } else {
             held.ask_gathered();
         }
@@ -2163,6 +2212,13 @@ bool TerrainTiles::give_up_wedged_imagery() {
     // renderable again, and every tile is drawn on the DEM's colours from
     // here. Its fetches had failed down to the coarsest level the imagery
     // has, which is not a host having a bad moment.
+    // A test's late fetches still held: the imagery wedged before the
+    // moment that test builds, which it fails on, said so.
+    if (impl_->held_imagery && impl_->held_imagery->late && impl_->held_imagery->holding()) {
+        std::fputs("glideslope: the late refusals were not built: the imagery wedged "
+                   "before the fetches held for them went\n",
+                   stderr);
+    }
     impl_->tileset->getOverlays().remove(impl_->imagery_overlay);
     impl_->imagery_overlay = nullptr;
     impl_->imagery_given_up = true;
