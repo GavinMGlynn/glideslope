@@ -36,20 +36,6 @@ std::filesystem::path data() {
     return std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR).parent_path();
 }
 
-// **Whether the wheels can be raised at all.** This is the model's own
-// <retractable> flag on a contact, not the gear lever: JSBSim binds
-// fcs/gear-cmd-norm and gear/gear-pos-norm for every aeroplane whether or not
-// anything moves, so the Mosquito's lever drives an indicator while all seven
-// of its contacts stay exactly where they are. What decides whether an
-// aeroplane can land on its belly is whether a contact retracts.
-bool wheels_retract(const std::string& model) {
-    std::ifstream in(data() / "jsbsim" / "aircraft" / model / (model + ".xml"),
-                     std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
-    return text.find("<retractable>1</retractable>") != std::string::npos;
-}
-
 struct Slide {
     bool retracts = false;  // the wheels can be raised at all
     bool stopped = false;
@@ -93,8 +79,10 @@ Slide put_down(const glideslope::sim::CatalogueEntry& entry) {
     Slide out;
     out.from_kts = ic.airspeed_kts;
     // An aeroplane whose wheels do not retract keeps them wherever they were
-    // put: this is the model itself saying so, not a list kept in the test.
-    out.retracts = wheels_retract(entry.model);
+    // put: this is the loaded model itself saying so (any contact of it
+    // retractable, however its XML spaces the flag), not a list or a text
+    // match kept in the test.
+    out.retracts = aircraft.gear_retracts();
 
     const double from_lat = aircraft.state().latitude_deg;
     out.lowest_ft = aircraft.property("position/h-agl-ft");
@@ -148,13 +136,13 @@ double stated_distance_m(double knots) {
 // **Every aircraft in the catalogue is flown.** Two kinds are held to
 // different things, and both are named here rather than left out:
 //
-//   - The ten whose wheels retract must rest on their airframe and stop.
-//   - The five whose wheels do not retract - the Cessna 172P and 182, the
-//     Cub, the Cherokee and the Mosquito - have no wheels to raise, so they
-//     land on them and free-roll. Nothing brakes them, so they are not asked
-//     to stop; they are asked not to go through the runway. (The real
-//     Mosquito's undercarriage did retract; this model's does not, and that
-//     is the model's business, not this test's.)
+//   - The eleven whose wheels retract must rest on their airframe and stop.
+//   - The four whose wheels do not retract - the Cessna 172P and 182, the
+//     Cub and the Cherokee - have no wheels to raise, so they land on them
+//     and free-roll. Nothing brakes them, so they are not asked to stop;
+//     they are asked not to go through the runway. (The Mosquito's contacts
+//     retract, written `<retractable> 1 </retractable>` with spaces, and a
+//     text match once counted her here; the loaded model is asked instead.)
 //
 // **The flying boat is the one aircraft left out**: the Short S.23 has no
 // undercarriage at all, so it has no wheels to put up and a runway is not
@@ -238,10 +226,10 @@ GLIDESLOPE_TEST(every_aircraft_put_down_with_its_wheels_up_rests_on_its_airframe
     report(never_stopped, "these rest on their airframe but never come to rest");
     report(slid_too_far, "these slid further than the stated friction allows");
 
-    // **The space this walked, stated.** Sixteen aircraft: ten that retract,
-    // five that cannot, and one flying boat.
-    check(retracting == 10, "ten aircraft raise their wheels, not " + std::to_string(retracting));
-    check(fixed == 5, "five cannot, not " + std::to_string(fixed));
+    // **The space this walked, stated.** Sixteen aircraft: eleven that retract,
+    // four that cannot, and one flying boat.
+    check(retracting == 11, "eleven aircraft raise their wheels, not " + std::to_string(retracting));
+    check(fixed == 4, "four cannot, not " + std::to_string(fixed));
     check(afloat == 1, "one is a flying boat and was left out, not " + std::to_string(afloat));
     check(retracting + fixed + afloat == roster.size(), "every aircraft was accounted for");
 }

@@ -26,14 +26,6 @@ std::filesystem::path data() {
     return std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR).parent_path();
 }
 
-bool wheels_retract(const std::string& model) {
-    std::ifstream in(data() / "jsbsim" / "aircraft" / model / (model + ".xml"),
-                     std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
-    return text.find("<retractable>1</retractable>") != std::string::npos;
-}
-
 // Where an aircraft's centre of gravity rests above the ground on its wheels:
 // started on the ground and left to settle.
 double resting_height_ft(const glideslope::sim::CatalogueEntry& entry) {
@@ -156,7 +148,7 @@ GLIDESLOPE_TEST(every_landplane_dropped_harder_than_its_gear_takes_is_wrecked_an
 // **An airframe on the ground is a wreck.** Every aircraft whose wheels retract,
 // put down from two feet above where it would rest on them with them up, comes
 // down on its belly - its STRUCTURE contacts (test_wheels_up.cpp) - and must be
-// wrecked for it. The five with fixed wheels cannot be put down on anything
+// wrecked for it. The four with fixed wheels cannot be put down on anything
 // else, and are named in the count.
 GLIDESLOPE_TEST(an_aircraft_that_comes_down_on_its_airframe_is_wrecked) {
     const auto roster = glideslope::sim::read_catalogue(data());
@@ -167,7 +159,8 @@ GLIDESLOPE_TEST(an_aircraft_that_comes_down_on_its_airframe_is_wrecked) {
             ++afloat;
             continue;
         }
-        if (!wheels_retract(entry.model)) {
+        // The loaded model says whether any of its contacts retracts.
+        if (!glideslope::sim::Aircraft(data() / "jsbsim", entry.model).gear_retracts()) {
             ++fixed;
             continue;
         }
@@ -186,7 +179,7 @@ GLIDESLOPE_TEST(an_aircraft_that_comes_down_on_its_airframe_is_wrecked) {
     }
     check(wrong.empty(), std::to_string(wrong.size()) + " were judged wrongly");
     check(retracting + fixed + afloat == roster.size(), "every aircraft was counted");
-    check(retracting == 10 && fixed == 5, "ten retract and five do not, not " +
+    check(retracting == 11 && fixed == 4, "eleven retract and four do not, not " +
                                               std::to_string(retracting) + " and " +
                                               std::to_string(fixed));
 }
