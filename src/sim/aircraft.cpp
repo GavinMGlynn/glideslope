@@ -503,6 +503,60 @@ bool reads_flap_command(JSBSim::Element* el) {
     return false;
 }
 
+// **The integrator her flaps are wound by**, where they are wound and not
+// moved by a kinematic: an `<integrator>` or `<pid>` whose output is
+// fcs/flap-pos-norm - the S.23's electric motor (tools/make_short_s23.py) -
+// by its component name. A kinematic reaches its command in one step of a trim; an
+// integrator only by time, and RunIC stops time. Empty where there is none.
+std::string flap_integrator_in(JSBSim::Element* el) {
+    if (el == nullptr) {
+        return {};
+    }
+    if (el->GetName() == "integrator" || el->GetName() == "pid") {
+        for (JSBSim::Element* output = el->FindElement("output"); output != nullptr;
+             output = el->FindNextElement("output")) {
+            if (output->GetDataLine().find("fcs/flap-pos-norm") != std::string::npos) {
+                return el->GetAttributeValue("name");
+            }
+        }
+    }
+    for (unsigned int i = 0; i < el->GetNumElements(); ++i) {
+        std::string found = flap_integrator_in(el->GetElement(i));
+        if (!found.empty()) {
+            return found;
+        }
+    }
+    return {};
+}
+
+std::string flap_integrator_of(const std::filesystem::path& file) {
+    JSBSim::FGXMLFileRead reader;
+    JSBSim::Element* root = load_xml(reader, file);
+    if (root == nullptr) {
+        return {};
+    }
+    std::string found = flap_integrator_in(root);
+    for (JSBSim::Element* system = root->FindElement("system");
+         system != nullptr && found.empty(); system = root->FindNextElement("system")) {
+        std::string name = system->GetAttributeValue("file");
+        if (name.empty()) {
+            continue;
+        }
+        if (name.size() < 4 || name.substr(name.size() - 4) != ".xml") {
+            name += ".xml";
+        }
+        for (const std::filesystem::path& at :
+             {file.parent_path() / "Systems" / name, file.parent_path() / name}) {
+            JSBSim::FGXMLFileRead system_reader;
+            found = flap_integrator_in(load_xml(system_reader, at));
+            if (!found.empty()) {
+                break;
+            }
+        }
+    }
+    return found;
+}
+
 bool flap_lever_of(const std::filesystem::path& file) {
     JSBSim::FGXMLFileRead reader;
     JSBSim::Element* root = load_xml(reader, file);
@@ -575,6 +629,21 @@ Aircraft::Aircraft(const std::filesystem::path& jsbsim_root, const std::string& 
     }
     flap_notches_ = flap_notches_of(jsbsim_root / "aircraft" / model / (model + ".xml"));
     flap_lever_ = flap_lever_of(jsbsim_root / "aircraft" / model / (model + ".xml"));
+    // The property JSBSim ties to that integrator's start (FGPID::bind).
+    if (const std::string wound =
+            flap_integrator_of(jsbsim_root / "aircraft" / model / (model + ".xml"));
+        !wound.empty()) {
+        flap_integrator_start_ =
+            (wound.find('/') == std::string::npos
+                 ? "fcs/" + exec_->GetPropertyManager()->mkPropertyName(wound, true)
+                 : wound) +
+            "/initial-integrator-value";
+        if (!exec_->GetPropertyManager()->HasNode(flap_integrator_start_)) {
+            throw std::runtime_error(model + "'s flaps are wound by " + wound +
+                                     ", whose start JSBSim does not tie to " +
+                                     flap_integrator_start_);
+        }
+    }
     // **What her braked wheels grip a dry runway with**: the static and
     // rolling friction of the wheel with brakes that grips most, which a
     // slippery runway's brake share is worked from (apply_weather).
@@ -795,6 +864,17 @@ void Aircraft::initialize(const InitialConditions& ic) {
     const bool braked =
         ic.speedbrake > 0.0 && exec_->GetPropertyManager()->HasNode("fcs/speedbrake-cmd-norm");
     const bool flapped = ic.flaps > 0.0 || braked;
+    // **Flaps wound by a motor start where they are asked**, as a
+    // kinematic's do in trim: an integrator moves only with time, which
+    // RunIC stops, so the S.23 started again kept the flaps her last flight
+    // left - put back on the approach after the AI's landing, 0.0004 where
+    // the lesson began with 0.99 - and her motor wound them out from there.
+    const auto start_wound_flaps = [&] {
+        if (!flap_integrator_start_.empty()) {
+            exec_->SetPropertyValue(flap_integrator_start_, ic.flaps);
+        }
+    };
+    start_wound_flaps();
     if (flapped) {
         exec_->SetPropertyValue("fcs/flap-cmd-norm", ic.flaps);
         if (braked) {
@@ -1258,6 +1338,7 @@ void Aircraft::initialize(const InitialConditions& ic) {
     // thirty seconds where started untrimmed she fell 500.
     const auto untrimmed = [&] {
         exec_->GetFCS()->InitModel();
+        start_wound_flaps();
         set_levers();
         if (held_trim) {
             exec_->SetPropertyValue(held_trim_property, 0.0);
