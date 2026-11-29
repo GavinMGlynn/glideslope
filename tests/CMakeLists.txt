@@ -4970,7 +4970,7 @@ add_test(NAME a_lesson_whose_put_back_for_her_turn_fails_ends_told_to_her_and_th
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails -DPORT=24927
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails -DPORT=24939
         -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_lesson_put_back_fails.cmake)
 set_tests_properties(a_lesson_whose_put_back_for_her_turn_fails_ends_told_to_her_and_the_server_goes_on
