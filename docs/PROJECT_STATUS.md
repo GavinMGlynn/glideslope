@@ -153,8 +153,8 @@ hand over and debrief it (protocol 22, `ASK_LESSON` and `LESSON`), every
 one flown to the book on the server's ground, its heights judged on the
 altimeter since 2026-11-29; her own
 flying after the hand-over is staged and judged by the server and shown as
-her own debrief (protocol 23, 2026-11-29), not yet verified end to end in
-the window client. The AI pilot takes off, flies the pattern, lands and
+her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
+each of the 42 flown by a scripted player in the window client. The AI pilot takes off, flies the pattern, lands and
 stops - on water, too, in the flying boat, and in moderate turbulence on
 every gust seed on Linux and Windows (2026-11-04) - every one of the fourteen
 upright on its wheels from the touch to the stop, the jets as the FAA lands

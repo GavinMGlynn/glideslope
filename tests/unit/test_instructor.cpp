@@ -482,6 +482,7 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
                           a_runway(),
                           std::make_shared<glideslope::sim::FunctionTerrain>(
                               [](double, double) { return 0.0; }));
+    instructor.put_back_for_her_turn(true);
     std::int64_t tick = 0;
     while (instructor.part() != Instructor::Part::handed_over && tick < 600 * steps_per_second) {
         (void)instructor.step();
@@ -513,4 +514,38 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
     check(instructor.attempt_over() && instructor.attempt_flown() == flown &&
               instructor.attempt_wrecked() && flown < take_off->stages.size(),
           "ended part-way, her attempt is over with the stages she flew");
+
+    // **Put back with the levers the lesson begins with**: a retractable
+    // gear, up in the demonstration's climb, is down on the runway she is
+    // put back on and stays down, her own hands asking it down.
+    const auto business = std::find_if(lessons.begin(), lessons.end(), [](const Lesson& l) {
+        return l.id == "business-jet-take-off";
+    });
+    check(business != lessons.end(), "there is a business jet's take-off lesson");
+    Instructor jet(data(), glideslope::sim::find_aircraft(data(), "learjet35a"), *business,
+                   a_runway(),
+                   std::make_shared<glideslope::sim::FunctionTerrain>(
+                       [](double, double) { return 0.0; }));
+    jet.put_back_for_her_turn(true);
+    tick = 0;
+    double gear_at_end = -1.0;
+    while (jet.part() != Instructor::Part::handed_over && tick < 600 * steps_per_second) {
+        // Read before the step, so the last is the demonstration's end,
+        // not the hand-over's step, which puts her back.
+        gear_at_end = jet.aircraft().property("gear/gear-pos-norm");
+        (void)jet.step();
+        ++tick;
+    }
+    double least_gear = 1.0;
+    glideslope::sim::Controls jet_hands;
+    for (int i = 0; i < 3 * steps_per_second; ++i) {
+        jet.controller().set_pilot(jet_hands);
+        (void)jet.step();
+        least_gear = std::min(least_gear, jet.aircraft().property("gear/gear-pos-norm"));
+    }
+    std::printf("  business jet: gear %.2f at the demonstration's end, at least %.2f in her "
+                "first 3 s on the threshold, %.1f ft up\n",
+                gear_at_end, least_gear, jet.aircraft().state().height_above_ground_ft);
+    check(gear_at_end < 0.5, "the demonstration ended with her gear up");
+    check(least_gear > 0.99, "put back on the threshold, her gear stays down");
 }

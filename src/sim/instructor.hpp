@@ -96,7 +96,8 @@ public:
     // and loaded for it, over the terrain it already has, and the AI's
     // controller for it is made into `controller`, the owner's, which keeps
     // it. Both must outlive the instructor, and `controller` must not be
-    // replaced while it lives; the owner flies each step through `fly` and
+    // replaced by the owner while it lives (the instructor makes it afresh
+    // when it puts her back for her own turn, `put_back_for_her_turn`); the owner flies each step through `fly` and
     // `stepped` rather than `step`. Throws as the other does - and for any
     // of her figures it cannot read - before either is touched: every
     // figure she is flown by is read before she is loaded, moved or given
@@ -140,6 +141,7 @@ public:
     // her back there at the hand-over, while the instructor still has her;
     // one in the air is flown on from where the demonstration left her.
     // Its debrief is hers, kept apart from the demonstration's (`run`).
+    // (Put back only where `put_back_for_her_turn` asks it.)
     const LessonRun& attempt() const { return attempt_; }
     // Her attempt over: every stage flown, or stopped (`stop_the_attempt`).
     bool attempt_over() const;
@@ -150,6 +152,14 @@ public:
     }
     // Whether her flight ended part-way (`stop_the_attempt(true)`).
     bool attempt_wrecked() const { return attempt_wrecked_; }
+    // **Put back where the lesson begins at the hand-over**, for her own
+    // attempt - the server's lessons, which she flies herself. Off, she is
+    // handed over where the demonstration ended, as the command line and
+    // the demonstration tests fly it. (Put back on the tests' flat ground,
+    // the Learjet's take-off once failed a JSBSim table's assertion: the
+    // server's runs did not, and that is a tail of its own.)
+    void put_back_for_her_turn(bool on) { put_back_ = on; }
+
     // **She stopped flying it** - handed to the AI, another lesson asked
     // for, gone - or, `flight_over`, her flight ended part-way (wrecked),
     // when what the stage she was on needed is judged as it stands
@@ -196,9 +206,13 @@ private:
     Controller* controller_ = nullptr;
     // Where the controller is made, while the lesson begins.
     std::unique_ptr<Controller>* making_ = nullptr;
+    // Where it lives, the owner's or its own: made afresh there when she is
+    // put back for her own turn.
+    std::unique_ptr<Controller>* slot_ = nullptr;
     LessonRun run_;
     LessonRun attempt_;
     bool attempt_stopped_ = false;
+    bool put_back_ = false;
     bool attempt_wrecked_ = false;
     std::size_t attempt_flown_ = 0;
     Demonstration demonstration_ = Demonstration::turns;

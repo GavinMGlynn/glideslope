@@ -2151,15 +2151,24 @@ What the client with the window does that the command-line client does, and what
       run whose cached imagery is stale and refused when asked for again
       writes its frame and exits 0, failing with the fix taken out.* Done
       2026-10-30; shown to be the 2026-10-10 crash too on 2026-11-27.
-- [ ] **No player can fly a lesson herself.** Since 2026-11-28 a player
-      chooses any of the 42 in the window client and the server's instructor
-      flies it and hands over; since 2026-11-29 the server stages and judges
-      her own flying after the hand-over and her client shows her stage and
-      her own debrief, apart from the demonstration's; missing: the
-      window-client tests of her own flying not yet seen green or red.
+- [x] **No player can fly a lesson herself.** A player chooses any of the
+      42 in the window client, the server's instructor flies it and hands
+      over, and the server stages and judges her own flying after it; her
+      client shows her stage and her own debrief, apart from the
+      demonstration's.
       *Verification: a player chooses a lesson, the instructor demonstrates
       and hands over, she flies it herself, and the debrief shown is of her
-      own flying.*
+      own flying.* Done 2026-11-29.
+- [ ] **Her own levers fly her from a lesson's hand-over.** A gear lever left
+      up when she is handed over on the runway retracts her gear there.
+      *Verification: handed over on the runway with her gear lever up, her
+      gear stays down until she moves it.*
+- [ ] **A lesson's put-back is the server's alone.** Put back on the
+      demonstration tests' flat ground, the Learjet's take-off once failed a
+      JSBSim table assertion; the command line still hands over where the
+      demonstration ended.
+      *Verification: every aeroplane's demonstration test hands over put
+      back where its lesson began, with no assertion.*
 - [ ] **A lesson's loading is not told to the player's client.** The server
       flies her at the weight her lesson's figures were measured at, but her
       client still predicts her at the loading she joined with.
