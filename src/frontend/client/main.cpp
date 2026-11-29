@@ -3072,11 +3072,13 @@ static int run_program(int argc, char** argv) {
                     told->second != start.loading && !told->second.empty()) {
                     start.loading = told->second;
                     joined->loading = told->second;
-                    if (const auto lbs =
+                    if (const auto loaded =
                             flight->load(glideslope::platform::data_directory(), told->second)) {
                         std::printf("glideslope: the server loads her at the %s loading: she "
-                                    "is predicted at %.0f lb\n",
-                                    told->second.c_str(), *lbs);
+                                    "is predicted at %.0f lb, %.0f lb of fuel burned from "
+                                    "tanks it does not name\n",
+                                    told->second.c_str(), loaded->weight_lbs,
+                                    loaded->burned_lbs);
                     } else {
                         std::printf("glideslope: the server loads her at the %s loading, "
                                     "which her figures here do not name: she is predicted "
