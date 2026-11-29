@@ -2872,6 +2872,17 @@ static int run_program(int argc, char** argv) {
                         std::printf("; %s", line.c_str());
                     }
                     std::printf("\n");
+                    // **Handed over, at what loading her prediction flies
+                    // her** - the server's, as it last said (`AIRCRAFT`),
+                    // for a test to hold against the server's.
+                    if (told.part == glideslope::net::LessonPart::handed_over) {
+                        std::printf("glideslope: handed the lesson %s, she is predicted %s%s\n",
+                                    told.lesson.c_str(),
+                                    start.loading.empty() ? "as her model is" : "at the ",
+                                    start.loading.empty()
+                                        ? ""
+                                        : (start.loading + " loading").c_str());
+                    }
                     std::fflush(stdout);
                 }
                 // **Every state, in a run** (`--test-lesson-states`): once
@@ -3047,6 +3058,30 @@ static int run_program(int argc, char** argv) {
                                     static_cast<double>(taken->server_steps) /
                                         static_cast<double>(glideslope::sim::steps_per_second),
                                     *online->old_session_s());
+                    }
+                }
+                // **Loaded otherwise, the same aeroplane**, as the server
+                // says with her `AIRCRAFT` - a lesson loads her at the
+                // weight its figures were measured at: her prediction put
+                // at that loading where she is, so that from the hand-over
+                // on she is flown as heavy as the server flies her. (The
+                // server never tells her her model's own again: a load
+                // cannot undo another's.)
+                if (const auto told = online->own_loading();
+                    told && told->first == flight->aircraft().id &&
+                    told->second != start.loading && !told->second.empty()) {
+                    start.loading = told->second;
+                    joined->loading = told->second;
+                    if (const auto lbs =
+                            flight->load(glideslope::platform::data_directory(), told->second)) {
+                        std::printf("glideslope: the server loads her at the %s loading: she "
+                                    "is predicted at %.0f lb\n",
+                                    told->second.c_str(), *lbs);
+                    } else {
+                        std::printf("glideslope: the server loads her at the %s loading, "
+                                    "which her figures here do not name: she is predicted "
+                                    "as she was\n",
+                                    told->second.c_str());
                     }
                 }
                 for (const std::uint8_t refused : online->refused_take_overs()) {

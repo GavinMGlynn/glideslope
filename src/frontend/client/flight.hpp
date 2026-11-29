@@ -198,6 +198,13 @@ public:
     // since, by the prediction's clocks' difference, which is kept
     // (sim::Prediction::adopt). Not predicting, it is `adopt` above.
     void adopt(const sim::Motion& motion, std::uint64_t server_steps);
+    // **Loaded otherwise, as the server says** (`AIRCRAFT`'s loading, as a
+    // lesson loads her): the loading her figures in `data` name `name` put
+    // on her where she is, and a prediction begun again from there - the
+    // steps it holds were flown, and would be flown again, at the old one's
+    // tanks. What she weighs now, or nothing where her figures name no such
+    // loading, and she is left as she was.
+    std::optional<double> load(const std::filesystem::path& data, const std::string& name);
     // **What the server holds her on until her first input**, as her levers
     // say it, put on her before the prediction's first step
     // (sim::Prediction::held_by_server). Nothing while not predicting.
