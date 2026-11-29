@@ -67,7 +67,7 @@
   <!-- 2400 lb, the maximum take-off weight the handbook's figures are for:
        1500 lb empty (the model's), two 180 lb front seats, a 170 lb rear seat
        and both tanks full. -->
-  <loading total_lbs="2400">
+  <loading name="gross" total_lbs="2400">
     <pointmass index="0" lbs="180"/>
     <pointmass index="1" lbs="180"/>
     <pointmass index="2" lbs="170"/>

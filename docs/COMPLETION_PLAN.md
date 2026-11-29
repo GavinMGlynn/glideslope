@@ -2184,6 +2184,11 @@ What the client with the window does that the command-line client does, and what
       flies her at the weight her lesson's figures were measured at, and
       now tells every client so; her client's prediction is put at it.
       *Verification: after every one of the 42 hand-overs, her client says she is loaded as the server flies her.* Done 2026-11-29.
+- [ ] **A lesson begun in the air is handed over heavier on her client.**
+      No message carries a tank's contents, and her client does not predict
+      her while the instructor flies, so it misses the demonstration's fuel:
+      up to 1,120 lb in the B-2's climbs.
+      *Verification: after every hand-over, her client weighs her as the server does, within 3 lb.*
 - [x] **The instructor's circuits on a server are flown to the book.**
       They were debriefed "Hold the circuit height downwind" because the
       lessons judged height over the DEM's ground, which rises under the

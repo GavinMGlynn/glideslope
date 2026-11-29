@@ -216,6 +216,13 @@ public:
     // messages said. An aircraft said to be somewhere before it has been
     // introduced is not in here yet.
     const std::map<std::uint8_t, AircraftDefinition>& roster() const { return roster_; }
+    // **How many `AIRCRAFT` messages have named each number**, in this
+    // session: one more for each time the server loaded her again, though
+    // the definition be the same (TRANSPORT.md, `AIRCRAFT`).
+    std::uint32_t introductions(std::uint8_t aircraft) const {
+        const auto found = introductions_.find(aircraft);
+        return found == introductions_.end() ? 0 : found->second;
+    }
     // **Who the last `CONTROLLER_SWAP` for an aircraft handed it to**, by its
     // number, or `nobody` if none has been heard: what says the learnt
     // landing has it, which a state update gives only as the AI.
@@ -379,6 +386,7 @@ private:
     std::vector<StatePacket> fresh_;
     Reliable reliable_;
     std::map<std::uint8_t, AircraftDefinition> roster_;
+    std::map<std::uint8_t, std::uint32_t> introductions_;
     std::map<std::uint8_t, Controller> swaps_;
     Told told_;
     std::vector<AirSaid> air_said_;

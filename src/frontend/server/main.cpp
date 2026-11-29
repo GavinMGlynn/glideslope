@@ -1231,10 +1231,11 @@ struct Connection {
     glideslope::net::HeldInputs inputs_heard;
     // **What must arrive**: the reliable messages to this client, and what
     // each aircraft has been introduced to it as - its id, model and
-    // loading, by number - so that one is introduced once, and again if its
-    // number comes to mean another aircraft or it is loaded otherwise.
+    // loading, and how many times it has been loaded, by number - so that
+    // one is introduced once, and again if its number comes to mean another
+    // aircraft or it is loaded again (`introduce`).
     glideslope::net::Reliable reliable;
-    std::map<std::uint8_t, std::array<std::string, 3>> introduced;
+    std::map<std::uint8_t, std::pair<std::array<std::string, 3>, std::uint32_t>> introduced;
     // **The aircraft this client is watching** (`WATCH`), whose controls go
     // in its own state updates, or `no_aircraft`.
     std::uint8_t watching = glideslope::net::no_aircraft;
@@ -1265,6 +1266,37 @@ struct Connection {
     // state is said once (`LAW_STATE`).
     std::uint8_t flying_as_given = glideslope::net::no_aircraft;
 };
+
+// **An aircraft as it is introduced**: its `AIRCRAFT`, and how many times
+// the server has loaded her - each time her tanks filled to her loading
+// again, a lesson's put-back too, whose name may be the one she had.
+struct Introduction {
+    glideslope::net::AircraftDefinition d;
+    std::uint32_t loaded = 0;
+};
+
+// **Every aircraft introduced to `c`**, and again if its number has come to
+// mean another. Numbers no longer flying are forgotten here, every update: a
+// number taken out of the sky and given to another aircraft later is always
+// introduced again, whatever that aircraft is, because between the two it
+// was not flying. The id and the model are compared as well, for a number
+// that changed hands between two updates - and the loading and how many
+// times she was loaded, for an aircraft loaded again, as a lesson loads her
+// (Fleet::take_lesson_loading). Called before her `LESSON` is sent too, so
+// that her client has her loading before it hears the hand-over.
+void introduce(Connection& c, const std::vector<Introduction>& who) {
+    std::map<std::uint8_t, std::pair<std::array<std::string, 3>, std::uint32_t>> now_flying;
+    for (const Introduction& i : who) {
+        const glideslope::net::AircraftDefinition& d = i.d;
+        now_flying[d.aircraft] = {{d.id, d.model, d.loading}, i.loaded};
+        const auto was = c.introduced.find(d.aircraft);
+        if (was == c.introduced.end() || was->second != now_flying[d.aircraft]) {
+            const std::vector<std::uint8_t> body = glideslope::net::write(d);
+            (void)c.reliable.send(std::span<const std::uint8_t>(body.data(), body.size()));
+        }
+    }
+    c.introduced = std::move(now_flying);
+}
 
 // **Every initiation that has made a session, remembered after the session
 // has gone, with the address it came from**: the initiator's ephemeral key -
@@ -2053,6 +2085,10 @@ public:
             flown_.back().loading_name = loading_name;
             flown_.back().loading = loading->loading;
         }
+        // Her tanks as her client is given her, which it starts from.
+        for (std::size_t i = 0; i < aircraft_tanks(flown_.back()); ++i) {
+            flown_.back().tanks_told_lbs.push_back(tank_lbs(flown_.back(), i));
+        }
         learn_speeds(flown_.back());
         // Said to her session, not to her aircraft's number: a number is
         // given again once its aircraft has gone (Connection::told_later).
@@ -2195,6 +2231,7 @@ public:
         }
         a.copilot_route.clear();
         retire(std::move(a.hand_over_copilot));
+        a.lesson_loads_taken = 0;
         take_lesson_loading(a);
         a.on_final_since_s = -1.0;
         a.lesson_part_told.reset();
@@ -2286,23 +2323,77 @@ public:
     // the lesson loads her where it begins, as it always did; this only
     // says so.
     void take_lesson_loading(Aircraft& a) {
-        if (!a.lesson || a.lesson->loading().empty() || a.lesson->loading() == a.loading_name) {
+        if (!a.lesson || a.lesson->loads() == a.lesson_loads_taken) {
             return;
         }
+        a.lesson_loads_taken = a.lesson->loads();
+        if (a.lesson->loading().empty()) {
+            // An unnamed loading, or none: nothing a client can be told -
+            // an empty name is her model's own on the wire - so said here,
+            // for the hand-over's weights to be read against.
+            std::printf("aircraft %u's lesson %s loads her at no named loading: her client "
+                        "cannot be told it\n",
+                        static_cast<unsigned>(a.index), a.lesson->lesson().id.c_str());
+            std::fflush(stdout);
+            return;
+        }
+        ++a.loaded_times;
         const auto hers = loadings_.find(a.model);
-        if (hers == loadings_.end()) {
+        const glideslope::sim::FigureLoading* named = nullptr;
+        if (hers != loadings_.end()) {
+            if (const auto it = hers->second.find(a.lesson->loading()); it != hers->second.end()) {
+                named = &it->second;
+            }
+        }
+        if (named == nullptr) {
+            // Not one this server read: she is not said to be at a loading
+            // her clients would look up and not find, nor at the one she had.
+            a.loading_name.clear();
+            std::printf("aircraft %u's lesson %s loads her at the %s loading, which this "
+                        "server's figures do not name: her loading is said to be her "
+                        "model's own\n",
+                        static_cast<unsigned>(a.index), a.lesson->lesson().id.c_str(),
+                        a.lesson->loading().c_str());
+            std::fflush(stdout);
             return;
         }
-        const auto named = hers->second.find(a.lesson->loading());
-        if (named == hers->second.end()) {
-            return;
+        a.loading_name = a.lesson->loading();
+        a.loading = named->loading;
+        // As the instructor loaded her, before a flying boat's settling.
+        // A tank it does not name her client has as it was given her.
+        const std::vector<double>& at_load = a.lesson->tanks_at_load_lbs();
+        if (a.tanks_told_lbs.size() != at_load.size()) {
+            a.tanks_told_lbs = at_load;
         }
-        a.loading_name = named->first;
-        a.loading = named->second.loading;
+        for (std::size_t i = 0; i < at_load.size(); ++i) {
+            if (named->loading.tank_lbs.count(static_cast<int>(i)) != 0) {
+                a.tanks_told_lbs[i] = at_load[i];
+            }
+        }
         std::printf("aircraft %u's lesson %s loads her at the %s loading, %.0f lb\n",
                     static_cast<unsigned>(a.index), a.lesson->lesson().id.c_str(),
-                    a.loading_name.c_str(), named->second.total_lbs);
+                    a.loading_name.c_str(), named->total_lbs);
         std::fflush(stdout);
+    }
+
+    // How many fuel tanks she has.
+    static std::size_t aircraft_tanks(const Aircraft& a) {
+        return a.aircraft->tank_capacities_lbs().size();
+    }
+
+    // A tank's contents, pounds, by JSBSim's index.
+    static double tank_lbs(const Aircraft& a, std::size_t i) {
+        return a.aircraft->property("propulsion/tank[" + std::to_string(i) + "]/contents-lbs");
+    }
+
+    // **The fuel she has burned that her client was not told of**: from
+    // each tank since her client was last told it (tanks_told_lbs).
+    static double untold_lbs(const Aircraft& a) {
+        double out = 0.0;
+        for (std::size_t i = 0; i < a.tanks_told_lbs.size(); ++i) {
+            out += a.tanks_told_lbs[i] - tank_lbs(a, i);
+        }
+        return out;
     }
 
     // **Her client told how far her lesson has got**, when that has changed:
@@ -2392,10 +2483,12 @@ public:
                                               "differently").c_str());
             // **And at what loading she is handed over**: hers, the
             // lesson's, as every client is told it (take_lesson_loading).
-            std::printf("aircraft %u's lesson %s: handed over at %s%s\n",
+            std::printf("aircraft %u's lesson %s: handed over at %s%s, %.0f lb, %.0f lb "
+                        "burned since the lesson loaded her\n",
                         static_cast<unsigned>(a.index), told.lesson.c_str(),
                         a.loading_name.empty() ? "her model's own loading" : "the ",
-                        a.loading_name.empty() ? "" : (a.loading_name + " loading").c_str());
+                        a.loading_name.empty() ? "" : (a.loading_name + " loading").c_str(),
+                        a.aircraft->loaded_weight_lbs(), untold_lbs(a));
         } else if (told.part == glideslope::net::LessonPart::flying) {
             std::printf("aircraft %u's lesson %s: she flies stage %u of %u herself, %s, at "
                         "%.1f s\n",
@@ -4153,6 +4246,17 @@ public:
         // a wreck. Empty: her model's own.
         std::string loading_name{};
         glideslope::sim::Loading loading{};
+        // **How many times the server has loaded her** since she was given
+        // a number, each one said with her `AIRCRAFT` (introduce); and how
+        // many of her lesson's loads have been taken (take_lesson_loading).
+        std::uint32_t loaded_times = 0;
+        std::uint32_t lesson_loads_taken = 0;
+        // **Each tank as her client was last told it**: all of them as she
+        // was given her client, and those her lesson's loading names at
+        // each load after. What she has burned from them since is
+        // what her client, told no tank's contents, does not know of at the
+        // hand-over (untold_lbs).
+        std::vector<double> tanks_told_lbs{};
         // When it was wrecked, on the simulation's clock, or below nought
         // while it flies.
         double wrecked_at_s = -1.0;
@@ -4352,11 +4456,12 @@ public:
     }
 
     // **What every aircraft is**, by its number: what each client is told,
-    // once, as a reliable `AIRCRAFT` message.
-    std::vector<glideslope::net::AircraftDefinition> who() const {
-        std::vector<glideslope::net::AircraftDefinition> out;
+    // once, as a reliable `AIRCRAFT` message - and again when she is loaded
+    // again (introduce).
+    std::vector<Introduction> who() const {
+        std::vector<Introduction> out;
         for (const Aircraft& a : flown_) {
-            out.push_back({a.index, a.catalogue_id, a.model, a.loading_name});
+            out.push_back({{a.index, a.catalogue_id, a.model, a.loading_name}, a.loaded_times});
         }
         return out;
     }
@@ -7201,7 +7306,11 @@ int run(const Options& o) {
                     c.told_later.clear();
                 }
                 // **Her lesson, told to her client**, and to no other.
-                for (const glideslope::net::LessonTold& told : fleet->take_lesson_news()) {
+                const std::vector<glideslope::net::LessonTold> lesson_news =
+                    fleet->take_lesson_news();
+                const std::vector<Introduction> lesson_who =
+                    lesson_news.empty() ? std::vector<Introduction>{} : fleet->who();
+                for (const glideslope::net::LessonTold& told : lesson_news) {
                     // What is sent, as sent: a test holds each to what
                     // TRANSPORT.md lets a reader take.
                     std::printf("aircraft %u's client told of %s: part %u, stage %u, stages %u, "
@@ -7215,6 +7324,9 @@ int run(const Options& o) {
                         if (!c.proven || c.aircraft != told.aircraft) {
                             continue;
                         }
+                        // Her loading first, where it is new: the hand-over
+                        // puts her back loaded again.
+                        introduce(c, lesson_who);
                         const std::vector<std::uint8_t> body = glideslope::net::write(told);
                         if (!c.reliable.send(std::span<const std::uint8_t>(body.data(), body.size()))) {
                             std::printf("aircraft %u's lesson could not be told\n",
@@ -7281,7 +7393,7 @@ int run(const Options& o) {
             glideslope::net::StatePacket packet =
                 state_of(*fleet, static_cast<double>(stepped) /
                                      static_cast<double>(glideslope::sim::steps_per_second));
-            const std::vector<glideslope::net::AircraftDefinition> who = fleet->who();
+            const std::vector<Introduction> who = fleet->who();
             const std::vector<glideslope::net::ControllerSwap> swaps = fleet->announced();
             const std::vector<std::uint8_t> lobby = glideslope::net::write(slots.lobby());
             for (auto& [address, c] : connections) {
@@ -7386,26 +7498,7 @@ int run(const Options& o) {
                         }
                     }
                 }
-                // **Every aircraft introduced**, and again if its number has
-                // come to mean another. Numbers no longer flying are
-                // forgotten here, every update: a number taken out of the sky
-                // and given to another aircraft later is always introduced
-                // again, whatever that aircraft is, because between the two it
-                // was not flying. The id and the model are compared as well,
-                // for a number that changed hands between two updates - and
-                // the loading, for an aircraft loaded otherwise, as a lesson
-                // loads her (take_lesson_loading).
-                std::map<std::uint8_t, std::array<std::string, 3>> now_flying;
-                for (const glideslope::net::AircraftDefinition& d : who) {
-                    now_flying[d.aircraft] = {d.id, d.model, d.loading};
-                    const auto was = c.introduced.find(d.aircraft);
-                    if (was == c.introduced.end() ||
-                        was->second != std::array<std::string, 3>{d.id, d.model, d.loading}) {
-                        const std::vector<std::uint8_t> body = glideslope::net::write(d);
-                        (void)c.reliable.send(std::span<const std::uint8_t>(body.data(), body.size()));
-                    }
-                }
-                c.introduced = std::move(now_flying);
+                introduce(c, who);
                 // **Every swap, to everybody**: whose aircraft, to whom, and
                 // when on the simulation's clock.
                 for (const glideslope::net::ControllerSwap& swap : swaps) {

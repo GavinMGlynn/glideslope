@@ -77,7 +77,7 @@
   <!-- 2,400 lb, the gross weight the handbook's figures are for: its
        standard empty weight, 1,310 lb; four people, 170 lb each; 110 lb of
        baggage; both 25-gallon tanks full, at 6 lb a gallon. -->
-  <loading total_lbs="2400">
+  <loading name="gross" total_lbs="2400">
     <pointmass index="0" lbs="170"/>
     <pointmass index="1" lbs="170"/>
     <pointmass index="2" lbs="170"/>

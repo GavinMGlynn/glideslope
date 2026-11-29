@@ -338,11 +338,17 @@ public:
     }
     std::uint8_t mine() const { return mine_; }
     // **What the server says its own is loaded as** (`AIRCRAFT`'s loading),
-    // with the aeroplane that is: told again when it changes, as a lesson
-    // loads her. Nothing while it has none, or while one taken over or
-    // joined again is still to be taken up (`taken_over`), whose `Joined`
-    // carries its own.
-    std::optional<std::pair<std::string, std::string>> own_loading() const;
+    // with the aeroplane that is, and how many times it has said so: told
+    // again each time it loads her again, as a lesson does as it begins and
+    // where it puts her back. Nothing while it has none, or while one taken
+    // over or joined again is still to be taken up (`taken_over`), whose
+    // `Joined` carries its own.
+    struct OwnLoading {
+        std::string aircraft_id;
+        std::string loading;
+        std::uint32_t told = 0;
+    };
+    std::optional<OwnLoading> own_loading() const;
     // The session's clock as of this frame, which the server's air is on.
     double session_now_s() const { return session_now_s_; }
     // **What the server last said of this client's own aircraft**: whether
