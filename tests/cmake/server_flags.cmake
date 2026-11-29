@@ -93,11 +93,14 @@ list(LENGTH _flags _count)
 # (server_handed_kept_apart.cmake), and --stopped-file is written as it stops.
 # --test-move-taken-back moves a player's aircraft up a while after she takes
 # it back, once: a large correction built for her prediction
-# (client_hands_over.cmake).
+# (client_hands_over.cmake). --test-put-back-fails makes putting her back for
+# her own turn at a lesson's hand-over fail, as a trim can
+# (client_lesson_put_back_fails.cmake).
 set(_expected --headless --players --port --store --key --timeout --plain
               --seconds --dry-run --data --ai --plan --fly --on-leave --version
               --help --window --window-dump --window-shot --window-press
               --until-empty --ready-file --no-take-over --test-step-ms --test-pace
+              --test-put-back-fails
               --test-stopped-once --test-say-controls --test-first-update-lost
               --test-slow-start
               --test-wreck-waits-for-joins

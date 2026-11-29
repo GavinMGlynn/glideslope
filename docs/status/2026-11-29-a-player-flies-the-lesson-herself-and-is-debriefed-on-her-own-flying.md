@@ -132,15 +132,58 @@ demonstration's and nothing judged her own flying after it. Now it does.
   the stages she flew; the stage she was on is not judged (its needs had
   not come due), as `LessonRun` already treats an abandoned lesson.
 
+**From the review of #440**
+
+- **A put-back that fails ends the lesson; the server goes on.** Putting
+  her back is a start, and a start can fail - a trim in live wind, JSBSim
+  refusing the conditions - which threw out of the server's step. The
+  server catches it, ends the lesson ("her own turn could not begin: ..."),
+  tells her client (`ENDED`, TRANSPORT.md) and goes on.
+  `a_lesson_whose_put_back_for_her_turn_fails_ends_told_to_her_and_the_server_goes_on`
+  (new, port 24939, a long `--timeout 30` counted: 80 and 68) makes it fail
+  (`--test-put-back-fails`) at a Cessna's take-off hand-over and holds the
+  client to the reason and the server to exiting 0. Seen red with the catch
+  taken out: the server stopped at the hand-over, and the client, waiting
+  on it, ran into ctest's 900 s.
+- **A wreck is said within the six lines** (`net::debrief_ending_with`):
+  the faults before it are cut, not it. Held after 2, 5, 6 and 7 faults in
+  `every_refusal_the_document_names_for_a_lesson_is_refused`; seen red
+  without the cut ("after 6 faults the wreck is still said, last").
+- **The approach and circuit put-backs are asserted**: the C172P's approach
+  handed over 3,688 m out, 688 ft up, at 59.8 kt with flap 1.00 of its
+  1.00, at its first stage; its circuit on the threshold, stopped, at its
+  first stage. Each seen red with its put-back taken out.
+- **The well and badly flights are asserted by name**: each piece checks
+  both lessons are in the list before it flies, and that the piece holding
+  either flew it so. Seen red with `light-aircraft-turns` misnamed.
+- **A squat switch keeps her gear down on the ground** (the tail, fixed):
+  every retracting aircraft's file says `squat-switch`, with its source -
+  for most a squat (weight-on-wheels) switch, which disables retraction
+  with weight on the gear even with the lever up; for the Mosquito,
+  geometric locks the load holds (docs/ASSETS.md). `sim::Aircraft` holds
+  her gear where it is while any wheel bears weight or she is slower than
+  40 kt, as an airspeed safety switch does - which also holds it while she
+  settles onto her wheels at a start, when the Mosquito's lifted for a
+  step and her gear began to come up. Stateless, so a prediction flown
+  again from a snapshot holds it as the server does.
+  `every_aircraft_whose_gear_retracts_keeps_it_down_on_the_ground_with_its_lever_up`
+  (new): all 11 retracting aircraft stood with the lever up for 5 s, gear
+  1.000; each then brings it up in the air. Seen red with the switch taken
+  out (737-300's gear to 0.000).
+- **The full linux-debug suite again** (1,701 tests) after the round: 3
+  failed, each fixed and run again green - the new test's port was another's
+  (now 24939), the server's usage test did not know `--test-put-back-fails`,
+  and the nightly's repeat of the multi-process tests, dealt into nine
+  shards, put each past 90 of its 120 minutes with her own flying of every
+  lesson: it has ten now (`.github/workflows/nightly.yml`). The seven
+  pieces took 284 to 347 s each, none wrecked; the light aeroplane's turns 3
+  of 3 flown to the book, the airliner's 3 of 3 with the bank named.
+
 **Tails**
 
-- **Her own levers fly her from the hand-over.** A player whose gear lever
-  is up when she is handed over on the runway retracts her gear there, as
-  the scripted player did before its lever was put down from the start.
-  Nothing holds her levers at the hand-over as an air start holds them
-  until her first input.
-- **Put back on the demonstration tests' flat ground**, the Learjet's
-  take-off once failed a JSBSim table's assertion (`FGTable::GetValue`,
-  factor outside 0 to 1) with the AI's levers carried in; the server's
-  runs did not, and with the controller made afresh it has not been seen
-  since, but the put-back is the server's alone until it is understood.
+- **An unexplained JSBSim table assertion is reachable on the server's
+  put-back.** Put back on the threshold on the demonstration tests' flat
+  ground, with the AI's levers carried in (before her controller was made
+  afresh), the Learjet's take-off failed `FGTable::GetValue`'s assertion
+  (factor outside 0 to 1). The server's put-back is the same code; it has
+  not been seen there, nor since the fix, but its cause is not found.
