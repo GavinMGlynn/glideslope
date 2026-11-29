@@ -161,15 +161,22 @@ demonstration's and nothing judged her own flying after it. Now it does.
   for most a squat (weight-on-wheels) switch, which disables retraction
   with weight on the gear even with the lever up; for the Mosquito,
   geometric locks the load holds (docs/ASSETS.md). `sim::Aircraft` holds
-  her gear where it is while any wheel bears weight or she is slower than
-  40 kt, as an airspeed safety switch does - which also holds it while she
-  settles onto her wheels at a start, when the Mosquito's lifted for a
-  step and her gear began to come up. Stateless, so a prediction flown
-  again from a snapshot holds it as the server does.
+  her gear where it is while any wheel bears weight. **And, this project's
+  choice, for 120 steps after a start standing on the ground** whether or
+  not a wheel bears weight: the Mosquito's model lifts a wheel for a step
+  as she settles, and her gear began to come up (0.993) - which a real
+  switch, closed by her standing weight, would not allow. A restore is no
+  start. (A first version held it below 40 kt instead, as an airspeed
+  switch might: no source gives such a speed, and it would have stopped an
+  F-35B hovering after a vertical take-off from raising her gear.)
   `every_aircraft_whose_gear_retracts_keeps_it_down_on_the_ground_with_its_lever_up`
   (new): all 11 retracting aircraft stood with the lever up for 5 s, gear
   1.000; each then brings it up in the air. Seen red with the switch taken
-  out (737-300's gear to 0.000).
+  out (737-300's gear to 0.000), and red without the settling hold
+  (mosquito-fb6's to 0.993).
+- **The selftest's hash did not move**: its C172P has fixed gear, which the
+  squat switch never touches (it acts only where her model's gear
+  retracts), and the instructor's changes are not flown by it.
 - **The full linux-debug suite again** (1,701 tests) after the round: 3
   failed, each fixed and run again green - the new test's port was another's
   (now 24939), the server's usage test did not know `--test-put-back-fails`,

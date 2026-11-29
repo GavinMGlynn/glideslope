@@ -773,6 +773,8 @@ void Aircraft::initialize(const InitialConditions& ic) {
         exec_->SetPropertyValue("gear/gear-pos-norm", ic.gear);
     }
     exec_->SetHoldDown(false); // started again
+    // Started standing, she settles onto her wheels (the squat switch).
+    steps_since_standing_start_ = ic.airspeed_kts == 0.0 ? 0 : settling_steps;
     if (terrain_) {
         apply_ground(ic.latitude_deg, ic.longitude_deg);
     }
@@ -1518,15 +1520,15 @@ void Aircraft::set_controls(const Controls& c) {
         // **Her squat switch** (catalogue `squat-switch`): while any wheel
         // bears weight the gear is not driven up, whatever the lever says -
         // held where it is - and follows the lever again once she is off.
-        // Nor while she is slower than `squat_switch_below_kcas`, as an
-        // airspeed safety switch holds it, so that a wheel off the ground
-        // for a moment at a standstill - settling onto her wheels at a start
-        // - does not let it go. Both read her state alone, so a prediction
-        // flown again from a snapshot holds it just as the server did.
+        // **And while she settles onto her wheels after a start on the
+        // ground** (`settling_steps`, this project's choice, not a source's):
+        // started standing, a wheel can be off the ground for a step before
+        // she settles - the Mosquito's was - and a real switch is already
+        // closed by her standing weight.
         double gear = c.gear;
         if (squat_switch_) {
             const auto ground = exec_->GetGroundReactions();
-            bool weight = exec_->GetPropertyValue("velocities/vc-kts") < squat_switch_below_kcas;
+            bool weight = steps_since_standing_start_ < settling_steps;
             for (int i = 0; i < ground->GetNumGearUnits(); ++i) {
                 weight = weight || ground->GetGearUnit(i)->GetWOW();
             }
@@ -1804,6 +1806,9 @@ void Aircraft::apply_weather() {
 }
 
 void Aircraft::step() {
+    if (steps_since_standing_start_ < settling_steps) {
+        ++steps_since_standing_start_;
+    }
     if (weather_after_start_) {
         throw std::logic_error(model_ + " was given her weather after she was started in the "
                                         "air and trimmed, and not started again in it: give it "
@@ -2040,6 +2045,8 @@ void Aircraft::restore(const AircraftSnapshot& s) {
         throw std::invalid_argument("a snapshot of " + s.model +
                                     " cannot be restored into " + model_);
     }
+    // A state put back is not a start: her wheels bear what they bore.
+    steps_since_standing_start_ = settling_steps;
     const auto propulsion = exec_->GetPropulsion();
     if (s.engines_running.size() != propulsion->GetNumEngines()) {
         throw std::invalid_argument("the snapshot has a different number of engines");

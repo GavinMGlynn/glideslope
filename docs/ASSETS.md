@@ -989,7 +989,7 @@ is never silence.
 | --- | --- |
 | Source | AOPA, "Retractable landing gear" (<https://www.aopa.org/training-and-safety/students/presolo/topics/retractable-landing-gear>): with weight compressing the squat switch the retraction is disabled, even with the lever moved up; X-Plane's developer notes, "Hydraulic gear systems" (<https://developer.x-plane.com/article/hydraulic-gear-systems/>): almost all retractable gear has squat switches that prevent retraction on the ground, the lever moving but not actuating the gear; for the Mosquito, Aviation Safety Network's entry for FB.VI RS624 (<https://cdn.aviation-safety.net/wikibase/164408>): her geometric locks were designed to keep the undercarriage from retracting on the ground |
 | In the repository | `squat-switch` in each retractable aircraft's `assets/aircraft/*.aircraft`, with the source beside it: a fact, not quoted text |
-| Use | `sim::Aircraft` holds her gear where it is while any wheel bears weight, or she is slower than 40 kt - as an airspeed safety switch holds it, the same AOPA and pilots' sources naming those too - whatever her lever says (2026-11-29) |
+| Use | `sim::Aircraft` holds her gear where it is while any wheel bears weight, whatever her lever says - that much is the sources' (2026-11-29). **This project's choice, not a source's**: for the first second (120 steps) after a start standing on the ground it holds it whether or not a wheel bears weight, as she settles onto her wheels - a real switch is already closed by her standing weight, and the Mosquito's model lifts a wheel for a step there |
 
 ### Figures measured from the flight models, where nothing is published
 

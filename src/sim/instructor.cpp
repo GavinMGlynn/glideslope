@@ -525,17 +525,18 @@ Controls Instructor::fly() {
         // the AI's last levers, gear up in the climb, which retracted a
         // retractable gear on the runway in the half second before her
         // first input.
-        if (put_back_ && fail_put_back_ && demonstration_ != Demonstration::climb_and_descent &&
-            demonstration_ != Demonstration::stalls && demonstration_ != Demonstration::turns) {
+        const bool on_the_runway = demonstration_ == Demonstration::take_off ||
+                                   demonstration_ == Demonstration::circuit;
+        const bool on_the_approach = demonstration_ == Demonstration::approach;
+        if (put_back_ && fail_put_back_ && (on_the_runway || on_the_approach)) {
             throw std::runtime_error("trim failed (a test's)");
         }
-        if (put_back_ && (demonstration_ == Demonstration::take_off ||
-                          demonstration_ == Demonstration::circuit)) {
+        if (put_back_ && on_the_runway) {
             put_on_the_threshold();
             making_ = slot_;
             make_controller(Controls{});
             making_ = nullptr;
-        } else if (put_back_ && demonstration_ == Demonstration::approach) {
+        } else if (put_back_ && on_the_approach) {
             put_on_the_approach();
             Controls flying;
             flying.throttle = 0.4;
