@@ -1230,11 +1230,11 @@ struct Connection {
     // was put right by 14.9 m (macOS debug, run 37759639784).
     glideslope::net::HeldInputs inputs_heard;
     // **What must arrive**: the reliable messages to this client, and what
-    // each aircraft has been introduced to it as - its model, by number - so
-    // that one is introduced once, and again if its number comes to mean
-    // another aircraft.
+    // each aircraft has been introduced to it as - its id, model and
+    // loading, by number - so that one is introduced once, and again if its
+    // number comes to mean another aircraft or it is loaded otherwise.
     glideslope::net::Reliable reliable;
-    std::map<std::uint8_t, std::pair<std::string, std::string>> introduced;
+    std::map<std::uint8_t, std::array<std::string, 3>> introduced;
     // **The aircraft this client is watching** (`WATCH`), whose controls go
     // in its own state updates, or `no_aircraft`.
     std::uint8_t watching = glideslope::net::no_aircraft;
@@ -2182,7 +2182,7 @@ public:
         try {
             // Taught at her figures' loading, and so a loading asked for at
             // joining is hers no longer: she flies again after a wreck at
-            // the lesson's, not the one asked.
+            // the lesson's, not the one asked (take_lesson_loading).
             a.lesson = std::make_unique<glideslope::sim::Instructor>(
                 data_, entry->second, lesson->second, *runway, *a.aircraft, a.controller);
             a.lesson->put_back_for_her_turn(true);
@@ -2195,7 +2195,7 @@ public:
         }
         a.copilot_route.clear();
         retire(std::move(a.hand_over_copilot));
-        a.loading_name.clear();
+        take_lesson_loading(a);
         a.on_final_since_s = -1.0;
         a.lesson_part_told.reset();
         a.lesson_stage_told = 0;
@@ -2275,6 +2275,34 @@ public:
             collision_->height_above_ellipsoid(best->threshold_lat_deg, best->threshold_lon_deg) *
             feet_per_metre;
         return best;
+    }
+
+    // **Her loading, the lesson's**: the loading the instructor loaded her
+    // at, by its name in her figures file, made hers - so that every
+    // client is told it with her `AIRCRAFT` (who), and her own client's
+    // prediction flies her as heavy as the server does from the hand-over
+    // on; and so that she flies again after a wreck at it (fly_again).
+    // Nothing where the lesson loaded none, or the one she has. Not a move:
+    // the lesson loads her where it begins, as it always did; this only
+    // says so.
+    void take_lesson_loading(Aircraft& a) {
+        if (!a.lesson || a.lesson->loading().empty() || a.lesson->loading() == a.loading_name) {
+            return;
+        }
+        const auto hers = loadings_.find(a.model);
+        if (hers == loadings_.end()) {
+            return;
+        }
+        const auto named = hers->second.find(a.lesson->loading());
+        if (named == hers->second.end()) {
+            return;
+        }
+        a.loading_name = named->first;
+        a.loading = named->second.loading;
+        std::printf("aircraft %u's lesson %s loads her at the %s loading, %.0f lb\n",
+                    static_cast<unsigned>(a.index), a.lesson->lesson().id.c_str(),
+                    a.loading_name.c_str(), named->second.total_lbs);
+        std::fflush(stdout);
     }
 
     // **Her client told how far her lesson has got**, when that has changed:
@@ -2362,6 +2390,12 @@ public:
                         told.lines.empty() ? "flown to the book"
                                            : (std::to_string(told.lines.size()) + " to do "
                                               "differently").c_str());
+            // **And at what loading she is handed over**: hers, the
+            // lesson's, as every client is told it (take_lesson_loading).
+            std::printf("aircraft %u's lesson %s: handed over at %s%s\n",
+                        static_cast<unsigned>(a.index), told.lesson.c_str(),
+                        a.loading_name.empty() ? "her model's own loading" : "the ",
+                        a.loading_name.empty() ? "" : (a.loading_name + " loading").c_str());
         } else if (told.part == glideslope::net::LessonPart::flying) {
             std::printf("aircraft %u's lesson %s: she flies stage %u of %u herself, %s, at "
                         "%.1f s\n",
@@ -4015,6 +4049,7 @@ public:
                 // lesson goes on, judging her own flying of it until it is
                 // over. The hand-over told first, then the first stage she
                 // flies, on the same step.
+                take_lesson_loading(a);
                 tell_lesson(a);
                 tell_lesson(a);
             }
@@ -7357,13 +7392,15 @@ int run(const Options& o) {
                 // and given to another aircraft later is always introduced
                 // again, whatever that aircraft is, because between the two it
                 // was not flying. The id and the model are compared as well,
-                // for a number that changed hands between two updates.
-                std::map<std::uint8_t, std::pair<std::string, std::string>> now_flying;
+                // for a number that changed hands between two updates - and
+                // the loading, for an aircraft loaded otherwise, as a lesson
+                // loads her (take_lesson_loading).
+                std::map<std::uint8_t, std::array<std::string, 3>> now_flying;
                 for (const glideslope::net::AircraftDefinition& d : who) {
-                    now_flying[d.aircraft] = {d.id, d.model};
+                    now_flying[d.aircraft] = {d.id, d.model, d.loading};
                     const auto was = c.introduced.find(d.aircraft);
                     if (was == c.introduced.end() ||
-                        was->second != std::make_pair(d.id, d.model)) {
+                        was->second != std::array<std::string, 3>{d.id, d.model, d.loading}) {
                         const std::vector<std::uint8_t> body = glideslope::net::write(d);
                         (void)c.reliable.send(std::span<const std::uint8_t>(body.data(), body.size()));
                     }

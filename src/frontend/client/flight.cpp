@@ -259,6 +259,18 @@ void Flight::adopt(const sim::Motion& motion) {
     pacing_.hold();
 }
 
+std::optional<double> Flight::load(const std::filesystem::path& data, const std::string& name) {
+    const auto loading = sim::named_loading(data, aircraft_entry_.model, name);
+    if (!loading) {
+        return std::nullopt;
+    }
+    aircraft_->load(loading->loading);
+    if (prediction_) {
+        adopt(aircraft_->motion());
+    }
+    return aircraft_->loaded_weight_lbs();
+}
+
 std::uint32_t Flight::sent(std::uint32_t sequence, std::uint64_t steps_owed) {
     if (prediction_) {
         return frontend::stamp_sent(*prediction_, sequence, steps_owed);

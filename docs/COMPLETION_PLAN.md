@@ -2180,10 +2180,10 @@ What the client with the window does that the command-line client does, and what
       does not stop one coming down into the ground.
       *Verification: every retracting aeroplane, landed gear-up and stopped,
       has her lever put down and stays finite and on the ground.*
-- [ ] **A lesson's loading is not told to the player's client.** The server
-      flies her at the weight her lesson's figures were measured at, but her
-      client still predicts her at the loading she joined with.
-      *Verification: after a hand-over, her client says she is loaded as the server flies her.*
+- [x] **A lesson's loading is told to the player's client.** The server
+      flies her at the weight her lesson's figures were measured at, and
+      now tells every client so; her client's prediction is put at it.
+      *Verification: after every one of the 42 hand-overs, her client says she is loaded as the server flies her.* Done 2026-11-29.
 - [x] **The instructor's circuits on a server are flown to the book.**
       They were debriefed "Hold the circuit height downwind" because the
       lessons judged height over the DEM's ground, which rises under the

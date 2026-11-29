@@ -15,8 +15,11 @@
 # then the hand-over, 'N of N stages flown'; and it must draw the screen
 # handed over with the debrief, read back off its frame
 # (glideslope_lesson_check), and the debrief must be "flown to the book".
-# The server must say it handed her over. The count of lessons flown is
-# asserted against the count there are.
+# The server must say it handed her over, and at what loading - the weight
+# the lesson's figures were measured at - and her client must say it
+# predicts her at the same: told it, weighing her as that loading weighs,
+# or at it already from joining. The count of lessons flown is asserted
+# against the count there are, and so is the count handed over so.
 #
 # **Then she flies it herself**: a scripted player (`--test-lesson-pilot`)
 # flies her from her own prediction, her inputs and nothing else, and the
@@ -127,6 +130,8 @@ set(_well 0)
 set(_badly 0)
 set(_well_given 0)
 set(_badly_given 0)
+set(_loading_told 0)
+set(_loading_joined 0)
 set(_index 0)
 foreach(_row IN LISTS _rows)
     math(EXPR _mine "(${_index} - ${FROM}) % ${EVERY}")
@@ -239,6 +244,61 @@ foreach(_row IN LISTS _rows)
         message(FATAL_ERROR "${_lesson}: the screen does not show the hand-over and the "
                             "debrief:\n${_screen}")
     endif()
+    # **Handed over at the loading the server flies her at**: her client's
+    # prediction names the server's, and where the lesson loaded her
+    # otherwise than she joined, her client was told it and weighs her as
+    # her figures say that loading weighs, within the pound the figures'
+    # own check allows. Else the loading was hers from joining, and her
+    # flight began at it.
+    if(NOT _server MATCHES "aircraft [0-9]+'s lesson ${_lesson}: handed over at (the ([^ \n]+) loading|her model's own loading)\n")
+        message(FATAL_ERROR "${_lesson}: the server did not say at what loading she was "
+                            "handed over:\n${_server}")
+    endif()
+    set(_server_loading "${CMAKE_MATCH_2}")
+    if(NOT _out MATCHES "handed the lesson ${_lesson}, she is predicted (at the ([^ \n]+) loading|as her model is)\n")
+        message(FATAL_ERROR "${_lesson}: the client did not say at what loading it predicts "
+                            "her, handed over:\n${_out}")
+    endif()
+    set(_client_loading "${CMAKE_MATCH_2}")
+    if(NOT _client_loading STREQUAL _server_loading)
+        message(FATAL_ERROR "${_lesson} in the ${_aircraft}: handed over, the server flies her "
+                            "at the loading '${_server_loading}' and her client predicts her "
+                            "at '${_client_loading}'\n${_out}\n${_server}")
+    endif()
+    if(_server_loading STREQUAL "")
+        set(_loaded "her model's own loading")
+    else()
+        set(_loaded "the ${_server_loading} loading")
+    endif()
+    if(_out MATCHES "the server loads her at the ${_server_loading} loading: she is predicted at ([0-9]+) lb\n")
+        set(_client_lbs ${CMAKE_MATCH_1})
+        if(NOT _server MATCHES "lesson ${_lesson} loads her at the ${_server_loading} loading, ([0-9]+) lb\n")
+            message(FATAL_ERROR "${_lesson}: the client was told a loading the server did not "
+                                "say it loaded her at:\n${_out}\n${_server}")
+        endif()
+        math(EXPR _off "${_client_lbs} - ${CMAKE_MATCH_1}")
+        if(_off GREATER 1 OR _off LESS -1)
+            message(FATAL_ERROR "${_lesson}: her client weighs her at ${_client_lbs} lb at "
+                                "${_loaded}, which weighs ${CMAKE_MATCH_1} lb")
+        endif()
+        string(APPEND _loaded ", told at the lesson's start, ${_client_lbs} lb")
+        math(EXPR _loading_told "${_loading_told} + 1")
+    elseif(_out MATCHES "the ${_aircraft}'s flight begins at [0-9]+ lb, loaded (as her model is|[^ \n]+)\n")
+        set(_began "${CMAKE_MATCH_1}")
+        if(_began STREQUAL "as her model is")
+            set(_began "")
+        endif()
+        if(NOT _began STREQUAL _server_loading)
+            message(FATAL_ERROR "${_lesson}: the lesson loads her at '${_server_loading}', her "
+                                "flight began at '${_began}', and her client was never told "
+                                "the lesson's:\n${_out}")
+        endif()
+        string(APPEND _loaded ", hers from joining")
+        math(EXPR _loading_joined "${_loading_joined} + 1")
+    else()
+        message(FATAL_ERROR "${_lesson}: the client never said what her flight began at:\n"
+                            "${_out}")
+    endif()
     if(_debrief STREQUAL "")
         set(_debrief "flown to the book")
     endif()
@@ -326,8 +386,8 @@ foreach(_row IN LISTS _rows)
         set(_own "nothing to do differently")
     endif()
     message(STATUS "${_lesson} in the ${_aircraft}: ${_stages} stages flown by the "
-                   "instructor, handed over at ${_at} s; debrief: ${_debrief}; she flew "
-                   "${_hers} of ${_stages} herself (${_hand}): ${_own}")
+                   "instructor, handed over at ${_at} s at ${_loaded}; debrief: "
+                   "${_debrief}; she flew ${_hers} of ${_stages} herself (${_hand}): ${_own}")
     math(EXPR _flown "${_flown} + 1")
 endforeach()
 
@@ -345,6 +405,16 @@ if(NOT _flown EQUAL _given OR NOT _given EQUAL _whole OR _there LESS 42)
     message(FATAL_ERROR "${_flown} of the ${_given} lessons given flown, of the ${_whole} this "
                         "piece holds of ${_there}")
 endif()
+# Every lesson flown handed over at the server's loading: told it, or at
+# it from joining - each one of the two.
+math(EXPR _loading_held "${_loading_told} + ${_loading_joined}")
+if(NOT _loading_held EQUAL _flown)
+    message(FATAL_ERROR "${_loading_held} of the ${_flown} lessons flown were handed over at "
+                        "the server's loading")
+endif()
+message(STATUS "${_loading_held} of ${_flown} lessons handed over with her client predicting "
+               "her at the server's loading: ${_loading_told} told it at the lesson's start, "
+               "${_loading_joined} at it from joining")
 message(STATUS "${_flown} of ${_given} lessons flown by the instructor, handed over and "
                "debriefed, and flown by her and debriefed (${_well} well, ${_badly} badly): "
                "lessons ${FROM}, +${EVERY}, of ${_there}")

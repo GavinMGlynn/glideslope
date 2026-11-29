@@ -61,15 +61,17 @@ DepartureSpeeds book_departure_speeds(const std::filesystem::path& data,
                                       const std::string& model);
 
 // **Loaded as her figures were measured**: at her climbing speed's loading,
-// or with none, her approach speed's.
-void load_as_its_figures_were_measured(Aircraft& aircraft, const std::filesystem::path& data,
+// or with none, her approach speed's. Each of these three returns the name
+// of the loading she was loaded at, as her figures file names it - what a
+// client predicting her is told (`AIRCRAFT`) - or empty where none was.
+std::string load_as_its_figures_were_measured(Aircraft& aircraft, const std::filesystem::path& data,
                                        const std::string& model);
 // At the loading her lift-off speed was measured at.
-void load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data,
-                           const std::string& model);
+std::string load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data,
+                                  const std::string& model);
 // At the loading her approach speed belongs to.
-void load_for_the_approach(Aircraft& aircraft, const std::filesystem::path& data,
-                           const std::string& model);
+std::string load_for_the_approach(Aircraft& aircraft, const std::filesystem::path& data,
+                                  const std::string& model);
 // A rate of climb she has, for a demonstration to ask for: seven tenths of
 // her published rate, and never more than `most_fpm`; `most_fpm` where she
 // publishes none.
@@ -131,6 +133,11 @@ public:
     Aircraft& aircraft() { return *aircraft_; }
     const Aircraft& aircraft() const { return *aircraft_; }
     Controller& controller() { return *controller_; }
+    // **The loading the lesson flies her at**, by its name in her figures
+    // file - set as she is put where the lesson begins, and again where she
+    // is put back for her own turn - or empty where it loaded her at none
+    // (no figures file), and she is as she was.
+    const std::string& loading() const { return loading_; }
 
     // The stage being flown, or nothing once the lesson is over.
     const LessonStage* stage() const;
@@ -226,6 +233,7 @@ private:
     std::size_t attempt_flown_ = 0;
     Demonstration demonstration_ = Demonstration::turns;
     Part part_ = Part::settling;
+    std::string loading_;
     std::int64_t tick_ = 0;
     std::int64_t settle_until_ = 0;
     std::int64_t handed_over_at_ = -1;
