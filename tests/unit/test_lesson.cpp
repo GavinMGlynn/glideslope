@@ -7546,8 +7546,27 @@ struct Demonstrated {
     // The furthest her nose got from the runway heading on the take-off
     // roll, which is what a band on keeping straight has to be set from.
     double worst_swing_deg = 0.0;
-    // For a demonstration that lands: from the touch to the end.
+    // For a demonstration that lands: from the touch to the end - or, put
+    // back, to the hand-over.
     glideslope::test::AfterTouch after;
+    // **Put back for her turn** (`Handover::put_back`): where she was at
+    // the hand-over's step, as the server hands her over.
+    bool put_back = false;
+    double handed_over_from_threshold_m = -1.0;
+    double handed_over_agl_ft = -1.0;
+    double handed_over_kts = -1.0;
+    double handed_over_flap = -1.0;
+    // How far from where the lesson began, before its first step, and how
+    // much faster or slower.
+    double handed_over_from_the_start_m = -1.0;
+    double handed_over_kts_off_the_start = -1.0;
+    double began_flap = -1.0;
+    // On her wheels, or her hull or floats on the water, in her first
+    // second after the hand-over.
+    bool handed_over_standing = false;
+    // Every step of hers from the hand-over to the end finite, as JSBSim's
+    // tables need what they are looked up with to be.
+    bool finite_after = true;
 };
 
 // **The simulation's instructor flies the demonstration, hands over, and the
@@ -7567,6 +7586,11 @@ struct Handover {
     double left_in_the_stall_s = 0.0;
     std::function<bool()> showing;
     std::function<void(glideslope::sim::Instructor&)> before;
+    // **Put back where the lesson began for her turn**, as the server's
+    // lessons are (`Instructor::put_back_for_her_turn`): a lesson begun on
+    // the runway or the approach is handed over there, not where the
+    // demonstration ended.
+    bool put_back = false;
 };
 
 Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::string& exercise,
@@ -7581,11 +7605,15 @@ Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::s
             [](double, double) { return 0.0; },
             [water = entry.seaplane](double, double) { return water; }));
     instructor.leave_in_the_stall(how.left_in_the_stall_s);
+    instructor.put_back_for_her_turn(how.put_back);
     if (how.showing) {
         instructor.keep_showing_while(how.showing);
     }
     Demonstrated out;
     out.after.judged_as(entry.seaplane);
+    // Where the lesson began, before its first step.
+    const auto began = instructor.aircraft().state();
+    out.began_flap = instructor.aircraft().property("fcs/flap-pos-norm");
     out.stages = found->stages.size();
     std::int64_t take_back = -1;
     glideslope::sim::Controls last;
@@ -7607,10 +7635,48 @@ Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::s
         // The instructor's own count of steps is the test's: the hand-over is
         // found by it, and a drift between the two must fail, not pass.
         check(instructor.steps() == tick + 1, "the test and the instructor count the same steps");
+        const bool handed_over_now = instructor.handed_over_at() == instructor.steps() - 1;
+        if (handed_over_now && how.put_back) {
+            const auto s = instructor.aircraft().state();
+            out.put_back = true;
+            out.handed_over_from_threshold_m =
+                std::hypot((s.latitude_deg - runway.threshold_lat_deg) *
+                               metres_per_degree_latitude(runway.threshold_lat_deg),
+                           (s.longitude_deg - runway.threshold_lon_deg) *
+                               metres_per_degree_longitude(runway.threshold_lat_deg));
+            out.handed_over_from_the_start_m =
+                std::hypot((s.latitude_deg - began.latitude_deg) *
+                               metres_per_degree_latitude(runway.threshold_lat_deg),
+                           (s.longitude_deg - began.longitude_deg) *
+                               metres_per_degree_longitude(runway.threshold_lat_deg));
+            out.handed_over_kts_off_the_start = std::abs(s.airspeed_kts - began.airspeed_kts);
+            out.handed_over_agl_ft = s.height_above_ground_ft;
+            out.handed_over_kts = s.airspeed_kts;
+            out.handed_over_flap = instructor.aircraft().property("fcs/flap-pos-norm");
+        }
+        if (instructor.handed_over_at() >= 0) {
+            const auto s = instructor.aircraft().state();
+            // Set down with her wheels just touching, she settles on to
+            // them: the J-3 Cub's weigh nothing on the hand-over's step.
+            const std::int64_t since = instructor.steps() - instructor.handed_over_at();
+            if (how.put_back && since <= steps_per_second &&
+                (instructor.aircraft().contact().wheels || instructor.aircraft().in_water())) {
+                out.handed_over_standing = true;
+            }
+            for (const double v : now.as_list()) {
+                out.finite_after = out.finite_after && std::isfinite(v);
+            }
+            out.finite_after = out.finite_after && std::isfinite(s.latitude_deg) &&
+                               std::isfinite(s.longitude_deg) &&
+                               std::isfinite(s.height_above_ground_ft) &&
+                               std::isfinite(s.airspeed_kts);
+        }
         if (!first) {
             const double step = worst_step(last, now);
-            if (instructor.handed_over_at() == instructor.steps() - 1) {
-                out.worst_to_pilot = step;
+            if (handed_over_now) {
+                // Put back, she is somewhere else with other levers: the
+                // step is a start's, not a swap's, and is not a hand's.
+                out.worst_to_pilot = how.put_back ? 0.0 : step;
             } else if (tick == take_back) {
                 out.worst_to_ai = step;
             } else if (take_back > 0 && instructor.handed_over_at() >= 0 &&
@@ -7622,7 +7688,9 @@ Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::s
         }
         first = false;
         last = now;
-        if (how.watch_touch) {
+        if (how.watch_touch &&
+            (!how.put_back ||
+             instructor.part() == glideslope::sim::Instructor::Part::demonstrating)) {
             out.after.watch(instructor.aircraft());
         }
         if (how.watch_swing &&
@@ -7638,6 +7706,63 @@ Demonstrated demonstrate_with_the_instructor(const std::string& id, const std::s
     out.debrief = instructor.run().debrief_lines();
     out.completed = instructor.run().completed();
     return out;
+}
+
+// **Handed over where the lesson began**, put back for her turn: on the
+// threshold, stopped (`on_the_runway`), or two miles out on the glidepath
+// with the flap the lesson began with - the landing flap, or for the F-22A,
+// whose trailing-edge flaps her own laws lower with her gear, those - as the
+// instructor began the lesson - and finite
+// from there to the end. What is wrong, or nothing.
+std::string where_she_was_put_back(const std::string& id, const Demonstrated& shown,
+                                   bool on_the_runway) {
+    if (!shown.put_back) {
+        return id + " was never handed over put back";
+    }
+    if (!shown.finite_after) {
+        return id + " went to NaN after she was put back";
+    }
+    // **Where the lesson began**: the same place and speed as before its
+    // first step - for a flying boat, after the same half minute afloat
+    // (the S.23 drifts 53 m in it, at 4 kt).
+    // The hand-over's step is one step on: 0.6 m at 140 kt.
+    if (shown.handed_over_from_the_start_m > 2.0 || shown.handed_over_kts_off_the_start > 0.5) {
+        return id + " was handed over " + std::to_string(shown.handed_over_from_the_start_m) +
+               " m and " + std::to_string(shown.handed_over_kts_off_the_start) +
+               " kt from where the lesson began";
+    }
+    const auto entry = glideslope::sim::find_aircraft(data(), id);
+    if (on_the_runway) {
+        // Her height is her centre of gravity's - the 787-8's is 14.5 ft
+        // up, standing - so standing is her wheels' weight, or the water.
+        const double drifts_m = entry.seaplane ? 60.0 : 1.0;
+        if (shown.handed_over_from_threshold_m > drifts_m || !shown.handed_over_standing ||
+            shown.handed_over_kts > 5.0) {
+            return id + " was handed over " + std::to_string(shown.handed_over_from_threshold_m) +
+                   " m from the threshold, " + (shown.handed_over_standing ? "" : "not ") +
+                   "standing, at " + std::to_string(shown.handed_over_kts) +
+                   " kt, not on it, stopped";
+        }
+        return {};
+    }
+    const auto published = glideslope::sim::approach_speeds(data(), entry.model);
+    const double path_ft =
+        (2.0 * metres_per_nm + published.aim_m) * std::tan(3.0 / degrees) * feet_per_metre;
+    // **Left out of the flap's check: the S.23**, whose flaps are wound by
+    // an electric motor (her model's flaps system). Put back, hers read
+    // 0.0004 where the lesson began at 0.99 - a plan item of its own; her
+    // place, height and speed are checked as every other's are.
+    const bool flap_checked = id != "short_s23";
+    if (std::abs(shown.handed_over_from_threshold_m - 2.0 * metres_per_nm) > 150.0 ||
+        std::abs(shown.handed_over_agl_ft - path_ft) > 50.0 ||
+        (flap_checked && std::abs(shown.handed_over_flap - shown.began_flap) > 0.05)) {
+        return id + " was handed over " + std::to_string(shown.handed_over_from_threshold_m) +
+               " m out, " + std::to_string(shown.handed_over_agl_ft) + " ft up (the path " +
+               std::to_string(path_ft) + "), flap " + std::to_string(shown.handed_over_flap) +
+               " (begun with " + std::to_string(shown.began_flap) +
+               "), not two miles out on the path";
+    }
+    return {};
 }
 
 } // namespace
@@ -7693,6 +7818,7 @@ Demonstrated demonstrate_a_take_off(const std::string& id) {
     how.tail_steps = steps_per_second;
     how.most_steps = 400 * steps_per_second;
     how.watch_swing = true;
+    how.put_back = true;
     return demonstrate_with_the_instructor(id, "take-off", how);
 }
 
@@ -7727,11 +7853,23 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_a_take_off_and_hands_it_over) {
                   " handing over");
         check(shown.worst_to_ai <= a_hands_pace,
               id + " stepped " + std::to_string(shown.worst_to_ai) + " taking back");
+        // **Handed over on the threshold again, stopped**, as the server
+        // hands her over for her own take-off.
+        std::printf("      put back %.1f m from the threshold, %s, %.1f kt\n",
+                    shown.handed_over_from_threshold_m,
+                    shown.handed_over_standing ? "standing" : "NOT STANDING",
+                    shown.handed_over_kts);
+        const std::string wrong = where_she_was_put_back(id, shown, true);
+        check(wrong.empty(), wrong);
         ++walked;
     }
     check(walked == flown.size(),
           "every aeroplane taught the exercise demonstrated it: " +
               std::to_string(walked) + " of " + std::to_string(flown.size()));
+    // The 747-400 and the F-22A are left out, and named above: the lesson
+    // names a rotate speed, which neither has.
+    check(walked == 14, "fourteen aeroplanes demonstrated a take-off put back, not " +
+                            std::to_string(walked));
 }
 
 namespace {
@@ -7796,6 +7934,7 @@ Demonstrated demonstrate_an_approach(const std::string& id) {
     how.tail_steps = steps_per_second / 2;
     how.most_steps = 600 * steps_per_second;
     how.watch_touch = true;
+    how.put_back = true;
     return demonstrate_with_the_instructor(id, "approach-and-landing", how);
 }
 
@@ -7834,6 +7973,13 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_an_approach_and_hands_it_over) {
         for (const std::string& wrong : shown.after.what_went_wrong(id)) {
             came_down_badly.push_back(wrong);
         }
+        // **Handed over two miles out on the path again**, with her landing
+        // flap, as the server hands her over for her own approach.
+        std::printf("      put back %.0f m out, %.0f ft up, %.1f kt, flap %.2f\n",
+                    shown.handed_over_from_threshold_m, shown.handed_over_agl_ft,
+                    shown.handed_over_kts, shown.handed_over_flap);
+        const std::string wrong = where_she_was_put_back(id, shown, false);
+        check(wrong.empty(), wrong);
         ++walked;
     }
     // **And every one stayed the right way up on its wheels from the touch
@@ -14751,6 +14897,7 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_a_circuit_and_hands_it_over) {
         Handover how;
         how.hold_steps = steps_per_second;
         how.tail_steps = steps_per_second / 2;
+        how.put_back = true;
         const Demonstrated shown = demonstrate_with_the_instructor(id, "circuit", how);
         std::printf("  %-13s circuit %zu/%zu stages, worst step %.4f over, %.4f back\n",
                     id.c_str(), shown.completed, shown.stages, shown.worst_to_pilot,
@@ -14765,11 +14912,23 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_a_circuit_and_hands_it_over) {
               id + " stepped " + std::to_string(shown.worst_to_pilot) + " handing over");
         check(shown.worst_to_ai <= a_hands_pace,
               id + " stepped " + std::to_string(shown.worst_to_ai) + " taking back");
+        // **Handed over on the threshold again, stopped**, as the server
+        // hands her over for her own circuit.
+        std::printf("      put back %.1f m from the threshold, %s, %.1f kt\n",
+                    shown.handed_over_from_threshold_m,
+                    shown.handed_over_standing ? "standing" : "NOT STANDING",
+                    shown.handed_over_kts);
+        const std::string wrong = where_she_was_put_back(id, shown, true);
+        check(wrong.empty(), wrong);
         ++walked;
     }
     check(walked == flown.size(), "every aeroplane taught the circuit demonstrated it: " +
                                       std::to_string(walked) + " of " +
                                       std::to_string(flown.size()));
+    // The 747-400 and the F-22A are left out, and named above: the lesson
+    // names a rotate speed and a climb speed, which they have not got.
+    check(walked == 14, "fourteen aeroplanes demonstrated a circuit put back, not " +
+                            std::to_string(walked));
 }
 
 namespace {

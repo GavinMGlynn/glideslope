@@ -2159,13 +2159,27 @@ What the client with the window does that the command-line client does, and what
       *Verification: a player chooses a lesson, the instructor demonstrates
       and hands over, she flies it herself, and the debrief shown is of her
       own flying.* Done 2026-11-29.
-- [ ] **An unexplained JSBSim table assertion is reachable on a lesson's
-      put-back.** Put back on the threshold on the demonstration tests' flat
-      ground (with the AI's levers carried in, before the fix that makes her
-      controller afresh), the Learjet's take-off failed `FGTable::GetValue`'s
-      assertion; the server's put-back is the same code. Cause not found.
+- [x] **An unexplained JSBSim table assertion is reachable on a lesson's
+      put-back.** Found: the AI's gear-up lever, carried in with no squat
+      switch, raised the Learjet's gear on the runway, and its wheels let
+      down again into the ground threw her to NaN, which a ground-effect
+      table was the first to look up. #440's fresh controller and squat switch
+      stop it, and the take-off, approach and circuit tests now put back
+      every aeroplane they fly.
       *Verification: every aeroplane's demonstration test hands over put
-      back where its lesson began, with no assertion.*
+      back where its lesson began, with no assertion.* Done 2026-11-29.
+- [ ] **The S.23 is put back on the approach with her flaps up.** Her
+      approach lesson begins with her flaps at 0.99. Put back for her own
+      turn, she is handed over at 0.0004. The approach test leaves her flap
+      out by name until this is fixed.
+      *Verification: the approach test checks the S.23's flap at the
+      put-back as every other aeroplane's.*
+- [ ] **A retracted gear let down while her airframe rests on the ground
+      may throw her to NaN**, as the put-back's did: a gear-up landing,
+      stopped, the lever put down. The squat switch holds a gear down. It
+      does not stop one coming down into the ground.
+      *Verification: every retracting aeroplane, landed gear-up and stopped,
+      has her lever put down and stays finite and on the ground.*
 - [ ] **A lesson's loading is not told to the player's client.** The server
       flies her at the weight her lesson's figures were measured at, but her
       client still predicts her at the loading she joined with.
