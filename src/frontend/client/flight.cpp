@@ -201,6 +201,12 @@ Flight::Flight(const std::filesystem::path& data, const std::filesystem::path& c
     // **Started once her weather is hers**, so that she is trimmed in it
     // (sim::Aircraft::set_weather).
     aircraft_->initialize(ic);
+    // Each tank as her flight begins, for what a loading naming no tank
+    // leaves burned (`load`).
+    for (std::size_t i = 0; i < aircraft_->tank_capacities_lbs().size(); ++i) {
+        tanks_at_start_lbs_.push_back(
+            aircraft_->property("propulsion/tank[" + std::to_string(i) + "]/contents-lbs"));
+    }
     // What she weighs as her flight begins - at her loading if she has one -
     // so that a test reads it, as glideslope_cli says what its prediction
     // weighed.
@@ -259,7 +265,8 @@ void Flight::adopt(const sim::Motion& motion) {
     pacing_.hold();
 }
 
-std::optional<double> Flight::load(const std::filesystem::path& data, const std::string& name) {
+std::optional<Flight::Loaded> Flight::load(const std::filesystem::path& data,
+                                           const std::string& name) {
     const auto loading = sim::named_loading(data, aircraft_entry_.model, name);
     if (!loading) {
         return std::nullopt;
@@ -268,7 +275,16 @@ std::optional<double> Flight::load(const std::filesystem::path& data, const std:
     if (prediction_) {
         adopt(aircraft_->motion());
     }
-    return aircraft_->loaded_weight_lbs();
+    Loaded out;
+    out.weight_lbs = aircraft_->loaded_weight_lbs();
+    for (std::size_t i = 0; i < tanks_at_start_lbs_.size(); ++i) {
+        if (loading->loading.tank_lbs.count(static_cast<int>(i)) == 0) {
+            out.burned_lbs += tanks_at_start_lbs_[i] -
+                              aircraft_->property("propulsion/tank[" + std::to_string(i) +
+                                                  "]/contents-lbs");
+        }
+    }
+    return out;
 }
 
 std::uint32_t Flight::sent(std::uint32_t sequence, std::uint64_t steps_owed) {

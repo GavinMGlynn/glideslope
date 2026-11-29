@@ -202,9 +202,15 @@ public:
     // lesson loads her): the loading her figures in `data` name `name` put
     // on her where she is, and a prediction begun again from there - the
     // steps it holds were flown, and would be flown again, at the old one's
-    // tanks. What she weighs now, or nothing where her figures name no such
-    // loading, and she is left as she was.
-    std::optional<double> load(const std::filesystem::path& data, const std::string& name);
+    // tanks. What she weighs now, and the fuel burned since her flight
+    // began from the tanks the loading does not name - no message says a
+    // tank's contents, so those are as she burned them - or nothing where
+    // her figures name no such loading, and she is left as she was.
+    struct Loaded {
+        double weight_lbs = 0.0;
+        double burned_lbs = 0.0;
+    };
+    std::optional<Loaded> load(const std::filesystem::path& data, const std::string& name);
     // **What the server holds her on until her first input**, as her levers
     // say it, put on her before the prediction's first step
     // (sim::Prediction::held_by_server). Nothing while not predicting.
@@ -475,6 +481,8 @@ private:
     double model_radius_ = 0.0;
     bool afloat_at_start_ = false;
     std::unique_ptr<sim::Aircraft> aircraft_;
+    // Each fuel tank's contents as her flight began, pounds.
+    std::vector<double> tanks_at_start_lbs_;
     // Made at the first step, from the pilot's controls then.
     std::unique_ptr<sim::Controller> controller_;
     // How she lands and takes off, for a landing flown by hand and handed to
