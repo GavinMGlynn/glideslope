@@ -2178,6 +2178,7 @@ public:
             // the lesson's, not the one asked.
             a.lesson = std::make_unique<glideslope::sim::Instructor>(
                 data_, entry->second, lesson->second, *runway, *a.aircraft, a.controller);
+            a.lesson->put_back_for_her_turn(true);
         } catch (const std::exception& e) {
             refuse(e.what());
             return;

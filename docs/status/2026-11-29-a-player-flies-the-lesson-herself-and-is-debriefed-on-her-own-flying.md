@@ -1,10 +1,4 @@
-### A player flies the lesson herself, and is debriefed on her own flying, 2026-11-29 — open: not yet verified end to end
-
-**Still open: the window-client tests of it have not been seen green.**
-The code is in and its unit tests pass; the every-lesson pieces and the
-lessons-screen test, changed to fly her own attempt, have not been run to
-the end since the last fix, and no deliberate break has been seen red yet.
-The item stays `[ ]` until they are.
+### A player flies the lesson herself, and is debriefed on her own flying, 2026-11-29
 
 The Phase 12c item "No player can fly a lesson herself": since #434 a
 player chose any of the 42 lessons in the window client and the server's
@@ -20,7 +14,10 @@ demonstration's and nothing judged her own flying after it. Now it does.
   - take-off, circuit, approach and landing - is put back where it began
   (the threshold, or two miles out on the glidepath, as it was when she
   asked for it) on the hand-over's step, while the instructor still has
-  her, because the demonstration ended elsewhere (500 ft in the climb, or
+  her, with her controller made afresh on the levers the lesson begins
+  with (gear down, the approach's flap) - the server's lessons only
+  (`put_back_for_her_turn`; the command line and the demonstration tests
+  hand over where the demonstration ended), because the demonstration ended elsewhere (500 ft in the climb, or
   stopped on the runway); a lesson in the air is flown on from where the
   demonstration left her. From the hand-over nothing moves her but her own
   inputs. Her attempt is over when every stage is flown, or when it is
@@ -44,7 +41,7 @@ demonstration's and nothing judged her own flying after it. Now it does.
   stage's words - and `debriefed` - "Your flying: K of M stages flown" and
   her debrief, "Flown to the book" for all of it clean, "Stopped before the
   end" for fewer with nothing to say. The hand-over's line is now
-  "Demonstration debrief: N of M stages flown", and the screen keeps the
+  "The instructor flew N of M stages", and the screen keeps the
   demonstration's debrief apart from hers (`demonstration_debrief`).
 - **A scripted player, for tests** (`--test-lesson-pilot well|badly|steady`,
   `frontend::LessonTestPilot`): after the hand-over the client's stick is
@@ -54,7 +51,11 @@ demonstration's and nothing judged her own flying after it. Now it does.
   through 65 degrees and rolls out; `badly` the same at 60 degrees; `steady`
   holds the wings level and the height, and hands her to the AI after
   `--test-lesson-pilot-for` seconds of her flight (20 by default).
-  `--quit-once-lesson-over` with one quits once she is debriefed.
+  `--quit-once-lesson-over` with one quits once she is debriefed. Its gear
+  lever is down from the start.
+- **The hand-over is shown for five seconds** before her own first stage,
+  which the server tells on the same step; her stages told meanwhile are
+  then drawn one a frame, in order.
 - **`--test-pace` holds until a lesson is handed over**: from then the
   server runs at real time, as her client predicts her.
 
@@ -64,30 +65,60 @@ demonstration's and nothing judged her own flying after it. Now it does.
   (unit, new): the C172P's turns lesson demonstrated through the
   instructor and then flown by the scripted player's hands - well, 3 of 3
   stages and nothing to do differently; badly, 3 of 3 and "Hold the bank
-  steady through the turn", which the demonstration's debrief did not say -
-  and the take-off lesson handed over 0.0 m from the threshold, 4.7 ft up,
-  0.2 kt, her attempt at its first stage, and stopped after 0 of 3 with
-  the stages she flew counted. Passed on linux-debug. Not yet seen red.
+  steady through the turn", which the demonstration's debrief did not say;
+  the take-off lesson handed over 0.0 m from the threshold, 4.7 ft up,
+  0.2 kt, her attempt at its first stage, and ended part-way after 0 of 3
+  with the stages she flew counted and the wreck said; and the Learjet's
+  take-off, gear 0.00 at the demonstration's end, put back with it down and
+  at least 1.00 in her first 3 s.
 - `the_lessons_screen_shows_every_state_for_every_lesson_of_every_class`:
-  nine states now; every stage of all 42 lessons walked a second time as
-  hers, her debrief with faults, none and stopped short, the
-  demonstration's kept apart. Passed; its check that the hand-over is held
-  five seconds before her first stage was added with that fix and **has
-  not been built or run yet**.
+  nine states; every stage of all 42 lessons walked a second time as hers,
+  her debrief with faults, none and stopped short, the demonstration's kept
+  apart, and her first stage held behind the hand-over for five seconds.
 - `every_refusal_the_document_names_for_a_lesson_is_refused`: the two new
-  parts' refusals and edges (196 refusals, 15 edges), and the version tests
-  moved to 23. Passed.
-- `every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame`
-  (now nine states, `--test-lesson-pilot well`): its first run showed the
-  whole path working - the client told `flying` stage 1, 2 and 3 of 3 and
-  `debriefed, 3 of 3 stages flown`, the screen drawn flying and debriefed,
-  flown to the book - but never drew the hand-over, which the server tells
-  on the same step as her first stage. Fixed (the hand-over shown five
-  seconds first); **not yet run again**.
-- **Not yet run**: the seven every-lesson pieces (her own flying of all
-  42, steady for 40, the light aeroplane's turns well and the airliner's
-  badly), the full linux-debug suite, and the Windows build. The machine's
-  heavy lock was held by other agents' suites for most of the afternoon.
+  parts' refusals and edges (196 refusals, 15 edges); the version tests,
+  the document's client and the gearstick refusal (`474c4453170401`)
+  moved to 23.
+- `every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame`:
+  nine states shot and read back off their frames, 9 of 9 - handed over
+  ("The instructor flew 3 of 3 stages"), flying ("Your stage 1 of 3"), and
+  her own debrief ("Your flying: 3 of 3 stages flown", flown to the book),
+  with the client told `flying` stages 1 to 3 and `debriefed, 3 of 3`.
+- `every_lesson_from_N_by_sevens_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying`,
+  seven pieces, 42 of 42: every lesson demonstrated, handed over, then her
+  first stage told, her own debrief told, drawn and read back, and every
+  stage told as hers below the count. The light aeroplane's turns flown well:
+  3 of 3, nothing to do differently. The airliner's turns flown badly: 3 of
+  3, "Hold the bank steady through the turn", which its demonstration's
+  debrief ("flown to the book") did not say. The other 40, a steady hand for
+  20 s and then handed to the AI: 0 stages flown of each (wings level and
+  height held finish no stage of any lesson), with the faults it flew into
+  named - "Hold the climbing speed", "Hold the approach speed", "Hold the
+  height as the speed comes back", "Keep her straight on the take-off
+  roll"; none wrecked. On linux-debug, four at once, the pieces took 277
+  to 360 s each.
+- **The full linux-debug suite** (`-LE "timing|nightly|gust_sweep"`, 1699
+  tests) on the commit before the last fixes: 4 failed, each since fixed and
+  run again green with every instructor, lesson, protocol and message test:
+  three instructor tests that watch her after the hand-over, which the
+  put-back moved (it is the server's now, `put_back_for_her_turn`), and the
+  gearstick refusal's version byte.
+- **Seen to fail**, each reverted: her flying not judged - `flown well, all
+  three stages and nothing to do differently` (0 of 3); not put back -
+  `handed over on the threshold, stopped` (2,379 m out, 500 ft up); the
+  stages counted after a wreck's judging - `ended part-way, her attempt is
+  over with the stages she flew`; the AI's levers carried into the put-back
+  - `put back on the threshold, her gear stays down` (0.83); her debrief
+  sent as the demonstration's - `airliner-turns: flown badly, she was
+  debriefed 3 of 3 stages flown: '' (the demonstration's: 'flown to the
+  book')`; no `FLYING` told - `airliner-approach-and-landing: the client was
+  never told she flies stage 1 of 3 herself`. And before their fixes, by
+  the tests themselves: the hand-over never drawn (told on one step with
+  her first stage), her first stage never drawn (released all at once),
+  the hand-over's line wrapped at 480 pixels, and a wreck at the put-back
+  debriefed "8 of 8 stages flown, flown to the book". (A reader taking a
+  part of 7 was not caught: the part's switch refuses it anyway, as with 5
+  before, so that break was no break.)
 
 **Decisions**
 
@@ -100,3 +131,16 @@ demonstration's and nothing judged her own flying after it. Now it does.
 - **Stopping is not failing.** A lesson she stops flying is debriefed on
   the stages she flew; the stage she was on is not judged (its needs had
   not come due), as `LessonRun` already treats an abandoned lesson.
+
+**Tails**
+
+- **Her own levers fly her from the hand-over.** A player whose gear lever
+  is up when she is handed over on the runway retracts her gear there, as
+  the scripted player did before its lever was put down from the start.
+  Nothing holds her levers at the hand-over as an air start holds them
+  until her first input.
+- **Put back on the demonstration tests' flat ground**, the Learjet's
+  take-off once failed a JSBSim table's assertion (`FGTable::GetValue`,
+  factor outside 0 to 1) with the AI's levers carried in; the server's
+  runs did not, and with the controller made afresh it has not been seen
+  since, but the put-back is the server's alone until it is understood.
