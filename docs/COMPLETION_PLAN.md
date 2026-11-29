@@ -2175,11 +2175,20 @@ What the client with the window does that the command-line client does, and what
       *Verification: the approach test checks the S.23's flap at the
       put-back as every other aeroplane's.*
 - [ ] **A retracted gear let down while her airframe rests on the ground
-      may throw her to NaN**, as the put-back's did: a gear-up landing,
-      stopped, the lever put down. The squat switch holds a gear down. It
-      does not stop one coming down into the ground.
+      may throw her to NaN**, as the put-back's did. Her gear is now held up
+      while she rests on her airframe, as a real one is (2026-11-30). Still
+      missing: the F-35B and the Learjet, which cannot rest on their bellies
+      yet (the two items below), are left out of the check by name.
       *Verification: every retracting aeroplane, landed gear-up and stopped,
       has her lever put down and stays finite and on the ground.*
+- [ ] **The F-35B cannot rest on her belly.** Set down still with her gear
+      up, she rolls onto her off-centre belly point and a wing tip, and her
+      airframe's contacts throw her 150 ft up, tumbling.
+      *Verification: set down gear-up, she comes to rest on her belly.*
+- [ ] **The Learjet tips over onto her back on her belly.** Her only
+      airframe contacts are her tip tanks and her ventral fin. With nothing
+      ahead of them, she tips onto her nose and over.
+      *Verification: set down gear-up, she comes to rest upright on her belly.*
 - [ ] **A lesson's loading is not told to the player's client.** The server
       flies her at the weight her lesson's figures were measured at, but her
       client still predicts her at the loading she joined with.
