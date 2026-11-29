@@ -70,6 +70,14 @@ gear already down it changes nothing.
   approach and circuit demonstrations with their put-backs. The other 5
   need the server binary, which was not built locally (the machine's heavy
   lock was held by a suite running for hours). They are left to CI.
+- **Its CI cost.** The first full run (46276851488) failed only on macOS
+  debug's night's-way shard sizing: the new test was unmeasured and counted
+  at 60 s, which put one shard a hair over 75% of its 45 minutes (printed
+  33.7). Its measured times on that run were 1.3 to 1.5 s on the release
+  runners, 3.0 on windows-clang, 11.1 on windows-debug and 19.8 on
+  linux-debug. It is now given `COST 2`, which counts 24 s on a debug
+  preset, until a night's run measures it on macOS. macOS debug's table
+  still lacks 110 tests, each counted at 60 s, so its margin stays thin.
 - The selftest hash does not move. The selftest flies the C172P, whose gear
   does not retract, and the new code is inside `retractable_gear`.
 
