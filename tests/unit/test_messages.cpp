@@ -1928,6 +1928,28 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_lesson_is_refused) {
               got.lines.size() == glideslope::net::most_debrief_lines &&
               got.lines[0].size() == glideslope::net::most_reason_bytes,
           "a debrief too long is cut to six lines of 160 bytes");
+    // **A wreck said last is kept**, after six faults and after seven: the
+    // faults are cut, not it; and with fewer it is simply the last.
+    for (const std::size_t faults : {std::size_t{2}, std::size_t{5}, std::size_t{6},
+                                     std::size_t{7}}) {
+        std::vector<std::string> said;
+        for (std::size_t i = 0; i < faults; ++i) {
+            said.push_back("fault " + std::to_string(i + 1));
+        }
+        glideslope::net::LessonTold wrecked;
+        wrecked.lesson = "airliner-circuit";
+        wrecked.part = glideslope::net::LessonPart::debriefed;
+        wrecked.stage = 2;
+        wrecked.stages = 8;
+        wrecked.lines = glideslope::net::debrief_ending_with(said, "She was wrecked");
+        const std::vector<std::uint8_t> bytes = glideslope::net::write(wrecked);
+        glideslope::net::LessonTold back;
+        check(glideslope::net::read(std::span<const std::uint8_t>(bytes.data(), bytes.size()),
+                                    back) &&
+                  back.lines.size() == std::min(faults + 1, glideslope::net::most_debrief_lines) &&
+                  back.lines.back() == "She was wrecked" && back.lines.front() == "fault 1",
+              "after " + std::to_string(faults) + " faults the wreck is still said, last");
+    }
 }
 
 // **Every refusal the document names for `RUNWAY_CONDITIONS`**, each built on

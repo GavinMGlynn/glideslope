@@ -25,6 +25,12 @@ brakes 156 fully-modulating
 # Her gear-extended speed, VLE, knots (src/sim/catalogue.hpp): her limitations as crews' study sets give them for serials 443 and
 # 509: 260 kt (operating 200).
 gear-extended 260
+# Her gear does not retract while any wheel bears weight (src/sim/catalogue.hpp):
+# a squat (weight-on-wheels) switch, as almost every retractable gear has -
+# with weight on the gear the retraction is disabled even with the lever up
+# (AOPA, "Retractable landing gear"; X-Plane's notes on hydraulic gear
+# systems, docs/ASSETS.md). Her own manual's wording is not to hand.
+squat-switch
 # Her flap limit speeds, VFE, knots indicated, by flap (src/sim/catalogue.hpp):
 # Gates Learjet 35A/36A Airplane Flight Manual FM-108, section I,
 # limitations, page 1-9 (docs/ASSETS.md): "VFE - Flaps 1 to 8 degrees ...

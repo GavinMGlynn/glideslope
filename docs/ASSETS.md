@@ -983,6 +983,14 @@ Some of what ships is this project's own writing rather than anyone else's
 data. It is recorded here so that the answer to "where did this come from"
 is never silence.
 
+### Squat switches: which aircraft's gear will not retract on the ground
+
+| | |
+| --- | --- |
+| Source | AOPA, "Retractable landing gear" (<https://www.aopa.org/training-and-safety/students/presolo/topics/retractable-landing-gear>): with weight compressing the squat switch the retraction is disabled, even with the lever moved up; X-Plane's developer notes, "Hydraulic gear systems" (<https://developer.x-plane.com/article/hydraulic-gear-systems/>): almost all retractable gear has squat switches that prevent retraction on the ground, the lever moving but not actuating the gear; for the Mosquito, Aviation Safety Network's entry for FB.VI RS624 (<https://cdn.aviation-safety.net/wikibase/164408>): her geometric locks were designed to keep the undercarriage from retracting on the ground |
+| In the repository | `squat-switch` in each retractable aircraft's `assets/aircraft/*.aircraft`, with the source beside it: a fact, not quoted text |
+| Use | `sim::Aircraft` holds her gear where it is while any wheel bears weight, or she is slower than 40 kt - as an airspeed safety switch holds it, the same AOPA and pilots' sources naming those too - whatever her lever says (2026-11-29) |
+
 ### Figures measured from the flight models, where nothing is published
 
 Sixteen figures in `assets/figures/*.xml` carry `from="measured"`, added

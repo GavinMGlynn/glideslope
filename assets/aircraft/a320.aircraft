@@ -28,6 +28,12 @@ reversers 70
 # Her gear-extended speed, VLE, knots (src/sim/catalogue.hpp): FCOM LIM-AG-SPD, as limitations summaries reproduce it: 280 kt/M.67
 # (extension 250, retraction 220).
 gear-extended 280
+# Her gear does not retract while any wheel bears weight (src/sim/catalogue.hpp):
+# a squat (weight-on-wheels) switch, as almost every retractable gear has -
+# with weight on the gear the retraction is disabled even with the lever up
+# (AOPA, "Retractable landing gear"; X-Plane's notes on hydraulic gear
+# systems, docs/ASSETS.md). Her own manual's wording is not to hand.
+squat-switch
 # Her flap limit speeds, VFE, knots indicated, by flap (src/sim/catalogue.hpp):
 # EASA's type certificate data sheet for her, EASA.A.064 issue 62 of 26 June
 # 2026, section 1 (A320 series), 10, Airspeed Limits, page 45,

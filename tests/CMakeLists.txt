@@ -1402,6 +1402,7 @@ set(GLIDESLOPE_UNIT_TESTS
     an_aircraft_named_from_the_wire_is_one_in_the_catalogue_or_none
     an_aircraft_says_its_gear_retracts_only_where_its_model_has_it
     every_aircraft_with_speedbrakes_slows_on_its_lever_held_level_and_every_other_ignores_it
+    every_aircraft_whose_gear_retracts_keeps_it_down_on_the_ground_with_its_lever_up
     the_f15cs_speedbrake_stays_in_past_fifteen_degrees_of_alpha_with_the_lever_out
     every_aircraft_knows_the_alpha_and_sideslip_its_tables_hold
     a_trial_stops_a_flight_whose_alpha_or_sideslip_leaves_its_tables_and_judges_it_not_held
@@ -4961,6 +4962,20 @@ add_test(NAME every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_
 set_tests_properties(every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_screen)
+
+# **A lesson whose put-back for her own turn fails ends, told to her, and the
+# server goes on**: a trim that fails where she is put back for her turn, made
+# to fail by `--test-put-back-fails`. See cmake/client_lesson_put_back_fails.cmake.
+add_test(NAME a_lesson_whose_put_back_for_her_turn_fails_ends_told_to_her_and_the_server_goes_on
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails -DPORT=24927
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_lesson_put_back_fails.cmake)
+set_tests_properties(a_lesson_whose_put_back_for_her_turn_fails_ends_told_to_her_and_the_server_goes_on
+    PROPERTIES SKIP_RETURN_CODE 77)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails)
 
 # **Every lesson there is, chosen in the client with the window, is flown by
 # the server's instructor, handed over, flown by her and debriefed on her

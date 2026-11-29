@@ -154,7 +154,9 @@ one flown to the book on the server's ground, its heights judged on the
 altimeter since 2026-11-29; her own
 flying after the hand-over is staged and judged by the server and shown as
 her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
-each of the 42 flown by a scripted player in the window client. The AI pilot takes off, flies the pattern, lands and
+each of the 42 begun by a scripted player in the window client: 2 flown
+through (a turn well, a turn badly), and 40 only begun - 20 s of a steady
+hand, then handed to the AI. The AI pilot takes off, flies the pattern, lands and
 stops - on water, too, in the flying boat, and in moderate turbulence on
 every gust seed on Linux and Windows (2026-11-04) - every one of the fourteen
 upright on its wheels from the touch to the stop, the jets as the FAA lands

@@ -2090,3 +2090,72 @@ GLIDESLOPE_TEST(an_aircraft_given_her_weather_after_she_is_started_in_the_air_is
     check(!refused("start, a step, then weather"), "after her first step it is a change of air");
     check(!refused("on the ground, then weather"), "after a start at rest on the ground it is taken");
 }
+
+// **Every aircraft whose gear retracts keeps it down while a wheel bears her
+// weight, whatever her lever says** (`squat-switch`): each stood on flat
+// ground, engine running, her lever put up and held up for five seconds -
+// her gear stays fully down and nothing but her wheels touches; and then in
+// the air at her catalogue start, the same lever brings it up. Every one
+// whose model's gear retracts must say `squat-switch`; the space is the
+// catalogue's retracting aircraft, eleven, and every one is flown.
+GLIDESLOPE_TEST(every_aircraft_whose_gear_retracts_keeps_it_down_on_the_ground_with_its_lever_up) {
+    const auto roster = glideslope::sim::read_catalogue(data());
+    std::size_t retracting = 0;
+    std::size_t held = 0;
+    for (const auto& e : roster) {
+        glideslope::sim::Aircraft probe(data() / "jsbsim", e.model);
+        if (!probe.gear_retracts()) {
+            continue;
+        }
+        ++retracting;
+        check(e.squat_switch, e.id + " has retracting gear and says no squat-switch");
+        const auto flat = std::make_shared<glideslope::sim::FunctionTerrain>(
+            [](double, double) { return 0.0; });
+        glideslope::sim::Aircraft standing(data() / "jsbsim", e.model);
+        standing.set_terrain(flat);
+        glideslope::sim::InitialConditions ic;
+        ic.latitude_deg = -33.9461;
+        ic.longitude_deg = 151.1772;
+        ic.altitude_ft = e.seaplane ? 6.0 : 0.0;
+        ic.terrain_elevation_ft = 0.0;
+        ic.heading_deg = 70.0;
+        ic.airspeed_kts = 0.0;
+        ic.engine_running = true;
+        ic.gear = 1.0;
+        standing.initialize(ic);
+        glideslope::sim::Controls lever_up;
+        lever_up.gear = 0.0;
+        lever_up.left_brake = 1.0;
+        lever_up.right_brake = 1.0;
+        double least = 1.0;
+        for (int i = 0; i < 5 * 120; ++i) {
+            standing.set_controls(lever_up);
+            standing.step();
+            least = std::min(least, standing.property("gear/gear-pos-norm"));
+        }
+        std::printf("  %-14s on the ground, lever up 5 s: gear at least %.3f\n", e.id.c_str(),
+                    least);
+        check(least > 0.999, e.id + ": her gear came up on the ground, to " +
+                                 std::to_string(least));
+        held += least > 0.999 ? 1U : 0U;
+
+        glideslope::sim::Aircraft flying(data() / "jsbsim", e.model);
+        flying.set_terrain(flat);
+        ic.altitude_ft = 5000.0;
+        ic.airspeed_kts = e.start_airspeed_kts;
+        flying.initialize(ic);
+        glideslope::sim::Controls up;
+        up.gear = 0.0;
+        up.throttle = e.start_throttle;
+        for (int i = 0; i < 20 * 120; ++i) {
+            flying.set_controls(up);
+            flying.step();
+        }
+        check(flying.property("gear/gear-pos-norm") < 0.01,
+              e.id + ": in the air her lever brings her gear up");
+    }
+    std::printf("  %zu retracting, %zu held down on the ground\n", retracting, held);
+    check(retracting == 11 && held == retracting,
+          "every one of the eleven whose gear retracts was stood with its lever up: " +
+              std::to_string(held) + " of " + std::to_string(retracting));
+}

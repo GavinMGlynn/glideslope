@@ -163,6 +163,11 @@ CatalogueEntry parse_catalogue_entry(const std::string& id, std::string_view tex
                 throw wrong("gear-extended KCAS");
             }
             e.gear_extended_kts = number(w[1], "her gear-extended speed", 60.0, 400.0);
+        } else if (w[0] == "squat-switch") {
+            if (w.size() != 1) {
+                throw wrong("squat-switch, alone");
+            }
+            e.squat_switch = true;
         } else if (w[0] == "flap-limit") {
             if (w.size() != 3) {
                 throw wrong("flap-limit DEG KCAS");
