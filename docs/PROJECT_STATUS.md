@@ -157,7 +157,8 @@ her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
 put back where her lesson began in every aeroplane's take-off, approach and
 circuit test, the S.23's approach flap excepted (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
-down while she rests on her belly is held up until she is off it, checked
+down while she rests on her belly is held up, and comes down once she is
+lifted clear, checked
 in 9 of the 11 retracting aeroplanes - the F-35B and the Learjet cannot
 yet rest on their bellies at all, 2026-11-30),
 each of the 42 begun by a scripted player in the window client: 2 flown

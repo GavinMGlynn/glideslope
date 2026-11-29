@@ -2176,15 +2176,24 @@ What the client with the window does that the command-line client does, and what
       put-back as every other aeroplane's.*
 - [ ] **A retracted gear let down while her airframe rests on the ground
       may throw her to NaN**, as the put-back's did. Her gear is now held up
-      while she rests on her airframe, as a real one is (2026-11-30). Still
+      while she rests on her airframe, as a real one is, and lowered once
+      she is lifted clear (2026-11-30). Still
       missing: the F-35B and the Learjet, which cannot rest on their bellies
       yet (the two items below), are left out of the check by name.
       *Verification: every retracting aeroplane, landed gear-up and stopped,
       has her lever put down and stays finite and on the ground.*
 - [ ] **The F-35B cannot rest on her belly.** Set down still with her gear
       up, she rolls onto her off-centre belly point and a wing tip, and her
-      airframe's contacts throw her 150 ft up, tumbling.
-      *Verification: set down gear-up, she comes to rest on her belly.*
+      airframe's contacts throw her 150 ft up, tumbling. The wheels-up
+      slide test passes her as "came to rest" on one moment under 1 ft/s,
+      though put down there she flies off and tumbles.
+      *Verification: set down gear-up, she comes to rest on her belly, and
+      the slide test judges her at rest only once she stays still.*
+- [ ] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
+      looks for `<retractable>1</retractable>`, and her model writes it with
+      spaces. So her belly landing is judged as a fixed-gear aeroplane's.
+      *Verification: the test asks her model whether her gear retracts and
+      counts eleven aeroplanes that retract.*
 - [ ] **The Learjet tips over onto her back on her belly.** Her only
       airframe contacts are her tip tanks and her ventral fin. With nothing
       ahead of them, she tips onto her nose and over.
