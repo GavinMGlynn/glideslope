@@ -46,6 +46,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace glideslope::sim {
 
@@ -64,8 +65,9 @@ DepartureSpeeds book_departure_speeds(const std::filesystem::path& data,
 // or with none, her approach speed's. Each of these three returns the name
 // of the loading she was loaded at, as her figures file names it - what a
 // client predicting her is told (`AIRCRAFT`) - or empty where none was.
-std::string load_as_its_figures_were_measured(Aircraft& aircraft, const std::filesystem::path& data,
-                                       const std::string& model);
+std::string load_as_its_figures_were_measured(Aircraft& aircraft,
+                                              const std::filesystem::path& data,
+                                              const std::string& model);
 // At the loading her lift-off speed was measured at.
 std::string load_for_the_take_off(Aircraft& aircraft, const std::filesystem::path& data,
                                   const std::string& model);
@@ -138,6 +140,13 @@ public:
     // is put back for her own turn - or empty where it loaded her at none
     // (no figures file), and she is as she was.
     const std::string& loading() const { return loading_; }
+    // **How many times it has loaded her**: once as the lesson begins, and
+    // again where she is put back for her own turn - each time her tanks
+    // filled to the loading again, whatever its name.
+    std::uint32_t loads() const { return loads_; }
+    // **Each tank's contents as it last loaded her**, pounds, by JSBSim's
+    // index - before a flying boat settles on the water, which burns some.
+    const std::vector<double>& tanks_at_load_lbs() const { return tanks_at_load_lbs_; }
 
     // The stage being flown, or nothing once the lesson is over.
     const LessonStage* stage() const;
@@ -234,6 +243,9 @@ private:
     Demonstration demonstration_ = Demonstration::turns;
     Part part_ = Part::settling;
     std::string loading_;
+    std::uint32_t loads_ = 0;
+    std::vector<double> tanks_at_load_lbs_;
+    void loaded();
     std::int64_t tick_ = 0;
     std::int64_t settle_until_ = 0;
     std::int64_t handed_over_at_ = -1;

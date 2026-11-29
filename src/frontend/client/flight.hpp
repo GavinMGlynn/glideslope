@@ -211,6 +211,8 @@ public:
         double burned_lbs = 0.0;
     };
     std::optional<Loaded> load(const std::filesystem::path& data, const std::string& name);
+    // What she weighs now, as loaded - empty, on board and her fuel.
+    double weight_lbs() const { return aircraft_->loaded_weight_lbs(); }
     // **What the server holds her on until her first input**, as her levers
     // say it, put on her before the prediction's first step
     // (sim::Prediction::held_by_server). Nothing while not predicting.

@@ -760,10 +760,14 @@ state updates carry. Not a slot's index: an AI aircraft has no slot, and a
 client must know what every aircraft is to draw it. The server sends one for
 every aircraft to each client as it is admitted, and to every client when an
 aircraft appears; a number taken out of the sky and later given to another
-aircraft is introduced again. **And again, to every client, when she is
-loaded otherwise**: the same number, id and model, another loading - as a
-lesson loads her at the weight its figures were measured at, as it puts her
-where it begins.
+aircraft is introduced again. **And again, to every client, each time the
+server loads her again**: the same number, id and model, and the loading
+she is at now - another, or the one she had, her tanks filled to it again -
+as a lesson loads her at the weight its figures were measured at as it
+begins, and again where it puts her back for her own turn. A reader takes
+an `AIRCRAFT` for a number it knows as that: loaded again. **Sent before a
+`LESSON`** to her client where it is new, so that her client has heard her
+loaded again before it hears the hand-over that put her back.
 
 | written as | field |
 | --- | --- |
@@ -779,15 +783,17 @@ never joining it to a path. A client predicting her at another weight than
 the server's flies another aeroplane: an F-35B at her model's 45,400 lb
 cannot hover, at `vertical_landing`'s 37,530 she can. A name its figures do
 not hold is the server's data, not its own, and it predicts her at her
-model's own, said so. **Told another loading for its own aircraft**, a
-client puts it on her where she is - every pointmass and tank it names -
+model's own, said so. **Told its own aircraft loaded again**, a client
+puts the loading on her where she is - every pointmass and tank it names -
 and begins its prediction again from there: the steps it held were flown
 at the old loading's tanks, and a replay would put them back. It does not
 claim more: a loading names what it sets, and leaves the rest as it was,
-so an empty loading after a named one undoes nothing - the server never
-sends one so - and the fuel a lesson burned before she was told is not
-told (no message carries a tank's contents), so a client loaded mid-flight
-carries her loading's tanks full.
+so an empty loading after a named one undoes nothing - the server sends one
+so only where a lesson's loading is not among its figures, and her client
+keeps the one it had - and **no message carries a tank's contents**: the
+fuel she burned while her client did not predict her (an instructor flying
+a lesson begun in the air, up to the hand-over) is not told, and her client
+carries her tanks as they were when it was last told her loading.
 
 ### `TERRAIN_DATASET`
 
@@ -847,8 +853,8 @@ each slot's `RUNWAY_CONDITIONS` followed that slot's own weather; then each
   found again, or a test's change, each slot changed saying when it took
   over and over how long it blends in, with `RUNWAY_CONDITIONS` after it;
 - **the runways' conditions again when the server's runways come**;
-- **an aircraft's `AIRCRAFT` again whenever its loading changes** - a
-  lesson loading her;
+- **an aircraft's `AIRCRAFT` again whenever the server loads her again** -
+  a lesson loading her as it begins, and where it puts her back;
 - the ground and the session never again: neither changes in a session.
 
 A client joined again after being let go is in a new session, and is told all
