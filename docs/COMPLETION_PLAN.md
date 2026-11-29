@@ -2262,9 +2262,11 @@ What the client with the window does that the command-line client does, and what
       named, and both exit tests passing 100 of 100 there.*
 - [ ] **A shot with its imagery refused drew coarser than one without**: it
       shot before refusals in flight landed; it now waits, and is back on pull
-      requests, 20 of 20 here. Missing: a week of CI, closing 2026-12-04 at the
-      earliest. *Verification: cause shown, on pull requests, 20 of 20 here
-      and every CI run for a week.*
+      requests, 20 of 20 here. Its late refusals wait for the root tile's
+      imagery to be gathered first (CI's Windows once wedged before them), and
+      a run that still does not build them fails saying so. Missing: a week of
+      CI, restarted from the day that lands. *Verification: cause shown, on
+      pull requests, 20 of 20 here and every CI run for a week.*
 - [x] **The aircraft heard** — her engine following its RPM and power,
       wind rising with airspeed, gear, flaps, touchdown and the stall
       warning, and other aircraft placed by where they are and fading with

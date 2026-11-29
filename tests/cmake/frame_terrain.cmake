@@ -59,7 +59,12 @@
 # imagery; the shot was taken then and drew coarser than without imagery, on
 # CI's loaded Linux release runners (runs 40733120388, 40811196271). The
 # client must say the held fetches went with the wait at 100%, and must still
-# draw as deep as without imagery.
+# draw as deep as without imagery. Its first fetches are gathered until the
+# root tile's imagery is among them: gathered before it, tiles beneath it
+# failed first, the root's landed on them, the imagery wedged and was given
+# up before the held went, and the shot never reached the moment this
+# builds (CI's Windows debug, run 46196226994). Should that happen anyway
+# the client says the late refusals were not built, and this fails on it.
 #
 # The terrain
 # comes from the DEM's tiles and the geoid, fetched into CACHE: without the
@@ -192,6 +197,13 @@ if(REFUSE_IMAGERY)
             message(FATAL_ERROR "the client did not give its wedged imagery up - the "
                                 "path this pins was not taken:\n${_err}")
         endif()
+    endif()
+    # **The late situation built, or said not to be**: the imagery wedged
+    # before the late fetches went ends the shot on the give-up, and the rule
+    # this pins was not what held the wait.
+    if(LATE AND _err MATCHES "the late refusals were not built")
+        message(FATAL_ERROR "the late situation was not built - the imagery wedged "
+                            "before the fetches held for it went:\n${_err}")
     endif()
     if(NOT _out MATCHES "terrain of [0-9]+ tiles, [0-9]+ loaded, the deepest at level ([0-9]+)")
         message(FATAL_ERROR "the client did not say how deep its terrain went:\n${_out}")
