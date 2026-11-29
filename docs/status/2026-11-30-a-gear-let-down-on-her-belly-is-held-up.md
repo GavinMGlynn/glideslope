@@ -76,8 +76,12 @@ gear already down it changes nothing.
   33.7). Its measured times on that run were 1.3 to 1.5 s on the release
   runners, 3.0 on windows-clang, 11.1 on windows-debug and 19.8 on
   linux-debug. It is now given `COST 2`, which counts 24 s on a debug
-  preset, until a night's run measures it on macOS. macOS debug's table
-  still lacks 110 tests, each counted at 60 s, so its margin stays thin.
+  preset, until a night's run measures it on macOS. That did not move the
+  shards (run 46287359017: all nine still at 33.7). macOS debug's table
+  lacks 110 tests, each counted at 60 s, and main was already on the edge.
+  So macOS debug's tests go from nine shards to ten (ci.yml), about 30.3
+  minutes each. The ten jobs queue on macOS's five runners as the nine
+  did. Measuring the table again is a plan item of its own.
 - The selftest hash does not move. The selftest flies the C172P, whose gear
   does not retract, and the new code is inside `retractable_gear`.
 

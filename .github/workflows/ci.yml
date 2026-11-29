@@ -845,16 +845,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Ten since 2026-11-30: at nine, a night's way held 33.7 of its
+        # 33.75 minutes (run 46287359017), 110 of its tests unmeasured at
+        # 60 s each. Ten jobs queue on macOS's five runners as nine did.
+        # (tests/cmake/ci_shards.cmake finds a job by `include:` followed
+        # by its first row, so nothing goes between them.)
         include:
-          - { preset: macos-debug, shard: 1, of: 9 }
-          - { preset: macos-debug, shard: 2, of: 9 }
-          - { preset: macos-debug, shard: 3, of: 9 }
-          - { preset: macos-debug, shard: 4, of: 9 }
-          - { preset: macos-debug, shard: 5, of: 9 }
-          - { preset: macos-debug, shard: 6, of: 9 }
-          - { preset: macos-debug, shard: 7, of: 9 }
-          - { preset: macos-debug, shard: 8, of: 9 }
-          - { preset: macos-debug, shard: 9, of: 9 }
+          - { preset: macos-debug, shard: 1, of: 10 }
+          - { preset: macos-debug, shard: 2, of: 10 }
+          - { preset: macos-debug, shard: 3, of: 10 }
+          - { preset: macos-debug, shard: 4, of: 10 }
+          - { preset: macos-debug, shard: 5, of: 10 }
+          - { preset: macos-debug, shard: 6, of: 10 }
+          - { preset: macos-debug, shard: 7, of: 10 }
+          - { preset: macos-debug, shard: 8, of: 10 }
+          - { preset: macos-debug, shard: 9, of: 10 }
+          - { preset: macos-debug, shard: 10, of: 10 }
     steps:
       - uses: actions/checkout@v5
         with: { submodules: true }

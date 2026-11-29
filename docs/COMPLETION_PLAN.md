@@ -2189,6 +2189,11 @@ What the client with the window does that the command-line client does, and what
       though put down there she flies off and tumbles.
       *Verification: set down gear-up, she comes to rest on her belly, and
       the slide test judges her at rest only once she stays still.*
+- [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
+      are unmeasured and each counts 60 s. That held a night's shards at
+      33.7 of their 33.75 minutes until they went from nine to ten.
+      *Verification: the table is measured again from a night's run, and
+      none of macOS debug's tests are unmeasured.*
 - [ ] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
       looks for `<retractable>1</retractable>`, and her model writes it with
       spaces. So her belly landing is judged as a fixed-gear aeroplane's.
