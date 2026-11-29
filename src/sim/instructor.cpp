@@ -219,6 +219,7 @@ Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& 
     aircraft_ = own_aircraft_.get();
     aircraft_->set_terrain(std::move(terrain));
     making_ = &own_controller_;
+    slot_ = making_;
     begin(lesson);
     making_ = nullptr;
 }
@@ -231,6 +232,7 @@ Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& 
     refuse_what_cannot_be_taught(entry, lesson, speeds_);
     aircraft_ = &aircraft;
     making_ = &controller;
+    slot_ = making_;
     begin(lesson);
     making_ = nullptr;
 }
@@ -517,11 +519,27 @@ Controls Instructor::fly() {
         // was when it was asked for, while the instructor still has her. A
         // lesson in the air is flown on from where the demonstration left
         // her. From the hand-over nothing moves her but her own hands.
-        if (demonstration_ == Demonstration::take_off ||
-            demonstration_ == Demonstration::circuit) {
+        // **With the levers it begins with**: her controller made afresh,
+        // as the lesson's beginning made it, so that what is handed to her
+        // is carried from the gear down and the flap set there - not from
+        // the AI's last levers, gear up in the climb, which retracted a
+        // retractable gear on the runway in the half second before her
+        // first input.
+        if (put_back_ && (demonstration_ == Demonstration::take_off ||
+                          demonstration_ == Demonstration::circuit)) {
             put_on_the_threshold();
-        } else if (demonstration_ == Demonstration::approach) {
+            making_ = slot_;
+            make_controller(Controls{});
+            making_ = nullptr;
+        } else if (put_back_ && demonstration_ == Demonstration::approach) {
             put_on_the_approach();
+            Controls flying;
+            flying.throttle = 0.4;
+            flying.gear = 1.0;
+            flying.flaps = approach_.flap;
+            making_ = slot_;
+            make_controller(flying);
+            making_ = nullptr;
         }
         part_ = Part::handed_over;
         handed_over_at_ = tick_;
