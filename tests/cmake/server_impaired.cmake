@@ -152,16 +152,18 @@ set(_worst "${CMAKE_MATCH_2}")
 set(_snapped "${CMAKE_MATCH_3}")
 # **Told what every aircraft is** (`AIRCRAFT`, over the reliable layer): the
 # AI and both players, each once - its own among them, which it flies as the
-# model the server named.
+# model the server named - and its own once more, as the server gives it
+# back at the take-back with her tanks (since protocol 24, TRANSPORT.md):
+# four tellings of three aircraft, one of them twice.
 string(REGEX MATCHALL "aircraft [0-9]+ is c172p" _introduced "${_said}")
 list(LENGTH _introduced _introductions)
 set(_distinct ${_introduced})
 list(REMOVE_DUPLICATES _distinct)
 list(LENGTH _distinct _different)
-if(NOT _introductions EQUAL 3 OR NOT _different EQUAL 3)
+if(NOT _introductions EQUAL 4 OR NOT _different EQUAL 3)
     message(FATAL_ERROR "the predicting client was told ${_introductions} times, of "
                         "${_different} different aircraft, and there are 3 flying, each "
-                        "told once:\n${_said}")
+                        "told once and its own again as it was taken back:\n${_said}")
 endif()
 # **Its own aircraft flown all through**: every input it sent applied by
 # the server, and twenty seconds of them sent at no less than half the 25
