@@ -3,10 +3,12 @@
 #
 #   1. Nothing goes to main: it is protected on GitHub, and this says so here
 #      rather than after the upload.
-#   2. The linux-debug build, incrementally, where there is one: warnings are
-#      errors, so a build is most of what a compiler can say.
+#   2. The linux-debug build, incrementally: warnings are errors, so a build
+#      is most of what a compiler can say. A working copy without one is
+#      refused (GLIDESLOPE_PUSH_QUICK=0 pushes untested, knowingly).
 #   3. The quick tests: every test ctest last measured under five seconds,
-#      from its own cost data - a list nobody has to keep - and never one
+#      from its own cost data - a list nobody has to keep - or, before it has
+#      run any, from CI's committed tests/ci_costs/linux-debug.txt; never one
 #      labelled live, which asks a language model and costs money.
 #   4. A reminder, not a refusal: code for Windows or Apple is compiled by
 #      tools/windows_build.sh before it is pushed (CLAUDE.md).

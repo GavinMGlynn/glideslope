@@ -10,7 +10,9 @@
 # 3000 trivial tests with long sentence names - more than that regex can hold -
 # a configure of it, a cost file naming them all quick, and one test labelled
 # live that fails if it is run. The hook is run as git runs it, and must report
-# all 3000 passed, and must not have run the live one.
+# all 3000 passed, and must not have run the live one. Then the same with no
+# cost data of the build's own (the committed figures stand in), and with no
+# build at all (refused).
 
 cmake_minimum_required(VERSION 3.28)
 
@@ -98,4 +100,34 @@ run_hook("" "tests passed.* out of ${_count}\n")
 # ctest 3's and ctest 4's wording of the summary, as stand-ins.
 run_hook("100% tests passed, 0 tests failed out of 3000" "out of 3000\n")
 run_hook("100% tests passed out of 3000" "out of 3000\n")
-message(STATUS "the pre-push hook ran all ${_count} quick tests, and not the live one")
+
+# **A build that has run no tests has no cost data of its own**: the quick
+# tests come from CI's committed figures, "SECONDS name" under a # header, as
+# tests/ci_costs/linux-debug.txt holds them - once, the hook ran none there
+# and said nothing (2026-12-01).
+file(REMOVE "${WORK}/build/linux-debug/Testing/Temporary/CTestCostData.txt")
+set(_committed "# Seconds each test took on CI: a header the hook must pass over\n")
+foreach(_i RANGE 1 ${_count})
+    string(APPEND _committed "1 a_quick_test_with_a_long_sentence_for_its_name_number_${_i}\n")
+endforeach()
+string(APPEND _committed "1 a_live_test_that_must_not_run\n")
+file(MAKE_DIRECTORY "${WORK}/tests/ci_costs")
+file(WRITE "${WORK}/tests/ci_costs/linux-debug.txt" "${_committed}")
+run_hook("" "taken from tests/ci_costs/linux-debug.txt.*tests passed.* out of ${_count}\n")
+
+# **A working copy with no build is refused, not passed over**: once the hook
+# exited 0 there at once, and every push from a fresh worktree went untested
+# without a word (2026-12-01).
+file(RENAME "${WORK}/build" "${WORK}/build-away")
+execute_process(
+    COMMAND ${CMAKE_COMMAND} -E env "GLIDESLOPE_PUSH_LOGS=${WORK}"
+            bash "${HOOKS}/pre-push" origin "https://example.invalid/scratch.git"
+    WORKING_DIRECTORY "${WORK}" INPUT_FILE /dev/null
+    RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+file(RENAME "${WORK}/build-away" "${WORK}/build")
+if(_rc EQUAL 0 OR NOT _err MATCHES "no build/linux-debug.*GLIDESLOPE_PUSH_QUICK=0")
+    message(FATAL_ERROR "the pre-push hook, with no build/linux-debug, did not refuse "
+                        "the push saying why (exit ${_rc}):\n${_out}${_err}")
+endif()
+message(STATUS "the pre-push hook ran all ${_count} quick tests, and not the live one, from "
+               "its own cost data or the committed figures; and refused a copy with no build")
