@@ -1195,7 +1195,10 @@ constexpr std::array<const char*, 3> moved_by_levers = {
 // stop there and under two in a client half a second ahead
 // (PROJECT_STATUS.md, 2026-10-09). **And the flaps, the speedbrakes and the
 // gear moving are where they are flown once**: their actuators, moved on by
-// every replay the same way, are put back too (sim::ReplayState).
+// every replay the same way, are put back too (sim::ReplayState); **the
+// S.23's among them**, wound by her motor's integrator, which until
+// 2026-11-30 were left out here by name - 0.13 of their travel apart, every
+// replay winding them on again from where the newest step left them.
 // **Built, not timed**: two of each aircraft, the same engine of each
 // stopped at the same step; one flown once, the other predicted and put
 // right ten times a second by words that agree with it exactly - its own
@@ -1224,7 +1227,6 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
     const auto catalogue = glideslope::sim::read_catalogue(data());
     std::size_t flown = 0;
     std::size_t engines = 0;
-    std::set<std::string> left_out;
     for (const auto& entry : catalogue) {
         int count = 1;
         for (int engine = 0; engine < count; ++engine) {
@@ -1275,14 +1277,6 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
                     ++words;
                 }
                 for (const char* surface : moved_by_levers) {
-                    // **Left out**: the Short S.23's flaps, wound by a motor
-                    // through an integrator, whose state JSBSim keeps in a
-                    // member with no setter (sim::ReplayState) - 0.13 of
-                    // their travel apart here, a minute's travel end to end.
-                    if (entry.id == "short_s23" && std::string(surface) == "fcs/flap-pos-norm") {
-                        left_out.insert(entry.id + " " + surface);
-                        continue;
-                    }
                     const double apart =
                         std::abs(once.property(surface) - predicted.property(surface));
                     if (apart > surfaces_apart) {
@@ -1317,12 +1311,67 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
             ++flown;
         }
     }
-    check(left_out.size() == 1, "one surface was left out, the S.23's flaps, not " +
-                                    std::to_string(left_out.size()));
     check(catalogue.size() == 16 && engines == 35 && flown == engines,
           "every engine of every aircraft was stopped: " + std::to_string(flown) + " of " +
               std::to_string(engines) + " engines, in " + std::to_string(catalogue.size()) +
               " aircraft, not the 35 in 16");
+}
+
+// **A copy of the S.23 put back from her state has her flaps where her motor
+// left them**, as a late joiner's copy of her is: a fresh aircraft, never
+// started, given her state (Aircraft::restore). Her flaps are wound by a
+// motor through an integrator, which keeps its value in a member JSBSim
+// gives no getter; the state put back carried her flaps' position but not
+// the integrator, so the copy's first step put them where its own
+// integrator was - up, at 0. **Built, not hoped for**: she winds her flaps
+// out with the lever, and is captured twice, part-way out and still moving
+// (20 s, a third of her minute's travel) and all the way out (70 s); each
+// is put back into a fresh copy, and the two fly on side by side for five
+// seconds with the lever held out. **What must hold**: the copy's flaps
+// within a thousandth of their travel of hers at every step.
+GLIDESLOPE_TEST(a_copy_of_the_short_s23_put_back_from_her_state_has_her_flaps_where_her_motor_left_them) {
+    constexpr double bound = 0.001;
+    constexpr std::array<int, 2> captured_at_s{20, 70};
+    const auto entry = glideslope::sim::find_aircraft(data(), "short_s23");
+    Aircraft flown(data() / "jsbsim", entry.model);
+    set_up(flown, entry.start_airspeed_kts);
+    Controls out;
+    out.throttle = entry.start_throttle;
+    out.mixture = 1.0;
+    out.flaps = 1.0;
+    int at = 0;
+    std::size_t put_back = 0;
+    for (const int seconds : captured_at_s) {
+        for (; at < seconds * steps_per_second; ++at) {
+            flown.set_controls(out);
+            flown.step();
+        }
+        const AircraftSnapshot state = flown.capture();
+        const double where = flown.property("fcs/flap-pos-norm");
+        Aircraft copy(data() / "jsbsim", entry.model);
+        copy.set_terrain(flat_ground());
+        copy.restore(state);
+        double apart = std::abs(copy.property("fcs/flap-pos-norm") - where);
+        for (int step = 0; step < 5 * steps_per_second; ++step, ++at) {
+            flown.set_controls(out);
+            flown.step();
+            copy.set_controls(out);
+            copy.step();
+            apart = std::max(apart, std::abs(copy.property("fcs/flap-pos-norm") -
+                                             flown.property("fcs/flap-pos-norm")));
+        }
+        std::printf("  captured at %d s with her flaps at %.4f: the copy's %.6f apart at "
+                    "most, hers %.4f five seconds on\n",
+                    seconds, where, apart, flown.property("fcs/flap-pos-norm"));
+        check(apart <= bound, "captured at " + std::to_string(seconds) +
+                                  " s with her flaps at " + std::to_string(where) +
+                                  ", the copy's flaps were " + std::to_string(apart) +
+                                  " from hers, over " + std::to_string(bound));
+        ++put_back;
+    }
+    check(put_back == captured_at_s.size(), "she was put back " + std::to_string(put_back) +
+                                                " times, not " +
+                                                std::to_string(captured_at_s.size()));
 }
 
 // **A client working the speedbrakes is predicted as the server flies them**,

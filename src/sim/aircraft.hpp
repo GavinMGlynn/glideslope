@@ -363,7 +363,10 @@ struct Motion {
 // readable and writable value of the flight controls (`fcs/`, but for the
 // commands, which the controls set) and the gear's position - which holds
 // each kinematic actuator's position (flaps, speedbrakes, gear), read back by
-// JSBSim from its output at every step.
+// JSBSim from its output at every step. **And a flap motor's integrator**
+// (the S.23's), which JSBSim does not read back from its output: put where
+// her flaps are as they are put back (Aircraft::set_replay_state). Its
+// value past a stop, a step's winding or two, is not kept.
 // **Not kept**, as JSBSim holds them in members with no setter: a lag
 // filter's or an actuator's own history (its lag, rate limit, hysteresis);
 // a turbine's fuel flow, EGT, oil temperature and EPR, and a piston's
@@ -813,6 +816,9 @@ private:
     void find_numbers() const;
     std::vector<std::string> replay_names_;
     void find_replay_nodes();
+    // Her flap motor's integrator wound to where her flaps are now, where
+    // her flaps are wound by one (restore, set_replay_state).
+    void wind_flap_integrator_to_flaps();
 
     void apply_weather();
     void moved_with_the_wind(const InitialConditions& ic);
