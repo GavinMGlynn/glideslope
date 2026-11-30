@@ -394,11 +394,33 @@ def tail_strike(model_id):
     return pitch, [("TAIL_STRIKE", x, 0.0, z)]
 
 
-def contact_elements(points, weight_lbs, indent="        "):
-    """`points`, (name, x, y, z) in inches, as scraping JSBSim <contact>s."""
+def effective_mass(weight_lbs, inertia, x, y):
+    """The mass, in slugs, that a vertical force at (x, y) inches moves: the
+    aeroplane's own, less what turning her about her centre of gravity gives
+    way by. `inertia` is (cg_x, cg_y, ixx, iyy), inches and slug ft^2.
+
+    A wing tip 17 ft out on an aeroplane whose ixx is 18,000 slug ft^2 is
+    pushed up by a force that mostly rolls her, and moves 60 slugs, not her
+    1,865 (the F-35B's).
+    """
+    cg_x, cg_y, ixx, iyy = inertia
+    dx, dy = (x - cg_x) / 12.0, (y - cg_y) / 12.0
+    return 1.0 / (32.174 / weight_lbs + dy * dy / ixx + dx * dx / iyy)
+
+
+def contact_elements(points, weight_lbs, indent="        ", inertia=None):
+    """`points`, (name, x, y, z) in inches, as scraping JSBSim <contact>s.
+
+    With `inertia` (see effective_mass()), each contact's damping is critical
+    for the mass it moves rather than for the whole aeroplane's - see
+    stiffness() - and so it does not over-damp a roll on to a wing tip by
+    several times, which at JSBSim's fixed step throws her off it.
+    """
     spring, damping = stiffness(weight_lbs)
     out = ""
     for name, x, y, z in points:
+        if inertia is not None:
+            damping = 2.0 * math.sqrt(spring * effective_mass(weight_lbs, inertia, x, y))
         out += (f'{indent}<contact type="STRUCTURE" name="{name}">\n'
                 f'{indent}    <location unit="IN">\n'
                 f'{indent}        <x> {x} </x>\n'
@@ -413,7 +435,7 @@ def contact_elements(points, weight_lbs, indent="        "):
     return out
 
 
-def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py"):
+def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py", inertia=None):
     """A flight model's `text` with its tail strike, measured by tail_strike(),
     added to its ground reactions as scraping contacts.
 
@@ -429,21 +451,23 @@ def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py
             raise SystemExit(f"{script}: found {n} contacts named {name}, not one")
     _pitch, points = tail_strike(model_id)
     text, n = re.subn(r"(\n)( *</ground_reactions>)",
-                      lambda m: m.group(1) + contact_elements(points, weight_lbs) + m.group(2),
+                      lambda m: m.group(1) + contact_elements(points, weight_lbs, inertia=inertia)
+                      + m.group(2),
                       text, count=1)
     if n != 1:
         raise SystemExit(f"{script}: found no ground reactions to add a tail strike to")
     return text
 
 
-def contacts(model_id, weight_lbs, indent="        ", wheel_z=None):
+def contacts(model_id, weight_lbs, indent="        ", wheel_z=None, inertia=None):
     """The airframe's contacts for `model_id`, as JSBSim <contact> elements.
 
     `weight_lbs` is the aeroplane's maximum weight, which sets how stiff the
-    airframe has to be to hold it off the runway; see stiffness().
+    airframe has to be to hold it off the runway; see stiffness(). `inertia`,
+    if given, sizes each one's damping; see contact_elements().
     """
     points, _wheels, _typical, _kept, _every = derive(model_id, wheel_z=wheel_z)
-    return contact_elements(points, weight_lbs, indent)
+    return contact_elements(points, weight_lbs, indent, inertia=inertia)
 
 
 # **What the meshes are checked against.** Each aeroplane's published overall
