@@ -1,0 +1,19 @@
+# The tests of the build that macOS debug's table (macos-debug.txt) does not
+# name, each with its reason. tests/cmake/macos_debug_costs.cmake holds the
+# table and this file to every test of the build: a test is measured in the
+# table, or named here, or the check fails.
+#
+#   never REGEX reason...      tests macOS debug's runs do not run at all
+#   estimated NAME reason...   a test new since the last runs the table was
+#                              measured from; costed by its COST property until
+#                              a run measures it, and then removed from here
+#                              (the check fails if the table already has it)
+#
+# A line here that names nothing, or names a test the table measures, fails.
+never _on_vulkan$ macOS draws with Metal; the Vulkan tests are Linux's and Windows's
+never ^the_server_links_no_display_library$|^the_server_runs_with_no_display_and_refuses_a_window_there$ Linux alone registers them: the server is hosted there, and the test reads ELF
+never ^(a_client_whose_every_frame_is_held_a_second_is_never_put_right_too_far_to_hide|every_aeroplane_with_a_learnt_landing_joined_on_final_and_left_alone_is_still_at_its_gate_thirty_seconds_later|the_client_with_the_window_hands_its_aircraft_to_the_ai_on_a_server_and_takes_it_back|the_client_with_the_window_on_final_is_refused_the_learnt_landing_with_its_flaps_moving_told_why_and_handed_to_it_with_l[a-z_]*|the_client_with_the_window_takes_over_the_ai_aircraft_it_rides_along_in)$ labelled timing: ci.yml leaves them out of every debug run (-LE timing), they run on release presets
+estimated an_aircraft_written_with_more_tanks_than_a_reader_takes_reads_back_as_the_first_32 new in #451 (2026-11-30), after the last run measured
+estimated every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused new in #451 (2026-11-30), after the last run measured
+estimated every_aircraft_started_again_after_a_flight_starts_her_flight_controls_as_a_fresh_one_does new in #452 (2026-11-30), after the last run measured
+estimated every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason this test, new in this item: a cmake script over ctest -N, about a second; COST 2
