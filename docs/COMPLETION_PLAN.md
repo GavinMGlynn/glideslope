@@ -1788,8 +1788,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       back to pull requests**: three (tests/cmake/nightly_tests.cmake), two
       of them her jet-borne law's state drifting, which no word carries, not
       placement. *Verification: each passes in seven nights in a row and
-      moves back, or its own cause is named and fixed.* The 2026-11-20
-      nightly failed the lost-datagram join (shard 4 of 8).
+      moves back, or its own cause is named and fixed.* The 2026-11-29
+      nightly failed the lost-datagram join again (pitch 0.517°, shard 8 of 10).
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
@@ -2212,12 +2212,10 @@ What the client with the window does that the command-line client does, and what
       the slide test counts rest only after two seconds still (2026-11-30).
       *Verification: set down gear-up, she comes to rest on her belly, and
       the slide test judges her at rest only once she stays still.*
-- [ ] **Other aeroplanes' wing-tip contacts are over-damped for their roll.**
-      Damped for the whole aeroplane's mass, the tips of the C172P, C182,
-      Cub, F-15C, F-22, 737-300, 747-400 and PA-28 are past what a 120 Hz
-      step holds, as the F-35B's were; they rest today only because they do
-      not lean on a tip. *Verification: every model's airframe contacts are
-      damped within the step's limit, and each, rolled on to a tip, settles.*
+- [ ] **Eight other models' wing-tip contacts are damped past what a 120 Hz
+      step holds**, as the F-35B's were. *Verification: every model's
+      airframe contacts are within the step's limit, and each, rolled on to
+      a tip, settles.*
 - [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
       are unmeasured and each counts 60 s. That held a night's shards at
       33.7 of their 33.75 minutes until they went from nine to ten.

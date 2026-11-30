@@ -4,10 +4,11 @@
 tools/ground.py, put her keel on a line: a nose, three belly points (the middle
 one 12.8 in to port) and a tail, her wing tips 45 in above them. Set down
 still she rolled on to a tip. Every airframe contact was damped critically for
-her whole 1,865 slugs (`ground.stiffness`), but a force at a tip 17 ft out
-moves only about 60 of them, rolling her about her 18,007 slug ft^2. That is
-5.5 times critical, and at JSBSim's fixed 120 Hz step a damping whose
-`c dt / m` passes 2 (here 6.1) reverses the tip's speed each step instead of
+a 60,000 lb aeroplane's 1,865 slugs (`ground.stiffness`), but a force at a tip
+17 ft out moves only about 55 slugs of her, empty, rolling her about her
+18,007 slug ft^2. That is 5.8 times critical, and at JSBSim's fixed 120 Hz
+step a damping whose `c dt / m` passes 2 (here 6.4) reverses the tip's speed
+each step instead of
 taking it off: she was thrown 150 ft up, tumbling, and her state went to NaN.
 FlightGear's JSBSim ground-reactions page sizes a spring as the weight over the
 deflection, and warns that 120 Hz is slow for a stiff contact
@@ -29,7 +30,9 @@ the F-15C's are: 40-48 in out, 23 in below her centre of gravity), which with
 her aft belly point make a tripod about 34 in either side of her centre of
 gravity. Each of her airframe contacts is damped critically for the mass a
 vertical force there moves (`ground.effective_mass`: 1 / (1/m + dy^2/Ixx +
-dx^2/Iyy)), so the worst `c dt / m` is 1.06. The spring is unchanged. Only the
+dx^2/Iyy)), with the mass and the inertias both at her empty weight, as her
+model carries them - the lightest loading, so the one that bounds the step -
+and the worst `c dt / m` is 1.10. The spring is unchanged. Only the
 F-35B uses the new damping; the other models' files do not move.
 
 **Verification** (linux-release): she comes to rest on her belly at 1.78 ft,
