@@ -34,6 +34,17 @@
 // words' steps off, that correction fell before the slip was seen in three
 // idle runs of nine (2026-11-25).
 //
+// **And how far the words' samples fell across a slip** (`sampled`,
+// `most_dropped`): the least of `drop_words` samples less the least of the
+// `drop_words` after them, settled. The samples fall by the whole slip at
+// once - each is where the server flew an input less where it was sent - and
+// that is the slip as this client was given it. How far the figure moves at
+// once is not: it is lowered when ten of its window are below it, to the
+// tenth-least, and by then this client's pace has been steering back for ten
+// words and the newest samples have climbed with it. A slip of 20 steps
+// moved the figure 17 to 19 at once here and 14 on CI's Windows
+// (run 46336898804); the samples fell 20 to 21 here (2026-11-30).
+//
 // Presentation-free: arithmetic on what each word says.
 
 #include "sim/prediction.hpp"
@@ -42,6 +53,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <deque>
 #include <optional>
 #include <string>
 
@@ -52,6 +64,9 @@ public:
     // Two steps or more off is a slip; one is the held figure's noise.
     static constexpr std::int64_t from_steps = 2;
     static constexpr std::size_t words_after = sim::offset_window + sim::pace_window;
+    // How many samples on each side of a slip its drop is taken over: as
+    // many as the figure waits for before it is lowered.
+    static constexpr std::size_t drop_words = sim::offset_lowered_after;
 
     // A word compared: how many steps from the step nearest it on the path it
     // was placed, and its error.
@@ -80,10 +95,34 @@ public:
             most_moved_ = std::max(most_moved_, *d > *figure_ ? *d - *figure_ : *figure_ - *d);
         }
         figure_ = d;
+        if (!d) {
+            samples_.clear();
+        }
+    }
+
+    // **A word's sample of the clocks' difference**, read before its
+    // figure: taken only while the figure is settled (none before, or after
+    // a prediction let go of, which clears them).
+    void sampled(std::int64_t sample) {
+        if (!figure_) {
+            return;
+        }
+        samples_.push_back(sample);
+        while (samples_.size() > 2 * drop_words) {
+            samples_.pop_front();
+        }
+        if (samples_.size() == 2 * drop_words) {
+            const auto middle = samples_.begin() + static_cast<std::ptrdiff_t>(drop_words);
+            const std::int64_t before = *std::min_element(samples_.begin(), middle);
+            const std::int64_t after = *std::min_element(middle, samples_.end());
+            most_dropped_ = std::max(most_dropped_, before - after);
+        }
     }
 
     std::size_t slips() const { return slips_; }
     std::int64_t most_moved() const { return most_moved_; }
+    // The most the samples fell from one `drop_words` to the next.
+    std::int64_t most_dropped() const { return most_dropped_; }
     std::size_t after() const { return after_; }
     std::size_t rest() const { return rest_; }
     // **A correction once joined**: one made while the words after a slip
@@ -113,11 +152,12 @@ public:
         std::snprintf(line, sizeof line,
                       "after a slip: %zu seen, %zu updates compared after them, at most %zu "
                       "after one, placed at most %lld steps off, the clocks' difference moved "
-                      "at most %lld steps at once, the worst %.3f m; the rest: "
-                      "%zu updates, the worst %.3f m; corrections once joined after them: %zu, "
-                      "the worst %.3f m, %zu too large to hide",
+                      "at most %lld steps at once and its samples %lld, the worst %.3f m; "
+                      "the rest: %zu updates, the worst %.3f m; corrections once joined "
+                      "after them: %zu, the worst %.3f m, %zu too large to hide",
                       slips_, after_, longest_, static_cast<long long>(most_off_),
-                      static_cast<long long>(most_moved_), worst_after_m_, rest_, worst_rest_m_, corrections_, worst_correction_m_,
+                      static_cast<long long>(most_moved_), static_cast<long long>(most_dropped_),
+                      worst_after_m_, rest_, worst_rest_m_, corrections_, worst_correction_m_,
                       snapped_);
         return line;
     }
@@ -146,6 +186,8 @@ private:
     double worst_correction_m_ = 0.0;
     std::optional<std::int64_t> figure_;
     std::int64_t most_moved_ = 0;
+    std::deque<std::int64_t> samples_;
+    std::int64_t most_dropped_ = 0;
 };
 
 } // namespace glideslope::frontend
