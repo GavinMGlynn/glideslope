@@ -55,3 +55,26 @@ last flight: their spin, heat and fuel flow. An untrimmed start after the
 flight is 0.0004 to 0.19 ft from a fresh one two seconds on, and the
 components above that read the engines differ, the Mosquito's impeller heating
 by 162.
+
+**From train #454 (run 46356873878).** Two failures came from this change.
+
+- *Windows: the S.23 started again had a sideslip of -7e-9 rad where a fresh
+  one had 2.5e-16.* Her hydrodynamics' beta then wrapped by 2π and her Sperry
+  heading read 360. This was a real difference, not rounding, so the
+  comparison was left as it was. JSBSim's `FGInitialCondition` keeps what the
+  last start left in it (velocity, angles, an angle of attack asked before),
+  and each setter works from that. Every start now begins it afresh with
+  `InitializeIC`, as a fresh aircraft's constructor does. On windows-release,
+  with that line left out, the test fails (`hydro/tmp/beta-rad -6.28318531`
+  where a fresh one has `2.54596081e-16`); with it, the test passes.
+- *`every_checklist_band_is_one_its_aeroplanes_controls_can_reach`: the
+  F-22A's "trailing-edge flaps in" (flap-pos-deg ≤ 0.5) was unreachable.*
+  Her flaps follow no lever: her flight computer sets them by airspeed, down
+  below 180 knots. The probe stands her still, and it had read 0 only because
+  her start left the kinematic at nought and it ran out to 30 over 3 s. Now
+  that a start puts every kinematic at its command, she stands with them down
+  throughout. Flap positions of an aircraft with no flap lever
+  (`Aircraft::flap_lever`) now count as states of the flight. The test fails
+  on Linux debug before this change and passes after.
+
+The selftest hash is still `27e94c795b47141c`.
