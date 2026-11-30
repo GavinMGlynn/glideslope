@@ -276,12 +276,28 @@ endif()
 # (run 46336898804) with the slip given in full - the figure is lowered
 # when ten of its window are below it, by when the pace has been steering
 # back ten words, and how far it moves at once is the slip less that.
+# **18 from the drop's definition**: each sample is the clocks' difference
+# plus how late its input was, never less, so the least of ten words before
+# a slip is at least the difference, and the least of the ten after is at
+# most the slipped difference plus the least lateness in those ten - within
+# the two steps of Windows' known spread. A slip of S drops S - 2 or more,
+# 18 for 20; a slip of 15 at most 15 + 2, 17, under it. **And the figure
+# followed**: the drop proves the slip arrived, not that the client moved
+# with it, so the figure's move at once is held to 10 or more - the slip
+# less a recovery of 10 steps in ten words, over the 6 CI's Windows showed.
 if(SLIPPED)
     set(_window_ms 4000)
     set(_worst_after_a_slip_mm 28000)
     set(_worst_correction_after_a_slip_mm 28000)
     set(_most_share_pct 60)
     set(_least_dropped 18)
+    set(_least_moved 10)
+    # **Its figures, passed or not**, in WORK/figures.txt, which CI prints:
+    # the drop and the move as every platform measures them.
+    file(WRITE "${WORK}/figures.txt"
+         "slipped STOVL selector: the samples fell at most ${_most_dropped} steps across a "
+         "slip, the clocks' difference moved at most ${_most_moved} at once, ${_slips_seen} "
+         "slips seen\n")
     string(REGEX MATCHALL "held up to slip [0-9]+ steps" _holds "${_err}")
     list(LENGTH _holds _n_holds)
     set(_held_steps 0)
@@ -318,6 +334,11 @@ if(SLIPPED)
         message(FATAL_ERROR "the server let slips of up to 20 steps go, and the client's samples "
                             "of the clocks' difference fell at most ${_most_dropped} steps across "
                             "one, under ${_least_dropped}:\n${_said}")
+    endif()
+    if(_most_moved LESS _least_moved)
+        message(FATAL_ERROR "the client's samples fell ${_most_dropped} steps across a slip, "
+                            "and its clocks' difference moved at most ${_most_moved} at once, "
+                            "under ${_least_moved}: it did not follow:\n${_said}")
     endif()
     # A word's moment and size, from glideslope_cli's track; "x.yyy..." to
     # whole milliseconds or millimetres (a figure in e-notation is under one).
