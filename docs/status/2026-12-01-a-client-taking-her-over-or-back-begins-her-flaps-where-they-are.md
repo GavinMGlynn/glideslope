@@ -92,6 +92,11 @@ degrees the server's are at, which the levers do not carry, or the
 normaliser inverted (its component is private to JSBSim's FCS) - so the
 plan item stays open for them.
 
+CI's first draft run of the round (46508931933) found the server's usage test
+not told of `--test-ai-flap-lever`, now listed, and the window client's
+take-back giving up its handshake after five seconds while the server built
+her S.23 on Ubuntu debug, now `--connect-wait 120`.
+
 Windows: `tools/windows_build.sh windows-debug glideslope glideslope_cli
 glideslope_server` built this branch with MSVC (under the Windows lock).
 

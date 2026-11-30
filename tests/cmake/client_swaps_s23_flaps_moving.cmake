@@ -31,6 +31,10 @@
 # not put where told in the flown-on adopt: begun at 0.0000, her own S.23's,
 # the server's at 0.2691.
 #
+# **Its handshake tries for two minutes** (`--connect-wait 120`): the server
+# builds her S.23 before it admits the client, and on CI's Ubuntu debug runner
+# it admitted it after the default five seconds had gone ("cannot reach").
+#
 # It needs a GPU driver, and the DEM's tiles for the server; without either
 # it reports itself skipped (exit 77), never passed.
 
@@ -105,6 +109,7 @@ execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft short_s23 --shot "${_shot}" --shot-at 1440 --view cockpit
             ${_swap}
+            --connect-wait 120
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
