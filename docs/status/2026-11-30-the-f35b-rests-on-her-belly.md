@@ -34,6 +34,8 @@ dx^2/Iyy)), with the mass and the inertias both at her empty weight, as her
 model carries them - the lightest loading, so the one that bounds the step -
 and the worst `c dt / m` is 1.10. The spring is unchanged. Only the
 F-35B uses the new damping; the other models' files do not move.
+`assets/models/alignment.txt`, made by tools/align_models.py, counts her
+thirteen airframe contacts where it counted nine; her offset is unchanged.
 
 **Verification** (linux-release): she comes to rest on her belly at 1.78 ft,
 her gear held up and lowered once lifted clear; slid from 180 kt she comes to
