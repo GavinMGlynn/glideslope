@@ -1493,9 +1493,11 @@ static int run_program(int argc, char** argv) {
                 start.on_ground = false;
                 start.autopilot = false;
                 start.plan.reset();
-                // Its flaps where the server's are, not run in from up.
+                // Its flaps where the server's are, not run in from up -
+                // where they are (since protocol 19), not where her lever
+                // is: the S.23's motor winds them for a minute between.
                 if (joined->levers) {
-                    start.flaps = joined->levers->flaps;
+                    start.flaps = joined->levers->flaps_at;
                 }
             }
             flight = std::make_unique<glideslope::client::Flight>(

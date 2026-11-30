@@ -40,11 +40,32 @@ aeroplane's surfaces, within 0.01: red before the fix (0.1285), green after
 (0.0001). The 29 tests matching `short_s23`, `started_again` and those two
 pass on linux-debug; the whole matrix is CI's.
 
-**Not done, so the plan item stays open**: a late joiner's prediction is
-begun from her flap *lever*, not where her flaps are. The window client
-starts her at the lever the server says (`Joined::levers`), right once her
-motor has stopped, but joining while it still winds she starts at the lever
-and nothing puts her flaps right after (a motion's word carries none);
-`glideslope_cli` begins every prediction with flaps up. Closing it needs her
-flaps' position told at joining, a protocol change, and a networked check of
-a client joining an S.23 with her flaps out.
+**And a late joiner begins her flaps where they are (protocol 25, `19`).**
+A joining client's prediction was begun from her flap *lever*: the window
+client at the lever the server says (`Joined::levers`), right only once her
+motor had stopped - joining while it wound, nothing put her flaps right
+after, a motion's word carrying none - and `glideslope_cli` at flaps up,
+always. The watched controls (`WATCH`, the join-time levers) now end with
+where her flaps are, an `i16` fraction after the propeller lever
+(`net::Watched::flaps_at`, `frontend::levers_of` from `fcs/flap-pos-norm`),
+and both clients begin her there and run her to the lever from there, as
+the server does. TRANSPORT.md has the field, the version, and the full
+packet at 1,121 bytes (1,151 sealed); the version's tests
+(`test_protocol.cpp`, `test_runway_ground.cpp`, `server_gearstick.cmake`,
+the document's client) hold `19`, and `test_state.cpp` walks the new field
+with every other, "fixed" refused in it.
+
+**Verification, networked.**
+`a_client_joining_a_short_s23_with_her_flaps_out_predicts_them_out_and_replays_them_out`
+(`tests/cmake/client_joins_s23_flaps_out.cmake`): the server starts an S.23
+on final to Sydney's 16R, her landing flap out; `glideslope_cli` joins as
+the window client does (`--predict --from-held`) through a relay holding
+every datagram 100 ms, and stays twenty seconds of the session's clock
+(`--until-held 20`, the server `--until-empty`). It must be told her flaps
+out, begin its prediction within 0.001 of them, and never have them more
+than 0.001 lower after, over at least 100 updates compared. Red with the
+client beginning her flaps at 0, as before: begun at 0, told 1.0000, the
+least 0 over 440 updates. Green (linux-debug): told 1.0000, begun at 1.0000, 1.0000 to 1.0000 over 451 updates. **Not arranged**: joining while
+her motor still winds - a player's aircraft is only started with her flaps
+where her lever is, so no join finds them moving; a moving motor put back
+and replayed is the two unit tests' above.
