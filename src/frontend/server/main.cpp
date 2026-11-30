@@ -264,6 +264,13 @@ struct Options {
     // nought, never.
     double test_move_taken_back_s = -1.0;
     double test_move_taken_back_m = 0.0;
+    // For a test: **an AI's flap lever moved** (`--test-ai-flap-lever S
+    // LEVER`) - from S simulated seconds, every aircraft of the server's own
+    // AI (never a player's, handed over or not) is flown with its flap lever
+    // at LEVER, so that an S.23's motor is winding her flaps when a client
+    // takes her over. Below nought, never.
+    double test_ai_flap_lever_s = -1.0;
+    double test_ai_flap_lever = 0.0;
     // For a test: how fast the simulation's clock runs against real time,
     // set - a server behind real time by a fixed factor, the same on every
     // machine fast enough to keep up with it, where one put behind by
@@ -469,6 +476,9 @@ void print_usage(std::FILE* out) {
         "  --test-move-taken-back S M  S simulated seconds after a player takes\n"
         "                     her aircraft back, move it M metres up, once: a\n"
         "                     correction built for her prediction, for tests\n"
+        "  --test-ai-flap-lever S LEVER  from S simulated seconds, fly every AI\n"
+        "                     aircraft of the server's own (never a player's)\n"
+        "                     with its flap lever at LEVER, 0 to 1, for tests\n"
         "  --dry-run          print the settings and exit without binding\n"
         "  --version          print the version\n"
         "  --help             print this\n"
@@ -694,6 +704,18 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             }
             o.test_move_taken_back_s = *after;
             o.test_move_taken_back_m = *metres;
+        } else if (a == "--test-ai-flap-lever") {
+            if (!next(value)) return std::nullopt;
+            const auto from = number(value);
+            if (!next(value)) return std::nullopt;
+            const auto lever = number(value);
+            if (!from || !(*from >= 0.0) || !std::isfinite(*from) || !lever ||
+                !(*lever >= 0.0) || !(*lever <= 1.0)) {
+                why = "--test-ai-flap-lever wants simulated seconds, and a lever from 0 to 1";
+                return std::nullopt;
+            }
+            o.test_ai_flap_lever_s = *from;
+            o.test_ai_flap_lever = *lever;
         } else if (a == "--test-slip") {
             if (!next(value)) return std::nullopt;
             const auto every = number(value);
@@ -1128,6 +1150,11 @@ void print_settings(const Options& o, std::FILE* out) {
         std::fprintf(out, "test      a player's aircraft taken back is moved %.1f m up %.1f s "
                           "later\n",
                      o.test_move_taken_back_m, o.test_move_taken_back_s);
+    }
+    if (o.test_ai_flap_lever_s >= 0.0) {
+        std::fprintf(out, "test      the AI's own aircraft fly with their flap lever at %.2f "
+                          "from %.1f s\n",
+                     o.test_ai_flap_lever, o.test_ai_flap_lever_s);
     }
     if (o.steps > 0) {
         std::fprintf(out, "steps     %lld, as fast as they go\n", o.steps);
@@ -4135,6 +4162,13 @@ public:
                 }
                 const bool had_a_law = a.controller->transition() != nullptr;
                 a.flown_on = glideslope::sim::apply(*a.aircraft, *a.controller);
+                // **An AI's flap lever moved, for a test**
+                // (`--test-ai-flap-lever`): the server's own AI's alone.
+                if (a.slot < 0 && ai_flying(a) && ai_flap_lever_s_ >= 0.0 &&
+                    now_s >= ai_flap_lever_s_ && a.flown_on) {
+                    a.flown_on->flaps = ai_flap_lever_;
+                    a.aircraft->set_controls(*a.flown_on);
+                }
                 // **Her STOVL law made**, and what it was seeded with, for a
                 // test to hold her client's prediction's against.
                 if (const glideslope::sim::Transition* law = a.controller->transition();
@@ -4380,6 +4414,11 @@ public:
     void move_taken_back(double after_s, double metres) {
         move_taken_back_s_ = after_s;
         move_taken_back_m_ = metres;
+    }
+    // `--test-ai-flap-lever`.
+    void ai_flap_lever(double from_s, double lever) {
+        ai_flap_lever_s_ = from_s;
+        ai_flap_lever_ = lever;
     }
     // `--test-wreck-waits-for-joins`.
     void wrecks_wait_for_joins(int n) {
@@ -5661,6 +5700,8 @@ private:
     double fail_engines_at_s_ = -1.0;
     double move_taken_back_s_ = -1.0;
     double move_taken_back_m_ = 0.0;
+    double ai_flap_lever_s_ = -1.0;
+    double ai_flap_lever_ = 0.0;
     // Players given aircraft so far, and how many a wreck waits for
     // (`--test-wreck-waits-for-joins`; nought, none).
     int joins_ = 0;
@@ -6833,6 +6874,7 @@ int run(const Options& o) {
                       planners_wet, o.hand_over_planner);
         fleet->fail_engines_at(o.fail_engine_at_s);
         fleet->move_taken_back(o.test_move_taken_back_s, o.test_move_taken_back_m);
+        fleet->ai_flap_lever(o.test_ai_flap_lever_s, o.test_ai_flap_lever);
         fleet->wrecks_wait_for_joins(o.test_wreck_waits_for_joins);
         fleet->put_back_fails_for_a_test(o.test_put_back_fails);
         if (!o.ai_on_final.empty()) {

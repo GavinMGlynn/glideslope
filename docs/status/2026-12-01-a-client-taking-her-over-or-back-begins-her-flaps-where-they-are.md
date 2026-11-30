@@ -39,40 +39,64 @@ keeps this client's flaps, said so.
 seconds in, a player's own hand), and `--heard` says which update its newest
 prediction was begun from and which told her levers.
 
-**Verification, networked, a test per client.** Each joins an S.23 with her
-flaps up through a relay holding every datagram 100 ms, lowers her flap
-lever with its own hand a second in, hands her to the AI at three seconds
-(the AI holds the lever, and her motor winds on) and takes her back at
-eight; each must be told her flaps moving - out of the up stop by more than
-0.005 and short of the lever by more than 0.01 - and begin its prediction's
-within 0.001 of them.
+**Verification, networked: four tests, each client taking an S.23 back and
+over** (`tests/cmake/cli_swaps_s23_flaps_moving.cmake` and
+`client_swaps_s23_flaps_moving.cmake`, `SWAP=back|over`), each through a
+relay holding every datagram 100 ms. Each must be told her flaps moving - out
+of the up stop by more than 0.005 and more than 0.01 from her lever - and
+begin its prediction's where told: within 0.001, but for the window client's
+take-over, flown on to now from the word that gave her (`Prediction::adopt`),
+within 0.01.
 
-- `the_client_with_the_window_taking_back_a_short_s23_whose_flaps_are_moving_begins_her_prediction_with_them_where_the_servers_are`
-  (`tests/cmake/client_takes_back_s23_flaps_moving.cmake`, `--press-after 1 F`,
-  a notch): linux-debug told 0.1410 with the lever at 0.3333, begun at
-  0.1411. Red with her flaps not put where told: begun at 0.0545, where she
-  was handed over, told 0.1411.
-- `glideslope_cli_taking_back_a_short_s23_whose_flaps_are_moving_begins_her_prediction_with_them_where_the_servers_are`
-  (`tests/cmake/cli_takes_back_s23_flaps_moving.cmake`, `--from-held
-  --flap-lever-at 1 1`): it must also have begun its newest prediction from
-  the update that told her levers. linux-debug told 0.1283 with the lever at
-  1.0000 by the update at 12.567 s, begun at 0.1284 from the same update.
-  Red with #460's `ask_levers_again` taken out of the take-back: her levers
-  as told at joining (the update at 4.600 s, flaps 0.0000), her prediction
-  begun from the update at 12.367 s with her flaps up.
+- **Back**: the client joins her flaps up, lowers her lever with its own
+  hand a second in (window `--press-after 1 F`, a notch; cli
+  `--flap-lever-at 1 1`), hands her to the AI at three seconds - the AI holds
+  the lever, her motor winding on - and takes her back at eight.
+- **Over**: the server's own AI flies an S.23 (a plan the test writes) with
+  her lever full down from the start (`--test-ai-flap-lever 0 1`, a new
+  server test hook on the server's own AI aircraft only, never a player's);
+  the client, its own an S.23 too, takes her over eight seconds in (window
+  `--ride-along --take-over-after 8`; cli `--take-over-at 8`). Taken over,
+  she is flown on the client's lever, up, so her flaps are winding in.
 
-Both wait on events: the server `--until-empty`, the window client's shot
-until the server has said the pilot has her and flown an input sent since,
-`glideslope_cli` until it has heard her twenty simulated seconds. The
-take-over path (a new aeroplane's start, and the flown-on adopt) is built
-the same way but no networked test takes over a moving S.23: an AI's S.23
-with her motor winding at a take-over needs a plan that moves her lever,
-which no test has. The timeouts census counts the two servers (83 and 71).
+linux-debug, told / begun: window back 0.1413 / 0.1414 (lever 0.3333),
+window over 0.2666 / 0.2643 (lever 0); cli back 0.1267 / 0.1268 (lever 1.0),
+cli over 0.2067 / 0.2068 (lever 0), each cli one begun from the update that
+told her levers. **Each seen red**, the fix taken out: window back, flaps not
+put where told - begun 0.0545, where she was handed over, told 0.1411;
+window over, flaps not passed to the flown-on adopt - begun 0.0000, her own
+S.23's, told 0.2691; cli back, `ask_levers_again` out of the take-back -
+levers as told at joining (update at 4.600 s), begun from the update at
+12.367 s, flaps 0.0000; cli over, out of the take-over - levers told at
+3.967 s, begun from 11.725 s. The window client's shot now also waits for a
+take-over to be answered and her levers said. The window client's take-over
+was ridden along in, so its levers came in the update that gave her, not by
+asking; the asking itself is flown by its take-back.
 
+The test-port block is widened to 25099 (the four tests at 25011 to 25018;
+the old block had no pair left clear of every test's relay offsets), and the
+timeouts census counts the two scripts' servers (83 and 71).
+
+**Kinematic flaps, checked and not kept**: new unit test
+`her_flaps_put_where_a_client_is_told_they_are_stay_there_in_every_aircraft_with_a_flap_lever`
+flies every aircraft with a flap lever (11), puts her flaps half out with
+her lever there and flies a second. The S.23, Learjet and Mosquito keep them
+(0.0000 off). **Eight do not**: the 737-300, 747-400, 787-8, A320, A380,
+C172P, C182 and PA-28 - their flaps are a `<kinematic>` in degrees
+(`fcs/flap-pos-deg`), `fcs/flap-pos-norm` a scale or table of it after, and
+the kinematic reads back its own output in degrees, so a normalised figure
+put on her is overwritten at the next step and her flaps run on from where
+they were (0.4986 to 0.4999 off). The test names the eight and fails if one
+starts keeping them, so a fix is seen. Putting their flaps needs the
+degrees the server's are at, which the levers do not carry, or the
+normaliser inverted (its component is private to JSBSim's FCS) - so the
+plan item stays open for them.
+
+Windows: `tools/windows_build.sh windows-debug glideslope glideslope_cli
+glideslope_server` built this branch with MSVC (under the Windows lock).
 
 **Left**: a prediction let go of (not finite) in the window client is begun
 again from the server's motion with the flaps it had; joining again after
-being let go asks nothing either: a plan item of their own. Where a model's
-flap component does not output `fcs/flap-pos-norm` (the B-2, F-15C, F-35B,
-J-3 Cub, Learjet and Mosquito), putting it there does not move her flaps,
-and she keeps this client's.
+being let go asks nothing either: a plan item of their own. And the eight
+aeroplanes whose flaps are a kinematic in degrees, above: this item's
+missing part.

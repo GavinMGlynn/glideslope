@@ -3125,6 +3125,7 @@ static int run_program(int argc, char** argv) {
                                     "are and %.4f the lever; her prediction's %.4f, flown on "
                                     "to now\n",
                                     *flaps_at, taken->levers->flaps, *flight->flaps_at());
+                        std::fflush(stdout);
                     }
                     // Joined again, it is a new aircraft, which the old
                     // one's place says nothing of: nothing is blended.
@@ -3240,6 +3241,13 @@ static int run_program(int argc, char** argv) {
                     asked_to_take_back &&
                     (online->own_ai_flying() || !online->flown_since_taken_over());
                 if (shot_now && back_unheard && !waited_long) {
+                    shot_now = false;
+                }
+                // **A take-over asked, the shot waits for it to be answered**
+                // and her levers said (Online::taken_over), the same minute
+                // bounding it.
+                if (shot_now && !waited_long &&
+                    (online->taking_over() || online->asking_levers())) {
                     shot_now = false;
                 }
                 // **Asked to, the shot waits for a large correction to have

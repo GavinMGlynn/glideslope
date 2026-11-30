@@ -1374,6 +1374,71 @@ GLIDESLOPE_TEST(a_copy_of_the_short_s23_put_back_from_her_state_has_her_flaps_wh
                                                 std::to_string(captured_at_s.size()));
 }
 
+// **Her flaps put where a client is told they are stay there**
+// (sim::Aircraft::put_flaps_at), in every aircraft with a flap lever: flown
+// a second with her flaps up, put half out with her lever there too, and
+// flown a second more. **Not in eight, named**: their flaps are a
+// `<kinematic>` in degrees (`fcs/flap-pos-deg`), and `fcs/flap-pos-norm` a
+// scale or a table of it after - the kinematic reads its own output back, in
+// degrees, so her flaps put in the normalised figure run on from where they
+// were. Each named one must still not keep them, so that a fix is seen; every
+// aircraft with a flap lever is checked, and counted.
+GLIDESLOPE_TEST(her_flaps_put_where_a_client_is_told_they_are_stay_there_in_every_aircraft_with_a_flap_lever) {
+    constexpr double put = 0.5;
+    constexpr double bound = 0.01;
+    const std::set<std::string> in_degrees{"737-300", "747-400", "787-8", "a320",
+                                           "a380",    "c172p",   "c182",  "pa28"};
+    const auto catalogue = glideslope::sim::read_catalogue(data());
+    std::size_t with_lever = 0;
+    std::size_t kept = 0;
+    std::size_t not_kept_as_named = 0;
+    for (const auto& entry : catalogue) {
+        Aircraft a(data() / "jsbsim", entry.model);
+        if (!a.flap_lever()) {
+            continue;
+        }
+        ++with_lever;
+        set_up(a, entry.start_airspeed_kts);
+        Controls c;
+        c.throttle = entry.start_throttle;
+        c.mixture = 1.0;
+        for (int step = 0; step < steps_per_second; ++step) {
+            a.set_controls(c);
+            a.step();
+        }
+        const double before = a.property("fcs/flap-pos-norm");
+        a.put_flaps_at(put);
+        c.flaps = put;
+        double worst = 0.0;
+        for (int step = 0; step < steps_per_second; ++step) {
+            a.set_controls(c);
+            a.step();
+            worst = std::max(worst, std::abs(a.property("fcs/flap-pos-norm") - put));
+        }
+        const bool stayed = worst <= bound;
+        const bool named = in_degrees.count(entry.id) > 0;
+        std::printf("  %s: flaps %.4f, put at %.2f: %.4f from it at worst over a second%s\n",
+                    entry.id.c_str(), before, put, worst,
+                    named ? " (named: in degrees)" : "");
+        if (named) {
+            check(!stayed, entry.id + " is named as not keeping her flaps where put, and "
+                                      "kept them: take her off the list");
+            not_kept_as_named += stayed ? 0 : 1;
+        } else {
+            check(stayed, entry.id + "'s flaps, put at " + std::to_string(put) +
+                              " with her lever there, went " + std::to_string(worst) +
+                              " from it");
+            kept += stayed ? 1 : 0;
+        }
+    }
+    std::printf("  %zu of %zu aircraft with a flap lever kept them; %zu named in degrees\n",
+                kept, with_lever, not_kept_as_named);
+    check(with_lever == 11 && kept + not_kept_as_named == with_lever &&
+              not_kept_as_named == in_degrees.size(),
+          std::to_string(kept) + " kept and " + std::to_string(not_kept_as_named) +
+              " named of " + std::to_string(with_lever) + " aircraft with a flap lever");
+}
+
 // **A client working the speedbrakes is predicted as the server flies them**,
 // in every aircraft that has them: the lever run out and in again over six
 // seconds, on top of the turn, the climb and the throttle the other tests
