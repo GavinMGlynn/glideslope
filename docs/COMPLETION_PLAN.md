@@ -2182,12 +2182,11 @@ What the client with the window does that the command-line client does, and what
       *Verification: the approach test checks the S.23's flap at the
       put-back as every other aeroplane's, and she started again after
       flying with them out starts with them up when asked.* Done 2026-11-29.
-- [ ] **A client joining late starts the S.23 with her flaps up.** A state
-      put back and the prediction's replay now carry her flap motor (2026-11-30);
-      left: a joiner begins her at the flap lever, not where her flaps are,
-      and glideslope_cli at flaps up - her flaps' position must be told.
+- [x] **A client joining late starts the S.23 with her flaps up.** A state
+      put back and the prediction's replay now carry her flap motor, and a
+      joining client is told where her flaps are (protocol 25) and begins them there.
       *Verification: a client joining while her flaps are out shows them
-      out, and its prediction replays with them.*
+      out, and its prediction replays with them.* Done 2026-11-30.
 - [x] **A start begins her flight controls from the start**, not where her
       last flight left them: every filter, actuator, integrator and pid,
       the F-22A's rate loops and the S.23's boost loops among them.

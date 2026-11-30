@@ -84,6 +84,10 @@ inline net::Watched levers_of(const sim::Aircraft& m, std::uint8_t index) {
     if (m.has_property("fcs/advance-cmd-norm[0]")) {
         w.propeller = m.property("fcs/advance-cmd-norm[0]");
     }
+    // And where her flaps are, which a client joining her begins them at.
+    if (m.has_property("fcs/flap-pos-norm")) {
+        w.flaps_at = m.property("fcs/flap-pos-norm");
+    }
     return w;
 }
 

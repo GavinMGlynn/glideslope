@@ -1,0 +1,130 @@
+# client_joins_s23_flaps_out.cmake - a client joining a Short S.23 whose
+# flaps are out begins its prediction with them out, and its prediction,
+# put right by the server's words and flown again, keeps them there.
+#
+#   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
+#         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
+#         -DWORK=<scratch> -DPORT=<a port> -P client_joins_s23_flaps_out.cmake
+#
+# **Built, not hoped for.** The server starts its player on final to
+# Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
+# S.23's flaps are wound by a motor, a minute end to end, so a prediction
+# begun with them up runs a minute behind the server's. The command-line
+# client joins as the window client does (`--predict --from-held`): it asks
+# for its own aircraft's levers (`WATCH`), begins its prediction when it has
+# them, and flies what the server held her on, through a relay holding every
+# datagram 100 ms each way, so that every word from the server is put right
+# from and the steps since flown again. It says (`--heard`) where its
+# prediction's flaps began, where the server said they were and its lever,
+# and the least and most they were after.
+#
+# **What must hold**: the server said her flaps out (0.99 at least); the
+# prediction began them within a thousandth of where it said; and never had
+# them more than a thousandth less after, put right and flown again over
+# twenty seconds of the session's clock and every word in them - at least
+# a hundred compared. Seen red with the client beginning her flaps at 0, as
+# glideslope_cli did before protocol 19: begun at 0.0000, and the least 0.
+#
+# **Not arranged**: joining while her motor still winds. A player's aircraft
+# is only ever started with her flaps where her lever is (a start sets the
+# motor where it asks, Aircraft::initialize), so no join finds them moving;
+# a moving motor put back and replayed is
+# a_copy_of_the_short_s23_put_back_from_her_state_has_her_flaps_where_her_motor_left_them's
+# and the every-aircraft replay test's, in the unit tests.
+#
+# **On the session's clock and its events**: the client stays until it has
+# heard its own aircraft for twenty simulated seconds (`--until-held 20`),
+# the server until its client has gone (`--until-empty`), and the relay
+# until the server has (`--until-input-ends`).
+#
+# It needs the DEM's tiles, so without the network it reports itself skipped
+# (exit 77), never passed.
+
+cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
+
+# **Its port held machine-wide** while it runs (port_lock.cmake): another
+# build's run of this test on the same port waits for it.
+include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
+
+if(DEFINED CACHE)
+    set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
+endif()
+set(_store "${WORK}/flaps_out.sqlite")
+file(REMOVE "${_store}")
+
+execute_process(
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
+    message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")
+endif()
+set(_key "${CMAKE_MATCH_1}")
+execute_process(
+    COMMAND "${SERVER}" --port 0 --seconds 1 --ai 1 --data "${DATA}"
+            --players-on-final YSSY/16R
+    RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
+glideslope_warmed_up("${_rc}" "${_err}")
+
+math(EXPR _relay "${PORT} + 1")
+port_lock_hold(${_relay})
+set(_heard "${WORK}/heard.txt")
+file(REMOVE "${_heard}")
+execute_process(
+    COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
+            --aircraft short_s23 --predict --from-held --until-held 20
+            --heard "${_heard}"
+    COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
+            --data "${DATA}" --timeout 30 --store "${_store}"
+            --players-on-final YSSY/16R
+    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
+            --loss 0 --seed 1 --until-input-ends --seconds 900
+    RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+port_listened("${_out}" "${_err}")
+if(NOT _rcs STREQUAL "0;0;0")
+    message(FATAL_ERROR "the programs' exit codes were ${_rcs}:\n${_out}\n${_err}")
+endif()
+if(_out MATCHES "is a wreck" OR _err MATCHES "is a wreck")
+    message(FATAL_ERROR "the S.23 was a wreck:\n${_out}\n${_err}")
+endif()
+# The server's stdout reaches standard error through the relay.
+if(NOT _err MATCHES "asked for short_s23, and flies it\n")
+    message(FATAL_ERROR "the server did not give the S.23 asked for:\n${_err}")
+endif()
+if(NOT _err MATCHES "short_s23 starts on final to YSSY 16R")
+    message(FATAL_ERROR "the server did not start her on final:\n${_err}")
+endif()
+
+file(READ "${_heard}" _said)
+if(NOT _said MATCHES "prediction error: ([0-9]+) updates compared")
+    message(FATAL_ERROR "the client compared no updates:\n${_said}")
+endif()
+set(_compared "${CMAKE_MATCH_1}")
+if(_compared LESS 100)
+    message(FATAL_ERROR "the client compared ${_compared} updates, not a hundred:\n${_said}")
+endif()
+if(NOT _said MATCHES "flaps: the prediction's begun at ([0-9])\\.([0-9][0-9][0-9][0-9]), told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9.]+) the lever; flown and put right, ([0-9])\\.([0-9][0-9][0-9][0-9]) to ([0-9.]+)")
+    message(FATAL_ERROR "the client did not say where its prediction's flaps were:\n${_said}")
+endif()
+# In ten-thousandths, CMake having no floating point.
+math(EXPR _begun "${CMAKE_MATCH_1} * 10000 + 1${CMAKE_MATCH_2} - 10000")
+math(EXPR _told "${CMAKE_MATCH_3} * 10000 + 1${CMAKE_MATCH_4} - 10000")
+set(_lever "${CMAKE_MATCH_5}")
+math(EXPR _least "${CMAKE_MATCH_6} * 10000 + 1${CMAKE_MATCH_7} - 10000")
+set(_most "${CMAKE_MATCH_8}")
+message(STATUS "the S.23 joined with her flaps told at ${_told}/10000, the lever ${_lever}; "
+               "her prediction began them at ${_begun}/10000 and kept them ${_least}/10000 "
+               "to ${_most}, over ${_compared} updates compared")
+if(_told LESS 9900)
+    message(FATAL_ERROR "the server said her flaps were at ${_told}/10000, not out")
+endif()
+math(EXPR _off "${_begun} - ${_told}")
+if(_off LESS -10 OR _off GREATER 10)
+    message(FATAL_ERROR "her prediction began her flaps at ${_begun}/10000, where the server "
+                        "said ${_told}/10000")
+endif()
+math(EXPR _fell "${_told} - ${_least}")
+if(_fell GREATER 10)
+    message(FATAL_ERROR "her prediction's flaps fell to ${_least}/10000, from the server's "
+                        "${_told}/10000, put right and flown again")
+endif()

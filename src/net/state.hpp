@@ -242,13 +242,19 @@ struct Watched {
     // airborne start sets them as her book flies there.
     double mixture = 1.0;
     double propeller = 1.0;
+    // **Where her flaps are**, 0 up to 1 fully down (since 19, last): not
+    // the lever, which `flaps` says. They part while her flaps move - for
+    // a minute in the S.23, whose motor winds them - and a client joining
+    // her begins its prediction with her flaps here, then runs them to the
+    // lever as the server does.
+    double flaps_at = 0.0;
 
     bool operator==(const Watched&) const = default;
 };
 
-// The flag, the aircraft's number, ten controls, the held trim, and the
-// mixture and propeller levers.
-inline constexpr std::size_t watched_bytes = 1 + 1 + 13 * 2;
+// The flag, the aircraft's number, ten controls, the held trim, the
+// mixture and propeller levers, and where her flaps are.
+inline constexpr std::size_t watched_bytes = 1 + 1 + 14 * 2;
 // What the gear is written as where it does not retract, and the speedbrake
 // lever where there are no speedbrakes, and the held trim where there is none.
 inline constexpr std::int16_t gear_fixed = -32768;

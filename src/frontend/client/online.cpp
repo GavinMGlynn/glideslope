@@ -802,6 +802,7 @@ std::optional<net::Watched> Online::watched_controls(double local_s) const {
     out.rudder = mix(before->second.rudder, after->second.rudder);
     out.throttle = mix(before->second.throttle, after->second.throttle);
     out.flaps = mix(before->second.flaps, after->second.flaps);
+    out.flaps_at = mix(before->second.flaps_at, after->second.flaps_at);
     out.pitch_trim = mix(before->second.pitch_trim, after->second.pitch_trim);
     out.roll_trim = mix(before->second.roll_trim, after->second.roll_trim);
     out.yaw_trim = mix(before->second.yaw_trim, after->second.yaw_trim);

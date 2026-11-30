@@ -129,6 +129,9 @@ Said first, because a transport's limits matter more than its features.
   says what each of her fuel tanks holds, and whose server sends it again
   when she is given back to a person (`AIRCRAFT`, below), so that her client
   predicts her as heavy as the server flies her.
+  Version `19` is on the same ground, and is the first whose watched
+  controls end with where her flaps are ("State update", below), so that a
+  client joining her begins her flaps there and not at her lever.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -139,7 +142,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `18` |
+| 4 | 1 | version | `19` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -186,7 +189,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `18`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `19`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1686,10 +1689,18 @@ client is told of the one it watches.
 | `i16` | the held trim, -1 to 1 - or `-32768` where her model has none (since `0F`) |
 | `i16` | the first engine's mixture lever, full rich at 1, 0 to 1 (since `0F`) |
 | `i16` | the first engine's propeller lever, highest rpm or fine pitch at 1, 0 to 1 (since `0F`) |
+| `i16` | where her flaps are, up at 0 and fully down at 1 - 0 where her model has none (since `19`) |
 
 A flag other than `00` or `01`, or `-32768` in any control but the gear, the
-speedbrake lever and the held trim - the mixture and propeller levers
-included - makes the packet unreadable.
+speedbrake lever and the held trim - the mixture and propeller levers and
+where her flaps are included - makes the packet unreadable.
+
+**Where her flaps are is not the flaps lever**: the lever is what her pilot
+asks, and her flaps run to it at her model's rate - the Short S.23's motor
+takes a minute to wind them out. A client joining her begins its prediction
+with her flaps where this says and runs them to the lever from there, as the
+server does; begun at the lever, its flaps were where the server's would be
+only once the server's had stopped.
 
 **The held trim is not a control**: no input carries it, and a client never
 sends it. It is a deflection the server's trim finds after a fly-by-wire
@@ -1721,10 +1732,10 @@ the server's to hand out.
 **20 aircraft is the most one can hold**, which is the four players
 `--players` allows and the sixteen AI aircraft `--ai` allows. A packet that
 full, with the client's own motion and a watched aircraft's controls, is
-1,119 bytes, and 1,149 with the
+1,121 bytes, and 1,151 with the
 envelope and the sealing in front of it, inside the 1,232 a datagram holds; a test fills one to its limits and
 holds it to that. Each aircraft's four surfaces would not have fitted
-twenty times beside its velocity's three `f32`s: 1,269 bytes sealed.
+twenty times beside its velocity's three `f32`s: 1,271 bytes sealed.
 
 **A server with nothing to fly sends no state updates at all.** Until the
 server is flying aircraft - AI aircraft, or a flight plan the players' aircraft
