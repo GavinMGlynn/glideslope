@@ -808,6 +808,52 @@ void Aircraft::initialize(const InitialConditions& ic) {
         ~FuelFrozen() { propulsion->SetFuelFreeze(was); }
     } fuel_frozen{exec_->GetPropulsion().get(), exec_->GetPropulsion()->GetFuelFreeze()};
     fuel_frozen.propulsion->SetFuelFreeze(true);
+    // **Every start begins her flight controls from the start, not from her
+    // last flight.** JSBSim's RunIC sets her motion and leaves her flight
+    // controls' and systems' filters, integrators and pids where her last
+    // flight left them (FGFDMExec::RunIC runs no InitModel): the F-22A
+    // started again after twenty seconds of stick held over began with her
+    // rate loops wound up and was 28 ft and 4.9 degrees of pitch from a fresh
+    // F-22A two seconds later, the S.23 with her boost loops' and her wave's
+    // integrators as they were. FGFCS::InitModel resets every component's
+    // past state (FGFCSChannel::Reset) and every property her systems
+    // declare to its declared value, as a freshly loaded model has them; it
+    // zeroes the pilot's commands too, which are not the flight's state but
+    // her controls as the caller has set them (set_controls,
+    // set_lift_system), so those are kept across it. The water level her
+    // hydrodynamics declare is set again below by apply_ground, or here.
+    {
+        std::vector<std::string> commands{
+            "fcs/elevator-cmd-norm",   "fcs/aileron-cmd-norm",    "fcs/rudder-cmd-norm",
+            "fcs/flap-cmd-norm",       "fcs/speedbrake-cmd-norm", "fcs/spoiler-cmd-norm",
+            "fcs/reverse-cmd-norm",    "fcs/supercharger-cmd-norm",
+            "fcs/left-brake-cmd-norm", "fcs/right-brake-cmd-norm",
+            "fcs/pitch-trim-cmd-norm", "fcs/roll-trim-cmd-norm",  "fcs/yaw-trim-cmd-norm",
+            "gear/gear-cmd-norm"};
+        commands.insert(commands.end(), lift_system_commands.begin(),
+                        lift_system_commands.end());
+        for (unsigned i = 0; i < exec_->GetPropulsion()->GetNumEngines(); ++i) {
+            const std::string n = "[" + std::to_string(i) + "]";
+            for (const char* lever : {"fcs/throttle-cmd-norm", "fcs/mixture-cmd-norm",
+                                      "fcs/advance-cmd-norm", "fcs/cooling-flaps-cmd-norm",
+                                      "fcs/feather-cmd-norm"}) {
+                commands.push_back(lever + n);
+            }
+        }
+        std::vector<std::pair<std::string, double>> held;
+        for (const std::string& c : commands) {
+            if (exec_->GetPropertyManager()->HasNode(c)) {
+                held.emplace_back(c, exec_->GetPropertyValue(c));
+            }
+        }
+        exec_->GetFCS()->InitModel();
+        for (const auto& [c, v] : held) {
+            exec_->SetPropertyValue(c, v);
+        }
+        if (hydrodynamics_ && !terrain_) {
+            exec_->SetPropertyValue(water_level, out_of_reach_ft);
+        }
+    }
     const auto fgic = exec_->GetIC();
     // **Trimmed in her weather's temperature and pressure, not JSBSim's
     // standard air**: both set before her airspeed is, since JSBSim turns a
@@ -864,12 +910,17 @@ void Aircraft::initialize(const InitialConditions& ic) {
     }
     // The flaps are a kinematic that runs to its command at the model's own
     // rate; while JSBSim is trimming, it reaches the command in one step
-    // (FGKinemat::Run). So the initial conditions are run in trim for a start
-    // that asks for flap, and in the ordinary way for one that does not.
-    // Speedbrakes are the same, where the model has them.
+    // (FGKinemat::Run). So the initial conditions are run in trim, and the
+    // flaps start where asked. Speedbrakes are the same, where the model has
+    // them. **Every start, flaps asked or not**: an actuator's reset (the
+    // InitModel above) leaves it marked as run (FGActuator::ResetPastStates
+    // leaves `initialized`), so its lag and rate limit ran from nought - the
+    // F-35B's fan vanes at 41.75 degrees where a fresh one began at the 90
+    // asked - and only a run in trim puts it at its input, as a fresh one's
+    // first run does; and a kinematic not in trim kept the flaps her last
+    // flight left.
     const bool braked =
         ic.speedbrake > 0.0 && exec_->GetPropertyManager()->HasNode("fcs/speedbrake-cmd-norm");
-    const bool flapped = ic.flaps > 0.0 || braked;
     // **Flaps wound by a motor start where they are asked**, as a
     // kinematic's do in trim: an integrator moves only with time, which
     // RunIC stops, so the S.23 started again kept the flaps her last flight
@@ -884,17 +935,13 @@ void Aircraft::initialize(const InitialConditions& ic) {
         }
     };
     start_wound_flaps();
-    if (flapped) {
-        exec_->SetPropertyValue("fcs/flap-cmd-norm", ic.flaps);
-        if (braked) {
-            exec_->SetPropertyValue("fcs/speedbrake-cmd-norm", ic.speedbrake);
-        }
-        exec_->SetTrimStatus(true);
+    exec_->SetPropertyValue("fcs/flap-cmd-norm", ic.flaps);
+    if (braked) {
+        exec_->SetPropertyValue("fcs/speedbrake-cmd-norm", ic.speedbrake);
     }
+    exec_->SetTrimStatus(true);
     const bool accepted = exec_->RunIC();
-    if (flapped) {
-        exec_->SetTrimStatus(false);
-    }
+    exec_->SetTrimStatus(false);
     if (!accepted) {
         throw std::runtime_error("JSBSim refused the initial conditions for " + model_);
     }
@@ -926,13 +973,9 @@ void Aircraft::initialize(const InitialConditions& ic) {
             fgic->SetThetaDegIC(s.standing_pitch_deg);
             // In trim, as the first run was, so that asked flap reaches its
             // command here too.
-            if (flapped) {
-                exec_->SetTrimStatus(true);
-            }
+            exec_->SetTrimStatus(true);
             const bool stood = exec_->RunIC();
-            if (flapped) {
-                exec_->SetTrimStatus(false);
-            }
+            exec_->SetTrimStatus(false);
             if (!stood) {
                 throw std::runtime_error("JSBSim refused the initial conditions for " + model_ +
                                          " at her standing attitude");
@@ -1352,19 +1395,13 @@ void Aircraft::initialize(const InitialConditions& ic) {
         if (held_trim) {
             exec_->SetPropertyValue(held_trim_property, 0.0);
         }
-        if (flapped) {
-            exec_->SetPropertyValue("fcs/flap-cmd-norm", ic.flaps);
-            if (braked) {
-                exec_->SetPropertyValue("fcs/speedbrake-cmd-norm", ic.speedbrake);
-            }
+        exec_->SetPropertyValue("fcs/flap-cmd-norm", ic.flaps);
+        if (braked) {
+            exec_->SetPropertyValue("fcs/speedbrake-cmd-norm", ic.speedbrake);
         }
-        if (flapped) {
-            exec_->SetTrimStatus(true);
-        }
+        exec_->SetTrimStatus(true);
         const bool again = exec_->RunIC();
-        if (flapped) {
-            exec_->SetTrimStatus(false);
-        }
+        exec_->SetTrimStatus(false);
         if (!again) {
             throw std::runtime_error("JSBSim refused the initial conditions for " + model_ +
                                      " after a trim that failed");
@@ -2451,6 +2488,18 @@ bool Aircraft::outside_its_tables() const {
     const double beta = property("aero/beta-rad");
     return !(alpha >= alpha_range_rad_.first && alpha <= alpha_range_rad_.second) ||
            !(beta >= beta_range_rad_.first && beta <= beta_range_rad_.second);
+}
+
+std::vector<std::string> Aircraft::flight_control_outputs() const {
+    // The property FGFCSComponent::bind ties each component's output to.
+    std::vector<std::string> out;
+    std::istringstream names(exec_->GetFCS()->GetComponentStrings("\n"));
+    for (std::string name; std::getline(names, name);) {
+        out.push_back(name.find('/') == std::string::npos
+                          ? "fcs/" + exec_->GetPropertyManager()->mkPropertyName(name, true)
+                          : name);
+    }
+    return out;
 }
 
 double Aircraft::property(const std::string& name) const {
