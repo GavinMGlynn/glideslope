@@ -2180,11 +2180,16 @@ What the client with the window does that the command-line client does, and what
       flap motor's integrator, so a late joiner's copy of her starts at 0.
       *Verification: a client joining while her flaps are out shows them
       out, and its prediction replays with them.*
-- [ ] **A start carries the last flight's flight-control integrators.**
-      Only the untrimmed path resets them, so the F-22A's rate integrators
-      and the S.23's boost-throttle integrators begin where her last flight
-      left them. *Verification: a start after a flight gives the same state
-      as the same start in a fresh aircraft.*
+- [x] **A start begins her flight controls from the start**, not where her
+      last flight left them: every filter, actuator, integrator and pid,
+      the F-22A's rate loops and the S.23's boost loops among them.
+      *Verification: every aircraft, started again after a flight, trimmed
+      or not, has every flight-control component a fresh one's start has.*
+      Done 2026-11-30.
+- [ ] **A start leaves her engines as her last flight left them**: their
+      spin, heat and fuel flow, so an untrimmed start after a flight is up to
+      0.19 ft from a fresh one two seconds on. *Verification: an untrimmed
+      start after a flight flies as a fresh one's does.*
 - [ ] **A retracted gear let down while her airframe rests on the ground
       may throw her to NaN**, as the put-back's did. Her gear is now held up
       while she rests on her airframe, as a real one is, and lowered once

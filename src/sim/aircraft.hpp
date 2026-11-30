@@ -769,6 +769,11 @@ public:
     // propeller. Throws std::out_of_range for a property the model does not
     // have.
     double property(const std::string& name) const;
+    // **The property each of her flight-control components drives**, in
+    // JSBSim's order - every filter, integrator, pid, actuator and switch of
+    // her flight controls and her systems - for a test that holds two of her
+    // starts against each other.
+    std::vector<std::string> flight_control_outputs() const;
 
     // **Whether its angle of attack or sideslip is past what its
     // aerodynamics' tables hold** - the widest breakpoints of any table keyed
