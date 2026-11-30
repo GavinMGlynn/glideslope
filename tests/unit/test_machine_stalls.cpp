@@ -184,14 +184,18 @@ GLIDESLOPE_TEST(a_slip_drops_the_clocks_difference_samples_by_the_whole_slip_tho
             slip.figure(figure.size() >= glideslope::sim::offset_settled ? figure.value()
                                                                          : std::nullopt);
         }
-        check(slip.most_dropped() == 20,
+        const bool fell_whole = slip.most_dropped() == 20;
+        const bool moved_less = slip.most_moved() < 20 && slip.most_moved() >= 2;
+        check(fell_whole,
               "the slip at word " + std::to_string(60 + at) + ": the samples fell 20, not " +
                   std::to_string(slip.most_dropped()));
-        check(slip.most_moved() < 20 && slip.most_moved() >= 2,
+        check(moved_less,
               "and the figure moved less at once, " + std::to_string(slip.most_moved()));
-        ++covered;
+        covered += fell_whole && moved_less ? 1 : 0;
     }
-    check(covered == 2 * AfterASlip::drop_words + 1, "every place among 21 samples covered");
+    check(covered == 2 * AfterASlip::drop_words + 1,
+          "at every one of the 21 places, the samples fell 20 and the figure less: " +
+              std::to_string(covered));
 
     AfterASlip said;
     said.figure(433);

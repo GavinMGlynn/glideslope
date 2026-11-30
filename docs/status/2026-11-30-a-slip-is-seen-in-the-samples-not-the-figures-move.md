@@ -31,9 +31,24 @@ before the figure has settled. That is the slip as the client got it. The
 client says it on the after-a-slip line ("moved at most N steps at once and
 its samples M"). The slipped run holds M to 18 or more. That is 20 less
 two, Windows' known two-step spread, and above the 14 to 16 that 15-step
-slips drop. The figure's move is still said, and the errors and corrections
-after each slip are held to their bounds as before. The figure's code is
-unchanged.
+slips drop. The figure's code is unchanged.
+
+**Why 18, from the drop's definition.** A sample is the clocks' difference
+plus how late its input was, and that lateness is never negative. So the
+least sample of the ten words before a slip is at least the difference D.
+The least of the ten after is at most D - S plus the least lateness in those
+ten words. Windows' known spread keeps that lateness within two steps. A
+slip of S steps therefore drops S - 2 or more: 18 for 20. A 15-step slip
+drops at most 15 + 2 = 17, under the floor. The local figures fit that:
+20 to 21 for 20-step slips, 14 to 16 for 15-step ones.
+
+**And the client followed.** A drop in the samples proves the slip arrived.
+It does not prove the client moved with it: the drop is 20 even when the
+figure never moves. So the figure's move at once is held to 10 or more.
+That is the slip less a recovery of 10 steps in ten words. On CI's Windows
+the recovery was about 6 (moved 14). Both figures go into the test's
+`figures.txt`, which CI prints whether the test passes or not, so every
+platform's drop is on record.
 
 **Verification.**
 - `a_slip_drops_the_clocks_difference_samples_by_the_whole_slip_though_the_figure_moves_less`
@@ -50,6 +65,10 @@ unchanged.
   for its 15-step ones.
   Seen red with the server's slips capped at 15 (`--test-slip 8 15`):
   "fell at most 16 steps across one, under 18". Then reverted.
+- The figure floor was seen red with a planted figure that never lowers
+  (`sim::ClockDifference` asking for 1,000 samples below): "the client's
+  samples fell 21 steps across a slip, and its clocks' difference moved at
+  most 0 at once, under 10". Then reverted, and it passed with 21 and 19.
 - A drop taken to the highest sample after the slip passes the slipped run
   (19). A sliding window finds ten early words still at the bottom. That
   bug is the unit test's to catch, and it does.
