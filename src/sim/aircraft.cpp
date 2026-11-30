@@ -19,14 +19,20 @@
 #include <math/FGLocation.h>
 #include <math/FGMatrix33.h>
 #include <math/FGQuaternion.h>
+#include <models/FGAccelerations.h>
+#include <models/FGAerodynamics.h>
 #include <models/FGAircraft.h>
 #include <models/FGAuxiliary.h>
+#include <models/FGBuoyantForces.h>
+#include <models/FGExternalReactions.h>
 #include <models/FGFCS.h>
 #include <models/FGGroundReactions.h>
 #include <models/FGInertial.h>
 #include <models/FGLGear.h>
+#include <models/FGMassBalance.h>
 #include <models/FGPropagate.h>
 #include <models/FGPropulsion.h>
+#include <models/atmosphere/FGWinds.h>
 #include <models/propulsion/FGEngine.h>
 #include <models/propulsion/FGPiston.h>
 #include <models/propulsion/FGPropeller.h>
@@ -854,6 +860,49 @@ void Aircraft::initialize(const InitialConditions& ic) {
             exec_->SetPropertyValue(water_level, out_of_reach_ft);
         }
     }
+    // **Every start begins her engines, and what her last flight's forces
+    // left, from the start**, as her flight controls are begun above. RunIC
+    // runs no InitModel, so a start after a flight began with her engines
+    // turning, hot and burning as her last flight left them, and with her
+    // last flight's accelerations, forces and rates of change: JSBSim's
+    // RunIC works her angle-of-attack rate from the accelerations it finds
+    // and seeds her integrators' history from what it then works out, so
+    // the F-22A started untrimmed after twenty seconds of stick held over
+    // was 0.19 ft from a fresh one two seconds on, her start's pitching
+    // moment 39,000 lbft where a fresh one's was 68,000. JSBSim's own reset
+    // (FGFDMExec::ResetToInitialConditions) runs every model's InitModel;
+    // here that is every model whose InitModel clears only past state -
+    // her aerodynamics (and their stall hysteresis), accelerations,
+    // auxiliary rates, forces, gear, centre-of-gravity rate and the
+    // turbulence's filters - and not her atmosphere's or her motion's, which
+    // hold the weather she is given and the integrators she is flown with,
+    // nor the simulation's clock. FGPropulsion::InitModel resets every
+    // engine and its thruster (FGEngine::ResetToIC and each kind's own) as
+    // a freshly loaded model has them, and every tank to its declared
+    // state - which takes back the fuel she was loaded with, so each tank's
+    // contents are kept across it - and lets her engines draw fuel again,
+    // so her fuel is frozen once more for the rest of the start.
+    {
+        exec_->GetAerodynamics()->InitModel();
+        exec_->GetAccelerations()->InitModel();
+        exec_->GetAuxiliary()->InitModel();
+        exec_->GetAircraft()->InitModel();
+        exec_->GetGroundReactions()->InitModel();
+        exec_->GetExternalReactions()->InitModel();
+        exec_->GetBuoyantForces()->InitModel();
+        exec_->GetMassBalance()->InitModel();
+        exec_->GetWinds()->InitModel();
+        const auto propulsion = exec_->GetPropulsion();
+        std::vector<double> contents;
+        for (unsigned t = 0; t < propulsion->GetNumTanks(); ++t) {
+            contents.push_back(propulsion->GetTank(t)->GetContents());
+        }
+        propulsion->InitModel();
+        for (unsigned t = 0; t < propulsion->GetNumTanks(); ++t) {
+            propulsion->GetTank(t)->SetContents(contents[t]);
+        }
+        propulsion->SetFuelFreeze(true);
+    }
     const auto fgic = exec_->GetIC();
     // **Her initial conditions begun afresh**, as a fresh aircraft's are
     // (FGInitialCondition's constructor): each setter below works from
@@ -1455,6 +1504,26 @@ void Aircraft::initialize(const InitialConditions& ic) {
     }
     if (alpha_limited) {
         exec_->SetPropertyValue(alpha_limit_armed_property, 1.0);
+    }
+    // **Her integrators' history begun from her start as it ends**, not
+    // from the first of its runs. RunIC seeds her motion's integrators
+    // (FGPropagate::InitializeDerivatives) from the accelerations of the
+    // run before its last, its first, which a model's later outputs reach
+    // only as her last run left them - her flight controls' outputs, her
+    // mass, her aerodynamics' coefficients - so after a flight they were
+    // her last flight's, where a fresh aircraft's are nought: the F-22A's
+    // start was seeded 14 ft/s/s apart in her normal acceleration, and the
+    // Learjet untrimmed was 0.02 ft from a fresh one two seconds on. They
+    // are seeded again here from the accelerations of her start's last run,
+    // which read only what the start set. Not by a run more: a run with
+    // time stopped stops a piston engine started without its fuel flow
+    // worked out (the Mosquito's, started again for her governor).
+    {
+        const auto propagate = exec_->GetPropagate();
+        const auto accelerations = exec_->GetAccelerations();
+        propagate->in.vPQRidot = accelerations->GetPQRidot();
+        propagate->in.vUVWidot = accelerations->GetUVWidot();
+        propagate->InitializeDerivatives();
     }
     moved_with_the_wind(ic);
     initialized_ = true;
