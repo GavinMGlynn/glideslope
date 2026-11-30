@@ -2336,6 +2336,16 @@ public:
     bool levers_known() const {
         return levers_.has_value();
     }
+    // **Her levers asked again as her prediction begins again** - a
+    // take-over, a take-back, a prediction let go of: what the server holds
+    // now, and where her flaps are now (since protocol 19), not where they
+    // were when this client joined - an AI's S.23 taken over may have her
+    // motor winding them. Her prediction waits for them, as at joining.
+    void ask_levers_again() {
+        if (wants_levers()) {
+            levers_.reset();
+        }
+    }
     // What the server holds her on before her first input, where it has
     // said its levers; `otherwise` where not.
     glideslope::sim::Controls held_or(const glideslope::sim::Controls& otherwise) const {
@@ -2641,6 +2651,7 @@ public:
         resuming_ = true;
         resumed_from_ = sequence + 1;
         prediction_.reset();
+        ask_levers_again();
         shown_window_.clear(); // as the prediction's own window is (`gust_clock_`)
         drop_words("let go of, not finite");
         keep_built();
@@ -3352,6 +3363,7 @@ public:
         resuming_ = true;
         resumed_from_ = sequence + 1;
         prediction_.reset();
+        ask_levers_again();
         shown_window_.clear(); // as the prediction's own window is (`gust_clock_`)
         drop_words("a take-over");
         keep_built();
@@ -3385,6 +3397,7 @@ public:
             resuming_ = true;
             resumed_from_ = sequence + 1;
             prediction_.reset();
+            ask_levers_again();
             shown_window_.clear(); // as the prediction's own window is (`gust_clock_`)
             drop_words("a take-back");
             keep_built();
@@ -5702,6 +5715,9 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     watch_for = *wanted;
                     asked_own_levers = true;
                     asked_own_levers_at_s = up_s;
+                    // Asked again as a prediction begins again (`ask_levers_again`):
+                    // riding in nothing once more once they are said.
+                    rides_in_nothing = false;
                 } else if (asked_own_levers && !rides_in_nothing &&
                            predicting->levers_known()) {
                     watch_for = glideslope::net::no_aircraft;

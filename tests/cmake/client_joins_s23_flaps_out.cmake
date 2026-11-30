@@ -1,6 +1,5 @@
 # client_joins_s23_flaps_out.cmake - a client joining a Short S.23 whose
-# flaps are out begins its prediction with them out, and its prediction,
-# put right by the server's words and flown again, keeps them there.
+# flaps are out begins its prediction with them out, and keeps them there.
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
@@ -25,12 +24,13 @@
 # a hundred compared. Seen red with the client beginning her flaps at 0, as
 # glideslope_cli did before protocol 19: begun at 0.0000, and the least 0.
 #
-# **Not arranged**: joining while her motor still winds. A player's aircraft
-# is only ever started with her flaps where her lever is (a start sets the
-# motor where it asks, Aircraft::initialize), so no join finds them moving;
-# a moving motor put back and replayed is
+# **What it does not show**: a replay gone wrong. Her lever and her flaps
+# are both out, so a replay that wound her motor on again would leave them
+# there; a moving motor put back and replayed is
 # a_copy_of_the_short_s23_put_back_from_her_state_has_her_flaps_where_her_motor_left_them's
-# and the every-aircraft replay test's, in the unit tests.
+# and the every-aircraft replay test's, in the unit tests. Nor a join while
+# her motor still winds - an AI's S.23 taken over, or her own taken back
+# from the AI - which is its own item in the plan.
 #
 # **On the session's clock and its events**: the client stays until it has
 # heard its own aircraft for twenty simulated seconds (`--until-held 20`),

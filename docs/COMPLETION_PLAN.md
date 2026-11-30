@@ -2187,6 +2187,11 @@ What the client with the window does that the command-line client does, and what
       joining client is told where her flaps are (protocol 25) and begins them there.
       *Verification: a client joining while her flaps are out shows them
       out, and its prediction replays with them.* Done 2026-11-30.
+- [ ] **A client taking an aircraft over or back begins her flaps where
+      they are.** The window client keeps its own aircraft's flaps at a swap,
+      and an S.23 the AI flew may have her motor winding; glideslope_cli asks
+      her levers again, untested across a swap. *Verification: both clients,
+      swapping to an S.23 whose flaps are moving, begin them where the server's are.*
 - [x] **A start begins her flight controls from the start**, not where her
       last flight left them: every filter, actuator, integrator and pid,
       the F-22A's rate loops and the S.23's boost loops among them.

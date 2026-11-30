@@ -20,8 +20,10 @@ put back wrote her flaps' position and left the sum alone:
 setter JSBSim does tie, `<name>/initial-integrator-value`
 (FGPID::SetInitialOutput) - the property #447's start found and sets
 (`Aircraft::wind_flap_integrator_to_flaps`). In `restore` it is set at every
-settling step, before each run. No protocol change: the flaps' position
-already travels in the snapshot's properties and the replay's controls.
+settling step, before each run. This part, restore and replay, needs nothing
+on the wire: the flaps' position already travels in the snapshot's
+properties and is kept in the replay's controls. (The join, below, is a
+protocol change.)
 
 **Not kept**, by JSBSim's design and named in `ReplayState`'s comment: what
 the sum holds past a stop (the step or two it winds on after the flaps' clip,
@@ -56,7 +58,7 @@ the document's client) hold `19`, and `test_state.cpp` walks the new field
 with every other, "fixed" refused in it.
 
 **Verification, networked.**
-`a_client_joining_a_short_s23_with_her_flaps_out_predicts_them_out_and_replays_them_out`
+`a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out`
 (`tests/cmake/client_joins_s23_flaps_out.cmake`): the server starts an S.23
 on final to Sydney's 16R, her landing flap out; `glideslope_cli` joins as
 the window client does (`--predict --from-held`) through a relay holding
@@ -65,7 +67,22 @@ every datagram 100 ms, and stays twenty seconds of the session's clock
 out, begin its prediction within 0.001 of them, and never have them more
 than 0.001 lower after, over at least 100 updates compared. Red with the
 client beginning her flaps at 0, as before: begun at 0, told 1.0000, the
-least 0 over 440 updates. Green (linux-debug): told 1.0000, begun at 1.0000, 1.0000 to 1.0000 over 451 updates. **Not arranged**: joining while
-her motor still winds - a player's aircraft is only started with her flaps
-where her lever is, so no join finds them moving; a moving motor put back
-and replayed is the two unit tests' above.
+least 0 over 440 updates. Green (linux-debug): told 1.0000, begun at
+1.0000, 1.0000 to 1.0000 over 451 updates. **It does not show a replay gone
+wrong**: her lever and her flaps are both out, so a replay that wound her
+motor on again would leave them there - replay is the two unit tests' above,
+and the test is named for what it pins, not for replay.
+
+**A prediction begun again asks again** (`glideslope_cli`): after a
+take-over, a take-back or a prediction let go of, a client that asks her
+levers (`--from-held`, `--stovl-at-once`) asks them again (`WATCH` of its
+own) and begins her from what the server says then - her flaps where they
+are then - not from what it was told at joining. No networked test flies
+it: no test combines asking her levers with a swap.
+
+**Left, as a plan item**: the window client, taking her back or taking an
+AI's aircraft over, keeps the flaps its own aircraft had, and asks no
+levers then; an AI's S.23 taken over, or her own taken back, may have her
+motor winding. It needs that client to ask her levers again at a swap, as
+`glideslope_cli` now does - existing protocol - and a networked test of a
+swap with her flaps moving, for both clients.
