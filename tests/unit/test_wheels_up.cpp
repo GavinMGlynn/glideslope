@@ -244,6 +244,7 @@ struct LeverDown {
     double gear_most = 0.0;       // and the furthest it came down
     bool left_the_ground = false; // a step with nothing of her touching
     double fastest_kts = 0.0;     // her ground speed with the lever down
+    double tilt_deg = 0.0;        // her steepest roll or pitch, at rest and after
     // **And then lifted clear**: her gear's position once she was off the
     // ground, lever still down, and the furthest it came down after.
     double lifted_from = 0.0;
@@ -325,6 +326,11 @@ LeverDown lever_down_on_her_belly(const glideslope::sim::CatalogueEntry& entry) 
     out.highest_ft = out.rest_ft;
     out.gear_from = aircraft.property("gear/gear-pos-norm");
     out.gear_most = out.gear_from;
+    const auto tilt = [&aircraft] {
+        const auto s = aircraft.state();
+        return std::max(std::abs(s.roll_deg), std::abs(s.pitch_deg));
+    };
+    out.tilt_deg = tilt();
 
     c.gear = 1.0; // the lever put down
     const int steps = static_cast<int>(lever_down_seconds * steps_per_second);
@@ -337,6 +343,7 @@ LeverDown lever_down_on_her_belly(const glideslope::sim::CatalogueEntry& entry) 
         }
         out.highest_ft = std::max(out.highest_ft, aircraft.property("position/h-agl-ft"));
         out.gear_most = std::max(out.gear_most, aircraft.property("gear/gear-pos-norm"));
+        out.tilt_deg = std::max(out.tilt_deg, tilt());
         const auto touching = aircraft.contact();
         out.left_the_ground = out.left_the_ground || !(touching.wheels || touching.airframe);
         out.fastest_kts = std::max(
@@ -389,7 +396,7 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     const auto roster = glideslope::sim::read_catalogue(data());
     check(roster.size() == 16, "the roster is sixteen aircraft, not " +
                                    std::to_string(roster.size()));
-    // **Left out, by name: two that cannot rest on their bellies at all**,
+    // **Left out, by name: those that cannot rest on their bellies at all**,
     // lever or no lever - their models' airframe contacts, not their gear.
     // Each is its own plan item; this list must go empty with them, and a
     // name on it that rests is reported as stale.
@@ -398,10 +405,6 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
         // point and a wing tip, and her airframe's contacts throw her 150 ft
         // up and tumbling, her gear up throughout.
         {"f35b", "thrown off her belly by her airframe contacts"},
-        // Her only airframe contacts are her tip tanks and her ventral fin,
-        // and nothing ahead of them: resting on them she tips slowly on to
-        // her nose and over on to her back.
-        {"learjet35a", "tips over on to her back: no nose or belly contact"},
     };
     std::size_t retracting = 0, held = 0, left_out = 0;
     std::vector<std::string> fixed, wrong;
@@ -413,12 +416,12 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
         ++retracting;
         const LeverDown d = lever_down_on_her_belly(entry);
         std::printf("  %-14s %-7s rest %6.2f ft, highest %6.2f ft, gear %.3f to %.3f, "
-                    "fastest %.2f kt, lifted %.3f to %.3f%s\n",
+                    "fastest %.2f kt, tilt %.1f deg, lifted %.3f to %.3f%s\n",
                     entry.id.c_str(),
                     d.broke     ? "NaN"
                     : d.stopped ? "stopped"
                                 : "moving",
-                    d.rest_ft, d.highest_ft, d.gear_from, d.gear_most, d.fastest_kts,
+                    d.rest_ft, d.highest_ft, d.gear_from, d.gear_most, d.fastest_kts, d.tilt_deg,
                     d.lifted_from, d.lifted_most, d.left_the_ground ? ", left the ground" : "");
         std::fflush(stdout);
         std::vector<std::string> faults;
@@ -434,6 +437,11 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
             if (d.gear_most > d.gear_from + 0.01) {
                 faults.push_back("her gear came down through the ground, to " +
                                  std::to_string(d.gear_most));
+            }
+            // Upright: a belly is under her, not a side or her back.
+            if (d.tilt_deg > 30.0) {
+                faults.push_back("rolled or pitched " + std::to_string(d.tilt_deg) +
+                                 " degrees: not upright on her belly");
             }
             if (d.fastest_kts > 1.0) {
                 faults.push_back("moved at " + std::to_string(d.fastest_kts) + " kt");
@@ -464,7 +472,7 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     }
     check(wrong.empty(), "lowered on her belly:" + all);
     // **The space walked, stated.** Sixteen aircraft: eleven whose gear
-    // retracts - nine held to it, two left out by name above - and five with
+    // retracts - each held to it or left out by name above - and five with
     // none to lower - the C172P, C182, Cub and
     // Cherokee on fixed wheels, and the S.23 flying boat on none.
     std::string named;
@@ -474,8 +482,8 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     check(retracting == 11, "eleven aeroplanes' gear retracts, not " +
                                 std::to_string(retracting));
     check(fixed.size() == 5, "five have no gear to lower, not:" + named);
-    check(held == 9 && left_out == 2,
-          "nine held to it and two left out by name, not " + std::to_string(held) + " and " +
-              std::to_string(left_out));
+    check(left_out == cannot_rest.size() && held == retracting - left_out,
+          "every one left out by name and the rest held to it, not " + std::to_string(held) +
+              " held and " + std::to_string(left_out) + " left out");
     check(retracting + fixed.size() == roster.size(), "every aircraft was accounted for");
 }

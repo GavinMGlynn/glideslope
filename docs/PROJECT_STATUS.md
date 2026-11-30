@@ -159,8 +159,8 @@ circuit test, the S.23's motor-wound flaps with them (the Learjet's JSBSim table
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is
 lifted clear, checked
-in 9 of the 11 retracting aeroplanes - the F-35B and the Learjet cannot
-yet rest on their bellies at all, 2026-11-30),
+in 10 of the 11 retracting aeroplanes - the F-35B cannot yet rest on her
+belly at all; the Learjet rests on her keel since 2026-11-30),
 each of the 42 begun by a scripted player in the window client: 2 flown
 through (a turn well, a turn badly), and 40 only begun - 20 s of a steady
 hand, then handed to the AI; her client is told the loading the lesson
