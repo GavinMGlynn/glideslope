@@ -2216,10 +2216,16 @@ What the client with the window does that the command-line client does, and what
       the slide test judges her at rest only once she stays still.*
 - [ ] **Every model's airframe contacts are damped for the mass they move**,
       as the F-35B's were; thirteen others were past what a 120 Hz step
-      holds. Damped and both new tests green; not yet: the A320 rotated early,
-      the C172P at rest at Courchevel, and the C172P's parity fixture.
-      *Verification: every model's contacts are within the step's limit, and
-      each, set down on either tip, settles.*
+      holds. All are now, but the C172P's tail strike, which is kept: see the
+      next item. *Verification: every model's contacts are within the step's
+      limit, and each, set down on either tip, settles.*
+- [ ] **The C172P's rest at Courchevel turns on her tail strike's damping**,
+      though her tail is feet clear of the ground: only the model's own value
+      lets her come to rest on three wheels there. *Verification: damped for
+      the mass it moves, she rests on three wheels at Courchevel.*
+- [ ] **The A320's wing-tip BOGEYs are damped past what the step holds**
+      (3.75), as gear of her pinned model's. *Verification: within the
+      step's limit, and her early rotation still leaves the runway sooner.*
 - [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
       are unmeasured and each counts 60 s. That held a night's shards at
       33.7 of their 33.75 minutes until they went from nine to ten.
