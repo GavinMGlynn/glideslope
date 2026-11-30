@@ -212,7 +212,7 @@ std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state) {
             w.u16(static_cast<std::uint16_t>(quantise(v)));
         }
         w.u16(static_cast<std::uint16_t>(c.held_trim ? quantise(*c.held_trim) : no_held_trim));
-        for (const double v : {c.mixture, c.propeller}) {
+        for (const double v : {c.mixture, c.propeller, c.flaps_at}) {
             w.u16(static_cast<std::uint16_t>(quantise(v)));
         }
     }
@@ -459,8 +459,9 @@ std::optional<StatePacket> read_state(std::span<const std::uint8_t> body) {
         if (held_trim != no_held_trim) {
             c.held_trim = unquantise(held_trim);
         }
-        // The mixture and propeller levers, last (since 0F): controls.
-        for (double* v : {&c.mixture, &c.propeller}) {
+        // The mixture and propeller levers (since 0F), and where her flaps
+        // are, last (since 19): never "fixed".
+        for (double* v : {&c.mixture, &c.propeller, &c.flaps_at}) {
             const auto wire = static_cast<std::int16_t>(r.u16());
             if (!r.ok() || wire == gear_fixed) {
                 return std::nullopt;

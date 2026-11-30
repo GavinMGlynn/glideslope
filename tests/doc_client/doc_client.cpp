@@ -88,10 +88,12 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // client neither sends nor reads - and on 2026-11-29 to 17, when `LESSON`
 // came to tell her own flying of it too, and on 2026-11-30 to 18, when
 // `AIRCRAFT` came to carry each of her tanks' contents - which this client
-// does not read: the document gives the envelope's version as `18`. A test
+// does not read - and the same day to 19, when the watched controls came to
+// end with where her flaps are: the document gives the envelope's version as
+// `19`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x18;
+constexpr std::uint8_t kVersion = 0x19;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -644,8 +646,10 @@ std::optional<StateUpdate> read_state(std::span<const std::uint8_t> pt) {
     if (has_watched == 0x01) {
         static_cast<void>(r.u8());                                // which aircraft
         // Seven since version 06 (2026-10-07), the speedbrake lever last;
-        // ten since 0F (2026-10-21), the pitch, roll and yaw trim last.
-        for (int j = 0; j < 10; ++j) static_cast<void>(r.u16());  // ten controls
+        // thirteen since 0F (2026-10-21), the trims, the held trim and the
+        // mixture and propeller levers last; fourteen since 19 (2026-11-30),
+        // where her flaps are last. It watches none, so none is read.
+        for (int j = 0; j < 14; ++j) static_cast<void>(r.u16());  // fourteen fields
     }
     if (!r.complete()) return std::nullopt;
     return u;

@@ -156,8 +156,8 @@ flying after the hand-over is staged and judged by the server and shown as
 her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
 put back where her lesson began in every aeroplane's take-off, approach and
 circuit test, the S.23's motor-wound flaps with them - and a state put
-back or replayed carries her flap motor (2026-11-30), though a client
-joining late still begins her at the flap lever, not where her flaps are (the Learjet's JSBSim table assertion there was her gear let
+back or replayed carries her flap motor, and a client joining her is told
+where her flaps are and begins them there (protocol 25, 2026-11-30) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is
 lifted clear, checked

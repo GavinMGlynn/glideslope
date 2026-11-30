@@ -2586,6 +2586,7 @@ public:
             stovl_stages(local_s);
         }
         held_trim_stages();
+        flap_stages();
     }
 
     // **The step input `sequence` leaves at** (sim::Prediction::sent): the
@@ -4000,6 +4001,14 @@ public:
                           most_pitch_integral_);
             lines.emplace_back(line);
         }
+        if (levers_ && flaps_begun_ && flaps_least_) {
+            std::snprintf(line, sizeof line,
+                          "flaps: the prediction's begun at %.4f, told %.4f where they "
+                          "are and %.4f the lever; flown and put right, %.4f to %.4f",
+                          *flaps_begun_, levers_->flaps_at, levers_->flaps, *flaps_least_,
+                          *flaps_most_);
+            lines.emplace_back(line);
+        }
         if (stovl_land_) {
             std::snprintf(line, sizeof line,
                           "stovl: converted at %.1f s, hovering at %.1f s, down at %.1f s; the "
@@ -4297,12 +4306,20 @@ private:
         ic.airspeed_kts = std::hypot(m.uvw_mps[0], m.uvw_mps[1], m.uvw_mps[2]) / 0.514444;
         ic.engine_running = true;
         ic.gear = 0.0;
+        // **Her flaps where the server says they are** (since protocol 19),
+        // where it has said her levers: begun up, a client joining an S.23
+        // on final had her flaps up and her motor winding them out for a
+        // minute while the server's were out. Up where it has not.
+        ic.flaps = levers_ ? levers_->flaps_at : 0.0;
         // In the server's air, if it has said any: before she is started,
         // so that she is started in it (sim::Aircraft::set_weather).
         if (air_ && air_->air()) {
             aircraft_->set_weather(air_->air());
         }
         aircraft_->initialize(ic);
+        if (aircraft_->has_property("fcs/flap-pos-norm")) {
+            flaps_begun_ = aircraft_->property("fcs/flap-pos-norm");
+        }
         aircraft_->set_motion(m);
         start_weight_lbs_ = aircraft_->property("inertia/weight-lbs");
         prediction_ = std::make_unique<glideslope::sim::Prediction>(*aircraft_);
@@ -4431,6 +4448,18 @@ private:
             most_pitch_integral_, std::abs(aircraft_->property("fcs/pitch-rate-integrator")));
     }
 
+    // **Her predicted flaps**, put right and flown again with every word:
+    // the least and most they are after her prediction begins, so that a
+    // test sees they began where the server's were and never ran from up.
+    void flap_stages() {
+        if (!aircraft_ || !aircraft_->has_property("fcs/flap-pos-norm")) {
+            return;
+        }
+        const double at = aircraft_->property("fcs/flap-pos-norm");
+        flaps_least_ = std::min(flaps_least_.value_or(at), at);
+        flaps_most_ = std::max(flaps_most_.value_or(at), at);
+    }
+
     // **The stages of a STOVL landing**, as its prediction reaches them:
     // converted, hovering, and down after it.
     void stovl_stages(double local_s) {
@@ -4514,6 +4543,9 @@ private:
     double stovl_lowest_ft_ = 1e9;
     std::optional<double> prediction_held_trim_;
     double most_pitch_integral_ = 0.0;
+    std::optional<double> flaps_begun_;
+    std::optional<double> flaps_least_;
+    std::optional<double> flaps_most_;
     double stovl_kcas_ = 0.0;
     std::shared_ptr<const StovlGround> stovl_ground_;
     std::shared_ptr<glideslope::world::CollisionGround> collision_;
