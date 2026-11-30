@@ -125,6 +125,10 @@ Said first, because a transport's limits matter more than its features.
   her client of her own flying of the lesson after the hand-over - each
   stage as she flies it, and her own debrief, apart from the
   demonstration's (`LESSON`'s `FLYING` and `DEBRIEFED`).
+  Version `18` is on the same ground, and is the first whose `AIRCRAFT`
+  says what each of her fuel tanks holds, and whose server sends it again
+  when she is given back to a person (`AIRCRAFT`, below), so that her client
+  predicts her as heavy as the server flies her.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -135,7 +139,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `17` |
+| 4 | 1 | version | `18` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -182,7 +186,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `17`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `18`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -764,10 +768,14 @@ aircraft is introduced again. **And again, to every client, each time the
 server loads her again**: the same number, id and model, and the loading
 she is at now - another, or the one she had, her tanks filled to it again -
 as a lesson loads her at the weight its figures were measured at as it
-begins, and again where it puts her back for her own turn. A reader takes
-an `AIRCRAFT` for a number it knows as that: loaded again. **Sent before a
+begins, and again where it puts her back for her own turn. **And again
+each time she is given back to a person** (since `18`): a lesson's
+hand-over, taken back from the AI, or taken over - the same number, id,
+model and loading, with her tanks as they are then. A reader takes an
+`AIRCRAFT` for a number it knows as that: said again. **Sent before a
 `LESSON`** to her client where it is new, so that her client has heard her
-loaded again before it hears the hand-over that put her back.
+loaded again, and her tanks, before it hears the hand-over that put her
+back.
 
 | written as | field |
 | --- | --- |
@@ -776,6 +784,8 @@ loaded again before it hears the hand-over that put her back.
 | text | the catalogue's id, `c172p`, at most 64 bytes |
 | text | the JSBSim model's directory, at most 64 bytes |
 | text | what she is loaded as: the name of a loading in her figures file, `vertical_landing`, or empty for her model's own, at most 64 bytes (since `0E`) |
+| `u8` | how many tanks follow, at most 32 tanks (since `18`) |
+| `f64` | each, in JSBSim's order for her tanks: the pounds of fuel it holds as the server sends this - finite, and not below nought (since `18`) |
 
 **The loading is what a predicting client loads her as**, before it puts
 her anywhere, looking it up by name in its own copy of her figures file -
@@ -786,14 +796,35 @@ not hold is the server's data, not its own, and it predicts her at her
 model's own, said so. **Told its own aircraft loaded again**, a client
 puts the loading on her where she is - every pointmass and tank it names -
 and begins its prediction again from there: the steps it held were flown
-at the old loading's tanks, and a replay would put them back. It does not
-claim more: a loading names what it sets, and leaves the rest as it was,
-so an empty loading after a named one undoes nothing - the server sends one
-so only where a lesson's loading is not among its figures, and her client
-keeps the one it had - and **no message carries a tank's contents**: the
-fuel she burned while her client did not predict her (an instructor flying
-a lesson begun in the air, up to the hand-over) is not told, and her client
-carries her tanks as they were when it was last told her loading.
+at the old loading's tanks, and a replay would put them back. A loading
+names what it sets, and leaves the rest as it was, so an empty loading
+after a named one undoes nothing - the server sends one so only where a
+lesson's loading is not among its figures, and her client keeps the one it
+had.
+
+**Her tanks are what a predicting client puts on her after the loading**
+(since `18`), each time this is said of its own aircraft and the first time
+it is heard for her flight - joined, taken over, joined again - where they
+are not hers already, and begins its prediction again from there if it was
+predicting. So the fuel she burned while her client did not predict her -
+an instructor flying a lesson begun in the air, up to the hand-over (up to
+1,120 lb), or the AI flying her - is told, and from the hand-over on she is
+predicted as heavy as the server flies her. A NaN or an infinity, a tank
+below nought, more than 32 tanks, or fewer `f64`s than the count says, and
+the message is refused. **A client judges the rest from her model**: a count
+that is not her model's count of tanks, or a tank holding more than her
+model says it can, is the server's data, not hers - she is predicted with
+the tanks she had, said so.
+
+It does not claim more. **The tanks are said only when she is introduced,
+loaded or given back**, not as she flies: between those her client burns
+her fuel itself, and the two drift as any prediction does, a step's fuel at
+a time, bounded by the reconciliation of her motion and not by this
+message. The figures are the server's as it wrote the message; the fuel
+burned while it was on its way is not in them. `glideslope_cli`'s
+predicting client reads the tanks and does not put them on.
+For an aircraft that is not its own a client keeps them and does nothing
+with them: it draws that one from the state updates.
 
 ### `TERRAIN_DATASET`
 
@@ -854,7 +885,8 @@ each slot's `RUNWAY_CONDITIONS` followed that slot's own weather; then each
   over and over how long it blends in, with `RUNWAY_CONDITIONS` after it;
 - **the runways' conditions again when the server's runways come**;
 - **an aircraft's `AIRCRAFT` again whenever the server loads her again** -
-  a lesson loading her as it begins, and where it puts her back;
+  a lesson loading her as it begins, and where it puts her back - **and
+  whenever she is given back to a person**, with her tanks then (since `18`);
 - the ground and the session never again: neither changes in a session.
 
 A client joined again after being let go is in a new session, and is told all

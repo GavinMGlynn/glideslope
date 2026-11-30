@@ -656,6 +656,21 @@ What is checked: the slot against `most_slots`, so a slot of 4 or more is
 refused; the catalogue id and the model directory each against
 `most_name_bytes`; and nothing trailing.
 
+**Her tanks' contents** (since protocol `18`) are numbers a hostile server
+chooses, and a client puts them on its own prediction. The reader refuses
+more than `most_tanks` (32), a NaN or an infinity (the one `f64` check every
+message's reader goes through), and a tank below nought; the client
+(`Flight::put_tanks`) refuses a count that is not her model's count of
+tanks and a tank holding more than her model's capacity for it, and keeps
+the tanks she had, said so. What is left to a hostile server is any weight
+between empty tanks and full - her prediction flown lighter or heavier
+than the server flies her, which drifts her predicted motion from the
+server's, put right by reconciliation as any drift is (a hostile server
+can as well send any motion it likes); nothing it sends can make a
+client's tanks hold more than they can, or less than nothing. Each one
+said begins her prediction again, as a loading told does, which a hostile
+server could repeat as often as it sends reliable messages.
+
 #### `TERRAIN_DATASET`
 
 Server to client. See "A wrong or malicious terrain dataset" below; the reader

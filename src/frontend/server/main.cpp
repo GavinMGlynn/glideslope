@@ -1269,7 +1269,9 @@ struct Connection {
 
 // **An aircraft as it is introduced**: its `AIRCRAFT`, and how many times
 // the server has loaded her - each time her tanks filled to her loading
-// again, a lesson's put-back too, whose name may be the one she had.
+// again, a lesson's put-back too, whose name may be the one she had - and
+// given her back to a person, which says her tanks again. Her tanks
+// themselves are not compared: they change every step she burns fuel.
 struct Introduction {
     glideslope::net::AircraftDefinition d;
     std::uint32_t loaded = 0;
@@ -1282,8 +1284,9 @@ struct Introduction {
 // was not flying. The id and the model are compared as well, for a number
 // that changed hands between two updates - and the loading and how many
 // times she was loaded, for an aircraft loaded again, as a lesson loads her
-// (Fleet::take_lesson_loading). Called before her `LESSON` is sent too, so
-// that her client has her loading before it hears the hand-over.
+// (Fleet::take_lesson_loading), or given back to a person. Called before
+// her `LESSON` is sent too, so that her client has her loading and her
+// tanks before it hears the hand-over.
 void introduce(Connection& c, const std::vector<Introduction>& who) {
     std::map<std::uint8_t, std::pair<std::array<std::string, 3>, std::uint32_t>> now_flying;
     for (const Introduction& i : who) {
@@ -2087,7 +2090,7 @@ public:
         }
         // Her tanks as her client is given her, which it starts from.
         for (std::size_t i = 0; i < aircraft_tanks(flown_.back()); ++i) {
-            flown_.back().tanks_told_lbs.push_back(tank_lbs(flown_.back(), i));
+            flown_.back().tanks_loaded_lbs.push_back(tank_lbs(flown_.back(), i));
         }
         learn_speeds(flown_.back());
         // Said to her session, not to her aircraft's number: a number is
@@ -2362,12 +2365,12 @@ public:
         // As the instructor loaded her, before a flying boat's settling.
         // A tank it does not name her client has as it was given her.
         const std::vector<double>& at_load = a.lesson->tanks_at_load_lbs();
-        if (a.tanks_told_lbs.size() != at_load.size()) {
-            a.tanks_told_lbs = at_load;
+        if (a.tanks_loaded_lbs.size() != at_load.size()) {
+            a.tanks_loaded_lbs = at_load;
         }
         for (std::size_t i = 0; i < at_load.size(); ++i) {
             if (named->loading.tank_lbs.count(static_cast<int>(i)) != 0) {
-                a.tanks_told_lbs[i] = at_load[i];
+                a.tanks_loaded_lbs[i] = at_load[i];
             }
         }
         std::printf("aircraft %u's lesson %s loads her at the %s loading, %.0f lb\n",
@@ -2386,12 +2389,13 @@ public:
         return a.aircraft->property("propulsion/tank[" + std::to_string(i) + "]/contents-lbs");
     }
 
-    // **The fuel she has burned that her client was not told of**: from
-    // each tank since her client was last told it (tanks_told_lbs).
-    static double untold_lbs(const Aircraft& a) {
+    // **The fuel she has burned since she was last loaded**: from each
+    // tank since then (tanks_loaded_lbs) - what her `AIRCRAFT` at the
+    // hand-over tells her client of, with the rest of her tanks.
+    static double burned_since_loaded_lbs(const Aircraft& a) {
         double out = 0.0;
-        for (std::size_t i = 0; i < a.tanks_told_lbs.size(); ++i) {
-            out += a.tanks_told_lbs[i] - tank_lbs(a, i);
+        for (std::size_t i = 0; i < a.tanks_loaded_lbs.size(); ++i) {
+            out += a.tanks_loaded_lbs[i] - tank_lbs(a, i);
         }
         return out;
     }
@@ -2469,6 +2473,7 @@ public:
                         static_cast<unsigned>(a.index), told.lesson.c_str(), now_s());
         } else if (told.part == glideslope::net::LessonPart::handed_over) {
             announced_.push_back({a.index, glideslope::net::Controller::person, now_s()});
+            ++a.given_back_times;
             handed_a_lesson_over_ = true;
             // Put back where the lesson began, perhaps: her crash judge
             // begins again there, as at the lesson's start, and does not
@@ -2488,7 +2493,7 @@ public:
                         static_cast<unsigned>(a.index), told.lesson.c_str(),
                         a.loading_name.empty() ? "her model's own loading" : "the ",
                         a.loading_name.empty() ? "" : (a.loading_name + " loading").c_str(),
-                        a.aircraft->loaded_weight_lbs(), untold_lbs(a));
+                        a.aircraft->loaded_weight_lbs(), burned_since_loaded_lbs(a));
         } else if (told.part == glideslope::net::LessonPart::flying) {
             std::printf("aircraft %u's lesson %s: she flies stage %u of %u herself, %s, at "
                         "%.1f s\n",
@@ -2607,6 +2612,7 @@ public:
             } else {
                 a.controller->set_pilot(a.held);
                 a.controller->to_pilot();
+                ++a.given_back_times;
                 if (move_taken_back_s_ >= 0.0) {
                     a.move_at_steps =
                         steps_ + static_cast<std::int64_t>(std::llround(
@@ -4251,12 +4257,18 @@ public:
         // many of her lesson's loads have been taken (take_lesson_loading).
         std::uint32_t loaded_times = 0;
         std::uint32_t lesson_loads_taken = 0;
-        // **Each tank as her client was last told it**: all of them as she
-        // was given her client, and those her lesson's loading names at
-        // each load after. What she has burned from them since is
-        // what her client, told no tank's contents, does not know of at the
-        // hand-over (untold_lbs).
-        std::vector<double> tanks_told_lbs{};
+        // **How many times she has been given back to a person** - a
+        // lesson's hand-over, taken back from the AI, taken over - each
+        // said with her `AIRCRAFT` again, carrying her tanks as they are
+        // then, so that a prediction begun there weighs her as the server
+        // does (introduce).
+        std::uint32_t given_back_times = 0;
+        // **Each tank as she was last loaded**: all of them as she was
+        // given her client, and those her lesson's loading names at each
+        // load after - what the fuel she has burned since is counted from
+        // at the hand-over (burned_since_loaded_lbs), for a test to read;
+        // her client is told her tanks themselves.
+        std::vector<double> tanks_loaded_lbs{};
         // When it was wrecked, on the simulation's clock, or below nought
         // while it flies.
         double wrecked_at_s = -1.0;
@@ -4429,6 +4441,7 @@ public:
         taken->held = player->held;
         taken->controller->set_pilot(taken->held);
         taken->controller->to_pilot();
+        ++taken->given_back_times;
         // The one left: the AI's now, holding what it is doing, and numbered as
         // the AI's are.
         player->slot = -1;
@@ -4457,11 +4470,22 @@ public:
 
     // **What every aircraft is**, by its number: what each client is told,
     // once, as a reliable `AIRCRAFT` message - and again when she is loaded
-    // again (introduce).
+    // again, and when she is given back to a person (introduce). **With
+    // her tanks as they are now**: what a client given her - joining,
+    // handed her by a lesson, taking her back or taking her over - puts on
+    // her prediction, so that it weighs her as the server does.
     std::vector<Introduction> who() const {
         std::vector<Introduction> out;
         for (const Aircraft& a : flown_) {
-            out.push_back({{a.index, a.catalogue_id, a.model, a.loading_name}, a.loaded_times});
+            glideslope::net::AircraftDefinition d{a.index, a.catalogue_id, a.model,
+                                                  a.loading_name, {}};
+            if (a.aircraft) {
+                for (std::size_t i = 0;
+                     i < aircraft_tanks(a) && i < glideslope::net::most_tanks; ++i) {
+                    d.tank_lbs.push_back(std::max(0.0, tank_lbs(a, i)));
+                }
+            }
+            out.push_back({std::move(d), a.loaded_times + a.given_back_times});
         }
         return out;
     }

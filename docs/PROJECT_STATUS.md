@@ -164,9 +164,10 @@ yet rest on their bellies at all, 2026-11-30),
 each of the 42 begun by a scripted player in the window client: 2 flown
 through (a turn well, a turn badly), and 40 only begun - 20 s of a steady
 hand, then handed to the AI; her client is told the loading the lesson
-flies her at and predicts her at it from the hand-over (2026-11-29), all
-but the fuel a lesson begun in the air burns before the hand-over, which
-no message tells her client (up to 1,120 lb, the B-2's climbs). The AI pilot takes off, flies the pattern, lands and
+flies her at and predicts her at it from the hand-over (2026-11-29), and
+each of her tanks' contents as she is handed over, so that a lesson begun
+in the air is handed over as heavy on her client as on the server, within
+3 lb (2026-11-30). The AI pilot takes off, flies the pattern, lands and
 stops - on water, too, in the flying boat, and in moderate turbulence on
 every gust seed on Linux and Windows (2026-11-04) - every one of the fourteen
 upright on its wheels from the touch to the stop, the jets as the FAA lands

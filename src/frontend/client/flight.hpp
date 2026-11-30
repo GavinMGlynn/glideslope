@@ -211,6 +211,19 @@ public:
         double burned_lbs = 0.0;
     };
     std::optional<Loaded> load(const std::filesystem::path& data, const std::string& name);
+    // **Her tanks as the server says they are** (`AIRCRAFT`'s since version
+    // 24): each put on her, and a prediction begun again from there, as
+    // `load` begins one - the steps it holds were flown at the old tanks -
+    // unless every tank already held what it is told. What she weighs then,
+    // and whether a tank changed; nothing, and she is left as she was,
+    // where the server names another count of tanks than her model has, or
+    // a tank holding more than it can - the server's data, not hers.
+    // (Finite and not below nought, the message's reader has seen to.)
+    struct Tanked {
+        double weight_lbs = 0.0;
+        bool changed = false;
+    };
+    std::optional<Tanked> put_tanks(const std::vector<double>& tank_lbs);
     // What she weighs now, as loaded - empty, on board and her fuel.
     double weight_lbs() const { return aircraft_->loaded_weight_lbs(); }
     // **What the server holds her on until her first input**, as her levers

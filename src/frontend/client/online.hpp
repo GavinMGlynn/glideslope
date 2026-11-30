@@ -340,13 +340,15 @@ public:
     // **What the server says its own is loaded as** (`AIRCRAFT`'s loading),
     // with the aeroplane that is, and how many times it has said so: told
     // again each time it loads her again, as a lesson does as it begins and
-    // where it puts her back. Nothing while it has none, or while one taken
-    // over or joined again is still to be taken up (`taken_over`), whose
-    // `Joined` carries its own.
+    // where it puts her back, and where it gives her back to a person. With
+    // her tanks as it said them then (`AIRCRAFT`'s since version 24).
+    // Nothing while it has none, or while one taken over or joined again is
+    // still to be taken up (`taken_over`), whose `Joined` carries its own.
     struct OwnLoading {
         std::string aircraft_id;
         std::string loading;
         std::uint32_t told = 0;
+        std::vector<double> tank_lbs;
     };
     std::optional<OwnLoading> own_loading() const;
     // The session's clock as of this frame, which the server's air is on.

@@ -883,7 +883,7 @@ std::optional<Online::OwnLoading> Online::own_loading() const {
         return std::nullopt;
     }
     return OwnLoading{found->second.id, found->second.loading,
-                      session_.introductions(mine_)};
+                      session_.introductions(mine_), found->second.tank_lbs};
 }
 
 std::optional<Joined> Online::taken_over() {

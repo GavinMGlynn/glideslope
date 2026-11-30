@@ -1079,6 +1079,7 @@ set(GLIDESLOPE_UNIT_TESTS
     every_refusal_the_document_names_for_a_copilot_route_is_refused
     every_refusal_the_document_names_for_a_learnt_landing_refusal_is_refused
     every_refusal_the_document_names_for_a_traffic_instruction_is_refused
+    every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused
     every_refusal_the_document_names_for_a_lesson_is_refused
     the_lessons_screen_shows_every_state_for_every_lesson_of_every_class
     a_copilots_answer_refused_is_told_back_to_the_model_until_one_can_be_flown
