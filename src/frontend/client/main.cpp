@@ -2864,9 +2864,18 @@ static int run_program(int argc, char** argv) {
                 // the hand-over on she is flown as heavy as the server flies
                 // her. Before her `LESSON`s are read, which the server sends
                 // after it. (A loading's name empty is her model's own, which
-                // a load cannot put back over another's.)
+                // a load cannot put back over another's.) **And her tanks as
+                // the server says them** (since version 24), each time it
+                // says her again - loaded, or given back to a person: the
+                // fuel burned while this client did not predict her (an
+                // instructor flying a lesson begun in the air, the AI
+                // flying her) put on her too, so that her prediction weighs
+                // her as the server does; and the first time it is heard
+                // for her flight, where they are not hers already - joined
+                // late, taken over, joined again.
                 if (const auto told = online->own_loading();
                     told && told->aircraft_id == flight->aircraft().id) {
+                    const bool first = !own_loading_told;
                     const bool again = own_loading_told ? told->told != *own_loading_told
                                                         : told->loading != start.loading;
                     own_loading_told = told->told;
@@ -2885,6 +2894,21 @@ static int run_program(int argc, char** argv) {
                                         "which her figures here do not name: she is predicted "
                                         "as she was\n",
                                         told->loading.c_str());
+                        }
+                        std::fflush(stdout);
+                    }
+                    if (again || first) {
+                        if (const auto tanked = flight->put_tanks(told->tank_lbs)) {
+                            if (tanked->changed) {
+                                std::printf("glideslope: the server says her tanks: she is "
+                                            "predicted at %.0f lb\n",
+                                            tanked->weight_lbs);
+                            }
+                        } else {
+                            std::printf("glideslope: the server says %zu tanks of hers, one "
+                                        "not a tank of hers or holding more than it can: "
+                                        "she is predicted as she was\n",
+                                        told->tank_lbs.size());
                         }
                         std::fflush(stdout);
                     }

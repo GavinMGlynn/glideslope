@@ -230,6 +230,15 @@ struct AircraftDefinition {
     // file names, "vertical_landing", or empty for her model's own. A
     // client predicting her flies her at it, as the server does.
     std::string loading;
+    // **What each of her fuel tanks holds** (since version 24), pounds, by
+    // JSBSim's index, as the server has them when it sends this: what a
+    // client predicting her puts on her, so that she weighs what the
+    // server's does - the fuel burned while it did not predict her (an
+    // instructor flying a lesson begun in the air, the AI flying her) told.
+    // Each finite and not below nought, at most `most_tanks` of them; empty
+    // for a model with no tanks. Whether a tank holds more than it can is
+    // the client's to judge, from her model: this reader knows no capacity.
+    std::vector<double> tank_lbs;
 };
 
 // **The terrain dataset** both ends must agree on, because the collision
@@ -400,6 +409,8 @@ inline constexpr std::size_t most_near_ground = 4;
 inline constexpr std::size_t most_microbursts = 16;
 inline constexpr std::size_t most_metar_bytes = 256;
 inline constexpr std::size_t most_name_bytes = 64;
+// The most fuel tanks an `AIRCRAFT` says the contents of.
+inline constexpr std::size_t most_tanks = 32;
 inline constexpr std::size_t most_time_bytes = 32;
 inline constexpr std::size_t sha256_bytes = 32;
 inline constexpr std::size_t most_route_waypoints = 12;

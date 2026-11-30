@@ -287,6 +287,32 @@ std::optional<Flight::Loaded> Flight::load(const std::filesystem::path& data,
     return out;
 }
 
+std::optional<Flight::Tanked> Flight::put_tanks(const std::vector<double>& tank_lbs) {
+    const std::vector<double> capacities = aircraft_->tank_capacities_lbs();
+    if (tank_lbs.size() != capacities.size()) {
+        return std::nullopt;
+    }
+    sim::Loading tanks;
+    Tanked out;
+    for (std::size_t i = 0; i < tank_lbs.size(); ++i) {
+        if (!(tank_lbs[i] >= 0.0 && tank_lbs[i] <= capacities[i])) {
+            return std::nullopt;
+        }
+        tanks.tank_lbs[static_cast<int>(i)] = tank_lbs[i];
+        out.changed = out.changed ||
+                      aircraft_->property("propulsion/tank[" + std::to_string(i) +
+                                          "]/contents-lbs") != tank_lbs[i];
+    }
+    if (out.changed) {
+        aircraft_->load(tanks);
+        if (prediction_) {
+            adopt(aircraft_->motion());
+        }
+    }
+    out.weight_lbs = aircraft_->loaded_weight_lbs();
+    return out;
+}
+
 std::uint32_t Flight::sent(std::uint32_t sequence, std::uint64_t steps_owed) {
     if (prediction_) {
         return frontend::stamp_sent(*prediction_, sequence, steps_owed);

@@ -161,6 +161,7 @@ std::vector<std::pair<std::string, std::vector<std::uint8_t>>> seeds() {
     aircraft.id = "c172p";
     aircraft.model = "c172p";
     aircraft.loading = "full";
+    aircraft.tank_lbs = {200.0, 150.5};
     add("aircraft", glideslope::net::write(aircraft));
 
     glideslope::net::TerrainDataset dataset;

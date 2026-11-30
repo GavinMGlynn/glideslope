@@ -87,6 +87,7 @@ AircraftDefinition an_aircraft() {
     m.id = "f35b";
     m.model = "f35b";
     m.loading = "vertical_landing";
+    m.tank_lbs = {4000.0, 2250.5, 0.0};
     return m;
 }
 
@@ -327,7 +328,8 @@ std::vector<Kind> every_kind() {
                        AircraftDefinition got;
                        return glideslope::net::read(b, got) && got.aircraft == aircraft.aircraft &&
                               got.id == aircraft.id && got.model == aircraft.model &&
-                              got.loading == aircraft.loading;
+                              got.loading == aircraft.loading &&
+                              got.tank_lbs == aircraft.tank_lbs;
                    },
                    [](std::span<const std::uint8_t> b) {
                        AircraftDefinition got;
@@ -862,7 +864,8 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
         {glideslope::net::sha256_bytes, "exactly 32 bytes"},
         {glideslope::net::most_route_waypoints, "at most 12"},
         {glideslope::net::most_waypoint_name_bytes, "at most 32 bytes"},
-        {glideslope::net::most_reason_bytes, "cuts a longer one at 160 bytes"}};
+        {glideslope::net::most_reason_bytes, "cuts a longer one at 160 bytes"},
+        {glideslope::net::most_tanks, "at most 32 tanks"}};
     std::size_t held = 0;
     for (const auto& [value, phrase] : limits) {
         check(phrase.find(std::to_string(value)) != std::string::npos,
@@ -870,8 +873,8 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
         check(says(phrase), "the document says \"" + phrase + "\"");
         ++held;
     }
-    check(held == 11, "every limit was walked");
-    std::printf("  the document holds 11 kinds, 3 controllers and 11 limits\n");
+    check(held == 12, "every limit was walked");
+    std::printf("  the document holds 16 kinds, 4 controllers and 12 limits\n");
 }
 
 // **Every message, filled to its limits, fits in one datagram.** Nothing
@@ -939,6 +942,7 @@ GLIDESLOPE_TEST(every_message_filled_to_its_limits_fits_in_one_datagram) {
     aircraft.id = longest_name;
     aircraft.model = longest_name;
     aircraft.loading = longest_name;
+    aircraft.tank_lbs.assign(glideslope::net::most_tanks, 1.0);
     hold("aircraft", glideslope::net::write(aircraft));
 
     TerrainDataset dataset;
@@ -1263,6 +1267,18 @@ std::vector<WithNumbers> every_kind_that_carries_a_number() {
                        glideslope::net::RunwayConditions got;
                        return glideslope::net::read(b, got);
                    }});
+    fields.clear();
+
+    // One tank, so that its field appears once: no tank holds less than
+    // nothing, and this reader knows no capacity to hold it below.
+    AircraftDefinition aircraft = an_aircraft();
+    aircraft.tank_lbs = {next()};
+    ranged_fields.push_back({aircraft.tank_lbs[0], 0.0, std::numeric_limits<double>::max()});
+    out.push_back({"aircraft", glideslope::net::write(aircraft), fields,
+                   [](std::span<const std::uint8_t> b) {
+                       AircraftDefinition got;
+                       return glideslope::net::read(b, got);
+                   }});
     return out;
 }
 
@@ -1275,10 +1291,12 @@ std::vector<WithNumbers> every_kind_that_carries_a_number() {
 // infinite duration never ends. A number that is not one is refused exactly
 // as a bad count or a trailing byte is.
 //
-// **The space, stated.** Six kinds of message carry thirty-eight
-// floating-point fields between them:
+// **The space, stated.** Seven kinds of message carry forty
+// floating-point fields between them, each walked with one of whatever
+// repeats:
 //
 //   - `SESSION`, one - the simulation's clock;
+//   - `AIRCRAFT` (since version 24), one per tank, ranged from nought up;
 //   - `WEATHER`, five of its own and six per microburst;
 //   - `WEATHER_ALOFT`, five per pressure level and three per near-ground
 //     wind;
@@ -1288,19 +1306,19 @@ std::vector<WithNumbers> every_kind_that_carries_a_number() {
 //   - `RUNWAY_CONDITIONS`, when its weather changed, until when it is wet,
 //     and four per runway.
 //
-// **The four kinds left out are named**: `LOBBY`, `AIRCRAFT`,
-// `TERRAIN_DATASET` and `WATCH` carry no floating-point field at all - slot
-// indices, names, a hash and a number - so there is nothing in them for this
-// to walk.
+// **The kinds left out are named**: `LOBBY`, `TERRAIN_DATASET` and `WATCH`
+// carry no floating-point field at all - slot indices, names, a hash and a
+// number - so there is nothing in them for this to walk; `LAW_STATE` is
+// walked in test_state.cpp (below).
 //
-// Each of the thirty-two is overwritten with six bit patterns that are not
-// a number and must be refused, and five that are numbers however extreme and
-// must still read - except in the four fields with a range of their own (a
-// `WEATHER`'s place, when it changed and its blend), where the largest and
-// most negative doubles are outside (the most negative alone, for when it
-// changed, which has no top) and must be refused - and so in the six of
-// `RUNWAY_CONDITIONS`, every one ranged: 228 refusals of NaN and infinity,
-// 171 readings and 19 refusals out of range, each counted.
+// Each of the forty is overwritten with six bit patterns that are not a
+// number and must be refused, and five that are numbers however extreme and
+// must still read - except in the fields with a range of their own (a
+// `WEATHER`'s place, when it changed and its blend, an `AIRCRAFT`'s tank),
+// where the largest and most negative doubles are outside (the most
+// negative alone, for those with no top) and must be refused - and so in the
+// six of `RUNWAY_CONDITIONS`, every one ranged: 240 refusals of NaN and
+// infinity, 179 readings and 21 refusals out of range, each counted.
 GLIDESLOPE_TEST(every_floating_point_field_of_every_message_refuses_a_nan_and_an_infinity) {
     // The bit patterns that are not a number. Both infinities, and NaNs
     // quiet and signalling, signed and with a payload, because a reader that
@@ -1327,15 +1345,15 @@ GLIDESLOPE_TEST(every_floating_point_field_of_every_message_refuses_a_nan_and_an
     // **Left out: `LAW_STATE`**, whose 47 numbers are walked by
     // a_law_states_every_number_is_read_exactly_or_refused (test_state.cpp),
     // with the own motion's floats, as the state update's are.
-    check(kinds.size() == 6,
-          "six of the twelve other kinds carry a floating-point field, not " +
+    check(kinds.size() == 7,
+          "seven of the twelve other kinds carry a floating-point field, not " +
               std::to_string(kinds.size()));
 
     std::size_t walked = 0;
     std::size_t refused = 0;
     std::size_t accepted = 0;
     std::size_t out_of_range = 0;
-    check(ranged_fields.size() == 11, "eleven fields have ranges of their own");
+    check(ranged_fields.size() == 12, "twelve fields have ranges of their own");
     for (const WithNumbers& k : kinds) {
         check(k.reads(k.bytes), k.name + " reads as it stands");
         for (const double field : k.fields) {
@@ -1375,19 +1393,20 @@ GLIDESLOPE_TEST(every_floating_point_field_of_every_message_refuses_a_nan_and_an
             ++walked;
         }
     }
-    check(walked == 39, "thirty-nine floating-point fields were walked, not " +
+    check(walked == 40, "forty floating-point fields were walked, not " +
                             std::to_string(walked));
-    check(refused == 39 * 6, "234 numbers that are not numbers were refused, not " +
+    check(refused == 40 * 6, "240 numbers that are not numbers were refused, not " +
                                  std::to_string(refused));
     // Outside: both extremes for a weather's place and blend and a runway's
     // place and heading, the most negative alone for when a weather and its
     // stations changed
-    // and until when it is wet, and a runway of no length either way too.
-    check(accepted == 39 * 5 - 20, "175 extreme numbers still read, not " +
+    // and until when it is wet, and a tank's contents, and a runway of no
+    // length either way too.
+    check(accepted == 40 * 5 - 21, "179 extreme numbers still read, not " +
                                        std::to_string(accepted));
-    check(out_of_range == 20, "20 outside a ranged field's range were refused, not " +
+    check(out_of_range == 21, "21 outside a ranged field's range were refused, not " +
                                   std::to_string(out_of_range));
-    std::printf("  39 floating-point fields: %zu refused, %zu still read, %zu out of range\n",
+    std::printf("  40 floating-point fields: %zu refused, %zu still read, %zu out of range\n",
                 refused, accepted, out_of_range);
 }
 
@@ -1731,6 +1750,49 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_learnt_landing_refusal_is
 GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_traffic_instruction_is_refused) {
     refused_as_the_document_says(Message::traffic_instruction,
                                  &glideslope::net::TrafficInstruction::what);
+}
+
+// **Every refusal the document names for an `AIRCRAFT`'s tanks**, each
+// built on purpose past the writer: a count of 33 tanks, with 33 tanks
+// after it; a tank of less than nothing, the first of three or the last;
+// a count saying one more tank than follows. And every edge read: no
+// tanks, 32 of them, a tank of negative nought, and the largest finite
+// number - the reader knows no capacity, which is the client's to judge.
+GLIDESLOPE_TEST(every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused) {
+    const auto built = [](std::size_t count, const std::vector<double>& tanks) {
+        glideslope::net::Writer w;
+        w.u8(static_cast<std::uint8_t>(Message::aircraft));
+        w.u8(3);
+        w.text("b2");
+        w.text("b2");
+        w.text("");
+        w.u8(static_cast<std::uint8_t>(count));
+        for (const double lbs : tanks) {
+            w.f64(lbs);
+        }
+        return w.take();
+    };
+    const auto reads = [](const std::vector<std::uint8_t>& b) {
+        AircraftDefinition got;
+        return glideslope::net::read(std::span<const std::uint8_t>(b.data(), b.size()), got);
+    };
+    const std::vector<std::pair<std::vector<std::uint8_t>, std::string>> refused{
+        {built(33, std::vector<double>(33, 1.0)), "33 tanks"},
+        {built(3, {-1.0, 2.0, 3.0}), "a first tank of -1 lb"},
+        {built(3, {1.0, 2.0, -0.001}), "a last tank of -0.001 lb"},
+        {built(3, {1.0, 2.0}), "three tanks said and two following"}};
+    for (const auto& [bytes, what] : refused) {
+        check(!reads(bytes), "an AIRCRAFT with " + what + " is refused");
+    }
+    const std::vector<std::pair<std::vector<std::uint8_t>, std::string>> read{
+        {built(0, {}), "no tanks"},
+        {built(32, std::vector<double>(32, 1.0)), "32 tanks"},
+        {built(1, {-0.0}), "a tank of negative nought"},
+        {built(1, {std::numeric_limits<double>::max()}), "a tank of the largest number"}};
+    for (const auto& [bytes, what] : read) {
+        check(reads(bytes), "an AIRCRAFT with " + what + " reads");
+    }
+    check(refused.size() == 4 && read.size() == 4, "four refused and four read");
 }
 
 // **Every refusal the document names for `ASK_LESSON` and `LESSON`**, each
