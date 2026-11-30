@@ -2818,6 +2818,11 @@ public:
         const std::size_t samples_before = prediction_->samples_taken();
         const auto at =
             prediction_->hear_clock(applied, state.yours->steps_into_input, server_steps);
+        // **This word's sample, if it took one**, and how far the samples
+        // fell across a slip (frontend::AfterASlip::sampled).
+        if (prediction_->samples_taken() > samples_before) {
+            after_a_slip_.sampled(prediction_->newest_sample()->difference);
+        }
         // **The clocks' difference as this word left it**, settled: moved
         // two steps or more at once, a slip is seen (frontend::AfterASlip).
         after_a_slip_.figure(prediction_->settled() ? prediction_->clocks_difference()

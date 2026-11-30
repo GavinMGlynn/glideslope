@@ -234,14 +234,16 @@ endif()
 set(_joined "${CMAKE_MATCH_1}")
 set(_joined_worst "${CMAKE_MATCH_2}")
 set(_snapped "${CMAKE_MATCH_3}")
-if(NOT _said MATCHES "after a slip: ([0-9]+) seen, [0-9]+ updates compared after them, at most [0-9]+ after one, placed at most ([0-9]+) steps off, the clocks' difference moved at most ([0-9]+) steps at once")
+if(NOT _said MATCHES "after a slip: ([0-9]+) seen, [0-9]+ updates compared after them, at most [0-9]+ after one, placed at most ([0-9]+) steps off, the clocks' difference moved at most ([0-9]+) steps at once and its samples ([0-9]+)")
     message(FATAL_ERROR "the client did not say what it took for slips:\n${_said}")
 endif()
 set(_slips_seen "${CMAKE_MATCH_1}")
 set(_most_off "${CMAKE_MATCH_2}")
 set(_most_moved "${CMAKE_MATCH_3}")
+set(_most_dropped "${CMAKE_MATCH_4}")
 set(_slip_said "the client saw ${_slips_seen} slips (placed at most ${_most_off} steps off, its "
-               "clocks' difference moved at most ${_most_moved} steps at once)")
+               "clocks' difference moved at most ${_most_moved} steps at once, its samples "
+               "fell at most ${_most_dropped})")
 string(CONCAT _slip_said ${_slip_said})
 if(NOT SLIPPED)
     if(_worst_mm GREATER 5600)
@@ -266,14 +268,20 @@ endif()
 # windows chained one into the next cannot excuse the run. And the slips are
 # built as asked, and seen: at least ten holds, every held step let slip
 # (counted from the holds' own lines, not the server's total), and the
-# client's clocks' difference moved by 15 steps or more at once (17 to 19
-# measured for the 20-step slips).
+# client's samples of the clocks' difference fell by 18 steps or more from
+# the ten words before a slip to the ten after (frontend::AfterASlip): 20
+# and 21 measured for the 20-step slips, 14 to 16 for the 15-step ones
+# (2026-11-30). **The samples, not the figure**: it was "the figure moved
+# 15 or more at once", 17 to 19 measured, and CI's Windows moved it 14
+# (run 46336898804) with the slip given in full - the figure is lowered
+# when ten of its window are below it, by when the pace has been steering
+# back ten words, and how far it moves at once is the slip less that.
 if(SLIPPED)
     set(_window_ms 4000)
     set(_worst_after_a_slip_mm 28000)
     set(_worst_correction_after_a_slip_mm 28000)
     set(_most_share_pct 60)
-    set(_least_moved 15)
+    set(_least_dropped 18)
     string(REGEX MATCHALL "held up to slip [0-9]+ steps" _holds "${_err}")
     list(LENGTH _holds _n_holds)
     set(_held_steps 0)
@@ -306,10 +314,10 @@ if(SLIPPED)
         message(FATAL_ERROR "the server let ${_let} of its held-up steps slip, under the "
                             "${_held_steps} it was held up for:\n${_err}")
     endif()
-    if(_most_moved LESS _least_moved)
-        message(FATAL_ERROR "the server let slips of up to 20 steps go, and the client's clocks' "
-                            "difference moved at most ${_most_moved} steps at once, under "
-                            "${_least_moved}:\n${_said}")
+    if(_most_dropped LESS _least_dropped)
+        message(FATAL_ERROR "the server let slips of up to 20 steps go, and the client's samples "
+                            "of the clocks' difference fell at most ${_most_dropped} steps across "
+                            "one, under ${_least_dropped}:\n${_said}")
     endif()
     # A word's moment and size, from glideslope_cli's track; "x.yyy..." to
     # whole milliseconds or millimetres (a figure in e-notation is under one).
