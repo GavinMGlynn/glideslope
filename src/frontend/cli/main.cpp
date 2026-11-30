@@ -2386,11 +2386,14 @@ public:
     // What the server has said each aircraft is (`AIRCRAFT`): its own is
     // flown as the model the server flies it as, at the loading the server
     // gives her (since protocol 14) - her figures' by that name, looked up
-    // there and never joined to a path - and not before it is known.
+    // there and never joined to a path - and not before it is known; and
+    // with her tanks as the server last said them (since protocol 24), put
+    // on her as each prediction of her begins, after the loading.
     void introduced(std::uint8_t aircraft, const std::string& model,
-                    const std::string& loading = "") {
+                    const std::string& loading = "", const std::vector<double>& tanks = {}) {
         models_[aircraft] = model;
         loadings_[aircraft] = loading;
+        tanks_[aircraft] = tanks;
         // **Each model built as it is introduced, on a thread of its own**:
         // loading one is most of a tenth of a second in a debug build, and
         // twice that on a macOS runner. Built as the prediction began it was
@@ -2718,12 +2721,13 @@ public:
                             waiting_for_law_.reset();
                             ++gave_up_on_law_;
                             start(motion_of(*state.yours), model->second,
-                                  loadings_[state.your_aircraft], state.last_input_applied,
+                                  loadings_[state.your_aircraft],
+                                  tanks_[state.your_aircraft], state.last_input_applied,
                                   state.yours->steps_into_input);
                         }
                     } else {
                         start(motion_of(*state.yours), model->second, loadings_[state.your_aircraft],
-                              state.last_input_applied, state.yours->steps_into_input);
+                              tanks_[state.your_aircraft], state.last_input_applied, state.yours->steps_into_input);
                     }
                 }
             } else {
@@ -4084,7 +4088,7 @@ private:
     void start_on_law() {
         const glideslope::net::LawState law = *law_heard_;
         start(motion_of(law.motion), models_[law.aircraft], loadings_[law.aircraft],
-              law.last_input_applied, law.motion.steps_into_input, &law);
+              tanks_[law.aircraft], law.last_input_applied, law.motion.steps_into_input, &law);
         if (!prediction_) {
             return; // her aircraft is not built yet: asked again at the next update
         }
@@ -4207,7 +4211,8 @@ private:
                coming->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
     }
     void start(const glideslope::sim::Motion& m, const std::string& model,
-               const std::string& loading, std::uint32_t last_applied, std::size_t steps_into,
+               const std::string& loading, const std::vector<double>& tanks,
+               std::uint32_t last_applied, std::size_t steps_into,
                const glideslope::net::LawState* law = nullptr) {
         // A server's word not finite is no start: the next is waited for.
         if (const auto bad = glideslope::sim::first_not_finite(m)) {
@@ -4243,6 +4248,30 @@ private:
                                      "her figures here do not name: predicted at her model's "
                                      "own\n",
                              loading.c_str());
+            }
+        }
+        // **And her tanks as the server said them**, as the window client
+        // puts them on (client::Flight::put_tanks): the fuel burned while
+        // this client did not predict her told. A count not her model's, or
+        // a tank holding more than it can, is the server's data: refused,
+        // said, and she is predicted at the loading's tanks.
+        {
+            const std::vector<double> capacities = aircraft_->tank_capacities_lbs();
+            bool fits = tanks.size() == capacities.size();
+            for (std::size_t i = 0; fits && i < tanks.size(); ++i) {
+                fits = tanks[i] >= 0.0 && tanks[i] <= capacities[i];
+            }
+            if (fits) {
+                glideslope::sim::Loading told;
+                for (std::size_t i = 0; i < tanks.size(); ++i) {
+                    told.tank_lbs[static_cast<int>(i)] = tanks[i];
+                }
+                aircraft_->load(told);
+            } else if (said_lost_.insert("her tanks as the server says them").second) {
+                std::fprintf(stderr, "glideslope_cli: the server says %zu tanks of hers, one "
+                                     "not a tank of hers or holding more than it can: "
+                                     "predicted at her loading's tanks\n",
+                             tanks.size());
             }
         }
         aircraft_->set_terrain(std::make_shared<glideslope::sim::FunctionTerrain>(
@@ -4491,6 +4520,7 @@ private:
 
     std::map<std::uint8_t, std::string> models_;
     std::map<std::uint8_t, std::string> loadings_;
+    std::map<std::uint8_t, std::vector<double>> tanks_;
     // What her prediction weighed as it began, pounds.
     double start_weight_lbs_ = 0.0;
     // The server's air (`weather`), and the geoid its heights are over.
@@ -6076,7 +6106,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     if (predicting) {
                         if (const auto entry = glideslope::sim::known_aircraft(
                                 glideslope::platform::data_directory(), d.id)) {
-                            predicting->introduced(d.aircraft, entry->model, d.loading);
+                            predicting->introduced(d.aircraft, entry->model, d.loading, d.tank_lbs);
                         }
                     }
                 }

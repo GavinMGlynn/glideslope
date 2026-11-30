@@ -255,6 +255,38 @@ if(_otherwise GREATER_EQUAL 5)
                         "the bound 5 m, with a correction of ${_worst_correction} m to take "
                         "up; ${_otherwise_what}\n${_out}")
 endif()
+# **Taken back, her tanks told** (`AIRCRAFT`, since protocol 24): the server
+# says her again as it gives her back, with the fuel the AI burned, and her
+# client puts it on her - weighing her as the server did then, within 3 lb.
+# Her prediction begun again for it is the take-back's own, held to the 5 m
+# step at a switch above.
+if(NOT _err MATCHES "aircraft ${_own} given back to a person, taken back from the AI, at ([0-9]+) lb\n")
+    message(FATAL_ERROR "the server did not say it gave her back, and at what weight:\n${_err}")
+endif()
+set(_server_lbs "${CMAKE_MATCH_1}")
+# Said after she was handed to the AI: one said as she joined, where the
+# server had burned a little before it said her, comes before and is not
+# this (seen: it alone passed the check below with the server's resend
+# taken out).
+if(NOT _out MATCHES "the server says the AI has aircraft ${_own}\n(.*)$")
+    message(FATAL_ERROR "the client did not say the AI had her:\n${_out}")
+endif()
+string(REGEX MATCHALL "glideslope: the server says her tanks: she is predicted at [0-9]+ lb\n"
+       _tanks_said "${CMAKE_MATCH_1}")
+list(LENGTH _tanks_said _tanks_times)
+if(_tanks_times EQUAL 0)
+    message(FATAL_ERROR "taken back, her client was not told her tanks:\n${_out}")
+endif()
+list(GET _tanks_said -1 _last_said)
+string(REGEX MATCH "([0-9]+) lb" _ "${_last_said}")
+set(_client_lbs "${CMAKE_MATCH_1}")
+math(EXPR _tanks_off "${_client_lbs} - ${_server_lbs}")
+if(_tanks_off GREATER 3 OR _tanks_off LESS -3)
+    message(FATAL_ERROR "taken back, the server weighs her at ${_server_lbs} lb and her client "
+                        "at ${_client_lbs} lb, ${_tanks_off} lb off:\n${_out}\n${_err}")
+endif()
+message(STATUS "taken back, her tanks told: ${_client_lbs} lb on her client, ${_server_lbs} lb "
+               "on the server")
 message(STATUS "${_otherwise_what}")
 string(REGEX MATCH "glideslope: predicted: [^\n]*" _corrections "${_out}")
 message(STATUS "${_corrections}")

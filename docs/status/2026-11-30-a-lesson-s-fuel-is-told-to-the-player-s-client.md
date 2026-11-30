@@ -31,10 +31,23 @@ than her model says it can, is the server's data: she keeps the tanks she
 had, said so. `THREATS.md` says what a hostile server can still do with
 them.
 
+**From the review.** A loading is put on her only when its name changes. A
+hand-back says her `AIRCRAFT` again, and the first draft took that as a
+reload. It filled her tanks, printed "the server loads her at" falsely and
+began her prediction again an extra time. A same-name put-back puts the
+same pointmasses on her, and her tanks come as told. `glideslope_cli` now
+puts the last tanks it was told on her each time its prediction begins. The
+writer cuts at 32 tanks rather than wrapping the `u8`. The server says
+"aircraft N given back to a person, HOW, at W lb" at each give-back, for the
+tests.
+
 **Not claimed.** The tanks are said only when she is introduced, loaded or
 given back, not as she flies; between those her client burns fuel itself.
-`glideslope_cli`'s predicting client reads the tanks and does not put them
-on. The server's `tanks_told_lbs`/`untold_lbs` are now `tanks_loaded_lbs`
+`glideslope_cli` told tanks again while it predicts goes on as it was until
+its next prediction begins. The take-over check proves her tanks are told,
+but not their weight against the server's: that test's server output goes
+down a pipe unread. The weight is held after a take-back and after every
+lesson's hand-over. The server's `tanks_told_lbs`/`untold_lbs` are now `tanks_loaded_lbs`
 and `burned_since_loaded_lbs`: still printed at the hand-over, for a test
 to report, and no longer added back anywhere.
 
@@ -64,6 +77,24 @@ to report, and no longer added back anywhere.
     `bomber-climb-and-descent`, "the server weighs her at 176040 lb (1120
     lb burned since the lesson loaded her), and her client at 177160 lb,
     1120 lb off". With it on, 176,040 on both.
+  - From the review, each caught by a check added for it.
+    - The client loading her again whenever she was said again. The new
+      "loaded once" check in `client_every_lesson.cmake` went red at
+      `airliner-circuit`: "her client put a loading on her 2 times, not
+      once".
+    - The server not saying her again at a take-back. The new check in
+      `client_hands_over.cmake` went red: "taken back, her client was not
+      told her tanks". It first passed with the bug in, on the line said as
+      she joined, so it now reads only what follows her hand to the AI.
+      Green: 1,880 lb on both.
+    - The writer's cut removed:
+      `an_aircraft_written_with_more_tanks_than_a_reader_takes_reads_back_as_the_first_32`
+      went red at "33 tanks written read back".
+    - The take-over check
+      (`the_client_with_the_window_takes_over_the_ai_aircraft_it_rides_along_in`)
+      requires a tanks line after the take-over. Its prediction begun again
+      is held to that test's 2.5 m bounds; the take-back's to
+      `client_hands_over`'s 5 m step at a switch.
   - The reader's "below nought" refusal removed: the NaN walker red at the
     tank's most negative double, and the refusals test red at "a first tank
     of -1 lb".

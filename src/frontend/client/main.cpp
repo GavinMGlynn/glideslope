@@ -2864,7 +2864,12 @@ static int run_program(int argc, char** argv) {
                 // the hand-over on she is flown as heavy as the server flies
                 // her. Before her `LESSON`s are read, which the server sends
                 // after it. (A loading's name empty is her model's own, which
-                // a load cannot put back over another's.) **And her tanks as
+                // a load cannot put back over another's.) **Only a loading
+                // of another name is put on her**: the same name again - a
+                // put-back, or her `AIRCRAFT` said again as she is given back
+                // to a person - puts the same pointmasses on her, and her
+                // tanks come below, as the server has them; refused, she
+                // keeps the tanks she had. **Her tanks as
                 // the server says them** (since version 24), each time it
                 // says her again - loaded, or given back to a person: the
                 // fuel burned while this client did not predict her (an
@@ -2876,10 +2881,9 @@ static int run_program(int argc, char** argv) {
                 if (const auto told = online->own_loading();
                     told && told->aircraft_id == flight->aircraft().id) {
                     const bool first = !own_loading_told;
-                    const bool again = own_loading_told ? told->told != *own_loading_told
-                                                        : told->loading != start.loading;
+                    const bool said_again = first || told->told != *own_loading_told;
                     own_loading_told = told->told;
-                    if (again && !told->loading.empty()) {
+                    if (said_again && !told->loading.empty() && told->loading != start.loading) {
                         start.loading = told->loading;
                         joined->loading = told->loading;
                         if (const auto loaded = flight->load(glideslope::platform::data_directory(),
@@ -2897,9 +2901,9 @@ static int run_program(int argc, char** argv) {
                         }
                         std::fflush(stdout);
                     }
-                    if (again || first) {
+                    if (said_again) {
                         if (const auto tanked = flight->put_tanks(told->tank_lbs)) {
-                            if (tanked->changed) {
+                            if (tanked->changed || !first) {
                                 std::printf("glideslope: the server says her tanks: she is "
                                             "predicted at %.0f lb\n",
                                             tanked->weight_lbs);
