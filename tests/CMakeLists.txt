@@ -697,6 +697,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_pilot_ticks_their_own_items_and_only_their_own
     every_aircraft_has_a_checklist_for_every_phase_of_flight
     every_checklist_band_is_one_its_aeroplanes_controls_can_reach
+    a_flight_computers_flaps_meet_every_checklist_flap_line_across_the_speeds_its_phase_is_flown_at
     no_checklist_item_rests_on_a_control_its_aircrafts_model_has_not_got
     every_checklist_item_names_a_state_its_own_aircraft_has_or_is_the_pilots
     an_item_is_done_when_the_aircrafts_state_is_inside_its_band
@@ -1541,6 +1542,10 @@ set_tests_properties(
     the_window_client_joining_while_the_servers_stations_change_flies_the_servers_air
     more_than_a_reliable_sender_puts_on_the_wire_at_once_arrives_whole_and_in_order
     a_client_joining_32_stations_each_mid_blend_over_several_reports_flies_the_servers_air
+    PROPERTIES COST 1)
+# The F-22A's flap lines flown: 0.7 s on linux-release locally (2026-12-01).
+set_tests_properties(
+    a_flight_computers_flaps_meet_every_checklist_flap_line_across_the_speeds_its_phase_is_flown_at
     PROPERTIES COST 1)
 # **The belly-rest test, costed from its first CI run (46276851488)**: 1.3 to
 # 1.5 s on the release runners and windows-clang 3.0, 11.1 s on windows-debug,

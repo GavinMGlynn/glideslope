@@ -1,17 +1,22 @@
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
+#include "sim/autopilot.hpp"
 #include "sim/catalogue.hpp"
 #include "sim/checklist.hpp"
 #include "sim/terrain.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <iterator>
+#include <limits>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -549,6 +554,8 @@ GLIDESLOPE_TEST(every_checklist_band_is_one_its_aeroplanes_controls_can_reach) {
                 // in past 255. Standing still they are down; her start had
                 // them at nought only until 2026-11-30, when a start put
                 // every kinematic at its command as a fresh one's run does.
+                // They are flown, and held to their bands, by the test
+                // after this one.
                 if (item.property.starts_with("fcs/flap-pos") && !aircraft.flap_lever()) {
                     ++of_the_flight;
                     continue;
@@ -584,4 +591,286 @@ GLIDESLOPE_TEST(every_checklist_band_is_one_its_aeroplanes_controls_can_reach) {
     check(positions > 0, "some name where a control has got to, held to what it moves");
     check(of_the_flight > 0,
           "and some are states of the flight, which this leaves out");
+}
+
+// **Flaps no lever moves are checked where they are flown.** The reach test
+// above leaves a flap line alone on an aeroplane with no flap lever
+// (Aircraft::flap_lever), because what sets those flaps is her speed, not
+// anything worked standing still: the F-22A's flight computer runs her
+// trailing-edge flaps full down below 180 knots (and Mach 0.4), in steps to
+// nought at 255 knots (or Mach 0.6), at its own rate. So she is flown here,
+// by steps, through every speed each of her flap lines is read at, and at
+// every step inside a line's speeds where her flaps have come to rest they
+// are held to its band.
+//
+// **Flaps still running are between settings, and only for so long.** Her
+// flaps run half their travel in 3 seconds (the kinematic `fcs/flap-
+// controller` in her model), and on full power at 3,000 feet she is past 300
+// knots 0.65 s after she is past 255, while the last 3.75 degrees are still
+// coming in. A step at which they moved is not held to the band, but it is
+// counted, and a line whose speeds hold them moving for longer than their
+// full travel, 6 seconds, fails: flaps the computer never brings to the
+// band are never at rest in it.
+//
+// **The speeds a line is read at are its own phase's**, from the same
+// checklist: the bands its phase names on the airspeed, the Mach number and
+// the height - the climb's 300 to 420 knots, the cruise's Mach 1.4 to 1.8
+// between 30,000 and 50,000 feet, the approach's 150 to 180 knots - and,
+// for a take-off, from rest to the speed its own airspeed check eases the
+// nose up at, which is where the take-off ends rather than a band it holds.
+//
+// **Her flights**: five seconds standing on the runway at idle, where the
+// take-off's list is read, and the run from rest to that speed on full power;
+// at 3,000 feet from 150 knots out to 420 on the autopilot, across 180 and
+// 255, and back to 165, across them again, which brings the flaps in and
+// out again in the air; and her supercruise at 40,000 feet held at Mach 1.6
+// (528 knots calibrated). Each line must be inside its speeds for at least
+// ten seconds of them, or it was not flown.
+GLIDESLOPE_TEST(a_flight_computers_flaps_meet_every_checklist_flap_line_across_the_speeds_its_phase_is_flown_at) {
+    const auto roster = glideslope::sim::read_catalogue(data());
+    check(roster.size() == roster_size,
+          "the roster is " + std::to_string(roster_size) + " aircraft, not " +
+              std::to_string(roster.size()));
+
+    constexpr int steps_per_second = 120;
+    constexpr long least_steps = 10L * steps_per_second;
+    constexpr long longest_moving = 6L * steps_per_second;
+    // **The lines this covers, stated**: the F-22A's four - take-off,
+    // climb, cruise and approach - and nobody else's: she is the only
+    // aeroplane in the roster whose flaps no lever moves and whose checklist
+    // reads them.
+    constexpr std::size_t lines_expected = 4;
+    const std::set<std::string> flown_types{"f22"};
+
+    // One condition a line's speeds need: the property between two figures.
+    struct Bound {
+        std::string property;
+        double low;
+        double high;
+    };
+    struct Line {
+        std::string where; // the aircraft, phase and text, for a failure
+        Phase phase = Phase::before_start;
+        ChecklistItem item;
+        std::vector<Bound> speeds;
+        long inside = 0; // steps flown inside its speeds, the flaps at rest
+        long met = 0;    // of those, steps its flaps were in its band
+        long moving = 0; // steps inside its speeds with the flaps still running
+        double least = std::numeric_limits<double>::infinity();
+        double most = -std::numeric_limits<double>::infinity();
+    };
+
+    std::size_t found = 0;
+    std::size_t with_a_lever = 0;
+    std::vector<std::string> wrong;
+    std::vector<Line> checked;
+    for (const auto& entry : roster) {
+        const AircraftChecklists lists = glideslope::sim::find_checklists(data(), entry.id);
+        std::vector<Line> lines;
+        for (const Checklist& list : lists.phases) {
+            for (const ChecklistItem& item : list.items) {
+                if (!item.property.starts_with("fcs/flap-pos")) {
+                    continue;
+                }
+                Line line;
+                line.where = entry.id + "'s " + glideslope::sim::phase_name(list.phase) +
+                             ", \"" + item.text + "\"";
+                line.phase = list.phase;
+                line.item = item;
+                for (const ChecklistItem& other : list.items) {
+                    const bool a_speed = other.property == "velocities/vc-kts" ||
+                                         other.property == "velocities/mach" ||
+                                         other.property == "position/h-sl-ft";
+                    if (!a_speed) {
+                        continue;
+                    }
+                    if (list.phase == Phase::take_off) {
+                        // The speed it eases the nose up at ends the take-off.
+                        if (other.property == "velocities/vc-kts" && std::isfinite(other.low)) {
+                            line.speeds.push_back({other.property, 0.0, other.low});
+                        }
+                    } else if (std::isfinite(other.low) && std::isfinite(other.high)) {
+                        line.speeds.push_back({other.property, other.low, other.high});
+                    }
+                }
+                lines.push_back(std::move(line));
+            }
+        }
+        if (lines.empty()) {
+            continue;
+        }
+        if (glideslope::sim::Aircraft(data() / "jsbsim", entry.model).flap_lever()) {
+            with_a_lever += lines.size();
+            continue;
+        }
+        found += lines.size();
+        if (flown_types.count(entry.id) == 0) {
+            wrong.push_back(entry.id + "'s flaps have no lever and its checklist reads them, "
+                                       "but no flight of it is written here");
+            continue;
+        }
+        for (const Line& line : lines) {
+            if (line.speeds.empty()) {
+                wrong.push_back(line.where + ": its phase names no speed to fly it at");
+            }
+        }
+
+        // Every step of every flight: each line whose speeds she is inside.
+        // `last` is the flaps' position a step before, none on a flight's
+        // first step.
+        std::optional<double> last;
+        const auto watch = [&lines, &last](const glideslope::sim::Aircraft& a) {
+            const double flaps = a.property("fcs/flap-pos-deg");
+            const bool moving = last && *last != flaps;
+            last = flaps;
+            for (Line& line : lines) {
+                if (line.speeds.empty()) {
+                    continue;
+                }
+                bool inside = true;
+                for (const Bound& b : line.speeds) {
+                    const double v = a.property(b.property);
+                    inside = inside && v >= b.low && v <= b.high;
+                }
+                if (!inside) {
+                    continue;
+                }
+                const double at = a.property(line.item.property);
+                if (moving) {
+                    ++line.moving;
+                    continue;
+                }
+                ++line.inside;
+                line.met += line.item.done(at) ? 1 : 0;
+                line.least = std::min(line.least, at);
+                line.most = std::max(line.most, at);
+            }
+        };
+        const auto flat = std::make_shared<glideslope::sim::FunctionTerrain>(
+            [](double, double) { return 0.0; }, [](double, double) { return false; });
+        const auto start = [&](double altitude_ft, double kts, double gear) {
+            last.reset();
+            auto a = std::make_unique<glideslope::sim::Aircraft>(data() / "jsbsim", entry.model);
+            a->set_terrain(flat);
+            glideslope::sim::InitialConditions ic;
+            ic.latitude_deg = -33.9;
+            ic.longitude_deg = 151.2;
+            ic.altitude_ft = altitude_ft;
+            ic.airspeed_kts = kts;
+            ic.gear = gear;
+            ic.engine_running = true;
+            ic.trim = kts > 0.0;
+            a->initialize(ic);
+            return a;
+        };
+
+        // Standing on the runway at idle, brakes on, and the take-off run:
+        // full power, brakes off, to ten knots past where the take-off's
+        // speeds end.
+        double rotate_kts = 0.0;
+        for (const Line& line : lines) {
+            for (const Bound& b : line.speeds) {
+                if (line.phase == Phase::take_off && b.property == "velocities/vc-kts") {
+                    rotate_kts = std::max(rotate_kts, b.high);
+                }
+            }
+        }
+        if (rotate_kts > 0.0) {
+            const auto a = start(0.0, 0.0, 1.0);
+            glideslope::sim::Controls c;
+            int i = 0;
+            for (; i < 65 * steps_per_second; ++i) {
+                const bool standing = i < 5 * steps_per_second;
+                if (!standing && a->property("velocities/vc-kts") > rotate_kts + 10.0) {
+                    break;
+                }
+                c.throttle = standing ? 0.0 : 1.0;
+                c.left_brake = standing ? 1.0 : 0.0;
+                c.right_brake = c.left_brake;
+                a->set_controls(c);
+                a->step();
+                watch(*a);
+            }
+            if (i == 65 * steps_per_second) {
+                wrong.push_back(entry.id + "'s take-off run never reached " +
+                                std::to_string(rotate_kts + 10.0) + " knots in a minute");
+            }
+        }
+
+        // At 3,000 feet: out to 420 knots, gear up, and back to 165, gear down.
+        // Then her supercruise, Mach 1.6 at 40,000 feet.
+        struct Leg {
+            double kts;
+            double gear;
+            int seconds;
+        };
+        struct Flight {
+            double altitude_ft;
+            double start_kts;
+            std::vector<Leg> legs;
+        };
+        for (const Flight& flight :
+             {Flight{3000.0, 150.0, {{420.0, 0.0, 180}, {165.0, 1.0, 180}}},
+              Flight{40000.0, 528.0, {{528.0, 0.0, 60}}}}) {
+            const auto a = start(flight.altitude_ft, flight.start_kts,
+                                 flight.legs.front().gear);
+            glideslope::sim::Controls held;
+            held.gear = flight.legs.front().gear;
+            held.throttle = a->property("fcs/throttle-cmd-norm");
+            glideslope::sim::Autopilot autopilot(*a, held);
+            glideslope::sim::AutopilotModes modes = autopilot.modes();
+            modes.heading_deg = 0.0;
+            modes.altitude_ft = flight.altitude_ft;
+            for (const Leg& leg : flight.legs) {
+                modes.airspeed_kts = leg.kts;
+                autopilot.set(modes);
+                for (int i = 0; i < leg.seconds * steps_per_second; ++i) {
+                    glideslope::sim::Controls c = autopilot.fly();
+                    c.gear = leg.gear;
+                    a->set_controls(c);
+                    a->step();
+                    watch(*a);
+                }
+            }
+        }
+
+        checked.insert(checked.end(), lines.begin(), lines.end());
+    }
+
+    for (const Line& line : checked) {
+        if (line.speeds.empty()) {
+            continue;
+        }
+        char row[400];
+        std::snprintf(row, sizeof row,
+                      "%s: %.1f s inside its speeds with the flaps at rest, %.2f to %.2f "
+                      "degrees against %.1f to %.1f, and %.2f s with them running",
+                      line.where.c_str(), static_cast<double>(line.inside) / steps_per_second,
+                      line.least, line.most, line.item.low, line.item.high,
+                      static_cast<double>(line.moving) / steps_per_second);
+        std::printf("%s\n", row);
+        if (line.inside < least_steps) {
+            wrong.push_back(std::string(row) + ": not flown there long enough to count");
+        } else if (line.moving > longest_moving) {
+            wrong.push_back(std::string(row) + ": running longer than their whole travel");
+        } else if (line.met != line.inside) {
+            wrong.push_back(std::string(row) + ": out of its band for " +
+                            std::to_string(line.inside - line.met) + " steps");
+        }
+    }
+    if (!wrong.empty()) {
+        std::string all;
+        for (const std::string& one : wrong) {
+            all += "\n  " + one;
+        }
+        glideslope::test::fail(std::to_string(wrong.size()) +
+                               " flap lines are not met where they are flown:" + all);
+    }
+    check(found == lines_expected,
+          "the flap lines no lever sets are " + std::to_string(lines_expected) + ", not " +
+              std::to_string(found));
+    check(checked.size() == found, "every one of them was flown: " +
+                                       std::to_string(checked.size()) + " of " +
+                                       std::to_string(found));
+    check(with_a_lever > 0, "and the flap lines a lever sets are left to the reach test");
 }
