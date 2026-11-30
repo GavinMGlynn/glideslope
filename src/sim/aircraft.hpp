@@ -853,6 +853,9 @@ private:
     bool trimmed_laterally_ = false;
     std::optional<std::string> trim_fallback_;
     bool initialized_ = false;
+    // Each flight-control component's output as the model was loaded, taken
+    // at her first start and given back at every start (initialize).
+    std::vector<std::pair<std::string, double>> loaded_outputs_;
     // Started in the air and not yet stepped: weather given now would come
     // after her trim (set_weather).
     bool started_moving_unstepped_ = false;
