@@ -53,15 +53,17 @@ before it.
   it moves (391 lb/ft/s, from 1,692), she set down braked at Courchevel sat
   back on her tail at 22.6 degrees, nose wheel up, and
   `an_aircraft_set_down_on_the_dem_rests_on_its_surface_at_sea_level_a_high_airfield_and_a_slope`
-  failed. Her tail is not touching: its height above the ground is 8.0 ft at
-  her first step, and she is not on it until after 0.5 s, when she has
-  rotated past 14 degrees - yet she differs from her first steps (ground speed
-  0.14 against 0.19 ft/s at a thirtieth of a second). Every damping tried, 391, 1,000 and
-  5,000, fails alike; only 1,692 rests. A contact clear of the ground has no
-  damping force, so what the value changes is not the tail touching the
-  slope; the likeliest is her start, run (`RunIC`) with her centre of gravity
-  at the ground's height and every contact buried before she is raised by
-  her deepest wheel. Not yet found; the next plan item.
+  failed. Logged every step at 391 and at 1,692 lb/ft/s: in neither does
+  the tail touch in her first 119 steps - she starts on her nose wheel alone,
+  mains in the air, and pitches up on to them - yet the two runs differ from
+  step 3 (pitch 0.005 against 0.006 degrees), and read straight after
+  `initialize()`, before any step, her tail is 8.05 ft above the ground at 391
+  and 3.67 ft at 1,692. So the damping changes where she starts, not how a
+  touch is damped: something in her start runs her contacts. The review's
+  reading - a drop on to her mains and a tail strike that bounces her forward
+  or not - is not what the log shows; FGLGear damps only a touching contact,
+  and none but her nose wheel touches before that. Not yet found which part
+  of the start it is; the next plan item.
 
 Worst figures now: Cub 1.44, PA-28 1.13, F-35B 1.10, C182 0.99, F-15C and
 F-22 0.95, 747-400 0.87, 737-300 and Learjet 0.84, B-2 0.73, 787-8 0.69,

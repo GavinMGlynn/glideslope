@@ -2216,13 +2216,16 @@ What the client with the window does that the command-line client does, and what
       the slide test judges her at rest only once she stays still.*
 - [ ] **Every model's airframe contacts are damped for the mass they move**,
       as the F-35B's were; thirteen others were past what a 120 Hz step
-      holds. All are now, but the C172P's tail strike, which is kept: see the
-      next item. *Verification: every model's contacts are within the step's
-      limit, and each, set down on either tip, settles.*
-- [ ] **The C172P's rest at Courchevel turns on her tail strike's damping**,
-      though her tail is feet clear of the ground: only the model's own value
-      lets her come to rest on three wheels there. *Verification: damped for
-      the mass it moves, she rests on three wheels at Courchevel.*
+      holds. All are now but the C172P's tail strike (past the limit; the next
+      item) and the A320's tail strikes (within it, kept because damping them
+      moved her early rotation past her book's speed). *Verification: every
+      model's contacts are within the step's limit, and each, set down on
+      either tip, settles.*
+- [ ] **The C172P set down on Courchevel's slope starts in a different
+      place for each tail-strike damping**: the tail's height when she starts
+      differs, and only her model's own value lets her rest on three wheels.
+      *Verification: damped for the mass it moves, she rests on three wheels
+      at Courchevel.*
 - [ ] **The A320's wing-tip BOGEYs are damped past what the step holds**
       (3.75), as gear of her pinned model's. *Verification: within the
       step's limit, and her early rotation still leaves the runway sooner.*
