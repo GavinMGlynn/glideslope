@@ -605,12 +605,14 @@ GLIDESLOPE_TEST(every_checklist_band_is_one_its_aeroplanes_controls_can_reach) {
 //
 // **Flaps still running are between settings, and only for so long.** Her
 // flaps run half their travel in 3 seconds (the kinematic `fcs/flap-
-// controller` in her model), and on full power at 3,000 feet she is past 300
-// knots 0.65 s after she is past 255, while the last 3.75 degrees are still
-// coming in. A step at which they moved is not held to the band, but it is
-// counted, and a line whose speeds hold them moving for longer than their
-// full travel, 6 seconds, fails: flaps the computer never brings to the
-// band are never at rest in it.
+// controller` in her model), so a line's speeds can be entered with them
+// still on their way: slowing through 180 knots, the approach's took one
+// step more to settle (2026-12-01), and accelerating on full power at 3,000
+// feet she is fully in only about 3 knots short of the climb's 300. A step
+// at which they moved is not held to the band, but it is counted, and a
+// line whose speeds hold them moving for more than a second fails: a
+// schedule lagging the speeds its checklist reads it at by seconds is a
+// checklist that ticks late.
 //
 // **The speeds a line is read at are its own phase's**, from the same
 // checklist: the bands its phase names on the airspeed, the Mach number and
@@ -634,7 +636,7 @@ GLIDESLOPE_TEST(a_flight_computers_flaps_meet_every_checklist_flap_line_across_t
 
     constexpr int steps_per_second = 120;
     constexpr long least_steps = 10L * steps_per_second;
-    constexpr long longest_moving = 6L * steps_per_second;
+    constexpr long longest_moving = steps_per_second;
     // **The lines this covers, stated**: the F-22A's four - take-off,
     // climb, cruise and approach - and nobody else's: she is the only
     // aeroplane in the roster whose flaps no lever moves and whose checklist
@@ -852,7 +854,7 @@ GLIDESLOPE_TEST(a_flight_computers_flaps_meet_every_checklist_flap_line_across_t
         if (line.inside < least_steps) {
             wrong.push_back(std::string(row) + ": not flown there long enough to count");
         } else if (line.moving > longest_moving) {
-            wrong.push_back(std::string(row) + ": running longer than their whole travel");
+            wrong.push_back(std::string(row) + ": running for more than a second of them");
         } else if (line.met != line.inside) {
             wrong.push_back(std::string(row) + ": out of its band for " +
                             std::to_string(line.inside - line.met) + " steps");

@@ -22,10 +22,10 @@ across 180 and 255 kt both ways; and supercruise held at 40,000 ft and
 528 kt calibrated (Mach 1.6).
 
 A step at which the flaps moved is not held to the band but is counted, and
-a line whose speeds hold them moving for longer than their full travel,
-6 s, fails. This allowance is not used today. Accelerating at 3,000 ft
-she is past 300 kt about 0.65 s after she is past 255, and her flaps are
-fully in at about 297 kt.
+a line whose speeds hold them moving for more than one second fails. What
+it covers today: one step (0.01 s), on the approach line, slowing through
+180 kt. The climb line has none: accelerating at 3,000 ft, her flaps are
+fully in at about 297 kt, 3 kt before the climb's speeds begin.
 
 Coverage is asserted. Every roster aircraft's flap lines are walked. Those
 on a model with a flap lever are left to the reach test (counted, and
@@ -35,12 +35,18 @@ aircraft with flap lines and no flight written for it fails, named.
 
 Measured (linux-release): take-off 13.9 s inside its speeds, flaps 30.00°;
 climb 94.5 s, 0.00°; cruise 60.0 s, 0.00°; approach 132.8 s, 30.00°
-(one step with them still settling at 180.2 kt). The test runs in 0.7 s,
-and it is costed 1 until CI measures it.
+(plus the one step with them still settling at 180.2 kt). The test runs
+in 0.7 s on linux-release and 7.2 s on linux-debug, and it is costed 1
+until CI measures it.
 
 **Seen red.** In the build's copy of `f22.checklist`, the approach band was
 set to 25 to 29.5. The test failed: `out of its band for 15930 steps`. The
 cruise line was then set to 1 to 30, and it failed: `out of its band for
-7200 steps`. Both were reverted, and it passed again.
+7200 steps`. Both were reverted, and it passed again. Then a lag was
+injected into the build's copy of her model. With her flap schedule's
+speeds moved up 30 kt, the climb line failed with its flaps running 2.08 s
+inside its speeds. With her flaps running three times slower (9 s per half
+travel), the climb failed at 11.25 s and the approach at 4.84 s. Each was
+reverted, the copy was checked identical to `assets/`, and the test passed.
 
 No simulation code changed, and the selftest hash is untouched.
