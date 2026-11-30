@@ -281,6 +281,17 @@ foreach(_row IN LISTS _rows)
                             "${_handed_off} lb off"
                             "\n${_out}\n${_server}")
     endif()
+    # **Loaded once, as the name changed once**: joined at her model's own,
+    # she is put at the lesson's loading as it begins, and not again - not
+    # at a put-back of the same name, nor as she is given back to a person,
+    # when only her tanks are said. A load there would fill her tanks again
+    # and say a loading the server did not just put on her.
+    string(REGEX MATCHALL "glideslope: the server loads her at the [^\n]*\n" _loads "${_out}")
+    list(LENGTH _loads _load_count)
+    if(NOT _load_count EQUAL 1)
+        message(FATAL_ERROR "${_lesson}: her client put a loading on her ${_load_count} times, "
+                            "not once:\n${_out}")
+    endif()
     if(_server_loading STREQUAL "")
         set(_loaded "her model's own loading")
     else()

@@ -1795,6 +1795,32 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_an_aircrafts_tanks_is_refus
     check(refused.size() == 4 && read.size() == 4, "four refused and four read");
 }
 
+// **The writer cuts an `AIRCRAFT`'s tanks at 32, never wraps the count**:
+// 33, and 256 - which a `u8` written bare would say as 0, and the reader
+// then refuse for the bytes trailing - each written read back as the first
+// 32, in order.
+GLIDESLOPE_TEST(an_aircraft_written_with_more_tanks_than_a_reader_takes_reads_back_as_the_first_32) {
+    std::size_t walked = 0;
+    for (const std::size_t n : {std::size_t{33}, std::size_t{256}}) {
+        AircraftDefinition m = an_aircraft();
+        m.tank_lbs.clear();
+        for (std::size_t i = 0; i < n; ++i) {
+            m.tank_lbs.push_back(static_cast<double>(i) + 0.5);
+        }
+        const std::vector<std::uint8_t> body = glideslope::net::write(m);
+        AircraftDefinition got;
+        check(glideslope::net::read(std::span<const std::uint8_t>(body.data(), body.size()), got),
+              std::to_string(n) + " tanks written read back");
+        check(got.tank_lbs.size() == glideslope::net::most_tanks,
+              std::to_string(n) + " tanks written read back as 32, not " +
+                  std::to_string(got.tank_lbs.size()));
+        check(std::equal(got.tank_lbs.begin(), got.tank_lbs.end(), m.tank_lbs.begin()),
+              std::to_string(n) + " tanks written read back as the first 32, in order");
+        ++walked;
+    }
+    check(walked == 2, "33 and 256 were both written");
+}
+
 // **Every refusal the document names for `ASK_LESSON` and `LESSON`**, each
 // built on purpose past the writer, which cuts what it would send wrong: an
 // id empty, of 65 bytes, or with a byte outside `a`-`z`, `0`-`9` and `-`;

@@ -287,6 +287,16 @@ if(TAKE_OVER)
         message(FATAL_ERROR "what the client showed stepped ${_otherwise} m away from a switch, "
                             "the bound 2.5 m:\n${_out}")
     endif()
+    # **Taken over, her tanks told** (`AIRCRAFT`, since protocol 24): the
+    # server says her again as it gives her to this client, with the fuel the
+    # AI burned, and her client puts it on her - her prediction begun again
+    # for it held to the 2.5 m bounds above. (The server's own figure goes
+    # down the pipe here, unread: the weight is held against it after a
+    # take-back, client_hands_over.cmake, and after every lesson's hand-over.)
+    if(NOT _out MATCHES "took over aircraft ${_taken}, the c172p[^\n]*\n(.*\n)?glideslope: the server says her tanks: she is predicted at ([0-9]+) lb\n")
+        message(FATAL_ERROR "taken over, her client was not told her tanks:\n${_out}")
+    endif()
+    message(STATUS "taken over, her tanks told: ${CMAKE_MATCH_2} lb")
     message(STATUS "took the AI's Cessna, aircraft ${_taken}, over, and flew it; the largest "
                    "step at the switch ${_step} m, carried at ${_speed} m/s, and otherwise "
                    "${_otherwise} m")
