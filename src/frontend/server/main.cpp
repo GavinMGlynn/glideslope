@@ -2400,6 +2400,16 @@ public:
         return out;
     }
 
+    // **Given back to a person**: counted, so that her `AIRCRAFT` is said
+    // again with her tanks as they are (who, introduce), and said here with
+    // what she weighs, for a test to hold her client's against.
+    static void given_back(Aircraft& a, const char* how) {
+        ++a.given_back_times;
+        std::printf("aircraft %u given back to a person, %s, at %.0f lb\n",
+                    static_cast<unsigned>(a.index), how, a.aircraft->loaded_weight_lbs());
+        std::fflush(stdout);
+    }
+
     // **Her client told how far her lesson has got**, when that has changed:
     // settling, each stage as it begins, and the hand-over with the debrief.
     void tell_lesson(Aircraft& a) {
@@ -2473,7 +2483,7 @@ public:
                         static_cast<unsigned>(a.index), told.lesson.c_str(), now_s());
         } else if (told.part == glideslope::net::LessonPart::handed_over) {
             announced_.push_back({a.index, glideslope::net::Controller::person, now_s()});
-            ++a.given_back_times;
+            given_back(a, "handed over by her lesson");
             handed_a_lesson_over_ = true;
             // Put back where the lesson began, perhaps: her crash judge
             // begins again there, as at the lesson's start, and does not
@@ -2612,7 +2622,7 @@ public:
             } else {
                 a.controller->set_pilot(a.held);
                 a.controller->to_pilot();
-                ++a.given_back_times;
+                given_back(a, "taken back from the AI");
                 if (move_taken_back_s_ >= 0.0) {
                     a.move_at_steps =
                         steps_ + static_cast<std::int64_t>(std::llround(
@@ -4441,7 +4451,7 @@ public:
         taken->held = player->held;
         taken->controller->set_pilot(taken->held);
         taken->controller->to_pilot();
-        ++taken->given_back_times;
+        given_back(*taken, "taken over");
         // The one left: the AI's now, holding what it is doing, and numbered as
         // the AI's are.
         player->slot = -1;

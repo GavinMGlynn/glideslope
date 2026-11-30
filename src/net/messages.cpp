@@ -472,9 +472,14 @@ std::vector<std::uint8_t> write(const AircraftDefinition& m) {
     w.text(m.id);
     w.text(m.model);
     w.text(m.loading);
-    w.u8(static_cast<std::uint8_t>(m.tank_lbs.size()));
-    for (const double lbs : m.tank_lbs) {
-        w.f64(lbs);
+    // **Cut at the most a reader takes**, as a debrief's lines are, never
+    // wrapped: 256 tanks written as a count of 0 would be read as none
+    // followed by trailing bytes. A client whose model has more tanks than
+    // are said refuses the count as not hers, and keeps the tanks it had.
+    const std::size_t tanks = std::min(m.tank_lbs.size(), most_tanks);
+    w.u8(static_cast<std::uint8_t>(tanks));
+    for (std::size_t i = 0; i < tanks; ++i) {
+        w.f64(m.tank_lbs[i]);
     }
     return w.take();
 }

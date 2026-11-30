@@ -814,7 +814,12 @@ below nought, more than 32 tanks, or fewer `f64`s than the count says, and
 the message is refused. **A client judges the rest from her model**: a count
 that is not her model's count of tanks, or a tank holding more than her
 model says it can, is the server's data, not hers - she is predicted with
-the tanks she had, said so.
+the tanks she had, said so. **A loading is put on her only when its name is
+not the one she has**: the same name said again - a put-back, or this
+message said again as she is given back - would put the same pointmasses
+on her, and her tanks are these. **A writer never says more than 32**: one
+given more writes the first 32, which a client of a model with more refuses
+as not her count.
 
 It does not claim more. **The tanks are said only when she is introduced,
 loaded or given back**, not as she flies: between those her client burns
@@ -822,7 +827,9 @@ her fuel itself, and the two drift as any prediction does, a step's fuel at
 a time, bounded by the reconciliation of her motion and not by this
 message. The figures are the server's as it wrote the message; the fuel
 burned while it was on its way is not in them. `glideslope_cli`'s
-predicting client reads the tanks and does not put them on.
+predicting client puts the tanks it was last told on her each time its
+prediction of her begins; told them again while it predicts her, it goes on
+as it was until its prediction next begins, as it does with a loading.
 For an aircraft that is not its own a client keeps them and does nothing
 with them: it draws that one from the state updates.
 
