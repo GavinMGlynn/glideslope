@@ -547,16 +547,18 @@ WHEEL_Z = -70.0                    # the wheels' contact, below the centre of gr
 # and a tail, the middle belly point 12.8 in to port, with her wing tips 45 in
 # above them: a line, off the centre, that she cannot balance on. Set down
 # still, she rolled on to a wing tip, and there the airframe's damping - each
-# contact's critical for the whole aeroplane's 1,865 slugs (ground.stiffness)
-# - met a tip that moves only 60 of them, rolling her about her 18,000 slug
-# ft^2: 5.5 times critical. Applied a step at a time at 120 Hz, a damping that
-# takes more than twice the tip's speed off it in a step reverses it instead
-# (c dt / m = 5.8 here), and each step threw her harder: 150 ft up, tumbling.
+# contact's critical for a 60,000 lb aeroplane's 1,865 slugs
+# (ground.stiffness) - met a tip that moves only 55 slugs of her, empty,
+# rolling her about her 18,000 slug ft^2: 5.8 times critical. Applied a step
+# at a time at 120 Hz, a damping that takes more than twice the tip's speed
+# off it in a step reverses it instead (c dt / m = 6.4 here), and each step
+# threw her harder: 150 ft up, tumbling.
 # So she is given her belly's flanks either side of the keel (ground.flanks),
 # measured as the F-15C's are, which with her aft belly point make a tripod
 # 34 in either side of her centre of gravity; and each contact is damped
-# critically for the mass a force there moves (ground.effective_mass), which
-# keeps every one under 2 at her step. The spring is still the weight over
+# critically for the mass a force there moves (ground.effective_mass), at her
+# empty weight with her empty inertias, which keeps every one at 1.10 or less
+# at her step. The spring is still the weight over
 # the deflection, as FlightGear's JSBSim ground reactions page sizes one
 # (wiki.flightgear.org/JSBSim_GroundReactions), and the same page warns that
 # 120 Hz is slow for a stiff contact.
@@ -577,8 +579,11 @@ def ground_reactions():
     # its wheels up; measured from its visual model by tools/ground.py, with
     # the flanks of her belly either side of the keel (see RESTING_ON) and
     # each contact damped for the mass it moves (ground.contact_elements).
+    # The mass and the inertias are both her empty weight's, which her model
+    # carries them at: the lightest she is, where a contact's damping is the
+    # largest share of critical, and so the loading that bounds the step.
     ixx, iyy, _izz = moments_of_inertia()
-    inertia = (mac(0.25), 0.0, ixx, iyy)
+    inertia = (mac(0.25), 0.0, ixx, iyy, EMPTY_LBS)
     out += ground.contacts(MODEL, weight, wheel_z=WHEEL_Z, inertia=inertia)
     out += ground.contact_elements(ground.flanks(MODEL, wheel_z=WHEEL_Z), weight, inertia=inertia)
     # The tail strike, measured from her visual model by tools/ground.py.

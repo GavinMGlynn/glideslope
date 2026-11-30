@@ -118,7 +118,7 @@ Slide put_down(const glideslope::sim::CatalogueEntry& entry) {
                            std::abs(aircraft.property("velocities/h-dot-fps")) < 1.0 &&
                            (touching.wheels || touching.airframe);
         still_for = still ? still_for + 1 : 0;
-        if (still_for >= still_steps && tick > 2 * steps_per_second) {
+        if (still_for >= still_steps) {
             out.stopped = true;
             out.seconds = static_cast<double>(tick - still_steps) / steps_per_second;
             break;
