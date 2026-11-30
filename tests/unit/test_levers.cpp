@@ -362,15 +362,16 @@ GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_
 // with her stick, rudder, throttle and flaps held over, to wind up whatever
 // her controls integrate, loaded again as she was, her controls set as the
 // fresh one's, and started again that way. Every component is held against the same
-// start in a fresh aircraft, exactly; and a trimmed start, whose trim
-// settles her engines too, is held against it again after two seconds
-// flown with her controls neutral, every component and her motion.
+// start in a fresh aircraft, exactly, and again after two seconds flown
+// with her controls neutral, every component and her motion - her engines,
+// begun afresh too, and her integrators seeded from her start as it ends.
 // **Left out, by name**, what reads what a start does not set again: the
-// two seconds on of every start but a trimmed one, and the components that read her
-// engines, since her engines - their spin, heat and fuel flow, not her
-// flight controls - begin where her last flight left them (in the plan as
-// their own item; the figures are printed); and the S.23's wave
-// (hydro/environment/wave/), which reads the simulation's clock.
+// components that read her engines at the start itself (the figures are
+// printed); the S.23's wave (hydro/environment/wave/), which reads the
+// simulation's clock; and two starts not yet as a fresh one's, each
+// asserted still apart so that the name goes stale once it is not: the
+// S.23 with her flaps out (her wound flaps 2e-7 degrees apart) and the C182
+// standing (0.008 degrees of pitch two seconds on).
 GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_controls_as_a_fresh_one_does) {
     constexpr std::size_t roster_size = 16;
     const auto roster = glideslope::sim::read_catalogue(data());
@@ -429,6 +430,9 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
                                       Way::standing};
     constexpr std::array<const char*, 4> way_names{" untrimmed", " trimmed", " flaps out",
                                                    " standing"};
+    // Not yet as a fresh one's (in the plan as its own item).
+    const std::array<std::string, 2> not_yet_names{"short_s23 flaps out", "c182 standing"};
+    std::size_t not_yet_seen = 0;
     std::size_t starts = 0;
     std::size_t wound = 0;
     std::vector<std::string> wrong;
@@ -519,22 +523,27 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
                     ++moved;
                 }
                 hold(names[k], fresh_start[k], again_start[k]);
-                if (trimmed) {
-                    hold(names[k], fresh_flown[k], again_flown[k]);
-                }
+                hold(names[k], fresh_flown[k], again_flown[k]);
             }
             const double height_ft = std::abs(fresh_state.altitude_ft - again_state.altitude_ft);
             const double pitch_deg = std::abs(fresh_state.pitch_deg - again_state.pitch_deg);
             const double roll_deg = std::abs(fresh_state.roll_deg - again_state.roll_deg);
             std::printf("  %-24s %3zu components, %3zu moved by the flight, %3zu apart "
                         "(worst %s by %.6g); 2 s on: %.3g ft, %.3g deg pitch, %.3g deg "
-                        "roll apart%s\n",
+                        "roll apart\n",
                         start.c_str(), names.size(), moved, apart, worst_name.c_str(), worst,
-                        height_ft, pitch_deg, roll_deg, trimmed ? "" : " (not held)");
+                        height_ft, pitch_deg, roll_deg);
             // Her motion to a millionth of a foot and of a degree: the
             // C182's and the Cub's trims end a rounding apart.
-            if (apart > 0 || (trimmed && !(height_ft < 1e-6 && pitch_deg < 1e-6 &&
-                                           roll_deg < 1e-6))) {
+            const bool as_fresh =
+                apart == 0 && height_ft < 1e-6 && pitch_deg < 1e-6 && roll_deg < 1e-6;
+            const auto not_yet = std::find(not_yet_names.begin(), not_yet_names.end(), start);
+            if (not_yet != not_yet_names.end()) {
+                ++not_yet_seen;
+                if (as_fresh) {
+                    wrong.push_back(start + " (named as not yet, and is: stale)");
+                }
+            } else if (!as_fresh) {
                 wrong.push_back(start);
             }
             ++starts;
@@ -550,6 +559,8 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
         check(left_out_count[i] > 0, std::string("nothing is left out as ") +
                                          left_out_names[i] + ": it is stale");
     }
+    check(not_yet_seen == not_yet_names.size(),
+          "every start named as not yet was started: " + std::to_string(not_yet_seen));
     check(wound == starts, "the flight moved some of every aircraft's flight controls: " +
                                std::to_string(wound) + " of " + std::to_string(starts));
     std::string named;

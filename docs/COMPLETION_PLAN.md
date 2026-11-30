@@ -2186,10 +2186,11 @@ What the client with the window does that the command-line client does, and what
       *Verification: every aircraft, started again after a flight, trimmed
       or not, has every flight-control component a fresh one's start has.*
       Done 2026-11-30.
-- [ ] **A start leaves her engines as her last flight left them**: their
-      spin, heat and fuel flow, so an untrimmed start after a flight is up to
-      0.19 ft from a fresh one two seconds on. *Verification: an untrimmed
-      start after a flight flies as a fresh one's does.*
+- [ ] **A start begins her engines afresh**, and her integrators from her
+      start as it ends: 62 of 64 starts after a flight fly as a fresh one's
+      two seconds on (2026-11-30). Not yet: the S.23 with flaps out and the
+      C182 standing. *Verification: every start after a flight flies as a
+      fresh one's does.*
 - [ ] **A retracted gear let down while her airframe rests on the ground
       may throw her to NaN**, as the put-back's did. Her gear is now held up
       while she rests on her airframe, as a real one is, and lowered once
