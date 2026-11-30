@@ -18,3 +18,11 @@ Run from the main working copy with its cost data path pointed at a file that
 is not there, it said it took the quick tests from the committed figures and
 ran them: 738 of 738 passed. Note `core.hooksPath` is the main working copy's `.githooks`, so
 every worktree runs main's hook: this takes effect once it is on main.
+
+**Its test:** `the_pre_push_hook_runs_thousands_of_quick_tests_and_not_the_live_one`
+(tests/cmake/githooks_pre_push_quick.cmake) now also runs the hook in its
+scratch repository with the build's cost data removed - it must say it took
+the quick tests from the committed figures and pass all 3000 - and with no
+build at all - it must refuse, naming `GLIDESLOPE_PUSH_QUICK=0`. Seen red:
+main's hook fails the first ("did not pass 3000 quick tests"), and this hook
+with its refusal put back to `exit 0` fails the second ("did not refuse").
