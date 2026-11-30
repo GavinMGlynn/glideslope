@@ -41,6 +41,20 @@ writer cuts at 32 tanks rather than wrapping the `u8`. The server says
 "aircraft N given back to a person, HOW, at W lb" at each give-back, for the
 tests.
 
+**From train #454** (run 46356873878, red). Three tests still held version
+23 there.
+- `a_gearstick_client_is_refused_as_not_this_protocol` expected the refusal
+  `474c4453170401`; it is now `...180401`.
+- `an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong` now
+  checks for version `18`, with `17` refused by name.
+- `prediction_interpolation_and_the_player_limit_hold_at_*` counted three
+  `AIRCRAFT` tellings. It now counts four, of three aircraft: the predicting
+  client's own is told again at its take-back, with her tanks, as
+  TRANSPORT.md says.
+
+Each was seen red on that run and is green here. The full linux-debug suite
+was run after.
+
 **Not claimed.** The tanks are said only when she is introduced, loaded or
 given back, not as she flies; between those her client burns fuel itself.
 `glideslope_cli` told tanks again while it predicts goes on as it was until
