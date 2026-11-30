@@ -543,6 +543,16 @@ GLIDESLOPE_TEST(every_checklist_band_is_one_its_aeroplanes_controls_can_reach) {
                 if (item.pilots() || measure.count(item.property) == 0) {
                     continue;
                 }
+                // **Flaps no lever of hers moves are a state of the flight**:
+                // the F-22A's flight computer sets them by her airspeed
+                // (Aircraft::flap_lever is false), down below 180 knots and
+                // in past 255. Standing still they are down; her start had
+                // them at nought only until 2026-11-30, when a start put
+                // every kinematic at its command as a fresh one's run does.
+                if (item.property.starts_with("fcs/flap-pos") && !aircraft.flap_lever()) {
+                    ++of_the_flight;
+                    continue;
+                }
                 const auto at = range.find(item.property);
                 if (at == range.end()) {
                     continue;
