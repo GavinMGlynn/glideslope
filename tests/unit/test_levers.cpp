@@ -349,6 +349,184 @@ GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_
     check(down > 0.999, "started with her flaps out, she has them at " + std::to_string(down));
 }
 
+// **Every aircraft started again after a flight starts her flight controls
+// as a fresh one does**, trimmed or not: every one of her flight-control
+// components - her filters, actuators, integrators and pids, the F-22A's
+// rate loops and the S.23's boost loops among them - from the start's state
+// and not from where her last flight left it. Each is flown twenty seconds
+// with her stick, rudder, throttle and flaps held over, to wind up whatever
+// her controls integrate, loaded again as she was, her controls set as the
+// fresh one's, and started again. Every component is held against the same
+// start in a fresh aircraft, exactly; and a trimmed start, whose trim
+// settles her engines too, is held against it again after two seconds
+// flown with her controls neutral, every component and her motion.
+// **Left out, by name**, what reads what a start does not set again: an
+// untrimmed start's two seconds on, and the components that read her
+// engines, since her engines - their spin, heat and fuel flow, not her
+// flight controls - begin where her last flight left them (in the plan as
+// their own item; the figures are printed); and the S.23's wave
+// (hydro/environment/wave/), which reads the simulation's clock.
+GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_controls_as_a_fresh_one_does) {
+    constexpr std::size_t roster_size = 16;
+    const auto roster = glideslope::sim::read_catalogue(data());
+    check(roster.size() == roster_size, "the roster is " + std::to_string(roster_size) +
+                                            " aircraft, not " +
+                                            std::to_string(roster.size()));
+    const auto left_out = [](const std::string& name) {
+        // The clock: her wave reads simulation/sim-time-sec.
+        if (name.starts_with("hydro/environment/wave/")) {
+            return true;
+        }
+        // Her engines, by what each reads: the F-22A's thrust and the load
+        // it puts on her, the Mosquito's mixture and charge from her
+        // superchargers, the S.23's boost loops (from her boost), her fuel
+        // system's sums (from her fuel flow) and her electrics (from her
+        // generators, turned by her engines).
+        for (const char* engine :
+             {"fcs/g-load-corrected", "fcs/g-load-norm", "fcs/thrust-normalized",
+              "fcs/mixture-port", "fcs/mixture-starboard", "fcs/impeller-heating-",
+              "fcs/charge-", "auto-boost/boost-error", "auto-boost/throttle-cmd",
+              "fcs/fuel-system/debug/", "electrical/"}) {
+            if (name.starts_with(engine)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    Controls wind_up;
+    wind_up.throttle = 1.0;
+    wind_up.elevator = 0.15;
+    wind_up.aileron = 0.2;
+    wind_up.rudder = 0.2;
+    wind_up.flaps = 1.0;
+    Controls neutral;
+    neutral.throttle = 0.6;
+    const auto fly = [](glideslope::sim::Aircraft& a, const Controls& c, int seconds) {
+        for (int i = 0; i < seconds * steps_per_second; ++i) {
+            a.set_controls(c);
+            a.step();
+        }
+    };
+    const auto values = [](const glideslope::sim::Aircraft& a,
+                           const std::vector<std::string>& names) {
+        std::vector<double> out;
+        for (const std::string& n : names) {
+            out.push_back(a.property(n));
+        }
+        return out;
+    };
+    std::size_t starts = 0;
+    std::size_t components = 0;
+    std::size_t held = 0;
+    std::size_t excluded = 0;
+    std::size_t wound = 0;
+    std::vector<std::string> wrong;
+    for (const bool trimmed : {false, true}) {
+        for (const auto& entry : roster) {
+            glideslope::sim::InitialConditions ic;
+            ic.latitude_deg = -33.9;
+            ic.longitude_deg = 151.2;
+            ic.altitude_ft = 5000.0;
+            ic.airspeed_kts = entry.start_airspeed_kts;
+            ic.engine_running = true;
+            ic.gear = 0.0;
+            ic.trim = trimmed;
+            const std::string start = entry.id + (trimmed ? " trimmed" : " untrimmed");
+
+            glideslope::sim::Aircraft fresh(data() / "jsbsim", entry.model);
+            glideslope::sim::Loading loading;
+            for (std::size_t t = 0; t < fresh.tank_capacities_lbs().size(); ++t) {
+                const int i = static_cast<int>(t);
+                loading.tank_lbs[i] =
+                    fresh.property("propulsion/tank[" + std::to_string(i) + "]/contents-lbs");
+            }
+            const std::vector<std::string> names = fresh.flight_control_outputs();
+            fresh.set_controls(neutral);
+            fresh.initialize(ic);
+            const std::vector<double> fresh_start = values(fresh, names);
+            fly(fresh, neutral, 2);
+            const std::vector<double> fresh_flown = values(fresh, names);
+            const auto fresh_state = fresh.state();
+
+            glideslope::sim::Aircraft again(data() / "jsbsim", entry.model);
+            again.initialize(ic);
+            fly(again, wind_up, 20);
+            const std::vector<double> after_flight = values(again, names);
+            again.load(loading);
+            again.set_controls(neutral);
+            again.initialize(ic);
+            const std::vector<double> again_start = values(again, names);
+            fly(again, neutral, 2);
+            const std::vector<double> again_flown = values(again, names);
+            const auto again_state = again.state();
+
+            std::size_t moved = 0;
+            std::size_t apart = 0;
+            double worst = 0.0;
+            std::string worst_name;
+            const auto hold = [&](const std::string& name, double f, double g) {
+                // To a part in a thousand million: a trim's search ends a
+                // rounding apart (the C182's pitch trim sum by 4e-16).
+                if (!(std::abs(f - g) <= 1e-9 * std::max(1.0, std::abs(f)))) {
+                    std::printf("    %s: %s %.9g where a fresh one has %.9g\n", start.c_str(),
+                                name.c_str(), g, f);
+                    ++apart;
+                    if (!(std::abs(f - g) <= worst)) {
+                        worst = std::abs(f - g);
+                        worst_name = name;
+                    }
+                }
+            };
+            for (std::size_t k = 0; k < names.size(); ++k) {
+                if (left_out(names[k])) {
+                    ++excluded;
+                    continue;
+                }
+                ++held;
+                if (after_flight[k] != fresh_start[k]) {
+                    ++moved;
+                }
+                hold(names[k], fresh_start[k], again_start[k]);
+                if (trimmed) {
+                    hold(names[k], fresh_flown[k], again_flown[k]);
+                }
+            }
+            const double height_ft = std::abs(fresh_state.altitude_ft - again_state.altitude_ft);
+            const double pitch_deg = std::abs(fresh_state.pitch_deg - again_state.pitch_deg);
+            const double roll_deg = std::abs(fresh_state.roll_deg - again_state.roll_deg);
+            std::printf("  %-24s %3zu components, %3zu moved by the flight, %3zu apart "
+                        "(worst %s by %.6g); 2 s on: %.3g ft, %.3g deg pitch, %.3g deg "
+                        "roll apart%s\n",
+                        start.c_str(), names.size(), moved, apart, worst_name.c_str(), worst,
+                        height_ft, pitch_deg, roll_deg, trimmed ? "" : " (not held)");
+            // Her motion to a millionth of a foot and of a degree: the
+            // C182's and the Cub's trims end a rounding apart.
+            if (apart > 0 || (trimmed && !(height_ft < 1e-6 && pitch_deg < 1e-6 &&
+                                           roll_deg < 1e-6))) {
+                wrong.push_back(start);
+            }
+            ++starts;
+            components += names.size();
+            if (moved > 0) {
+                ++wound;
+            }
+        }
+    }
+    check(starts == 2 * roster_size, "every aircraft was started again both ways: " +
+                                         std::to_string(starts) + " of " +
+                                         std::to_string(2 * roster_size));
+    check(held + excluded == components,
+          "every component was held or left out by name: " + std::to_string(held) + " + " +
+              std::to_string(excluded) + " of " + std::to_string(components));
+    check(wound == starts, "the flight moved some of every aircraft's flight controls: " +
+                               std::to_string(wound) + " of " + std::to_string(starts));
+    std::string named;
+    for (const std::string& w : wrong) {
+        named += " " + w;
+    }
+    check(wrong.empty(), "started again after a flight, not as a fresh one:" + named);
+}
+
 GLIDESLOPE_TEST(the_mosquitos_rpm_follows_its_propeller_lever) {
     Controls flying;
     flying.throttle = 0.7;
