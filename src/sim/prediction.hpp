@@ -287,8 +287,12 @@ public:
     // what was shown blended across the gap: about 70 m, stepping 3.5 m in a
     // sixtieth of a second on CI (PROJECT_STATUS.md, 2026-09-30). With the
     // difference not yet known it is only put there. Returns how many inputs
-    // it flew.
-    std::size_t adopt(const Motion& motion, std::uint64_t server_steps);
+    // it flew. **With her flaps where `flaps_at` says**, where given - the
+    // server's word on them (net::Watched::flaps_at), which the motion does
+    // not carry: put on her at that step, before the steps since are flown,
+    // where they were the aircraft left behind's.
+    std::size_t adopt(const Motion& motion, std::uint64_t server_steps,
+                      std::optional<double> flaps_at = std::nullopt);
 
     std::size_t unacknowledged() const { return held_.size(); }
     // Whether the clocks' difference has been heard enough times to be known.

@@ -332,7 +332,21 @@ void Online::hear(Flight& flight) {
     if (own_word_) {
         const OwnWord word = *own_word_;
         own_word_.reset();
+        // **Taken back, her flaps where the server says they are**, before
+        // her prediction is begun: left where she was handed over, the
+        // S.23's motor wound the server's on while the AI flew her.
+        if (word.levers) {
+            flight.begin_flaps_at(word.levers->flaps_at);
+        }
         flight.adopt(word.motion, word.law);
+        if (word.levers) {
+            if (const auto at = flight.flaps_at()) {
+                std::printf("glideslope: taken back, her prediction's flaps begun at %.4f, "
+                            "told %.4f where they are and %.4f the lever\n",
+                            *at, word.levers->flaps_at, word.levers->flaps);
+                std::fflush(stdout);
+            }
+        }
         // Started again from it: no word held for the prediction before
         // has a step coming.
         words_.drop("started again");
@@ -424,8 +438,10 @@ void Online::noticed() {
     rejoining_ = true;
     mine_ = net::no_aircraft;
     taken_.reset();
-    // A take-over asked of the old session is lost with it.
+    // A take-over asked of the old session is lost with it, and the levers
+    // asked at a swap.
     taking_over_.reset();
+    levers_asked_first_s_.reset();
     taken_at_.reset();
     applied_ = 0;
     own_ai_flying_ = false;
@@ -459,6 +475,22 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
         before_take_over_ = state;
     }
     clock_.heard(state.simulation_time_s, local_s);
+    // **Her levers, asked at a swap, asked again once a second until said**:
+    // a request past the server's rate is acknowledged and ignored
+    // (net/budget.hpp). Given up on after a minute, said so, and she is
+    // begun with the flaps this client has.
+    if (levers_asked_first_s_ && !says_own_levers(state)) {
+        if (local_s - *levers_asked_first_s_ >= swap_levers_given_up_after_s) {
+            std::printf("glideslope: the server did not say aircraft %u's levers at the "
+                        "swap; her flaps begun where this client had them\n",
+                        static_cast<unsigned>(mine_));
+            std::fflush(stdout);
+            levers_said();
+        } else if (local_s - levers_asked_s_ >= 1.0) {
+            send_wire_watch(mine_);
+            levers_asked_s_ = local_s;
+        }
+    }
     if (!newest_heard_s_ || state.simulation_time_s > *newest_heard_s_) {
         newest_heard_s_ = state.simulation_time_s;
     }
@@ -527,7 +559,18 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             resuming_ = false;
             reconciled_s_ = state.simulation_time_s;
             let_go_own_word();
-            send_watch(net::no_aircraft);
+            // **Riding along in nothing, and her levers asked** - where her
+            // flaps are, an AI's S.23 with her motor winding them - unless
+            // this update says them already, riding along in her. The
+            // caller is not given her until they are said (`taken_over`).
+            watching_ = net::no_aircraft;
+            watched_.clear();
+            if (says_own_levers(state)) {
+                taken_->levers = state.watched;
+                send_wire_watch(net::no_aircraft);
+            } else {
+                ask_levers(local_s);
+            }
             if (late_after_take_over_ && before_take_over_) {
                 hear_again_ = std::move(before_take_over_);
                 before_take_over_.reset();
@@ -549,10 +592,25 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
     // the one taken it snapped by the distance between them, 433 m in a
     // pass of 250 ms (PROJECT_STATUS.md, 2026-09-30); and the caller builds
     // it from the motion given here, which the newest word says best.
-    if (taken_ && state.yours && state.your_aircraft == mine_ &&
+    // **Her levers said with the word they are true at**: a newer word
+    // without them is not taken over one with them, whose flaps would be
+    // begun where they were a word before - the clocks' difference it says
+    // is still heard.
+    const bool keeps_levers = taken_ && taken_->levers && !says_own_levers(state);
+    if (keeps_levers && state.yours && state.your_aircraft == mine_ &&
+        state.simulation_time_s > *reconciled_s_) {
+        flight.hear_clock(state.last_input_applied, state.yours->steps_into_input,
+                          frontend::server_steps_of(state.simulation_time_s));
+    } else if (taken_ && state.yours && state.your_aircraft == mine_ &&
         state.simulation_time_s > *reconciled_s_) {
         if (auto newer = joined_by(state)) {
             newer->again = taken_->again;
+            if (says_own_levers(state)) {
+                newer->levers = state.watched;
+                if (levers_asked_first_s_) {
+                    levers_said();
+                }
+            }
             taken_ = std::move(newer);
             if (taken_->law) {
                 laws_used_ = session_.told().law_states_heard();
@@ -591,6 +649,14 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
                     taken_back_ = true;
                     rejoined_ = false;
                     taken_at_ = sequence_;
+                    // **And her levers asked**, unless this update says
+                    // them - riding along in her while the AI flew her -
+                    // where her flaps are now: the S.23's motor may have
+                    // wound them while the AI had her, and this client's
+                    // own were left where she was handed over.
+                    if (!says_own_levers(state)) {
+                        ask_levers(local_s);
+                    }
                 }
             }
         }
@@ -609,12 +675,27 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // it begins her there.
             reconciled_s_ = state.simulation_time_s;
             let_go_own_word();
+        } else if (resuming_ && levers_asked_first_s_ && !says_own_levers(state)) {
+            // **Taken back, and her levers not yet said**: begun from the
+            // first word that says them, her flaps where they are then.
+            reconciled_s_ = state.simulation_time_s;
+            let_go_own_word();
+        } else if (own_word_ && own_word_->levers && !says_own_levers(state)) {
+            // A newer word without her levers is not taken over the one
+            // with them, as at a take-over.
+            reconciled_s_ = state.simulation_time_s;
         } else if (!reconciled_s_ || resuming_ || own_word_) {
             // Put there by `hear` from the newest word, when the words
             // heard together are those waiting since it joined.
             reconciled_s_ = state.simulation_time_s;
-            resuming_ = false;
             OwnWord word;
+            if ((resuming_ || own_word_) && taken_back_ && says_own_levers(state)) {
+                word.levers = state.watched;
+                if (levers_asked_first_s_) {
+                    levers_said();
+                }
+            }
+            resuming_ = false;
             word.motion = motion_of(*state.yours);
             let_go_own_word();
             if (net::stovl_height_asked(*state.yours)) {
@@ -767,10 +848,29 @@ void Online::watch(std::uint8_t number) {
 void Online::send_watch(std::uint8_t number) {
     watching_ = number;
     watched_.clear();
+    // While her levers are asked at a swap, the wire rides in her, and in
+    // this once they are said (`levers_said`).
+    if (!levers_asked_first_s_) {
+        send_wire_watch(number);
+    }
+}
+
+void Online::send_wire_watch(std::uint8_t number) {
     net::Watch w;
     w.aircraft = number;
     const std::vector<std::uint8_t> body = net::write(w);
     session_.send_message(std::span<const std::uint8_t>(body.data(), body.size()));
+}
+
+void Online::ask_levers(double local_s) {
+    levers_asked_first_s_ = local_s;
+    levers_asked_s_ = local_s;
+    send_wire_watch(mine_);
+}
+
+void Online::levers_said() {
+    levers_asked_first_s_.reset();
+    send_wire_watch(watching_);
 }
 
 std::optional<net::Watched> Online::watched_controls(double local_s) const {
@@ -888,6 +988,11 @@ std::optional<Online::OwnLoading> Online::own_loading() const {
 }
 
 std::optional<Joined> Online::taken_over() {
+    const auto lock = held();
+    // **Not until her levers are said**, asked at a take-over - or given up.
+    if (taken_ && !taken_->again && levers_asked_first_s_) {
+        return std::nullopt;
+    }
     std::optional<Joined> out;
     out.swap(taken_);
     return out;

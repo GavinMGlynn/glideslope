@@ -197,7 +197,24 @@ public:
     // server had it at `server_steps`: flown on to now through the inputs
     // since, by the prediction's clocks' difference, which is kept
     // (sim::Prediction::adopt). Not predicting, it is `adopt` above.
-    void adopt(const sim::Motion& motion, std::uint64_t server_steps);
+    // **Her flaps where `flaps_at` says**, where given: the server's word
+    // on them (net::Watched::flaps_at), put on her at that step - the
+    // aircraft left behind's were hers, an S.23's motor winding them.
+    void adopt(const sim::Motion& motion, std::uint64_t server_steps,
+               std::optional<double> flaps_at = std::nullopt);
+    // **Her flaps put where the server says they are** (sim::Aircraft::
+    // put_flaps_at), before a prediction is begun from its word (`adopt`):
+    // taken back from the AI, she had the flaps she was handed over with,
+    // and the S.23's motor had wound the server's on since.
+    void begin_flaps_at(double flaps_at) { aircraft_->put_flaps_at(flaps_at); }
+    // Where her flaps are now, 0 up to 1 down; none where her model's flaps
+    // are not `fcs/flap-pos-norm`.
+    std::optional<double> flaps_at() const {
+        if (!aircraft_->has_property("fcs/flap-pos-norm")) {
+            return std::nullopt;
+        }
+        return aircraft_->property("fcs/flap-pos-norm");
+    }
     // **Loaded otherwise, as the server says** (`AIRCRAFT`'s loading, as a
     // lesson loads her): the loading her figures in `data` name `name` put
     // on her where she is, and a prediction begun again from there - the

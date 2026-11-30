@@ -405,6 +405,12 @@ bool connect_hand_over_when_slowing = false;
 // pedals.
 bool connect_from_held = false;
 bool connect_nudge = false;
+// **(`--flap-lever-at S LEVER`)**: from S seconds in, its flap lever is
+// LEVER, 0 up to 1 down, whatever else it sends - a player's own hand on
+// it, for a test whose S.23 must have her flaps moving when she is taken
+// back (client_swaps_s23_flaps_moving.cmake).
+double connect_flap_lever_at_s = -1.0;
+double connect_flap_lever = 0.0;
 // **(`--until-held S`)**: stay until its own aircraft has been heard for S
 // seconds of the session's clock, and say how high she was when first heard
 // and how low and how high she went since - what a test of an aircraft left
@@ -761,6 +767,8 @@ void print_usage(std::FILE* out) {
         "                            moves the stick back and right a fortieth for\n"
         "                            half a second once settled, then centres the\n"
         "                            stick and pedals\n"
+        "                            --flap-lever-at S LEVER puts its flap lever at\n"
+        "                            LEVER, 0 up to 1 down, from S seconds in\n"
         "                            --unpaced (with --predict) flies at this\n"
         "                            machine's pace, not steered to the server's\n"
         "                            --stopped-once S MS (with --predict) runs\n"
@@ -2709,6 +2717,7 @@ public:
             if (wants_levers() && !levers_ && state.watched &&
                 state.watched->aircraft == state.your_aircraft) {
                 levers_ = state.watched;
+                levers_told_s_ = state.simulation_time_s;
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
@@ -4027,6 +4036,13 @@ public:
                           *flaps_most_);
             lines.emplace_back(line);
         }
+        if (levers_ && flaps_begun_s_ && levers_told_s_) {
+            std::snprintf(line, sizeof line,
+                          "flaps: the newest prediction begun from the word at %.3f s, its "
+                          "levers told by the word at %.3f s",
+                          *flaps_begun_s_, *levers_told_s_);
+            lines.emplace_back(line);
+        }
         if (stovl_land_) {
             std::snprintf(line, sizeof line,
                           "stovl: converted at %.1f s, hovering at %.1f s, down at %.1f s; the "
@@ -4337,6 +4353,7 @@ private:
         aircraft_->initialize(ic);
         if (aircraft_->has_property("fcs/flap-pos-norm")) {
             flaps_begun_ = aircraft_->property("fcs/flap-pos-norm");
+            flaps_begun_s_ = reconciled_s_;
         }
         aircraft_->set_motion(m);
         start_weight_lbs_ = aircraft_->property("inertia/weight-lbs");
@@ -4562,6 +4579,11 @@ private:
     std::optional<double> prediction_held_trim_;
     double most_pitch_integral_ = 0.0;
     std::optional<double> flaps_begun_;
+    // **When, on the session's clock**: the word her newest prediction was
+    // begun from, and the word that told her levers - the same word, where
+    // they were asked again as she was taken over or back (`ask_levers_again`).
+    std::optional<double> flaps_begun_s_;
+    std::optional<double> levers_told_s_;
     std::optional<double> flaps_least_;
     std::optional<double> flaps_most_;
     double stovl_kcas_ = 0.0;
@@ -5332,13 +5354,20 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     stick.aileron = 0.0;
                     stick.throttle = 1.0;
                 }
+                // **Her flap lever moved** (`--flap-lever-at`), from then on.
+                const auto flap_lever = [&](glideslope::sim::Controls c) {
+                    if (connect_flap_lever_at_s >= 0.0 && up_s >= connect_flap_lever_at_s) {
+                        c.flaps = connect_flap_lever;
+                    }
+                    return c;
+                };
                 if (predicting) {
                     // What it sends is what it flies: rounded as the wire
                     // rounds it, as TRANSPORT.md asks, so that the two agree.
                     stick = glideslope::sim::Controls::from_list(glideslope::net::as_sent(
-                        (connect_stovl_land     ? predicting->stovl_pilot(sequence)
-                         : connect_from_held    ? predicting->held_pilot(sequence)
-                                                : Predicting::pilot(sequence))
+                        flap_lever(connect_stovl_land  ? predicting->stovl_pilot(sequence)
+                                   : connect_from_held ? predicting->held_pilot(sequence)
+                                                       : Predicting::pilot(sequence))
                             .as_list()));
                 }
                 // **Stamped as it leaves** (sim::Prediction::sent): the step
@@ -7153,6 +7182,18 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--nudge") {
                     connect_nudge = true;
+                    continue;
+                }
+                if (args[i] == "--flap-lever-at" && i + 2 < args.size()) {
+                    connect_flap_lever_at_s =
+                        std::strtod(std::string(args[++i]).c_str(), nullptr);
+                    connect_flap_lever = std::strtod(std::string(args[++i]).c_str(), nullptr);
+                    if (!(connect_flap_lever_at_s >= 0.0) || !(connect_flap_lever >= 0.0) ||
+                        !(connect_flap_lever <= 1.0)) {
+                        std::fprintf(stderr, "glideslope_cli: --flap-lever-at wants seconds "
+                                             "and a lever from 0 to 1\n");
+                        return 2;
+                    }
                     continue;
                 }
                 if (args[i] == "--until-held" && i + 1 < args.size()) {

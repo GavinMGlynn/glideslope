@@ -504,7 +504,8 @@ std::optional<double> Prediction::session_time_s() const {
            static_cast<double>(steps_per_second);
 }
 
-std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps) {
+std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps,
+                              std::optional<double> flaps_at) {
     if (!lost_) {
         if (const auto bad = first_not_finite(motion)) {
             lost_ = Lost{"the server's word's " + *bad, flying_step_};
@@ -516,6 +517,9 @@ std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps) 
     if (offsets_.empty()) {
         held_.clear();
         aircraft_.set_motion(motion);
+        if (flaps_at) {
+            aircraft_.put_flaps_at(*flaps_at);
+        }
         return 0;
     }
     const std::int64_t offset = *offsets_.value();
@@ -526,6 +530,10 @@ std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps) 
     }
     aircraft_.set_motion(motion);
     as_at_first_held();
+    // After what was held is put back - the aircraft left behind's flaps.
+    if (flaps_at) {
+        aircraft_.put_flaps_at(*flaps_at);
+    }
     return fly_held_again();
 }
 
