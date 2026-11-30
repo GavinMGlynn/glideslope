@@ -2231,10 +2231,10 @@ What the client with the window does that the command-line client does, and what
 - [x] **The Learjet rests upright on her belly**, on keel contacts at her
       manual's frame stations. *Verification: set down gear-up, she comes to
       rest upright on her belly.* Done 2026-11-30.
-- [ ] **The F-22's checklist flap lines are checked in flight.** Her flight
+- [x] **The F-22's checklist flap lines are checked in flight.** Her flight
       computer sets her flaps by airspeed, so the reach test no longer checks
       her four flap lines. *Verification: flown across 180 and 255 kt, her
-      flaps meet each line's band.*
+      flaps meet each line's band.* Done 2026-12-01.
 - [x] **A lesson's loading and fuel are told to the player's client.** Her
       client is told the loading the server flies her at, and each tank's
       contents whenever she is given back to a person, and predicts her at
