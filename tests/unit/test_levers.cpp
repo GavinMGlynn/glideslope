@@ -3,14 +3,17 @@
 #include "platform/input.hpp"
 #include "sim/aircraft.hpp"
 #include "sim/catalogue.hpp"
+#include "sim/terrain.hpp"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <utility>
 #include <filesystem>
 #include <string>
@@ -350,18 +353,20 @@ GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_
 }
 
 // **Every aircraft started again after a flight starts her flight controls
-// as a fresh one does**, trimmed or not: every one of her flight-control
+// as a fresh one does**, every way she is started - in the air untrimmed,
+// trimmed, and with her flaps out, and standing on the runway (the S.23 on
+// the water) - every one of her flight-control
 // components - her filters, actuators, integrators and pids, the F-22A's
 // rate loops and the S.23's boost loops among them - from the start's state
 // and not from where her last flight left it. Each is flown twenty seconds
 // with her stick, rudder, throttle and flaps held over, to wind up whatever
 // her controls integrate, loaded again as she was, her controls set as the
-// fresh one's, and started again. Every component is held against the same
+// fresh one's, and started again that way. Every component is held against the same
 // start in a fresh aircraft, exactly; and a trimmed start, whose trim
 // settles her engines too, is held against it again after two seconds
 // flown with her controls neutral, every component and her motion.
-// **Left out, by name**, what reads what a start does not set again: an
-// untrimmed start's two seconds on, and the components that read her
+// **Left out, by name**, what reads what a start does not set again: the
+// two seconds on of every start but a trimmed one, and the components that read her
 // engines, since her engines - their spin, heat and fuel flow, not her
 // flight controls - begin where her last flight left them (in the plan as
 // their own item; the figures are printed); and the S.23's wave
@@ -372,22 +377,26 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
     check(roster.size() == roster_size, "the roster is " + std::to_string(roster_size) +
                                             " aircraft, not " +
                                             std::to_string(roster.size()));
-    const auto left_out = [](const std::string& name) {
-        // The clock: her wave reads simulation/sim-time-sec.
-        if (name.starts_with("hydro/environment/wave/")) {
-            return true;
-        }
-        // Her engines, by what each reads: the F-22A's thrust and the load
-        // it puts on her, the Mosquito's mixture and charge from her
-        // superchargers, the S.23's boost loops (from her boost), her fuel
-        // system's sums (from her fuel flow) and her electrics (from her
-        // generators, turned by her engines).
-        for (const char* engine :
-             {"fcs/g-load-corrected", "fcs/g-load-norm", "fcs/thrust-normalized",
-              "fcs/mixture-port", "fcs/mixture-starboard", "fcs/impeller-heating-",
-              "fcs/charge-", "auto-boost/boost-error", "auto-boost/throttle-cmd",
-              "fcs/fuel-system/debug/", "electrical/"}) {
-            if (name.starts_with(engine)) {
+    // The clock: her wave reads simulation/sim-time-sec. Then her engines,
+    // by what each reads: the F-22A's thrust and the load it puts on her,
+    // the Mosquito's mixture and charge from her superchargers, the S.23's
+    // boost loops (from her boost), her fuel system's sums (from her fuel
+    // flow) and her electrics (from her generators, turned by her engines);
+    // and, standing on the water, the S.23's engine-driven pumps and
+    // generators (propulsion/engine[...]), her boost errors and her feed
+    // line, from her engines' spin. Each must leave out something
+    // somewhere, or it is stale.
+    constexpr std::array<const char*, 15> left_out_names{
+        "hydro/environment/wave/", "fcs/g-load-corrected",   "fcs/g-load-norm",
+        "fcs/thrust-normalized",   "fcs/mixture-port",       "fcs/mixture-starboard",
+        "fcs/impeller-heating-",   "fcs/charge-",            "auto-boost/boost-error",
+        "auto-boost/throttle-cmd", "fcs/fuel-system/debug/", "electrical/",
+        "propulsion/engine[",      "fcs/boost/error-psi",    "fcs/fuel-system/feed-line/"};
+    std::array<std::size_t, left_out_names.size()> left_out_count{};
+    const auto left_out = [&](const std::string& name) {
+        for (std::size_t i = 0; i < left_out_names.size(); ++i) {
+            if (name.starts_with(left_out_names[i])) {
+                ++left_out_count[i];
                 return true;
             }
         }
@@ -415,25 +424,49 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
         }
         return out;
     };
+    enum class Way { untrimmed, trimmed, flapped, standing };
+    constexpr std::array<Way, 4> ways{Way::untrimmed, Way::trimmed, Way::flapped,
+                                      Way::standing};
+    constexpr std::array<const char*, 4> way_names{" untrimmed", " trimmed", " flaps out",
+                                                   " standing"};
     std::size_t starts = 0;
-    std::size_t components = 0;
-    std::size_t held = 0;
-    std::size_t excluded = 0;
     std::size_t wound = 0;
     std::vector<std::string> wrong;
-    for (const bool trimmed : {false, true}) {
+    for (const Way way : ways) {
+        const bool trimmed = way == Way::trimmed;
         for (const auto& entry : roster) {
-            glideslope::sim::InitialConditions ic;
-            ic.latitude_deg = -33.9;
-            ic.longitude_deg = 151.2;
-            ic.altitude_ft = 5000.0;
-            ic.airspeed_kts = entry.start_airspeed_kts;
-            ic.engine_running = true;
-            ic.gear = 0.0;
+            glideslope::sim::InitialConditions air;
+            air.latitude_deg = -33.9;
+            air.longitude_deg = 151.2;
+            air.altitude_ft = 5000.0;
+            air.airspeed_kts = entry.start_airspeed_kts;
+            air.engine_running = true;
+            air.gear = 0.0;
+            glideslope::sim::InitialConditions ic = air;
             ic.trim = trimmed;
-            const std::string start = entry.id + (trimmed ? " trimmed" : " untrimmed");
+            if (way == Way::flapped) {
+                ic.flaps = 1.0;
+            }
+            if (way == Way::standing) {
+                // On the runway, or on the water for a flying boat, as the
+                // instructor sets her down.
+                ic.altitude_ft = entry.seaplane ? 6.0 : 0.0;
+                ic.airspeed_kts = 0.0;
+                ic.gear = 1.0;
+            }
+            const std::string start =
+                entry.id + way_names[static_cast<std::size_t>(way)];
+            const auto ground = [&](glideslope::sim::Aircraft& a) {
+                if (way == Way::standing) {
+                    const bool water = entry.seaplane;
+                    a.set_terrain(std::make_shared<glideslope::sim::FunctionTerrain>(
+                        [](double, double) { return 0.0; },
+                        [water](double, double) { return water; }));
+                }
+            };
 
             glideslope::sim::Aircraft fresh(data() / "jsbsim", entry.model);
+            ground(fresh);
             glideslope::sim::Loading loading;
             for (std::size_t t = 0; t < fresh.tank_capacities_lbs().size(); ++t) {
                 const int i = static_cast<int>(t);
@@ -449,7 +482,8 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
             const auto fresh_state = fresh.state();
 
             glideslope::sim::Aircraft again(data() / "jsbsim", entry.model);
-            again.initialize(ic);
+            ground(again);
+            again.initialize(air);
             fly(again, wind_up, 20);
             const std::vector<double> after_flight = values(again, names);
             again.load(loading);
@@ -479,10 +513,8 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
             };
             for (std::size_t k = 0; k < names.size(); ++k) {
                 if (left_out(names[k])) {
-                    ++excluded;
                     continue;
                 }
-                ++held;
                 if (after_flight[k] != fresh_start[k]) {
                     ++moved;
                 }
@@ -506,18 +538,18 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
                 wrong.push_back(start);
             }
             ++starts;
-            components += names.size();
             if (moved > 0) {
                 ++wound;
             }
         }
     }
-    check(starts == 2 * roster_size, "every aircraft was started again both ways: " +
-                                         std::to_string(starts) + " of " +
-                                         std::to_string(2 * roster_size));
-    check(held + excluded == components,
-          "every component was held or left out by name: " + std::to_string(held) + " + " +
-              std::to_string(excluded) + " of " + std::to_string(components));
+    check(starts == ways.size() * roster_size,
+          "every aircraft was started again every way: " + std::to_string(starts) + " of " +
+              std::to_string(ways.size() * roster_size));
+    for (std::size_t i = 0; i < left_out_names.size(); ++i) {
+        check(left_out_count[i] > 0, std::string("nothing is left out as ") +
+                                         left_out_names[i] + ": it is stale");
+    }
     check(wound == starts, "the flight moved some of every aircraft's flight controls: " +
                                std::to_string(wound) + " of " + std::to_string(starts));
     std::string named;
