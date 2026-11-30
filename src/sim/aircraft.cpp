@@ -699,6 +699,11 @@ Aircraft::Aircraft(const std::filesystem::path& jsbsim_root, const std::string& 
     if (hydrodynamics_) {
         exec_->SetPropertyValue(water_level, out_of_reach_ft);
     }
+    // Each flight-control component's output as she is loaded, nothing yet
+    // run, which every start gives back (initialize).
+    for (const std::string& name : flight_control_outputs()) {
+        loaded_outputs_.emplace_back(name, exec_->GetPropertyValue(name));
+    }
 }
 
 Aircraft::~Aircraft() = default;
@@ -860,12 +865,9 @@ void Aircraft::initialize(const InitialConditions& ic) {
         // bus voltage ahead of the integrator that keeps it - was read at
         // her last flight's value through her start's first run, and her
         // flap motor turned 2e-7 degrees from a fresh one's two seconds
-        // on. Taken once, at her first start, before anything has run.
-        if (!initialized_ && loaded_outputs_.empty()) {
-            for (const std::string& name : flight_control_outputs()) {
-                loaded_outputs_.emplace_back(name, exec_->GetPropertyValue(name));
-            }
-        }
+        // on. Taken as she was loaded (the constructor), before anything
+        // has run - not at her first start, which an aircraft first put
+        // back from another's state (restore) never has.
         exec_->GetFCS()->InitModel();
         for (const auto& [name, v] : loaded_outputs_) {
             exec_->SetPropertyValue(name, v);
