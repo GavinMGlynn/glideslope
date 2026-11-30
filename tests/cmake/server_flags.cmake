@@ -95,7 +95,10 @@ list(LENGTH _flags _count)
 # it back, once: a large correction built for her prediction
 # (client_hands_over.cmake). --test-put-back-fails makes putting her back for
 # her own turn at a lesson's hand-over fail, as a trim can
-# (client_lesson_put_back_fails.cmake).
+# (client_lesson_put_back_fails.cmake). --test-ai-flap-lever flies the
+# server's own AI aircraft with their flap lever where it says, so that an
+# S.23 taken over has her motor winding her flaps
+# (client_swaps_s23_flaps_moving.cmake, cli_swaps_s23_flaps_moving.cmake).
 set(_expected --headless --players --port --store --key --timeout --plain
               --seconds --dry-run --data --ai --plan --fly --on-leave --version
               --help --window --window-dump --window-shot --window-press
@@ -111,7 +114,7 @@ set(_expected --headless --players --port --store --key --timeout --plain
               --hand-over-record --weather --metar --station --metar-then --changed-file
               --weather-blend --weather-refresh --players-on-final --ai-on-final
               --ai-route --steps-after-hand-over --stopped-file --test-say-air
-              --test-move-taken-back)
+              --test-move-taken-back --test-ai-flap-lever)
 list(LENGTH _expected _wanted)
 foreach(_flag IN LISTS _expected)
     if(NOT _flag IN_LIST _flags)
