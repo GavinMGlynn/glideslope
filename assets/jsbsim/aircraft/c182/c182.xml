@@ -158,7 +158,7 @@
             <dynamic_friction> 0.2 </dynamic_friction>
             <rolling_friction> 0.2 </rolling_friction>
             <spring_coeff unit="LBS/FT"> 10000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 2000 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 336 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="RIGHT_TIP">
             <location unit="IN">
@@ -170,7 +170,7 @@
             <dynamic_friction> 0.2 </dynamic_friction>
             <rolling_friction> 0.2 </rolling_friction>
             <spring_coeff unit="LBS/FT"> 10000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 2000 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 336 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="TAIL_STRIKE">
             <location unit="IN">
@@ -181,7 +181,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 12400 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 2186 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 519 </damping_coeff>
         </contact>
     </ground_reactions>
     <propulsion>

@@ -410,19 +410,141 @@ def effective_mass(inertia, x, y):
     return 1.0 / (32.174 / weight_lbs + dy * dy / ixx + dx * dx / iyy)
 
 
-def contact_elements(points, weight_lbs, indent="        ", inertia=None):
+# **What JSBSim's fixed step holds.** A contact's damper takes c v off the
+# speed v of the point it acts at, and over one step dt that point gives way as
+# a mass m_eff would (effective_mass()): its speed becomes v (1 - c dt / m_eff).
+# Past c dt / m_eff = 2 that reverses the speed, larger each step, instead of
+# taking it off. The simulation steps at 120 Hz (CLAUDE.md), which is JSBSim's
+# own default too, and FlightGear's ground-reactions page warns that it is slow
+# for a stiff contact (wiki.flightgear.org/JSBSim_GroundReactions).
+STEP_S = 1.0 / 120.0
+STEP_LIMIT = 2.0
+
+
+def _number(element, what):
+    if element is None:
+        raise SystemExit(f"ground.py: the model has no {what}")
+    return float(element.text)
+
+
+def mass_balance(text):
+    """(cg_x, cg_y, ixx, iyy, weight) of a flight model's `text` empty, as
+    effective_mass() takes it: her empty centre of gravity in inches, her
+    moments of inertia in slug ft^2, and her empty weight in pounds. Empty is
+    the lightest she flies, and so the loading that moves least under a push
+    and bounds the step."""
+    mb = ElementTree.fromstring(text).find("mass_balance")
+    for tag, unit in (("ixx", "SLUG*FT2"), ("iyy", "SLUG*FT2"), ("emptywt", "LBS")):
+        got = (mb.find(tag).get("unit") or unit).upper()
+        if got != unit:
+            raise SystemExit(f"ground.py: {tag} is in {got}, not {unit}")
+    location = mb.find("location")
+    scale = UNITS[(location.get("unit") or "IN").upper()] / IN
+    return (_number(location.find("x"), "empty x") * scale,
+            _number(location.find("y"), "empty y") * scale,
+            _number(mb.find("ixx"), "ixx"), _number(mb.find("iyy"), "iyy"),
+            _number(mb.find("emptywt"), "empty weight"))
+
+
+def step_figures(text):
+    """Every contact of a flight model's `text`, as (name, type, c dt / m_eff):
+    the larger of its damping and its rebound damping, against the mass a
+    push at it moves, at the simulation's step. Under STEP_LIMIT the step
+    holds it."""
+    root = ElementTree.fromstring(text)
+    inertia = mass_balance(text)
+    out = []
+    for c in root.findall("ground_reactions/contact"):
+        location = c.find("location")
+        scale = UNITS[(location.get("unit") or "IN").upper()] / IN
+        x = float(location.find("x").text) * scale
+        y = float(location.find("y").text) * scale
+        damping = 0.0
+        for tag in ("damping_coeff", "damping_coeff_rebound"):
+            e = c.find(tag)
+            if e is not None:
+                if (e.get("unit") or "LBS/FT/SEC").upper() != "LBS/FT/SEC":
+                    raise SystemExit(f"ground.py: {c.get('name')}'s {tag} is not in LBS/FT/SEC")
+                damping = max(damping, float(e.text))
+        out.append((c.get("name"), c.get("type"),
+                    damping * STEP_S / effective_mass(inertia, x, y)))
+    return out
+
+
+def damped_for_the_mass_moved(text, script, also=()):
+    """A flight model's `text` with every airframe contact - each STRUCTURE
+    contact, and the contacts `also` names - damped critically for the mass a
+    push at it moves (effective_mass(), at mass_balance()'s empty loading),
+    for its own spring.
+
+    **Why.** An airframe contact damped critically for the whole aeroplane's
+    mass is damped several times past critical at a wing tip, where a push
+    mostly rolls her and moves a small part of her: c dt / m_eff there was
+    5.6 on the C172P, and the step reverses a speed past 2 (STEP_LIMIT). She
+    rests on her wheels or her belly all the same, but leaned on a tip she is
+    thrown off it - the F-35B was thrown 150 ft up, and went to NaN. Critical
+    for the mass moved, c dt / m_eff is 2 sqrt(k / m_eff) dt, which is under
+    2 for every contact here (step_figures(), and ctest's
+    every_models_contacts_are_damped_within_what_a_120_hz_step_holds).
+    """
+    import re
+    inertia = mass_balance(text)
+    found = set()
+
+    def redamp(m):
+        kind, name, block = m.group(1), m.group(2), m.group(0)
+        if kind != "STRUCTURE" and name not in also:
+            return block
+        found.add(name)
+        element = ElementTree.fromstring(block)
+        location = element.find("location")
+        scale = UNITS[(location.get("unit") or "IN").upper()] / IN
+        x = float(location.find("x").text) * scale
+        y = float(location.find("y").text) * scale
+        spring = element.find("spring_coeff")
+        if (spring.get("unit") or "LBS/FT").upper() != "LBS/FT":
+            raise SystemExit(f"{script}: {name}'s spring is not in LBS/FT")
+        damping = 2.0 * math.sqrt(float(spring.text) * effective_mass(inertia, x, y))
+        block, n = re.subn(r"(<damping_coeff(?:_rebound)?\b[^>]*>)[^<]*(</damping_coeff)",
+                           lambda d: f"{d.group(1)} {damping:.0f} {d.group(2)}", block)
+        if n < 1:
+            raise SystemExit(f"{script}: {name} has no damping to size")
+        return block
+
+    text = re.sub(r'<contact\s+type="([A-Z]+)"\s+name="([^"]+)"\s*>.*?</contact>', redamp, text,
+                  flags=re.S)
+    missing = [n for n in also if n not in found]
+    if missing:
+        raise SystemExit(f"{script}: found no contacts named {', '.join(missing)}")
+    return text
+
+
+def airframe_damped(outputs, script, also=()):
+    """A make script's `outputs`, {path: text}, with its flight model - the
+    one file at aircraft/<model>/<model>.xml - passed through
+    damped_for_the_mass_moved(). Every other file is left as it is."""
+    out = {}
+    models = 0
+    for path, text in outputs.items():
+        if path.parent.parent.name == "aircraft" and path.name == f"{path.parent.name}.xml":
+            text = damped_for_the_mass_moved(text, script, also)
+            models += 1
+        out[path] = text
+    if models != 1:
+        raise SystemExit(f"{script}: found {models} flight models among its outputs, not one")
+    return out
+
+
+def contact_elements(points, weight_lbs, indent="        "):
     """`points`, (name, x, y, z) in inches, as scraping JSBSim <contact>s.
 
-    With `inertia` (see effective_mass()), each contact's damping is critical
-    for the mass it moves rather than for the whole aeroplane's - see
-    stiffness() - and so it does not over-damp a roll on to a wing tip by
-    several times, which at JSBSim's fixed step throws her off it.
+    Each is damped critically for the whole aeroplane (stiffness()); a make
+    script's outputs are then passed through airframe_damped(), which damps
+    each for the mass it moves.
     """
     spring, damping = stiffness(weight_lbs)
     out = ""
     for name, x, y, z in points:
-        if inertia is not None:
-            damping = 2.0 * math.sqrt(spring * effective_mass(inertia, x, y))
         out += (f'{indent}<contact type="STRUCTURE" name="{name}">\n'
                 f'{indent}    <location unit="IN">\n'
                 f'{indent}        <x> {x} </x>\n'
@@ -437,7 +559,7 @@ def contact_elements(points, weight_lbs, indent="        ", inertia=None):
     return out
 
 
-def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py", inertia=None):
+def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py"):
     """A flight model's `text` with its tail strike, measured by tail_strike(),
     added to its ground reactions as scraping contacts.
 
@@ -453,7 +575,7 @@ def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py
             raise SystemExit(f"{script}: found {n} contacts named {name}, not one")
     _pitch, points = tail_strike(model_id)
     text, n = re.subn(r"(\n)( *</ground_reactions>)",
-                      lambda m: m.group(1) + contact_elements(points, weight_lbs, inertia=inertia)
+                      lambda m: m.group(1) + contact_elements(points, weight_lbs)
                       + m.group(2),
                       text, count=1)
     if n != 1:
@@ -461,15 +583,14 @@ def with_tail_strike(text, model_id, weight_lbs, replacing=(), script="ground.py
     return text
 
 
-def contacts(model_id, weight_lbs, indent="        ", wheel_z=None, inertia=None):
+def contacts(model_id, weight_lbs, indent="        ", wheel_z=None):
     """The airframe's contacts for `model_id`, as JSBSim <contact> elements.
 
     `weight_lbs` is the aeroplane's maximum weight, which sets how stiff the
-    airframe has to be to hold it off the runway; see stiffness(). `inertia`,
-    if given, sizes each one's damping; see contact_elements().
+    airframe has to be to hold it off the runway; see stiffness().
     """
     points, _wheels, _typical, _kept, _every = derive(model_id, wheel_z=wheel_z)
-    return contact_elements(points, weight_lbs, indent, inertia=inertia)
+    return contact_elements(points, weight_lbs, indent)
 
 
 # **What the meshes are checked against.** Each aeroplane's published overall
@@ -582,8 +703,45 @@ def check():
     return len(faults)
 
 
+def check_damping():
+    """**Every contact of every flight model is within what the step holds**:
+    c dt / m_eff under STEP_LIMIT, wheels and airframe alike, read from the
+    committed models. Returns the number of faults.
+
+    **The space this walks, stated**: every flight model under
+    assets/jsbsim/aircraft, sixteen, and every contact in each, counted
+    twice - as JSBSim reads them and as `<contact` appears in the text - so
+    that one the parse missed is a fault, not a contact left unchecked."""
+    import re
+    faults = []
+    models = sorted(p.name for p in JSBSIM.iterdir() if p.is_dir())
+    walked = written = 0
+    for model_id in models:
+        text = (JSBSIM / model_id / f"{model_id}.xml").read_text()
+        figures = step_figures(text)
+        walked += len(figures)
+        written += len(re.findall(r"<contact\b", text))
+        worst = max(figures, key=lambda f: f[2])
+        print(f"  {model_id:<13} {len(figures):3d} contacts, the worst {worst[0]} ({worst[1]}) "
+              f"at c dt / m_eff {worst[2]:.2f}")
+        for name, kind, figure in figures:
+            if figure >= STEP_LIMIT:
+                faults.append(f"{model_id}'s {name} ({kind}) is at c dt / m_eff {figure:.2f}, "
+                              f"past the {STEP_LIMIT} a {1 / STEP_S:.0f} Hz step holds")
+    print(f"  {len(models)} flight models, {walked} contacts walked of {written} written")
+    if len(models) != 16:
+        faults.append(f"{len(models)} flight models walked, not sixteen")
+    if walked != written:
+        faults.append(f"{walked} contacts walked, of {written} written")
+    for fault in faults:
+        print(f"  FAULT: {fault}")
+    return len(faults)
+
+
 if __name__ == "__main__":
     import sys
+    if "--damping" in sys.argv:
+        sys.exit(1 if check_damping() else 0)
     if "--check" in sys.argv:
         sys.exit(1 if check() else 0)
     for model in sys.argv[1:] or ["737-300", "747-400", "b2", "f22"]:

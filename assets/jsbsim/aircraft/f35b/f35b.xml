@@ -110,7 +110,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 9615 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 9616 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="BELLY_1">
             <location unit="IN">
@@ -121,7 +121,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 12978 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 12980 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="BELLY_2">
             <location unit="IN">
@@ -132,7 +132,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 24769 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 24773 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="BELLY_3">
             <location unit="IN">
@@ -143,7 +143,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 25495 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 25491 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="LEFT_WING_TIP">
             <location unit="IN">
@@ -176,7 +176,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 16026 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 16023 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="LEFT_FORE_FLANK">
             <location unit="IN">
@@ -187,7 +187,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 22377 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 22379 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="LEFT_AFT_FLANK">
             <location unit="IN">
@@ -198,7 +198,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 21984 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 21986 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="RIGHT_FORE_FLANK">
             <location unit="IN">
@@ -209,7 +209,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 22377 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 22379 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="RIGHT_AFT_FLANK">
             <location unit="IN">
@@ -220,7 +220,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 21984 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 21986 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="LEFT_TAIL_STRIKE">
             <location unit="IN">
@@ -231,7 +231,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 11911 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 11909 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="RIGHT_TAIL_STRIKE">
             <location unit="IN">
@@ -242,7 +242,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 240000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 11911 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 11909 </damping_coeff>
         </contact>
     </ground_reactions>
     <external_reactions>
