@@ -2201,17 +2201,23 @@ What the client with the window does that the command-line client does, and what
       may throw her to NaN**, as the put-back's did. Her gear is now held up
       while she rests on her airframe, as a real one is, and lowered once
       she is lifted clear (2026-11-30). Still
-      missing: the F-35B and the Learjet, which cannot rest on their bellies
-      yet (the two items below), are left out of the check by name.
+      missing: the Learjet, which cannot rest on her belly yet (its item
+      below), is left out of the check by name.
       *Verification: every retracting aeroplane, landed gear-up and stopped,
       has her lever put down and stays finite and on the ground.*
-- [ ] **The F-35B cannot rest on her belly.** Set down still with her gear
-      up, she rolls onto her off-centre belly point and a wing tip, and her
-      airframe's contacts throw her 150 ft up, tumbling. The wheels-up
-      slide test passes her as "came to rest" on one moment under 1 ft/s,
-      though put down there she flies off and tumbles.
+- [x] **The F-35B cannot rest on her belly.** Set down still with her gear
+      up, she rolled on to her off-centre belly point and a wing tip, whose
+      damping, sized for her whole mass, threw her 150 ft up. She now rests
+      on her belly's flanks, each contact damped for the mass it moves, and
+      the slide test counts rest only after two seconds still (2026-11-30).
       *Verification: set down gear-up, she comes to rest on her belly, and
       the slide test judges her at rest only once she stays still.*
+- [ ] **Other aeroplanes' wing-tip contacts are over-damped for their roll.**
+      Damped for the whole aeroplane's mass, the tips of the C172P, C182,
+      Cub, F-15C, F-22, 737-300, 747-400 and PA-28 are past what a 120 Hz
+      step holds, as the F-35B's were; they rest today only because they do
+      not lean on a tip. *Verification: every model's airframe contacts are
+      damped within the step's limit, and each, rolled on to a tip, settles.*
 - [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
       are unmeasured and each counts 60 s. That held a night's shards at
       33.7 of their 33.75 minutes until they went from nine to ten.

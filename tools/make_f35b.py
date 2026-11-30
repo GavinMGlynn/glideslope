@@ -132,7 +132,9 @@ its straight line; the drag's numbers; the fuel its engine burns; the
 surfaces' travel; how far the flaperons droop in STOVL mode and how
 far forward the thrust split goes; and the pitch and yaw dampers its fly-by-wire flight
 controls stand for. The airframe's own contacts, which it rests on with its
-wheels up, are measured from its visual model by tools/ground.py.
+wheels up, are measured from its visual model by tools/ground.py - her keel,
+her wing tips and the flanks of her belly - each damped critically for the
+mass it moves (RESTING_ON, below).
 
 **The alpha-rate terms on the dynamic pressure without its sideways part**
 (tools/alpha_rate.py, JSBSim issue #89): braked to a stop in a crosswind, her
@@ -496,12 +498,18 @@ def metrics():
             "    </metrics>\n")
 
 
-def mass_balance():
+def moments_of_inertia():
+    """(ixx, iyy, izz), slug ft^2: the F-4C's radii of gyration, scaled by
+    the wing, at her empty weight."""
     scale = math.sqrt(AREA / F4C_AREA)
     f4c_slugs = F4C_WEIGHT / 32.174
     radii = [math.sqrt(i / f4c_slugs) * scale for i in F4C_INERTIA[:3]]
     slugs = EMPTY_LBS / 32.174
-    ixx, iyy, izz = (slugs * k * k for k in radii)
+    return tuple(slugs * k * k for k in radii)
+
+
+def mass_balance():
+    ixx, iyy, izz = moments_of_inertia()
     return ("    <mass_balance>\n"
             f"        <ixx unit=\"SLUG*FT2\"> {ixx:.0f} </ixx>\n"
             f"        <iyy unit=\"SLUG*FT2\"> {iyy:.0f} </iyy>\n"
@@ -534,6 +542,25 @@ def mass_balance():
 TIP_BACK_DEG = 15.0
 WHEEL_Z = -70.0                    # the wheels' contact, below the centre of gravity
 
+# **RESTING_ON: what she lies on with her wheels up, and how it is damped.**
+# Measured from her mesh, her keel's contacts are a nose, three belly points
+# and a tail, the middle belly point 12.8 in to port, with her wing tips 45 in
+# above them: a line, off the centre, that she cannot balance on. Set down
+# still, she rolled on to a wing tip, and there the airframe's damping - each
+# contact's critical for the whole aeroplane's 1,865 slugs (ground.stiffness)
+# - met a tip that moves only 60 of them, rolling her about her 18,000 slug
+# ft^2: 5.5 times critical. Applied a step at a time at 120 Hz, a damping that
+# takes more than twice the tip's speed off it in a step reverses it instead
+# (c dt / m = 5.8 here), and each step threw her harder: 150 ft up, tumbling.
+# So she is given her belly's flanks either side of the keel (ground.flanks),
+# measured as the F-15C's are, which with her aft belly point make a tripod
+# 34 in either side of her centre of gravity; and each contact is damped
+# critically for the mass a force there moves (ground.effective_mass), which
+# keeps every one under 2 at her step. The spring is still the weight over
+# the deflection, as FlightGear's JSBSim ground reactions page sizes one
+# (wiki.flightgear.org/JSBSim_GroundReactions), and the same page warns that
+# 120 Hz is slow for a stiff contact.
+
 
 def ground_reactions():
     weight = 60000.0  # Fast Facts: the B is "60,000 lb class"
@@ -547,10 +574,16 @@ def ground_reactions():
         out += written.bogey(f"{side}_MAIN", main_x, sign * 70.0, WHEEL_Z, (1.0 - nose_share) / 2.0 * weight / 0.5,
                              (1.0 - nose_share) / 2.0 * weight / 2.0, 0, side, "0.50")
     # The airframe's own contacts, so that it has something to land on with
-    # its wheels up; measured from its visual model by tools/ground.py.
-    out += ground.contacts(MODEL, weight, wheel_z=WHEEL_Z)
+    # its wheels up; measured from its visual model by tools/ground.py, with
+    # the flanks of her belly either side of the keel (see RESTING_ON) and
+    # each contact damped for the mass it moves (ground.contact_elements).
+    ixx, iyy, _izz = moments_of_inertia()
+    inertia = (mac(0.25), 0.0, ixx, iyy)
+    out += ground.contacts(MODEL, weight, wheel_z=WHEEL_Z, inertia=inertia)
+    out += ground.contact_elements(ground.flanks(MODEL, wheel_z=WHEEL_Z), weight, inertia=inertia)
     # The tail strike, measured from her visual model by tools/ground.py.
-    return ground.with_tail_strike(out + "    </ground_reactions>\n", MODEL, weight, script=SCRIPT)
+    return ground.with_tail_strike(out + "    </ground_reactions>\n", MODEL, weight, script=SCRIPT,
+                                   inertia=inertia)
 
 
 def propulsion():

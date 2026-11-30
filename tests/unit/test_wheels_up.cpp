@@ -89,6 +89,8 @@ Slide put_down(const glideslope::sim::CatalogueEntry& entry) {
     c.gear = 0.0;
     c.mixture = 1.0;
     const int steps = static_cast<int>(seconds_flown * steps_per_second);
+    constexpr int still_steps = 2 * steps_per_second;
+    int still_for = 0; // steps on end she has been still on the ground
     for (int tick = 0; tick < steps; ++tick) {
         aircraft.set_controls(c);
         aircraft.step();
@@ -106,9 +108,19 @@ Slide put_down(const glideslope::sim::CatalogueEntry& entry) {
         if (out.lowest_ft < -20.0) {
             break; // through the runway, not resting on it
         }
-        if (std::abs(aircraft.property("velocities/vg-fps")) < 1.0 && tick > 2 * steps_per_second) {
+        // **At rest is still, and staying so**: under a foot a second along
+        // the ground and up or down, on her airframe or her wheels, for two
+        // seconds on end. One moment under a foot a second along the ground
+        // was once taken for rest, and the F-35B passed on it as she rolled
+        // on to a wing tip, on her way to being thrown 150 ft up.
+        const auto touching = aircraft.contact();
+        const bool still = std::abs(aircraft.property("velocities/vg-fps")) < 1.0 &&
+                           std::abs(aircraft.property("velocities/h-dot-fps")) < 1.0 &&
+                           (touching.wheels || touching.airframe);
+        still_for = still ? still_for + 1 : 0;
+        if (still_for >= still_steps && tick > 2 * steps_per_second) {
             out.stopped = true;
-            out.seconds = static_cast<double>(tick) / steps_per_second;
+            out.seconds = static_cast<double>(tick - still_steps) / steps_per_second;
             break;
         }
     }
@@ -389,15 +401,11 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     const auto roster = glideslope::sim::read_catalogue(data());
     check(roster.size() == 16, "the roster is sixteen aircraft, not " +
                                    std::to_string(roster.size()));
-    // **Left out, by name: two that cannot rest on their bellies at all**,
-    // lever or no lever - their models' airframe contacts, not their gear.
-    // Each is its own plan item; this list must go empty with them, and a
-    // name on it that rests is reported as stale.
+    // **Left out, by name: one that cannot rest on her belly at all**, lever
+    // or no lever - her model's airframe contacts, not her gear. It is its
+    // own plan item; this list must go empty with it, and a name on it that
+    // rests is reported as stale.
     const std::map<std::string, std::string> cannot_rest{
-        // Set down still and level, she rolls on to her off-centre belly
-        // point and a wing tip, and her airframe's contacts throw her 150 ft
-        // up and tumbling, her gear up throughout.
-        {"f35b", "thrown off her belly by her airframe contacts"},
         // Her only airframe contacts are her tip tanks and her ventral fin,
         // and nothing ahead of them: resting on them she tips slowly on to
         // her nose and over on to her back.
@@ -464,7 +472,7 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     }
     check(wrong.empty(), "lowered on her belly:" + all);
     // **The space walked, stated.** Sixteen aircraft: eleven whose gear
-    // retracts - nine held to it, two left out by name above - and five with
+    // retracts - ten held to it, one left out by name above - and five with
     // none to lower - the C172P, C182, Cub and
     // Cherokee on fixed wheels, and the S.23 flying boat on none.
     std::string named;
@@ -474,8 +482,8 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     check(retracting == 11, "eleven aeroplanes' gear retracts, not " +
                                 std::to_string(retracting));
     check(fixed.size() == 5, "five have no gear to lower, not:" + named);
-    check(held == 9 && left_out == 2,
-          "nine held to it and two left out by name, not " + std::to_string(held) + " and " +
+    check(held == 10 && left_out == 1,
+          "ten held to it and one left out by name, not " + std::to_string(held) + " and " +
               std::to_string(left_out));
     check(retracting + fixed.size() == roster.size(), "every aircraft was accounted for");
 }
