@@ -394,16 +394,18 @@ def tail_strike(model_id):
     return pitch, [("TAIL_STRIKE", x, 0.0, z)]
 
 
-def effective_mass(weight_lbs, inertia, x, y):
+def effective_mass(inertia, x, y):
     """The mass, in slugs, that a vertical force at (x, y) inches moves: the
     aeroplane's own, less what turning her about her centre of gravity gives
-    way by. `inertia` is (cg_x, cg_y, ixx, iyy), inches and slug ft^2.
+    way by. `inertia` is (cg_x, cg_y, ixx, iyy, weight): inches, slug ft^2,
+    and the weight in pounds those moments of inertia are taken at, so that
+    the mass and the inertias are one loading's.
 
     A wing tip 17 ft out on an aeroplane whose ixx is 18,000 slug ft^2 is
-    pushed up by a force that mostly rolls her, and moves 60 slugs, not her
-    1,865 (the F-35B's).
+    pushed up by a force that mostly rolls her, and moves about 56 slugs, not
+    her 1,004 (the F-35B's, empty).
     """
-    cg_x, cg_y, ixx, iyy = inertia
+    cg_x, cg_y, ixx, iyy, weight_lbs = inertia
     dx, dy = (x - cg_x) / 12.0, (y - cg_y) / 12.0
     return 1.0 / (32.174 / weight_lbs + dy * dy / ixx + dx * dx / iyy)
 
@@ -420,7 +422,7 @@ def contact_elements(points, weight_lbs, indent="        ", inertia=None):
     out = ""
     for name, x, y, z in points:
         if inertia is not None:
-            damping = 2.0 * math.sqrt(spring * effective_mass(weight_lbs, inertia, x, y))
+            damping = 2.0 * math.sqrt(spring * effective_mass(inertia, x, y))
         out += (f'{indent}<contact type="STRUCTURE" name="{name}">\n'
                 f'{indent}    <location unit="IN">\n'
                 f'{indent}        <x> {x} </x>\n'
