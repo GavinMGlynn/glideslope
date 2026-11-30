@@ -35,7 +35,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fi
 done
 
-if [[ "${GLIDESLOPE_PUSH_QUICK:-1}" == "0" ]] || [[ ! -d "$root/build/linux-debug" ]]; then
+if [[ "${GLIDESLOPE_PUSH_QUICK:-1}" == "0" ]]; then
     exit 0
 fi
 # **The build and the tests do not see git's hook environment.** Git exports
@@ -48,40 +48,59 @@ done < <(git rev-parse --local-env-vars)
 # Logs go to GLIDESLOPE_PUSH_LOGS (a test's own directory) or /tmp.
 logs="${GLIDESLOPE_PUSH_LOGS:-/tmp}"
 cd "$root" || exit 1
+# **A working copy without the build is refused, not skipped**: the hook once
+# exited at once there, and every push from a new worktree went untested
+# without a word (2026-12-01). It cannot configure one itself - a fresh
+# worktree has no submodules. GLIDESLOPE_PUSH_QUICK=0 pushes untested, said.
+if [[ ! -d "$root/build/linux-debug" ]]; then
+    echo "pre-push: no build/linux-debug in $root, so nothing here is tested." >&2
+    echo "pre-push: configure it (cmake --preset linux-debug), or push untested" >&2
+    echo "pre-push: knowingly with GLIDESLOPE_PUSH_QUICK=0 - CI still tests it." >&2
+    exit 1
+fi
 if ! cmake --build --preset linux-debug -j8 > "${logs}/glideslope-pre-push-build.log" 2>&1; then
     tail -30 ${logs}/glideslope-pre-push-build.log >&2
     echo "pre-push: the linux-debug build fails (log in ${logs}/glideslope-pre-push-build.log)" >&2
     exit 1
 fi
 costs="build/linux-debug/Testing/Temporary/CTestCostData.txt"
+quick="$root/build/linux-debug/pre-push-quick.txt"
 if [[ -f "$costs" ]]; then
-    # **From a file, not a regular expression**: every quick test's name in one
-    # -R overflowed ctest's regex ("Expression too big") and the command line
-    # itself once the suite had thousands of tests (2026-11-28). --tests-from-file
-    # is CMake 3.29's; the project's minimum is 3.28, but Rocky 10 and every
-    # machine here have newer.
-    quick="$root/$(dirname "$costs")/pre-push-quick.txt"
     awk '/^---/ { exit } NF >= 3 && $3 + 0 < 5 { print $1 }' "$costs" > "$quick"
-    if [[ -s "$quick" ]]; then
-        # Never a live model call (label live): it costs money, and a skipped
-        # one measures as quick. GLIDESLOPE_LIVE_MODEL is dropped as well.
-        # Four at once, as CLAUDE.md caps ctest in WSL.
-        if ! env -u GLIDESLOPE_LIVE_MODEL ctest --preset linux-debug -j4 --tests-from-file "$quick" -LE live \
-                > "${logs}/glideslope-pre-push-tests.log" 2>&1; then
-            grep -E 'Failed|\*\*\*' ${logs}/glideslope-pre-push-tests.log >&2
-            echo "pre-push: a quick test fails (log in ${logs}/glideslope-pre-push-tests.log)" >&2
-            exit 1
-        fi
-        # The exit status decides; the summary only goes in the message. ctest 3
-        # words it "N% tests passed, M tests failed out of T", ctest 4 "N% tests
-        # passed out of T" - and a ctest that ran nothing prints neither.
-        summary="$(grep -oE '[0-9]+% tests passed.* out of [0-9]+' "${logs}/glideslope-pre-push-tests.log" | head -1)"
-        if [[ -z "$summary" ]]; then
-            tail -20 "${logs}/glideslope-pre-push-tests.log" >&2
-            echo "pre-push: ctest ($(ctest --version | head -1)) ran no quick tests (log in ${logs}/glideslope-pre-push-tests.log)" >&2
-            exit 1
-        fi
-        echo "pre-push: $summary" >&2
-    fi
+else
+    # **A fresh working copy has run no tests**, so it has no cost data of its
+    # own: the quick tests come from CI's committed linux-debug figures
+    # instead, rather than none at all - a push whose hook ran nothing went
+    # untested and said nothing (2026-12-01).
+    awk '/^#/ { next } NF >= 2 && $1 + 0 < 5 { print $2 }' tests/ci_costs/linux-debug.txt > "$quick"
+    echo "pre-push: no cost data in build/linux-debug yet; quick tests taken from tests/ci_costs/linux-debug.txt" >&2
 fi
+if [[ ! -s "$quick" ]]; then
+    echo "pre-push: no quick tests found to run" >&2
+    exit 1
+fi
+# **From a file, not a regular expression**: every quick test's name in one
+# -R overflowed ctest's regex ("Expression too big") and the command line
+# itself once the suite had thousands of tests (2026-11-28). --tests-from-file
+# is CMake 3.29's; the project's minimum is 3.28, but Rocky 10 and every
+# machine here have newer.
+# Never a live model call (label live): it costs money, and a skipped
+# one measures as quick. GLIDESLOPE_LIVE_MODEL is dropped as well.
+# Four at once, as CLAUDE.md caps ctest in WSL.
+if ! env -u GLIDESLOPE_LIVE_MODEL ctest --preset linux-debug -j4 --tests-from-file "$quick" -LE live \
+        > "${logs}/glideslope-pre-push-tests.log" 2>&1; then
+    grep -E 'Failed|\*\*\*' ${logs}/glideslope-pre-push-tests.log >&2
+    echo "pre-push: a quick test fails (log in ${logs}/glideslope-pre-push-tests.log)" >&2
+    exit 1
+fi
+# The exit status decides; the summary only goes in the message. ctest 3
+# words it "N% tests passed, M tests failed out of T", ctest 4 "N% tests
+# passed out of T" - and a ctest that ran nothing prints neither.
+summary="$(grep -oE '[0-9]+% tests passed.* out of [0-9]+' "${logs}/glideslope-pre-push-tests.log" | head -1)"
+if [[ -z "$summary" ]]; then
+    tail -20 "${logs}/glideslope-pre-push-tests.log" >&2
+    echo "pre-push: ctest ($(ctest --version | head -1)) ran no quick tests (log in ${logs}/glideslope-pre-push-tests.log)" >&2
+    exit 1
+fi
+echo "pre-push: $summary" >&2
 exit 0
