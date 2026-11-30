@@ -1543,7 +1543,8 @@ set_tests_properties(
     more_than_a_reliable_sender_puts_on_the_wire_at_once_arrives_whole_and_in_order
     a_client_joining_32_stations_each_mid_blend_over_several_reports_flies_the_servers_air
     PROPERTIES COST 1)
-# The F-22A's flap lines flown: 0.7 s on linux-release locally (2026-12-01).
+# The F-22A's flap lines flown: 0.7 s on linux-release and 7.2 s on linux-debug
+# locally (2026-12-01); COST 1 is 12 s on a debug preset.
 set_tests_properties(
     a_flight_computers_flaps_meet_every_checklist_flap_line_across_the_speeds_its_phase_is_flown_at
     PROPERTIES COST 1)
