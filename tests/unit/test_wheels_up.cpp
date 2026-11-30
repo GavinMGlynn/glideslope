@@ -468,7 +468,10 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
             }
             continue;
         }
-        ++held;
+        // Held: she came to rest on her airframe, counted from what she did.
+        if (d.stopped && !d.broke) {
+            ++held;
+        }
         for (const std::string& fault : faults) {
             wrong.push_back(entry.id + " " + fault);
         }
@@ -477,7 +480,6 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     for (const std::string& one : wrong) {
         all += "\n  " + one;
     }
-    check(wrong.empty(), "lowered on her belly:" + all);
     // **The space walked, stated.** Sixteen aircraft: eleven whose gear
     // retracts - each held to it or left out by name above - and five with
     // none to lower - the C172P, C182, Cub and
@@ -490,7 +492,9 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
                                 std::to_string(retracting));
     check(fixed.size() == 5, "five have no gear to lower, not:" + named);
     check(left_out == cannot_rest.size() && held == retracting - left_out,
-          "every one left out by name and the rest held to it, not " + std::to_string(held) +
-              " held and " + std::to_string(left_out) + " left out");
+          "every one left out by name and the rest came to rest, not " + std::to_string(held) +
+              " at rest and " + std::to_string(left_out) + " left out of " +
+              std::to_string(retracting) + ":" + all);
     check(retracting + fixed.size() == roster.size(), "every aircraft was accounted for");
+    check(wrong.empty(), "lowered on her belly:" + all);
 }
