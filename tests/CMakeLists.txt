@@ -3068,16 +3068,15 @@ add_test(NAME a_players_f35b_and_c172p_flown_from_their_held_trim_with_a_small_f
 set_tests_properties(a_players_f35b_and_c172p_flown_from_their_held_trim_with_a_small_first_stick_movement_hold_height_and_attitude_and_predict_alike
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_first_input)
-# **A client joining an S.23 with her flaps out begins them out**, and its
-# prediction, put right and flown again, keeps them there: her flaps are
-# wound by a motor, a minute end to end. See cmake/client_joins_s23_flaps_out.cmake.
-add_test(NAME a_client_joining_a_short_s23_with_her_flaps_out_predicts_them_out_and_replays_them_out
+# **A client joining an S.23 with her flaps out begins them out**, and keeps
+# them there: her flaps are wound by a motor, a minute end to end. See cmake/client_joins_s23_flaps_out.cmake.
+add_test(NAME a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out -DPORT=24925
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_predicts_them_out_and_replays_them_out
+set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out)
 # **And a predicting F-22A untouched agrees with the server**, her held trim
