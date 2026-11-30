@@ -42,9 +42,11 @@ loaded outputs).
   given), `FGPropagate` (its integrators' choice), and the simulation clock
   (the weather is sampled by it). Each tank's loaded contents are kept
   across `FGPropulsion::InitModel`, and the start's fuel freeze set again.
-- Each flight-control component's output is taken at her first start,
+- Each flight-control component's output is taken in the constructor,
   before anything has run, and given back at every start after
-  `FGFCS::InitModel`.
+  `FGFCS::InitModel`. (Taken at her first start, as it was before the
+  review of #459, it was never taken by an aircraft first put back from
+  another's state - `restore` starts JSBSim itself and marks her started.)
 - At the end of every start her integrators are seeded again from the
   accelerations of the start's last run. Not by one run more with time
   stopped: tried first, it stopped the Mosquito's engines (failing
@@ -69,12 +71,17 @@ it at a start, from the run before the last (`FGAuxiliary` runs ahead of
 `FGAccelerations`): standing, 164 g, and 3e-6 of it apart. Her motion and
 every other component agree. Every flight-control component is held to
 1e-9 relative at the start and two seconds on, and her height, pitch and
-roll to 1e-6, for all 16 aircraft started four ways (64 starts). Her motion
-is exact in every one.
+roll to 1e-6, for all 16 aircraft started five ways (80 starts): in the
+air untrimmed, trimmed and with flaps out, standing, and restored - put
+back from another aircraft's state before she was ever started, flown, and
+started with flaps out. Her motion is exact in every one.
 Red before the fix: 48 of 64 failed (F-22A untrimmed 0.189 ft, Mosquito
 standing 0.3 degrees of roll). With the model and engine resets alone, 62
 of 64 were exact. The standard-air inputs closed the C182 standing, and the
-loaded outputs closed the S.23 with flaps out.
+loaded outputs closed the S.23 with flaps out. With the outputs taken at
+her first start instead of in the constructor, the restored way fails on
+the S.23 alone (75 components apart, her ammeter by 0.017 A); taken in the
+constructor, it passes.
 
 **Selftest hash.** `glideslope_cli selftest` moved from `27e94c795b47141c`
 to `5b8493497b1073e2`, deliberately: every start's integrators are now seeded

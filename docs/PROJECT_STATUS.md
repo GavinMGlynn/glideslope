@@ -292,8 +292,13 @@ loading at 1,000, 5,000 and 10,000 ft but where her book says she cannot fly
 (2026-10-23; the Learjet 35A's own loading inside her limits since
 2026-10-24), and a trim that fails is said in the server's log. An
 aircraft started again after a flight begins her flight controls, her
-engines and her integrators afresh, and flies two seconds on exactly as a
-fresh one does, every aircraft started every way (2026-12-01). Every
+engines and her integrators afresh: every one of the sixteen, started in
+the air untrimmed, trimmed and with flaps out, standing, and after being
+put back from another's state, has every flight-control component and
+her height, pitch and roll as a fresh one's at the start and two seconds
+on, all but two things left out by name - the S.23's wave, which reads
+the clock, and the F-22A's g load at the start, 3e-6 of 164 g apart
+(2026-12-01). Every
 aircraft's own loading - what a player given none flies - is checked against
 the weight and centre-of-gravity envelope her books publish: six inside
 (the Learjet's and the J-3 Cub's moved inside on 2026-10-24), ten with none

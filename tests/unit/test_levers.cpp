@@ -354,8 +354,9 @@ GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_
 
 // **Every aircraft started again after a flight starts her flight controls
 // as a fresh one does**, every way she is started - in the air untrimmed,
-// trimmed, and with her flaps out, and standing on the runway (the S.23 on
-// the water) - every one of her flight-control
+// trimmed, and with her flaps out, standing on the runway (the S.23 on
+// the water), and put back from another's state before she was ever
+// started - every one of her flight-control
 // components - her filters, actuators, integrators and pids, the F-22A's
 // rate loops and the S.23's boost loops among them - from the start's state
 // and not from where her last flight left it. Each is flown twenty seconds
@@ -415,11 +416,14 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
         }
         return out;
     };
-    enum class Way { untrimmed, trimmed, flapped, standing };
-    constexpr std::array<Way, 4> ways{Way::untrimmed, Way::trimmed, Way::flapped,
-                                      Way::standing};
-    constexpr std::array<const char*, 4> way_names{" untrimmed", " trimmed", " flaps out",
-                                                   " standing"};
+    // **Restored**: an aircraft first put back from another's state (a
+    // late joiner's copy, a prediction's), never started, flown, and then
+    // started - with her flaps out, as the S.23's battery shows it.
+    enum class Way { untrimmed, trimmed, flapped, standing, restored };
+    constexpr std::array<Way, 5> ways{Way::untrimmed, Way::trimmed, Way::flapped,
+                                      Way::standing, Way::restored};
+    constexpr std::array<const char*, 5> way_names{" untrimmed", " trimmed", " flaps out",
+                                                   " standing", " restored"};
     std::size_t starts = 0;
     std::size_t wound = 0;
     std::vector<std::string> wrong;
@@ -435,7 +439,7 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
             air.gear = 0.0;
             glideslope::sim::InitialConditions ic = air;
             ic.trim = trimmed;
-            if (way == Way::flapped) {
+            if (way == Way::flapped || way == Way::restored) {
                 ic.flaps = 1.0;
             }
             if (way == Way::standing) {
@@ -474,7 +478,14 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
 
             glideslope::sim::Aircraft again(data() / "jsbsim", entry.model);
             ground(again);
-            again.initialize(air);
+            if (way == Way::restored) {
+                glideslope::sim::Aircraft flown(data() / "jsbsim", entry.model);
+                flown.initialize(air);
+                fly(flown, wind_up, 2);
+                again.restore(flown.capture());
+            } else {
+                again.initialize(air);
+            }
             fly(again, wind_up, 20);
             const std::vector<double> after_flight = values(again, names);
             again.load(loading);
@@ -661,5 +672,4 @@ GLIDESLOPE_TEST(the_keyboard_selects_stovl_mode_with_h_and_conventional_flight_w
     }
     check(walked == 4, "every key from every position was walked: " + std::to_string(walked));
 }
-
 
