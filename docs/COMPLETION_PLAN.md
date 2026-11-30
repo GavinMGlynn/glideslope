@@ -2226,10 +2226,12 @@ What the client with the window does that the command-line client does, and what
       spaces. Both wheels-up tests now ask the loaded model.
       *Verification: the test asks her model whether her gear retracts and
       counts eleven aeroplanes that retract; seen red at ten first.*
-- [ ] **The Learjet tips over onto her back on her belly.** Her only
+- [x] **The Learjet tips over onto her back on her belly.** Her only
       airframe contacts are her tip tanks and her ventral fin. With nothing
       ahead of them, she tips onto her nose and over.
       *Verification: set down gear-up, she comes to rest upright on her belly.*
+      Done 2026-11-30: four keel contacts at her structural stations; she
+      rests on her belly and is off the wheels-up test's left-out list.
 - [x] **A lesson's loading and fuel are told to the player's client.** Her
       client is told the loading the server flies her at, and each tank's
       contents whenever she is given back to a person, and predicts her at

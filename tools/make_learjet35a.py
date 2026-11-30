@@ -77,6 +77,12 @@ Where each number comes from:
     The side view, by which the ventral fin's lower aft edge - what her tail
     strikes the runway with, pivoting on the main wheels - is placed (below,
     TAIL_AFT_IN); the model had nothing behind its main wheels to strike.
+  The same manual, 6-00-02 figure 1 (Fuselage Structural Station Diagram)
+  and 6-00-03 figure 1 (Major Structural Member Locations)
+    Her keel, which she rests on with her wheels up: the fuselage's bottom at
+    WL 0 from frame 9 to frame 15, FS 221.59 to 355.49, the keel beam under
+    the wing at WL 0 from FS 346.63, and her nose and keel aft measured off
+    the diagram (below, KEEL).
   The same figure, both sheets, as the NTSB's docket for DCA00MA005 prints
   it (Airworthiness 13, attachment 2, Configuration Drawings, Learjet Model
   35), and MM 6-00-01's fuselage diameter, 5 ft 3 in
@@ -204,6 +210,7 @@ import alpha_rate
 import side_force
 import airliner
 import fighter
+import ground
 import written
 from airliner import OUT, PINNED
 
@@ -433,6 +440,28 @@ BRAKING_FRICTION = "0.50"
 # kept.
 TAIL_AFT_IN, TAIL_UP_IN = 199.4, 47.3
 
+# **What she rests on with her wheels up: her keel**, at the frames her
+# structural station diagram names (MM 6-00-02 figure 1 sheet 1, Fuselage
+# Structural Station Diagram, the intaerotechamt copy; FS 0 is her nose, and
+# her nose's skin is at FS 86.75). Its sheet 2 puts the fuselage's bottom at
+# WL 0 "typical frame 9 to frame 15" - FS 221.59 and 355.49 - and MM 6-00-03
+# figure 1 her keel beam under the wing at WL 0 at its forward end, FS
+# 346.63. Before them, her nose ahead of its wheel well, and behind them the
+# keel under the wing are measured off the same diagram at 300 dpi, its
+# stations scaled from her nose to her aft pressure bulkhead, FS 421.42 (4.385
+# px/in), and its heights by the fuselage's 63 in (4.277 px/in) from the
+# WL 0 drawn at frames 9 and 15: frame 1, FS 107.38, WL 4.5; frame 22, FS
+# 411.85, WL 2.2 - the keel rising from about FS 360 to the bulkhead. Her
+# centre of gravity's limits, FS 366.31 to 387.00 (the AFM's, in
+# assets/figures/learjet35a.xml), lie between frames 15 and 22, so she rests
+# on them nearly level and on one tip tank, 7 in above her belly; frames 1
+# and 9 keep her off her nose. The model had none: on
+# her tip tanks and ventral fin alone, her centre of gravity ahead of them,
+# she tipped on to her nose and over on to her back. Each takes
+# tools/ground.py's scraping friction and stiffness.
+KEEL = (("NOSE_KEEL", 107.38, 4.5), ("FRAME_9_KEEL", 221.59, 0.0),
+        ("FRAME_15_KEEL", 355.49, 0.0), ("FRAME_22_KEEL", 411.85, 2.2))
+
 
 def metrics():
     return ("    <metrics>\n"
@@ -485,6 +514,8 @@ def ground_reactions():
     # figure 1 sheet 2; the docstring says how it was measured).
     out += written.structure("VENTRAL_FIN", 396.83 + TAIL_AFT_IN, 0.0,
                              -16.72 - 9.0 + TAIL_UP_IN, weight, weight / 5.0)
+    # Her keel, what she rests on with her wheels up (KEEL, above).
+    out += ground.contact_elements([(name, x, 0.0, z) for name, x, z in KEEL], weight)
     return out + "    </ground_reactions>\n"
 
 

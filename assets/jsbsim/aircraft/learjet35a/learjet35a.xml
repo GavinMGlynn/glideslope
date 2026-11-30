@@ -126,6 +126,50 @@
             <spring_coeff unit="LBS/FT"> 18300 </spring_coeff>
             <damping_coeff unit="LBS/FT/SEC"> 3660 </damping_coeff>
         </contact>
+        <contact type="STRUCTURE" name="NOSE_KEEL">
+            <location unit="IN">
+                <x> 107.38 </x>
+                <y> 0.0 </y>
+                <z> 4.5 </z>
+            </location>
+            <static_friction> 0.4 </static_friction>
+            <dynamic_friction> 0.4 </dynamic_friction>
+            <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+        </contact>
+        <contact type="STRUCTURE" name="FRAME_9_KEEL">
+            <location unit="IN">
+                <x> 221.59 </x>
+                <y> 0.0 </y>
+                <z> 0.0 </z>
+            </location>
+            <static_friction> 0.4 </static_friction>
+            <dynamic_friction> 0.4 </dynamic_friction>
+            <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+        </contact>
+        <contact type="STRUCTURE" name="FRAME_15_KEEL">
+            <location unit="IN">
+                <x> 355.49 </x>
+                <y> 0.0 </y>
+                <z> 0.0 </z>
+            </location>
+            <static_friction> 0.4 </static_friction>
+            <dynamic_friction> 0.4 </dynamic_friction>
+            <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+        </contact>
+        <contact type="STRUCTURE" name="FRAME_22_KEEL">
+            <location unit="IN">
+                <x> 411.85 </x>
+                <y> 0.0 </y>
+                <z> 2.2 </z>
+            </location>
+            <static_friction> 0.4 </static_friction>
+            <dynamic_friction> 0.4 </dynamic_friction>
+            <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+        </contact>
     </ground_reactions>
     <propulsion>
         <engine file="TFE731-2">
