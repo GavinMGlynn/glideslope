@@ -2197,14 +2197,11 @@ What the client with the window does that the command-line client does, and what
       spin, heat and fuel flow, so an untrimmed start after a flight is up to
       0.19 ft from a fresh one two seconds on. *Verification: an untrimmed
       start after a flight flies as a fresh one's does.*
-- [ ] **A retracted gear let down while her airframe rests on the ground
-      may throw her to NaN**, as the put-back's did. Her gear is now held up
-      while she rests on her airframe, as a real one is, and lowered once
-      she is lifted clear (2026-11-30). Still
-      missing: the Learjet, which cannot rest on her belly yet (its item
-      below), is left out of the check by name.
+- [x] **A retracted gear let down while her airframe rests on the ground
+      no longer throws her to NaN**: her gear is held up while she rests on
+      her airframe, as a real one is, and lowered once she is lifted clear.
       *Verification: every retracting aeroplane, landed gear-up and stopped,
-      has her lever put down and stays finite and on the ground.*
+      has her lever put down and stays finite and on the ground.* Done 2026-11-30.
 - [x] **The F-35B cannot rest on her belly.** Set down still with her gear
       up, she rolled on to her off-centre belly point and a wing tip, whose
       damping, sized for her whole mass, threw her 150 ft up. She now rests
