@@ -1,4 +1,4 @@
-### Every model's airframe contacts damped for the mass they move - in progress, 2026-12-01
+### Every model's airframe contacts damped for the mass they move, but the C172P's tail strike, 2026-12-01
 
 **What was wrong.** The F-35B's fix (2026-11-30) found that an airframe
 contact damped critically for the whole aeroplane is damped several times past
@@ -28,41 +28,61 @@ not only wing tips.
 
 **The fix** (`tools/ground.py`, `airframe_damped()` and
 `damped_for_the_mass_moved()`). Every make script's outputs pass through it:
-each STRUCTURE contact, and the A320's nine never-retracting BOGEYs
-(`AIRFRAME_NAMES`), is damped critically for its own spring and the mass a
+each STRUCTURE contact is damped critically for its own spring and the mass a
 push at it moves, `c = 2 sqrt(k m_eff)`, with the mass, centre of gravity and
 inertias read from the model's own `mass_balance`, empty - the lightest
-loading, so the one that bounds the step. Springs are unchanged. Wheels, and
-the S.23's hull and float keels, keep their damping; all are under 2. The
-F-35B's per-contact damping through `inertia=` is replaced by the same pass
-(her file moves by a few lb/ft/s of rounding: her centre of gravity is now
-read as her model carries it, FS 345.7). Each make script's docstring
-records the change and her figure before it. Worst figures now: Cub 1.44,
-C172P 1.41, PA-28 1.13 (her fin tip), F-35B 1.10, C182 0.99, F-15C and F-22
-0.95, 747-400 0.87, 737-300, A320 and Learjet 0.84, B-2 0.73, 787-8 0.69,
-Mosquito 0.58, A380 0.51, S.23 0.40.
+loading, so the one that bounds the step. Springs are unchanged; BOGEYs (gear,
+the S.23's hull and floats, and the A320's never-retracting nose, nacelle, tail
+and tip contacts) keep their damping. The F-35B's per-contact damping through
+`inertia=` is replaced by the same pass (her file moves by a few lb/ft/s of
+rounding: her centre of gravity is now read as her model carries it, FS
+345.7). Each make script's docstring records the change and her figure
+before it.
+
+**Two kept as their models had them** (`keep=`), and why:
+- **The A320's two tail strikes**, at 1.05, within the limit. Damped for the
+  mass they move (51,550 lb/ft/s, from 121,293), she rotated early leaves the
+  ground at 118.2 kt, comes down again and leaves the runway at 145.6, past
+  her book's 144.0, and
+  `every_landplane_leaves_the_runway_within_ten_knots_of_its_rotation_speed_and_sooner_rotated_early`
+  failed; kept, she leaves at 117.9 as before, and her model does not move.
+  Her wing-tip BOGEYs (3.75) are gear of her pinned model's, named past the
+  limit in `PAST_THE_STEP` and a plan item of their own.
+- **The C172P's TAIL_STRIKE**, at 3.54, past the limit: named in
+  `PAST_THE_STEP`, and the reason this item stays open. Damped for the mass
+  it moves (391 lb/ft/s, from 1,692), she set down braked at Courchevel sat
+  back on her tail at 22.6 degrees, nose wheel up, and
+  `an_aircraft_set_down_on_the_dem_rests_on_its_surface_at_sea_level_a_high_airfield_and_a_slope`
+  failed. Her tail is not touching: its height above the ground is 8.0 ft at
+  her first step, and she is not on it until after 0.5 s, when she has
+  rotated past 14 degrees - yet she differs from her first steps (ground speed
+  0.14 against 0.19 ft/s at a thirtieth of a second). Every damping tried, 391, 1,000 and
+  5,000, fails alike; only 1,692 rests. A contact clear of the ground has no
+  damping force, so what the value changes is not the tail touching the
+  slope; the likeliest is her start, run (`RunIC`) with her centre of gravity
+  at the ground's height and every contact buried before she is raised by
+  her deepest wheel. Not yet found; the next plan item.
+
+Worst figures now: Cub 1.44, PA-28 1.13, F-35B 1.10, C182 0.99, F-15C and
+F-22 0.95, 747-400 0.87, 737-300 and Learjet 0.84, B-2 0.73, 787-8 0.69,
+Mosquito 0.58, A380 0.51, S.23 0.40, the C172P's wing tips 1.41; the A320's
+tip BOGEYs at 3.75 and the C172P's tail strike at 3.54 named in
+`PAST_THE_STEP`. Damping only the contacts past 2, and leaving the rest, was
+tried and dropped: the Mosquito's tail cone at 1.76 then kept her rocking on a
+wing tip for the minute.
 
 **Verification** (linux-release). The figure test walks 16 models and 166
-contacts, counted twice (as parsed, and as `<contact` in the text), and all
-are under 2. The tip test sets each of 16 aircraft down on each tip, 32
+contacts, counted twice (as parsed, and as `<contact` in the text); all are
+under 2 but the three named, and a named one under 2 would fail it as stale. The tip test sets each of 16 aircraft down on each tip, 32
 starts, gear up where it retracts, banked so the tip is level with the lowest
 of the rest and half a foot up; each tip touches, none rises, and every one
 settles (still under half a foot a second and a degree a second for 2 s) in
 0.7 to 9.0 s. `tools/align_models.py --check` passes (the contact count is
 unchanged), as do every make script's `--check` and `ground.py --check`.
 
-**Not yet: three tests the damping moves** (linux-release, the suite but
-gust_sweep, 1,678 of 1,718 run before it was stopped; each passes again with
-the old model of that aeroplane put back, so each is this change's):
-- `every_landplane_leaves_the_runway_within_ten_knots_of_its_rotation_speed_and_sooner_rotated_early`:
-  the A320 rotated early first leaves the ground at 118 kt but leaves the
-  runway at 145.6, not sooner than by the book (144.0). Her tail contacts,
-  now damped for the little of her a push there moves, are the suspects.
-- `an_aircraft_set_down_on_the_dem_rests_on_its_surface_at_sea_level_a_high_airfield_and_a_slope`:
-  the C172P at Courchevel, braked on the 18% slope, is not at rest on all
-  three wheels after 20 s. Her model's own NOSE_SKID and TAIL_STRIKE and her
-  tips moved from 2,000 and 1,692 lb/ft/s to 1,224, 391 and 472.
-- `the_learnt_policy_touches_down_in_the_simulation_where_it_did_in_training`:
-  the parity fixture names the old c172p.xml's hash; fly it again with
-  `tools/rl/export.py --parity-only --aircraft c172p`.
-The selftest's hash has not yet been compared with the old model's.
+**Also checked.** `glideslope_cli selftest`'s hash is 197366fd3fe6a7dc on the
+new C172P and on the old: it does not move. The C172P's learnt-landing parity
+fixture names the sha256 of the c172p.xml it was flown on, and her model
+changed, so it was flown again with `tools/rl/export.py --parity-only
+--aircraft c172p`: only its model line moved; every case and flight is as it
+was. The rotation, Courchevel, wheels-up, belly and both new tests pass.

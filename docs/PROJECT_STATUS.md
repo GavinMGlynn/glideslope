@@ -161,7 +161,9 @@ down while she rests on her belly is held up, and comes down once she is
 lifted clear, checked
 in all 11 retracting aeroplanes - the F-35B, once thrown off her belly by
 her airframe contacts' damping, and the Learjet, once tipped over, rest on
-theirs since 2026-11-30),
+theirs since 2026-11-30; every aircraft set down on either wing tip settles,
+each airframe contact damped for the mass it moves since 2026-12-01 but the
+C172P's tail strike, kept past the step's limit for now),
 each of the 42 begun by a scripted player in the window client: 2 flown
 through (a turn well, a turn badly), and 40 only begun - 20 s of a steady
 hand, then handed to the AI; her client is told the loading the lesson

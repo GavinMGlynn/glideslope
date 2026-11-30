@@ -471,31 +471,38 @@ def step_figures(text):
     return out
 
 
-def damped_for_the_mass_moved(text, script, also=()):
-    """A flight model's `text` with every airframe contact - each STRUCTURE
-    contact, and the contacts `also` names - damped critically for the mass a
-    push at it moves (effective_mass(), at mass_balance()'s empty loading),
-    for its own spring.
+def damped_for_the_mass_moved(text, script, keep=()):
+    """A flight model's `text` with every STRUCTURE contact damped critically
+    for the mass a push at it moves (effective_mass(), at mass_balance()'s
+    empty loading), for its own spring. `keep` names contacts left as their
+    model had them; one past the step's limit must be named in PAST_THE_STEP
+    with why, or check_damping() fails.
 
     **Why.** An airframe contact damped critically for the whole aeroplane's
     mass is damped several times past critical at a wing tip, where a push
     mostly rolls her and moves a small part of her: c dt / m_eff there was
-    5.6 on the C172P, and the step reverses a speed past 2 (STEP_LIMIT). She
-    rests on her wheels or her belly all the same, but leaned on a tip she is
-    thrown off it - the F-35B was thrown 150 ft up, and went to NaN. Critical
-    for the mass moved, c dt / m_eff is 2 sqrt(k / m_eff) dt, which is under
-    2 for every contact here (step_figures(), and ctest's
+    6.0 on the C172P, and the step reverses a speed past 2. She rests on her
+    wheels or her belly all the same, but leaned on a tip she is thrown off
+    it - the F-35B was thrown 150 ft up, and went to NaN. Critical for the
+    mass moved, c dt / m_eff is 2 sqrt(k / m_eff) dt, under 2 for every
+    contact here (ctest's
     every_models_contacts_are_damped_within_what_a_120_hz_step_holds).
+
+    **Every one, and not only those past the limit**: damped only past 2,
+    the Mosquito's tail cone, at 1.76, kept her rocking on a wing tip for a
+    minute; damped for the mass it moves, she settles in 1.8 s.
     """
     import re
     inertia = mass_balance(text)
-    found = set()
+    kept = set()
 
     def redamp(m):
         kind, name, block = m.group(1), m.group(2), m.group(0)
-        if kind != "STRUCTURE" and name not in also:
+        if kind != "STRUCTURE":
             return block
-        found.add(name)
+        if name in keep:
+            kept.add(name)
+            return block
         element = ElementTree.fromstring(block)
         location = element.find("location")
         scale = UNITS[(location.get("unit") or "IN").upper()] / IN
@@ -513,13 +520,12 @@ def damped_for_the_mass_moved(text, script, also=()):
 
     text = re.sub(r'<contact\s+type="([A-Z]+)"\s+name="([^"]+)"\s*>.*?</contact>', redamp, text,
                   flags=re.S)
-    missing = [n for n in also if n not in found]
-    if missing:
-        raise SystemExit(f"{script}: found no contacts named {', '.join(missing)}")
+    if kept != set(keep):
+        raise SystemExit(f"{script}: found no contacts named {sorted(set(keep) - kept)} to keep")
     return text
 
 
-def airframe_damped(outputs, script, also=()):
+def airframe_damped(outputs, script, keep=()):
     """A make script's `outputs`, {path: text}, with its flight model - the
     one file at aircraft/<model>/<model>.xml - passed through
     damped_for_the_mass_moved(). Every other file is left as it is."""
@@ -527,7 +533,7 @@ def airframe_damped(outputs, script, also=()):
     models = 0
     for path, text in outputs.items():
         if path.parent.parent.name == "aircraft" and path.name == f"{path.parent.name}.xml":
-            text = damped_for_the_mass_moved(text, script, also)
+            text = damped_for_the_mass_moved(text, script, keep)
             models += 1
         out[path] = text
     if models != 1:
@@ -703,6 +709,21 @@ def check():
     return len(faults)
 
 
+# **Contacts left past the step's limit, by name, and why.** Each is a plan
+# item of its own (docs/COMPLETION_PLAN.md); check_damping() fails if one of
+# them comes under the limit, so that this list cannot go stale.
+PAST_THE_STEP = {
+    ("a320", "WING_TIP_1"): "a BOGEY of her pinned model's, left as it is: the plan item "
+                            "\"The A320's wing-tip BOGEYs are damped past what the step holds\"",
+    ("a320", "WING_TIP_2"): "a BOGEY of her pinned model's, left as it is: the plan item "
+                            "\"The A320's wing-tip BOGEYs are damped past what the step holds\"",
+    ("c172p", "TAIL_STRIKE"): "kept by tools/make_c172p.py: at any other damping she does not "
+                              "come to rest on three wheels on Courchevel's slope, though her "
+                              "tail is feet clear of it from the first step - the plan item "
+                              "\"The C172P's rest at Courchevel turns on her tail strike's damping\"",
+}
+
+
 def check_damping():
     """**Every contact of every flight model is within what the step holds**:
     c dt / m_eff under STEP_LIMIT, wheels and airframe alike, read from the
@@ -715,7 +736,7 @@ def check_damping():
     import re
     faults = []
     models = sorted(p.name for p in JSBSIM.iterdir() if p.is_dir())
-    walked = written = 0
+    walked = written = named_seen = 0
     for model_id in models:
         text = (JSBSIM / model_id / f"{model_id}.xml").read_text()
         figures = step_figures(text)
@@ -725,6 +746,13 @@ def check_damping():
         print(f"  {model_id:<13} {len(figures):3d} contacts, the worst {worst[0]} ({worst[1]}) "
               f"at c dt / m_eff {worst[2]:.2f}")
         for name, kind, figure in figures:
+            named = PAST_THE_STEP.get((model_id, name))
+            if named is not None:
+                named_seen += 1
+                print(f"  {model_id:<13} {name} at {figure:.2f}, left out: {named}")
+                if figure < STEP_LIMIT:
+                    faults.append(f"{model_id}'s {name} is under the limit: take it off PAST_THE_STEP")
+                continue
             if figure >= STEP_LIMIT:
                 faults.append(f"{model_id}'s {name} ({kind}) is at c dt / m_eff {figure:.2f}, "
                               f"past the {STEP_LIMIT} a {1 / STEP_S:.0f} Hz step holds")
@@ -733,6 +761,8 @@ def check_damping():
         faults.append(f"{len(models)} flight models walked, not sixteen")
     if walked != written:
         faults.append(f"{walked} contacts walked, of {written} written")
+    if named_seen != len(PAST_THE_STEP):
+        faults.append(f"{named_seen} of the {len(PAST_THE_STEP)} contacts PAST_THE_STEP names were found")
     for fault in faults:
         print(f"  FAULT: {fault}")
     return len(faults)

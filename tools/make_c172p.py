@@ -216,8 +216,11 @@ contact critically, for its own spring, for the mass a push there moves -
 her empty mass, less what rolling and pitching her gives way by - in place
 of a damping sized for all of her. Her worst c dt / m_eff was 5.99 at a wing tip;
 past 2 the 120 Hz step reverses the point's speed instead of taking it off,
-and leaned on a tip an aeroplane was thrown off it. Every contact is now
-under 2 (ctest: every_models_contacts_are_damped_within_what_a_120_hz_step_holds).
+and leaned on a tip an aeroplane was thrown off it. Her wing tips are now
+1.41. Her TAIL_STRIKE, at 3.54, is kept as it was and named in
+tools/ground.py (PAST_THE_STEP): at any other damping, 391 to 5,000, she
+does not come to rest on three wheels on Courchevel's slope, though her tail
+is 3 to 8 ft clear of the ground from her first step - a plan item of its own.
 """
 
 import pathlib
@@ -440,7 +443,7 @@ def outputs():
 def main():
     check = "--check" in sys.argv[1:]
     stale = []
-    for path, text in ground.airframe_damped(outputs(), SCRIPT).items():
+    for path, text in ground.airframe_damped(outputs(), SCRIPT, keep=("TAIL_STRIKE",)).items():
         if check:
             if not path.exists() or path.read_text() != text:
                 stale.append(path.relative_to(ROOT))

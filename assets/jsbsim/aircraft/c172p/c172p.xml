@@ -196,7 +196,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 9600 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 391 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 1692 </damping_coeff>
         </contact>
     </ground_reactions>
     <propulsion>
