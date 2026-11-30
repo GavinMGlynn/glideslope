@@ -276,6 +276,11 @@ public:
     // the caller's flight becomes it (Flight::adopt, or a new Flight where it
     // is another aeroplane).
     std::optional<Joined> taken_over();
+    // **Her levers asked at a swap and not yet said** (or given up on).
+    bool asking_levers() const {
+        const auto lock = held();
+        return levers_asked_first_s_.has_value();
+    }
     // **Handing its own aircraft to the AI pilot, or taking it back**
     // (`CONTROLLER_SWAP` for its own number): asked of the server, which
     // decides. Handed over, its own is no longer predicted - nothing sent
