@@ -28,18 +28,25 @@ set after the reset. Generic: nothing is chosen by aircraft name.
 
 **Verification.**
 `every_aircraft_started_again_after_a_flight_starts_her_flight_controls_as_a_fresh_one_does`
-walks all 16 aircraft, untrimmed and trimmed (32 starts, asserted). Each one is
-flown 20 s with stick, rudder, full throttle and flaps held over, loaded again,
-given the same controls as a fresh aircraft, and started again. Every
+walks all 16 aircraft started four ways: in the air untrimmed, trimmed and
+with full flap, and standing on the runway (the S.23 on the water, over a
+terrain that is water under her). That is 64 starts, asserted. Each one is
+flown 20 s in the air with stick, rudder, full throttle and flaps held over,
+loaded again, given the same controls as a fresh aircraft, and started again
+that way. Every
 flight-control component is held against a fresh aircraft's same start (to
 1e-9 relative), and for a trimmed start again after 2 s flown, with her height,
-pitch and roll (to 1e-6). The count held plus left out must equal the count
-walked. Left out by name: the S.23's wave, which reads the simulation clock,
-and the components that read her engines (F-22A thrust and g load, Mosquito
-mixture and charge, S.23 boost loops, fuel sums and electrics); an untrimmed
-start's 2 s on is printed, not held. With the fix reverted it fails on 19 of
-the 32 starts (learjet35a untrimmed: fcs/flaps 39.9 apart; f22 trimmed: 100
-components apart). The S.23 flaps test from #447 and the selftest still pass.
+pitch and roll (to 1e-6).
+Left out by name, each name asserted to leave something out so a stale or
+over-broad one fails: the S.23's wave, which reads the simulation clock, and
+the components that read her engines (F-22A thrust and g load, Mosquito
+mixture and charge, S.23 boost loops, fuel sums and electrics, and, standing
+on the water, her engine-driven pumps, generators, boost errors and feed
+line). Every start but a trimmed one has its 2 s on printed, not held. With the fix reverted it failed on 19 of
+the first 32 air starts (learjet35a untrimmed: fcs/flaps 39.9 apart; f22 trimmed: 100
+components apart). The S.23 flaps test from #447, the selftest and the targeted start, trim,
+lever and put-back tests pass locally. The full suite was not run here; CI's
+full run is its check.
 `glideslope_cli selftest` prints `27e94c795b47141c` before and after: the hash
 did not move.
 
