@@ -340,12 +340,16 @@ void Flight::pace_by_clocks(double local_s, std::optional<double> rate) {
     pacing_.follow(*prediction_, local_s, rate);
 }
 
-void Flight::adopt(const sim::Motion& motion, std::uint64_t server_steps) {
+void Flight::adopt(const sim::Motion& motion, std::uint64_t server_steps,
+                   std::optional<double> flaps_at) {
     if (!prediction_) {
+        if (flaps_at) {
+            begin_flaps_at(*flaps_at);
+        }
         adopt(motion);
         return;
     }
-    (void)prediction_->adopt(motion, server_steps);
+    (void)prediction_->adopt(motion, server_steps, flaps_at);
     // Where the aircraft left behind was flown is not this one's error.
     predicted_at_.clear();
     (void)let_go_if_lost(motion);

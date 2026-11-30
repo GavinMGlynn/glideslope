@@ -753,6 +753,12 @@ public:
     // a state of another model (a different number of engines or values).
     ReplayState replay_state() const;
     void set_replay_state(const ReplayState& state);
+    // **Her flaps put where `norm` says**, 0 up to 1 fully down, and the
+    // motor that winds them, where one does (the S.23's), with them - her
+    // lever left alone. For a client taking her over or back: the server
+    // says where her flaps are (net::Watched::flaps_at), which no motion
+    // carries. Nothing where her flaps are not `fcs/flap-pos-norm`.
+    void put_flaps_at(double norm);
     // The flight controls' properties ReplayState::controls holds, by name.
     std::vector<std::string> replay_properties() const;
     // **Every number in her JSBSim property tree**: the names of every

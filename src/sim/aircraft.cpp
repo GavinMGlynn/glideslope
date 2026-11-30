@@ -2575,6 +2575,14 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     }
 }
 
+void Aircraft::put_flaps_at(double norm) {
+    if (!has_property("fcs/flap-pos-norm")) {
+        return;
+    }
+    set("fcs/flap-pos-norm", std::clamp(norm, 0.0, 1.0));
+    wind_flap_integrator_to_flaps();
+}
+
 // **The integrator her flaps are wound by, put where her flaps are**:
 // JSBSim's FGPID keeps its sum in a member with no getter, and ties only its
 // setter (`initial-integrator-value`, FGPID::SetInitialOutput). Her flaps'

@@ -53,9 +53,10 @@ endforeach()
 # client_every_lesson.cmake's servers, a long one each; 80 and 68 since
 # 2026-11-29: client_lesson_put_back_fails.cmake's server, a long one; 81
 # and 69 since 2026-11-30: client_joins_s23_flaps_out.cmake's server, a long
-# one).
-set(_expect_uses 81)
-set(_expect_long 69)
+# one; 83 and 71 since 2026-12-01: cli_takes_back_s23_flaps_moving.cmake's
+# and client_takes_back_s23_flaps_moving.cmake's servers, a long one each).
+set(_expect_uses 83)
+set(_expect_long 71)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 

@@ -3055,11 +3055,22 @@ static int run_program(int argc, char** argv) {
                     ride_next();
                 }
                 if (const auto taken = online->taken_over()) {
+                    // **Her flaps where the server says they are** at the
+                    // word that gave her (since protocol 19), asked at the
+                    // take-over (Online::taken_over): an AI's S.23 may
+                    // have her motor winding them, and the flaps of the
+                    // aircraft left behind are not hers.
+                    const std::optional<double> flaps_at =
+                        taken->levers ? std::optional<double>(taken->levers->flaps_at)
+                                      : std::nullopt;
                     // Another aeroplane, or the same one loaded otherwise
                     // (`AIRCRAFT`'s loading): her flight made again.
                     if (taken->aircraft_id != flight->aircraft().id ||
                         taken->loading != start.loading) {
                         start.loading = taken->loading;
+                        if (flaps_at) {
+                            start.flaps = *flaps_at;
+                        }
                         const glideslope::world::Geodetic g = glideslope::world::to_geodetic(
                             {taken->motion.location_ecef_m[0], taken->motion.location_ecef_m[1],
                              taken->motion.location_ecef_m[2]});
@@ -3097,11 +3108,23 @@ static int run_program(int argc, char** argv) {
                     // there).
                     flight->forget_held();
                     if (taken->law) {
+                        if (flaps_at) {
+                            flight->begin_flaps_at(*flaps_at);
+                        }
                         flight->adopt(taken->motion, taken->law);
                     } else if (predicted_before && !taken->again) {
-                        flight->adopt(taken->motion, taken->server_steps);
+                        flight->adopt(taken->motion, taken->server_steps, flaps_at);
                     } else {
+                        if (flaps_at) {
+                            flight->begin_flaps_at(*flaps_at);
+                        }
                         flight->adopt(taken->motion);
+                    }
+                    if (flaps_at && flight->flaps_at()) {
+                        std::printf("glideslope: taken over, her flaps told %.4f where they "
+                                    "are and %.4f the lever; her prediction's %.4f, flown on "
+                                    "to now\n",
+                                    *flaps_at, taken->levers->flaps, *flight->flaps_at());
                     }
                     // Joined again, it is a new aircraft, which the old
                     // one's place says nothing of: nothing is blended.

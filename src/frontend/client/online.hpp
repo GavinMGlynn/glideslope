@@ -504,6 +504,22 @@ private:
     std::optional<std::uint32_t> back_at_;
     // Taken back, and not yet put where the server says it is.
     bool resuming_ = false;
+    // **Her levers asked again at a swap** - a take-over, a take-back - as
+    // at joining (`join`): where her flaps are then, which an AI's S.23 has
+    // her motor winding, and which no motion carries. The local time they
+    // were first asked and last asked, while they are; a `WATCH` of its own
+    // on the wire meanwhile, whatever it rides along in (`watching_`, sent
+    // once they are said). Given up on after a minute, as at joining.
+    std::optional<double> levers_asked_first_s_;
+    double levers_asked_s_ = 0.0;
+    static constexpr double swap_levers_given_up_after_s = 60.0;
+    void ask_levers(double local_s);
+    void levers_said();
+    void send_wire_watch(std::uint8_t number);
+    // Whether this update says its own aircraft's levers.
+    bool says_own_levers(const net::StatePacket& state) const {
+        return state.watched && state.watched->aircraft == mine_;
+    }
     std::optional<double> reconciled_s_;
     // **The newest word on its own aircraft this frame has heard**, to be put
     // right from once all of them are (`hear`).
@@ -523,6 +539,10 @@ private:
         bool wrecked = false;
         // Adopted with a law flying her: the law told (`LAW_STATE`).
         std::optional<net::LawState> law;
+        // **Taken back, her levers as the server says them** in the same
+        // update (`WATCH` of its own): where her flaps are, which her
+        // prediction is begun at (Flight::begin_flaps_at).
+        std::optional<net::Watched> levers;
     };
     // Now only a word to put it where the server says (`hear`): the first
     // since joining, or since it was taken back.
