@@ -855,6 +855,13 @@ void Aircraft::initialize(const InitialConditions& ic) {
         }
     }
     const auto fgic = exec_->GetIC();
+    // **Her initial conditions begun afresh**, as a fresh aircraft's are
+    // (FGInitialCondition's constructor): each setter below works from
+    // what the last start left in them - her velocity, her angles, an angle
+    // of attack asked of a start before - so a start again rounded a
+    // nought sideslip to the other side of zero on Windows' builds, and the
+    // S.23's angles wrapped by a whole turn.
+    fgic->InitializeIC();
     // **Trimmed in her weather's temperature and pressure, not JSBSim's
     // standard air**: both set before her airspeed is, since JSBSim turns a
     // calibrated airspeed into a true one through the atmosphere it has
