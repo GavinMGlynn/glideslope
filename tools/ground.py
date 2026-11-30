@@ -471,12 +471,15 @@ def step_figures(text):
     return out
 
 
-def damped_for_the_mass_moved(text, script, keep=()):
+def damped_for_the_mass_moved(text, script, keep=(), bogeys=()):
     """A flight model's `text` with every STRUCTURE contact damped critically
     for the mass a push at it moves (effective_mass(), at mass_balance()'s
     empty loading), for its own spring. `keep` names contacts left as their
     model had them; one past the step's limit must be named in PAST_THE_STEP
-    with why, or check_damping() fails.
+    with why, or check_damping() fails. `bogeys` names BOGEYs that are
+    airframe all the same - a pinned model's wing tips written as gear that
+    never retracts - to be damped as a STRUCTURE contact is; each must be
+    found, and be a BOGEY.
 
     **Why.** An airframe contact damped critically for the whole aeroplane's
     mass is damped several times past critical at a wing tip, where a push
@@ -495,12 +498,17 @@ def damped_for_the_mass_moved(text, script, keep=()):
     import re
     inertia = mass_balance(text)
     kept = set()
+    airframe_bogeys = set()
 
     def redamp(m):
         block = m.group(0)
         element = ElementTree.fromstring(block)
         name = element.get("name")
-        if element.get("type") != "STRUCTURE":
+        if name in bogeys:
+            if element.get("type") != "BOGEY":
+                raise SystemExit(f"{script}: {name} is not a BOGEY")
+            airframe_bogeys.add(name)
+        elif element.get("type") != "STRUCTURE":
             return block
         if name in keep:
             kept.add(name)
@@ -528,10 +536,12 @@ def damped_for_the_mass_moved(text, script, keep=()):
         raise SystemExit(f"{script}: matched {matched} of {written} contacts")
     if kept != set(keep):
         raise SystemExit(f"{script}: found no contacts named {sorted(set(keep) - kept)} to keep")
+    if airframe_bogeys != set(bogeys):
+        raise SystemExit(f"{script}: found no BOGEYs named {sorted(set(bogeys) - airframe_bogeys)} to damp")
     return text
 
 
-def airframe_damped(outputs, script, keep=()):
+def airframe_damped(outputs, script, keep=(), bogeys=()):
     """A make script's `outputs`, {path: text}, with its flight model - the
     one file at aircraft/<model>/<model>.xml - passed through
     damped_for_the_mass_moved(). Every other file is left as it is."""
@@ -539,7 +549,7 @@ def airframe_damped(outputs, script, keep=()):
     models = 0
     for path, text in outputs.items():
         if path.parent.parent.name == "aircraft" and path.name == f"{path.parent.name}.xml":
-            text = damped_for_the_mass_moved(text, script, keep)
+            text = damped_for_the_mass_moved(text, script, keep, bogeys)
             models += 1
         out[path] = text
     if models != 1:
@@ -719,10 +729,6 @@ def check():
 # item of its own (docs/COMPLETION_PLAN.md); check_damping() fails if one of
 # them comes under the limit, so that this list cannot go stale.
 PAST_THE_STEP = {
-    ("a320", "WING_TIP_1"): "a BOGEY of her pinned model's, left as it is: the plan item "
-                            "\"The A320's wing-tip BOGEYs are damped past what the step holds\"",
-    ("a320", "WING_TIP_2"): "a BOGEY of her pinned model's, left as it is: the plan item "
-                            "\"The A320's wing-tip BOGEYs are damped past what the step holds\"",
     ("c172p", "TAIL_STRIKE"): "kept by tools/make_c172p.py: at any other damping she does not "
                               "come to rest on three wheels on Courchevel's slope, though her "
                               "tail is feet clear of it from the first step - the plan item "
