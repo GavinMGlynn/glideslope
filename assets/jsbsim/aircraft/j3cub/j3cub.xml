@@ -236,7 +236,7 @@
    <static_friction>  1 </static_friction>
    <dynamic_friction> 1 </dynamic_friction>
    <spring_coeff unit="LBS/FT">      12200.00 </spring_coeff>
-   <damping_coeff unit="LBS/FT/SEC"> 1220.00 </damping_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 282 </damping_coeff>
   </contact>
 
   <contact type="STRUCTURE" name="RIGHT_WING">
@@ -248,7 +248,7 @@
    <static_friction>  1 </static_friction>
    <dynamic_friction> 1 </dynamic_friction>
    <spring_coeff unit="LBS/FT">      12200.00 </spring_coeff>
-   <damping_coeff unit="LBS/FT/SEC"> 1220.00 </damping_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 282 </damping_coeff>
   </contact>
 
  </ground_reactions>

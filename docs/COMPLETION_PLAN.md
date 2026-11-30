@@ -2214,10 +2214,12 @@ What the client with the window does that the command-line client does, and what
       the slide test counts rest only after two seconds still (2026-11-30).
       *Verification: set down gear-up, she comes to rest on her belly, and
       the slide test judges her at rest only once she stays still.*
-- [ ] **Eight other models' wing-tip contacts are damped past what a 120 Hz
-      step holds**, as the F-35B's were. *Verification: every model's
-      airframe contacts are within the step's limit, and each, rolled on to
-      a tip, settles.*
+- [ ] **Every model's airframe contacts are damped for the mass they move**,
+      as the F-35B's were; thirteen others were past what a 120 Hz step
+      holds. Damped and both new tests green; not yet: the A320 rotated early,
+      the C172P at rest at Courchevel, and the C172P's parity fixture.
+      *Verification: every model's contacts are within the step's limit, and
+      each, set down on either tip, settles.*
 - [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
       are unmeasured and each counts 60 s. That held a night's shards at
       33.7 of their 33.75 minutes until they went from nine to ten.

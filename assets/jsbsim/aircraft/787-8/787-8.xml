@@ -195,7 +195,7 @@
     <static_friction>  0.5 </static_friction>
     <dynamic_friction> 0.4 </dynamic_friction>
     <spring_coeff unit="LBS/FT">      100000 </spring_coeff>
-    <damping_coeff unit="LBS/FT/SEC"> 20000 </damping_coeff>
+    <damping_coeff unit="LBS/FT/SEC"> 15264 </damping_coeff>
     <brake_group> NONE </brake_group>
     <retractable>0</retractable>
 </contact>
@@ -210,7 +210,7 @@
     <static_friction>  0.5 </static_friction>
     <dynamic_friction> 0.4 </dynamic_friction>
     <spring_coeff unit="LBS/FT">      100000 </spring_coeff>
-    <damping_coeff unit="LBS/FT/SEC"> 20000 </damping_coeff>
+    <damping_coeff unit="LBS/FT/SEC"> 15264 </damping_coeff>
     <brake_group> NONE </brake_group>
     <retractable>0</retractable>
 </contact>
@@ -227,7 +227,7 @@
     <static_friction>  0.5 </static_friction>
     <dynamic_friction> 0.4 </dynamic_friction>
     <spring_coeff unit="LBS/FT">      100000 </spring_coeff>
-    <damping_coeff unit="LBS/FT/SEC"> 20000 </damping_coeff>
+    <damping_coeff unit="LBS/FT/SEC"> 18884 </damping_coeff>
     <brake_group> NONE </brake_group>
     <retractable>0</retractable>
 </contact>
@@ -241,7 +241,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 2010000 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 354359 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 97810 </damping_coeff>
         </contact>
 </ground_reactions>
 

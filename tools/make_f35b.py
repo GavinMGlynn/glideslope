@@ -556,9 +556,10 @@ WHEEL_Z = -70.0                    # the wheels' contact, below the centre of gr
 # So she is given her belly's flanks either side of the keel (ground.flanks),
 # measured as the F-15C's are, which with her aft belly point make a tripod
 # 34 in either side of her centre of gravity; and each contact is damped
-# critically for the mass a force there moves (ground.effective_mass), at her
-# empty weight with her empty inertias, which keeps every one at 1.10 or less
-# at her step. The spring is still the weight over
+# critically for the mass a force there moves (ground.airframe_damped, as
+# every model's has been since 2026-12-01), at her empty weight, centre of
+# gravity and inertias as her model carries them, which keeps every one at
+# 1.10 or less at her step. The spring is still the weight over
 # the deflection, as FlightGear's JSBSim ground reactions page sizes one
 # (wiki.flightgear.org/JSBSim_GroundReactions), and the same page warns that
 # 120 Hz is slow for a stiff contact.
@@ -577,18 +578,13 @@ def ground_reactions():
                              (1.0 - nose_share) / 2.0 * weight / 2.0, 0, side, "0.50")
     # The airframe's own contacts, so that it has something to land on with
     # its wheels up; measured from its visual model by tools/ground.py, with
-    # the flanks of her belly either side of the keel (see RESTING_ON) and
-    # each contact damped for the mass it moves (ground.contact_elements).
-    # The mass and the inertias are both her empty weight's, which her model
-    # carries them at: the lightest she is, where a contact's damping is the
-    # largest share of critical, and so the loading that bounds the step.
-    ixx, iyy, _izz = moments_of_inertia()
-    inertia = (mac(0.25), 0.0, ixx, iyy, EMPTY_LBS)
-    out += ground.contacts(MODEL, weight, wheel_z=WHEEL_Z, inertia=inertia)
-    out += ground.contact_elements(ground.flanks(MODEL, wheel_z=WHEEL_Z), weight, inertia=inertia)
+    # the flanks of her belly either side of the keel (see RESTING_ON). Each
+    # is damped for the mass it moves when her outputs are written
+    # (ground.airframe_damped), as every model's are.
+    out += ground.contacts(MODEL, weight, wheel_z=WHEEL_Z)
+    out += ground.contact_elements(ground.flanks(MODEL, wheel_z=WHEEL_Z), weight)
     # The tail strike, measured from her visual model by tools/ground.py.
-    return ground.with_tail_strike(out + "    </ground_reactions>\n", MODEL, weight, script=SCRIPT,
-                                   inertia=inertia)
+    return ground.with_tail_strike(out + "    </ground_reactions>\n", MODEL, weight, script=SCRIPT)
 
 
 def propulsion():
@@ -1019,4 +1015,4 @@ def outputs():
 
 
 if __name__ == "__main__":
-    sys.exit(airliner.main(outputs(), SCRIPT))
+    sys.exit(airliner.main(ground.airframe_damped(outputs(), SCRIPT), SCRIPT))
