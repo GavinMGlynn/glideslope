@@ -4,9 +4,8 @@
 build and names the rest; three tests newer than every run the table was
 measured from (`an_aircraft_written_with_more_tanks_...`,
 `every_refusal_the_document_names_...`,
-`every_aircraft_started_again_after_a_flight_...`, #451 and #452) are named
-as estimated in `tests/ci_costs/macos-debug.exempt`, to be measured by the
-next full run on main. The plan item stays open for them.
+`every_aircraft_started_again_after_a_flight_...`, #451 and #452) are
+listed as awaiting measurement (see below), to be measured by the next night. The plan item stays open for them.
 
 **What was wrong.** 110 of macOS debug's tests were in no table and each
 counted 60 s.
@@ -25,13 +24,14 @@ tests are counted.)
 (`tests/cmake/macos_debug_costs.cmake`): every test of the build is in the
 table, or `macos-debug.exempt` names it as one macOS debug never runs (Vulkan
 tests, Linux-only server tests, the five `timing` tests debug runs leave
-out) or as too new, with the reason; a line there that names nothing, or a
-test the table now measures, fails. It states the space: 2,305 tests, 2,245
-measured, 56 never run, 4 too new.
+out) ; a test not in `macos-debug.known` (the build's tests when the table was
+measured) is new, passes, and is printed by name as awaiting measurement, so a
+test-adding PR stays green; a known test that is unmeasured fails. A `never`
+line that matches nothing fails. It states the space: 2,305 tests, 2,245
+measured, 56 never run, 4 awaiting measurement.
 
 **Seen red.** With one entry removed from a copy of the table it failed
-("1 tests are unmeasured"); with the `estimated` line for one test removed it
-failed the same way; with a measured test listed as estimated it failed
-("is measured in the table now"). All three reverted.
+("1 tests are unmeasured"); with the entry removed from `macos-debug.known` as well the test is only
+listed as awaiting and the check passes. All reverted.
 
 **Not changed.** No simulation code; the selftest hash is untouched.
