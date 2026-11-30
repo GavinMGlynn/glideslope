@@ -162,6 +162,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_switch_through_long_frames_is_blended_without_a_step
     every_aircraft_put_down_with_its_wheels_up_rests_on_its_airframe
     every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_up_with_the_lever_down_and_lowers_it_once_lifted_clear
+    every_aircraft_set_down_leaning_on_either_wing_tip_settles_without_being_thrown_off_it
     every_landplane_dropped_harder_than_its_gear_takes_is_wrecked_and_set_down_gently_is_not
     an_aircraft_that_comes_down_on_its_airframe_is_wrecked
     a_landplane_on_water_is_wrecked_and_a_flying_boat_afloat_is_not
@@ -1871,6 +1872,17 @@ add_test(NAME the_airframe_contacts_measured_from_the_meshes_agree_with_what_is_
         -DSCRIPT=tools/ground.py
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/committed_assets.cmake)
 set_tests_properties(the_airframe_contacts_measured_from_the_meshes_agree_with_what_is_published
+    PROPERTIES SKIP_RETURN_CODE 77)
+
+# Every contact of every committed flight model is damped within what the
+# simulation's 120 Hz step holds: c dt / m_eff under 2, m_eff the mass a push
+# at that contact moves (tools/ground.py, check_damping()). Sixteen models
+# and every contact in each, counted.
+add_test(NAME every_models_contacts_are_damped_within_what_a_120_hz_step_holds
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DPYTHON=${Python3_EXECUTABLE}"
+        -DSCRIPT=tools/ground.py -DARGS=--damping
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/committed_assets.cmake)
+set_tests_properties(every_models_contacts_are_damped_within_what_a_120_hz_step_holds
     PROPERTIES SKIP_RETURN_CODE 77)
 
 # The committed DEM coverage is what the pinned tile lists make.

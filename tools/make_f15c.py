@@ -309,6 +309,15 @@ cos^2 beta: kept whole at small sideslip, 0.992 at 5 degrees and 0.933 to
 linear slope knows there, her fin stalling), none broadside, where her drag
 with sideslip pushes her. The taper is chosen, not a crossflow's share.
 Spins and departures are not examined. side_force.py says why.
+
+**Every airframe contact damped for the mass it moves** (2026-12-01): her
+outputs pass through ground.airframe_damped(), which damps each airframe
+contact critically, for its own spring, for the mass a push there moves -
+her empty mass, less what rolling and pitching her gives way by - in place
+of a damping sized for all of her. Her worst c dt / m_eff was 4.76 at a wing tip;
+past 2 the 120 Hz step reverses the point's speed instead of taking it off,
+and leaned on a tip an aeroplane was thrown off it. Every contact is now
+under 2 (ctest: every_models_contacts_are_damped_within_what_a_120_hz_step_holds).
 """
 
 import math
@@ -740,4 +749,4 @@ def outputs():
 
 
 if __name__ == "__main__":
-    sys.exit(airliner.main(outputs(), SCRIPT))
+    sys.exit(airliner.main(ground.airframe_damped(outputs(), SCRIPT), SCRIPT))

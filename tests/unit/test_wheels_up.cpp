@@ -498,3 +498,191 @@ GLIDESLOPE_TEST(every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_u
     check(retracting + fixed.size() == roster.size(), "every aircraft was accounted for");
     check(wrong.empty(), "lowered on her belly:" + all);
 }
+
+namespace {
+
+// **What she did, set down leaning on one wing tip.**
+struct OnATip {
+    std::string tip;       // the contact she was leaned on
+    double roll_deg = 0.0; // the bank she was set down at
+    bool touched = false;  // that tip took her weight at some step
+    bool settled = false;  // still, and staying so
+    bool broke = false;    // her state stopped being a number
+    double rose_ft = 0.0;  // the most her centre of gravity rose above where she started
+    double seconds = 0.0;  // until she settled
+};
+
+constexpr double tip_seconds = 60.0;
+
+// **Set down leaning on a wing tip.** Built, not flown into: she is started
+// still, her gear up if it retracts, her engines off, banked until the
+// outermost airframe contact on one side - her wing tip - is level with the
+// lowest of everything else she has out, that tip half a foot above the
+// runway, and let go. Her weight comes on to the tip first. Each airframe
+// contact is a spring and a damper, and at JSBSim's fixed 120 Hz step a
+// damping whose c dt / m passes 2 - m the mass a push at that point moves,
+// at a wing tip a small part of her, mostly rolling her - reverses the
+// point's speed each step instead of taking it off. The F-35B, damped for her
+// whole mass at her tips, was thrown 150 ft up from one and went to NaN.
+OnATip leaned_on_a_tip(const glideslope::sim::CatalogueEntry& entry, double side) {
+    glideslope::sim::Aircraft aircraft(data() / "jsbsim", entry.model);
+    aircraft.set_terrain(std::make_shared<glideslope::sim::FunctionTerrain>(
+        [](double, double) { return 0.0; }, [](double, double) { return false; }));
+    glideslope::sim::InitialConditions ic;
+    ic.latitude_deg = -33.9;
+    ic.longitude_deg = 151.2;
+    ic.airspeed_kts = 0.0;
+    ic.engine_running = false;
+    ic.gear = 0.0;
+    ic.altitude_ft = 500.0; // where her centre of gravity can be read
+    aircraft.initialize(ic);
+    const double cg_y = aircraft.property("inertia/cg-y-in");
+    const double cg_z = aircraft.property("inertia/cg-z-in");
+    const bool retracts = aircraft.gear_retracts();
+
+    // What she has out: everything, less her wheels if they are up; y and z
+    // from her centre of gravity, inches.
+    struct Out {
+        double y, z;
+        std::size_t unit;
+    };
+    std::vector<Out> out_points;
+    OnATip on;
+    const auto points = aircraft.contact_points();
+    std::size_t tip = points.size();
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const auto& p = points[i];
+        if (retracts && p.wheel) {
+            continue;
+        }
+        out_points.push_back({p.y_in - cg_y, p.z_in - cg_z, i});
+        if (!p.wheel && (tip == points.size() || p.y_in * side > points[tip].y_in * side)) {
+            tip = i;
+        }
+    }
+    if (tip == points.size()) {
+        return on;
+    }
+    on.tip = points[tip].name;
+    // Banked, right wing down positive, a point (y, z) is (z cos - y sin)
+    // above her centre of gravity. The bank that brings the tip level with
+    // the lowest of the rest is the steepest any one of them asks.
+    const double ty = points[tip].y_in - cg_y;
+    const double tz = points[tip].z_in - cg_z;
+    double roll = 0.0;
+    for (const Out& p : out_points) {
+        if (p.unit != tip && (ty - p.y) * side > 1.0) {
+            const double asks = std::atan((tz - p.z) / (ty - p.y));
+            roll = side > 0 ? std::max(roll, asks) : std::min(roll, asks);
+        }
+    }
+    on.roll_deg = roll * 180.0 / 3.14159265358979323846;
+    double lowest_ft = std::numeric_limits<double>::infinity();
+    for (const Out& p : out_points) {
+        lowest_ft = std::min(lowest_ft, (p.z * std::cos(roll) - p.y * std::sin(roll)) / 12.0);
+    }
+    ic.roll_deg = on.roll_deg;
+    ic.altitude_ft = 0.5 - lowest_ft;
+    aircraft.initialize(ic);
+    const double from_ft = aircraft.property("position/h-agl-ft");
+    // JSBSim names a BOGEY's properties gear/unit[i] and a STRUCTURE
+    // contact's contact/unit[i], i its place among all of them (FGLGear::bind).
+    const std::string wow = std::string(points[tip].bogey ? "gear" : "contact") + "/unit[" +
+                            std::to_string(tip) + "]/WOW";
+
+    glideslope::sim::Controls c;
+    c.throttle = 0.0;
+    c.gear = 0.0;
+    const int steps = static_cast<int>(tip_seconds * steps_per_second);
+    int still_for = 0;
+    for (int tick = 0; tick < steps; ++tick) {
+        aircraft.set_controls(c);
+        aircraft.step();
+        const auto s = aircraft.state();
+        const double agl = aircraft.property("position/h-agl-ft");
+        if (!std::isfinite(agl) || !std::isfinite(s.roll_deg) || !std::isfinite(s.p_radps) ||
+            !std::isfinite(s.q_radps) || !std::isfinite(s.r_radps)) {
+            on.broke = true;
+            return on;
+        }
+        on.rose_ft = std::max(on.rose_ft, agl - from_ft);
+        on.touched = on.touched || aircraft.property(wow) > 0.5;
+        // Still: under half a foot a second along the ground and up or down,
+        // turning under a degree a second about every axis, and touching.
+        const auto touching = aircraft.contact();
+        const bool still = std::abs(aircraft.property("velocities/vg-fps")) < 0.5 &&
+                           std::abs(aircraft.property("velocities/h-dot-fps")) < 0.5 &&
+                           std::abs(s.p_radps) < 0.0175 && std::abs(s.q_radps) < 0.0175 &&
+                           std::abs(s.r_radps) < 0.0175 && (touching.wheels || touching.airframe);
+        still_for = still ? still_for + 1 : 0;
+        if (still_for >= 2 * steps_per_second) {
+            on.settled = true;
+            on.seconds = static_cast<double>(tick + 1 - still_for) / steps_per_second;
+            return on;
+        }
+    }
+    return on;
+}
+
+} // namespace
+
+// **Every aircraft set down leaning on either wing tip settles, and is not
+// thrown off it.** What it was seen red for is the damping of the airframe
+// contacts: sized for her whole mass, at a tip that moves a small part of
+// her, it passed what JSBSim's 120 Hz step holds, and she was thrown up or
+// her state went to NaN (tools/ground.py, damped_for_the_mass_moved()).
+//
+// **Every aircraft in the catalogue is walked, on both tips**: sixteen
+// aircraft, thirty-two starts - the flying boat among them, on a runway,
+// since her tip float on concrete is the same spring and damper.
+GLIDESLOPE_TEST(every_aircraft_set_down_leaning_on_either_wing_tip_settles_without_being_thrown_off_it) {
+    const auto roster = glideslope::sim::read_catalogue(data());
+    check(roster.size() == 16, "the roster is sixteen aircraft, not " +
+                                   std::to_string(roster.size()));
+    std::size_t walked = 0, settled = 0;
+    std::vector<std::string> wrong;
+    for (const auto& entry : roster) {
+        for (const double side : {-1.0, 1.0}) {
+            ++walked;
+            const OnATip t = leaned_on_a_tip(entry, side);
+            std::printf("  %-14s %-20s bank %6.1f deg  %-8s %-15s rose %6.2f ft, in %5.1f s\n",
+                        entry.id.c_str(), t.tip.c_str(), t.roll_deg,
+                        t.broke     ? "NaN"
+                        : t.settled ? "settled"
+                                    : "moving",
+                        t.touched ? "touched," : "never touched,", t.rose_ft, t.seconds);
+            std::fflush(stdout);
+            const std::string who = entry.id + " on " + (t.tip.empty() ? "no tip" : t.tip);
+            if (t.tip.empty()) {
+                wrong.push_back(entry.id + " has no airframe contact to lean on");
+            } else if (t.broke) {
+                wrong.push_back(who + ": her state stopped being a number");
+            } else {
+                if (!t.touched) {
+                    wrong.push_back(who + ": the tip never touched, so this tested nothing");
+                }
+                if (!t.settled) {
+                    wrong.push_back(who + ": never settled in " +
+                                    std::to_string(static_cast<int>(tip_seconds)) + " s");
+                }
+                // Thrown: her centre of gravity rising, where settling on a
+                // tip only ever lets her down.
+                if (t.rose_ft > 1.0) {
+                    wrong.push_back(who + ": thrown " + std::to_string(t.rose_ft) + " ft up");
+                }
+            }
+            if (t.settled && !t.broke) {
+                ++settled;
+            }
+        }
+    }
+    std::string all;
+    for (const std::string& one : wrong) {
+        all += "\n  " + one;
+    }
+    // **The space walked, stated**: every aircraft, on both tips.
+    check(walked == 2 * roster.size(), "both tips of every aircraft, not " + std::to_string(walked));
+    check(settled == walked, std::to_string(settled) + " of " + std::to_string(walked) +
+                                 " settled:" + all);
+    check(wrong.empty(), "leaning on a tip:" + all);
+}

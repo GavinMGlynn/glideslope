@@ -102,7 +102,7 @@
             <static_friction> 1.0 </static_friction>
             <dynamic_friction> 1.0 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 18300 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 3660 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 1805 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="RIGHT_TIP_TANK">
             <location unit="IN">
@@ -113,7 +113,7 @@
             <static_friction> 1.0 </static_friction>
             <dynamic_friction> 1.0 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 18300 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 3660 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 1805 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="VENTRAL_FIN">
             <location unit="IN">
@@ -124,7 +124,7 @@
             <static_friction> 1.0 </static_friction>
             <dynamic_friction> 1.0 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 18300 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 3660 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 1891 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="NOSE_KEEL">
             <location unit="IN">
@@ -135,7 +135,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 2893 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="FRAME_9_KEEL">
             <location unit="IN">
@@ -146,7 +146,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 4510 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="FRAME_15_KEEL">
             <location unit="IN">
@@ -157,7 +157,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 9011 </damping_coeff>
         </contact>
         <contact type="STRUCTURE" name="FRAME_22_KEEL">
             <location unit="IN">
@@ -168,7 +168,7 @@
             <static_friction> 0.4 </static_friction>
             <dynamic_friction> 0.4 </dynamic_friction>
             <spring_coeff unit="LBS/FT"> 73200 </spring_coeff>
-            <damping_coeff unit="LBS/FT/SEC"> 12905 </damping_coeff>
+            <damping_coeff unit="LBS/FT/SEC"> 9310 </damping_coeff>
         </contact>
     </ground_reactions>
     <propulsion>
