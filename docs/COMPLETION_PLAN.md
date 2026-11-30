@@ -2256,8 +2256,8 @@ What the client with the window does that the command-line client does, and what
       33.7 of their 33.75 minutes until they went from nine to ten.
       The table is measured again (nine runs, all seven sweep days) and a
       test checks every test is measured or named with its reason; three
-      tests newer than those runs are still named as estimated, to be
-      measured by the next full run (`tests/ci_costs/macos-debug.exempt`).
+      tests newer than those runs are still listed as awaiting measurement, to be
+      measured by the next full run (`tests/ci_costs/macos-debug.known`).
       *Verification: the table is measured again from a night's run, and
       none of macOS debug's tests are unmeasured.*
 - [x] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
