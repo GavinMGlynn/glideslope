@@ -160,6 +160,69 @@ GLIDESLOPE_TEST(a_word_placed_two_steps_or_more_off_sees_a_slip_and_the_sixty_af
     check(begun.slips() == 0 && begun.most_moved() == 0, "a prediction begun again moves nothing");
 }
 
+// **The samples fall by the whole slip at once, whatever the figure does**
+// (frontend::AfterASlip::sampled): a slip of 20 steps, the samples after it
+// climbing a step every two words as the pace steers back, falls 20 from the
+// ten before to the ten after - every place the slip can fall among the
+// samples, all 21 of them; the figure, lowered once ten are below it, moves
+// 15 at once (CI's Windows moved 14, run 46336898804). None is taken before
+// the figure is settled, or after a prediction let go of, which clears them.
+GLIDESLOPE_TEST(a_slip_drops_the_clocks_difference_samples_by_the_whole_slip_though_the_figure_moves_less) {
+    std::size_t covered = 0;
+    for (std::size_t at = 0; at <= 2 * AfterASlip::drop_words; ++at) {
+        AfterASlip slip;
+        glideslope::sim::ClockDifference figure;
+        std::int64_t climbed = 0;
+        for (std::size_t word = 0; word < 60 + at + 30; ++word) {
+            const bool after = word >= 60 + at;
+            if (after && (word - 60 - at) % 2 == 1) {
+                ++climbed;
+            }
+            const std::int64_t sample = after ? 433 - 20 + climbed : 433;
+            figure.hear(sample);
+            slip.sampled(sample);
+            slip.figure(figure.size() >= glideslope::sim::offset_settled ? figure.value()
+                                                                         : std::nullopt);
+        }
+        check(slip.most_dropped() == 20,
+              "the slip at word " + std::to_string(60 + at) + ": the samples fell 20, not " +
+                  std::to_string(slip.most_dropped()));
+        check(slip.most_moved() < 20 && slip.most_moved() >= 2,
+              "and the figure moved less at once, " + std::to_string(slip.most_moved()));
+        ++covered;
+    }
+    check(covered == 2 * AfterASlip::drop_words + 1, "every place among 21 samples covered");
+
+    AfterASlip said;
+    said.figure(433);
+    for (int i = 0; i < 10; ++i) {
+        said.sampled(433);
+    }
+    for (int i = 0; i < 10; ++i) {
+        said.sampled(413);
+    }
+    check(said.said().find("moved at most 0 steps at once and its samples 20,") !=
+              std::string::npos,
+          "said as a test reads it");
+
+    AfterASlip unsettled;
+    for (int i = 0; i < 20; ++i) {
+        unsettled.sampled(i < 10 ? 433 : 413);
+    }
+    check(unsettled.most_dropped() == 0, "no sample taken before the figure is settled");
+    AfterASlip let_go;
+    let_go.figure(433);
+    for (int i = 0; i < 10; ++i) {
+        let_go.sampled(433);
+    }
+    let_go.figure(std::nullopt);
+    let_go.figure(413);
+    for (int i = 0; i < 10; ++i) {
+        let_go.sampled(413);
+    }
+    check(let_go.most_dropped() == 0, "a prediction let go of clears what it sampled");
+}
+
 // **A word older than one already put right from is never put right from**
 // (frontend::OwnWords): after a server's slip the clocks' difference moves
 // down, and a newer word is placed at an earlier step than an older one

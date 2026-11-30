@@ -1804,6 +1804,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       ten times idle and ten beside twice as many busy loops as cores.* Done
       2026-11-25, twenty of twenty, after a putting right from a stale word
       was fixed; the plain run keeps 5.6 m on every word (docs/status).
+- [x] **The slipped STOVL test judged a slip by how far the clocks'
+      difference moved at once**, which is the slip less the pace's
+      recovery: 14 on Windows (run 46336898804), the slip given in full. It
+      now judges the drop in the samples themselves. *Verification: every
+      place a 20-step slip can fall gives a drop of 20 in a unit test; the
+      slipped run fails with the server's slips capped at 15 and passes as
+      built.* Done 2026-11-30 (docs/status).
 - [x] **On a server the air has the ground's lift**: the server and its
       clients fly the weather over the collision ground, the lift cheap
       enough for a predicting client. *Verification: a client predicting over hills
