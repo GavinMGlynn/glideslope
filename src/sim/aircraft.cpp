@@ -2338,6 +2338,12 @@ void Aircraft::restore(const AircraftSnapshot& s) {
         for (const auto& [name, value] : s.properties) {
             base->setDoubleValue(name.c_str(), value);
         }
+        // **Her flaps wound by a motor put back where they were**: the
+        // flaps' position is a property, but the integrator that winds them
+        // keeps its own value and writes it over that position at its next
+        // step - a fresh copy's at 0, so a late joiner's S.23 had her flaps
+        // up.
+        wind_flap_integrator_to_flaps();
 
         const auto propagate = exec_->GetPropagate();
         JSBSim::FGPropagate::VehicleState vs = propagate->GetVState();
@@ -2559,8 +2565,26 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     for (std::size_t i = 0; i < replay_nodes_.size(); ++i) {
         replay_nodes_[i]->setDoubleValue(state.controls[i]);
     }
+    // And the motor winding her flaps, from where they were put back: left
+    // where the newest step had it, every replay wound the S.23's flaps on
+    // again from there - 0.13 of their travel ahead of the server's in two
+    // seconds of corrections.
+    wind_flap_integrator_to_flaps();
     for (unsigned i = 0; i < propulsion->GetNumTanks(); ++i) {
         propulsion->GetTank(i)->SetContents(state.tank_lbs[i]);
+    }
+}
+
+// **The integrator her flaps are wound by, put where her flaps are**:
+// JSBSim's FGPID keeps its sum in a member with no getter, and ties only its
+// setter (`initial-integrator-value`, FGPID::SetInitialOutput). Her flaps'
+// position is its output, so it is set from that; what it held past a stop -
+// the step or two it winds on after the flaps' clip - is not kept, nor its
+// last input (the trapezoid's half step), which no setter reaches.
+void Aircraft::wind_flap_integrator_to_flaps() {
+    if (!flap_integrator_start_.empty()) {
+        exec_->SetPropertyValue(flap_integrator_start_,
+                                exec_->GetPropertyValue("fcs/flap-pos-norm"));
     }
 }
 

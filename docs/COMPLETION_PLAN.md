@@ -2183,8 +2183,9 @@ What the client with the window does that the command-line client does, and what
       put-back as every other aeroplane's, and she started again after
       flying with them out starts with them up when asked.* Done 2026-11-29.
 - [ ] **A client joining late starts the S.23 with her flaps up.** A state
-      put back (`restore`, and the prediction's replay) does not carry her
-      flap motor's integrator, so a late joiner's copy of her starts at 0.
+      put back and the prediction's replay now carry her flap motor (2026-11-30);
+      left: a joiner begins her at the flap lever, not where her flaps are,
+      and glideslope_cli at flaps up - her flaps' position must be told.
       *Verification: a client joining while her flaps are out shows them
       out, and its prediction replays with them.*
 - [x] **A start begins her flight controls from the start**, not where her
