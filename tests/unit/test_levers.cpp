@@ -366,33 +366,23 @@ GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_
 // with her controls neutral, every component and her motion - her engines,
 // begun afresh too, and her integrators seeded from her start as it ends.
 // **Left out, by name**, what reads what a start does not set again: the
-// components that read her engines at the start itself (the figures are
-// printed); the S.23's wave (hydro/environment/wave/), which reads the
-// simulation's clock; and two starts not yet as a fresh one's, each
-// asserted still apart so that the name goes stale once it is not: the
-// S.23 with her flaps out (her wound flaps 2e-7 degrees apart) and the C182
-// standing (0.008 degrees of pitch two seconds on).
+// S.23's wave (hydro/environment/wave/), which reads the simulation's
+// clock, and the F-22A's g load, which reads her pilot's acceleration as
+// JSBSim reports it at a start, from the run before the last.
 GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_controls_as_a_fresh_one_does) {
     constexpr std::size_t roster_size = 16;
     const auto roster = glideslope::sim::read_catalogue(data());
     check(roster.size() == roster_size, "the roster is " + std::to_string(roster_size) +
                                             " aircraft, not " +
                                             std::to_string(roster.size()));
-    // The clock: her wave reads simulation/sim-time-sec. Then her engines,
-    // by what each reads: the F-22A's thrust and the load it puts on her,
-    // the Mosquito's mixture and charge from her superchargers, the S.23's
-    // boost loops (from her boost), her fuel system's sums (from her fuel
-    // flow) and her electrics (from her generators, turned by her engines);
-    // and, standing on the water, the S.23's engine-driven pumps and
-    // generators (propulsion/engine[...]), her boost errors and her feed
-    // line, from her engines' spin. Each must leave out something
-    // somewhere, or it is stale.
-    constexpr std::array<const char*, 15> left_out_names{
-        "hydro/environment/wave/", "fcs/g-load-corrected",   "fcs/g-load-norm",
-        "fcs/thrust-normalized",   "fcs/mixture-port",       "fcs/mixture-starboard",
-        "fcs/impeller-heating-",   "fcs/charge-",            "auto-boost/boost-error",
-        "auto-boost/throttle-cmd", "fcs/fuel-system/debug/", "electrical/",
-        "propulsion/engine[",      "fcs/boost/error-psi",    "fcs/fuel-system/feed-line/"};
+    // The clock: her wave reads simulation/sim-time-sec, which a start does
+    // not set again. And the F-22A's g load, which reads her pilot's
+    // acceleration: JSBSim reports it at a start from the run before the
+    // last (FGAuxiliary runs ahead of FGAccelerations), standing 164 g and
+    // 3e-6 of it apart; her motion and every other component agree. Each
+    // must leave out something somewhere, or it is stale.
+    constexpr std::array<const char*, 3> left_out_names{
+        "hydro/environment/wave/", "fcs/g-load-corrected", "fcs/g-load-norm"};
     std::array<std::size_t, left_out_names.size()> left_out_count{};
     const auto left_out = [&](const std::string& name) {
         for (std::size_t i = 0; i < left_out_names.size(); ++i) {
@@ -430,9 +420,6 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
                                       Way::standing};
     constexpr std::array<const char*, 4> way_names{" untrimmed", " trimmed", " flaps out",
                                                    " standing"};
-    // Not yet as a fresh one's (in the plan as its own item).
-    const std::array<std::string, 2> not_yet_names{"short_s23 flaps out", "c182 standing"};
-    std::size_t not_yet_seen = 0;
     std::size_t starts = 0;
     std::size_t wound = 0;
     std::vector<std::string> wrong;
@@ -537,13 +524,7 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
             // C182's and the Cub's trims end a rounding apart.
             const bool as_fresh =
                 apart == 0 && height_ft < 1e-6 && pitch_deg < 1e-6 && roll_deg < 1e-6;
-            const auto not_yet = std::find(not_yet_names.begin(), not_yet_names.end(), start);
-            if (not_yet != not_yet_names.end()) {
-                ++not_yet_seen;
-                if (as_fresh) {
-                    wrong.push_back(start + " (named as not yet, and is: stale)");
-                }
-            } else if (!as_fresh) {
+            if (!as_fresh) {
                 wrong.push_back(start);
             }
             ++starts;
@@ -559,8 +540,6 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
         check(left_out_count[i] > 0, std::string("nothing is left out as ") +
                                          left_out_names[i] + ": it is stale");
     }
-    check(not_yet_seen == not_yet_names.size(),
-          "every start named as not yet was started: " + std::to_string(not_yet_seen));
     check(wound == starts, "the flight moved some of every aircraft's flight controls: " +
                                std::to_string(wound) + " of " + std::to_string(starts));
     std::string named;
@@ -682,4 +661,5 @@ GLIDESLOPE_TEST(the_keyboard_selects_stovl_mode_with_h_and_conventional_flight_w
     }
     check(walked == 4, "every key from every position was walked: " + std::to_string(walked));
 }
+
 

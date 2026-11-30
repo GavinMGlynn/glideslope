@@ -22,6 +22,7 @@
 #include <models/FGAccelerations.h>
 #include <models/FGAerodynamics.h>
 #include <models/FGAircraft.h>
+#include <models/FGAtmosphere.h>
 #include <models/FGAuxiliary.h>
 #include <models/FGBuoyantForces.h>
 #include <models/FGExternalReactions.h>
@@ -852,7 +853,23 @@ void Aircraft::initialize(const InitialConditions& ic) {
                 held.emplace_back(c, exec_->GetPropertyValue(c));
             }
         }
+        // **Her components' outputs as she was loaded**, not as her last
+        // flight left them: InitModel resets a component's past state but
+        // not the property it writes until it runs again, so a component
+        // read before it runs - the S.23's battery charge, read by her
+        // bus voltage ahead of the integrator that keeps it - was read at
+        // her last flight's value through her start's first run, and her
+        // flap motor turned 2e-7 degrees from a fresh one's two seconds
+        // on. Taken once, at her first start, before anything has run.
+        if (!initialized_ && loaded_outputs_.empty()) {
+            for (const std::string& name : flight_control_outputs()) {
+                loaded_outputs_.emplace_back(name, exec_->GetPropertyValue(name));
+            }
+        }
         exec_->GetFCS()->InitModel();
+        for (const auto& [name, v] : loaded_outputs_) {
+            exec_->SetPropertyValue(name, v);
+        }
         for (const auto& [c, v] : held) {
             exec_->SetPropertyValue(c, v);
         }
@@ -897,6 +914,18 @@ void Aircraft::initialize(const InitialConditions& ic) {
         for (unsigned t = 0; t < propulsion->GetNumTanks(); ++t) {
             contents.push_back(propulsion->GetTank(t)->GetContents());
         }
+        // A piston engine is reset to the air her engines last read - her
+        // manifold pressure, oil, cylinder heads and exhaust at its pressure
+        // and temperature (FGPiston::ResetToIC), a turbine's exhaust and oil
+        // at its total temperature - which after a flight is the air she
+        // last flew in, and in a freshly loaded model JSBSim's standard sea
+        // level. The C182 standing, her cylinder heads 5 degrees cooler,
+        // made 29 horsepower less as her start settled her engine, and
+        // pitched 0.008 degrees from a fresh one two seconds on. So they are
+        // reset to that standard air, as a fresh one's are.
+        propulsion->in.Pressure = JSBSim::FGAtmosphere::StdDaySLpressure;
+        propulsion->in.Temperature = JSBSim::FGAtmosphere::StdDaySLtemperature;
+        propulsion->in.TAT_c = JSBSim::FGAtmosphere::StdDaySLtemperature / 1.8 - 273.15;
         propulsion->InitModel();
         for (unsigned t = 0; t < propulsion->GetNumTanks(); ++t) {
             propulsion->GetTank(t)->SetContents(contents[t]);
