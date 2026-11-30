@@ -497,13 +497,14 @@ def damped_for_the_mass_moved(text, script, keep=()):
     kept = set()
 
     def redamp(m):
-        kind, name, block = m.group(1), m.group(2), m.group(0)
-        if kind != "STRUCTURE":
+        block = m.group(0)
+        element = ElementTree.fromstring(block)
+        name = element.get("name")
+        if element.get("type") != "STRUCTURE":
             return block
         if name in keep:
             kept.add(name)
             return block
-        element = ElementTree.fromstring(block)
         location = element.find("location")
         scale = UNITS[(location.get("unit") or "IN").upper()] / IN
         x = float(location.find("x").text) * scale
@@ -518,8 +519,13 @@ def damped_for_the_mass_moved(text, script, keep=()):
             raise SystemExit(f"{script}: {name} has no damping to size")
         return block
 
-    text = re.sub(r'<contact\s+type="([A-Z]+)"\s+name="([^"]+)"\s*>.*?</contact>', redamp, text,
-                  flags=re.S)
+    # Every <contact is met, whatever order its attributes are written in
+    # (three BOGEYs here are written name first), or one would be passed over
+    # silently.
+    written = len(re.findall(r"<contact\b", text))
+    text, matched = re.subn(r"<contact\b[^>]*>.*?</contact>", redamp, text, flags=re.S)
+    if matched != written:
+        raise SystemExit(f"{script}: matched {matched} of {written} contacts")
     if kept != set(keep):
         raise SystemExit(f"{script}: found no contacts named {sorted(set(keep) - kept)} to keep")
     return text
