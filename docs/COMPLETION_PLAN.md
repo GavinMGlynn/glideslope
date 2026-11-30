@@ -2214,11 +2214,12 @@ What the client with the window does that the command-line client does, and what
       airframe contacts are her tip tanks and her ventral fin. With nothing
       ahead of them, she tips onto her nose and over.
       *Verification: set down gear-up, she comes to rest upright on her belly.*
-- [ ] **A lesson's loading is told to the player's client, all but her fuel.**
-      Her client is now told the loading the server flies her at and predicts
-      her at it. No message carries a tank's contents, so a lesson begun in
-      the air is still handed over heavier on her client: up to 1,120 lb.
-      *Verification: after every hand-over, her client weighs her as the server does, within 3 lb.*
+- [x] **A lesson's loading and fuel are told to the player's client.** Her
+      client is told the loading the server flies her at, and each tank's
+      contents whenever she is given back to a person, and predicts her at
+      them: a lesson begun in the air is no longer handed over up to 1,120 lb
+      heavier on her client.
+      *Verification: after every hand-over, her client weighs her as the server does, within 3 lb, nothing added back.*
 - [x] **The instructor's circuits on a server are flown to the book.**
       They were debriefed "Hold the circuit height downwind" because the
       lessons judged height over the DEM's ground, which rises under the

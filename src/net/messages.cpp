@@ -472,6 +472,10 @@ std::vector<std::uint8_t> write(const AircraftDefinition& m) {
     w.text(m.id);
     w.text(m.model);
     w.text(m.loading);
+    w.u8(static_cast<std::uint8_t>(m.tank_lbs.size()));
+    for (const double lbs : m.tank_lbs) {
+        w.f64(lbs);
+    }
     return w.take();
 }
 
@@ -489,7 +493,18 @@ bool read(std::span<const std::uint8_t> body, AircraftDefinition& out) {
     got.id = r.text(most_name_bytes);
     got.model = r.text(most_name_bytes);
     got.loading = r.text(most_name_bytes);
-    if (!r.done()) {
+    bool ok = r.ok();
+    const std::size_t tanks = count(r, most_tanks, ok);
+    for (std::size_t i = 0; ok && i < tanks; ++i) {
+        // A tank holding less than nothing is no tank's contents: refused,
+        // as a NaN is.
+        const double lbs = r.f64();
+        if (!r.ok() || lbs < 0.0) {
+            return false;
+        }
+        got.tank_lbs.push_back(lbs);
+    }
+    if (!ok || !r.done()) {
         return false;
     }
     out = std::move(got);

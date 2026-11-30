@@ -17,7 +17,7 @@
 # (glideslope_lesson_check), and the debrief must be "flown to the book".
 # The server must say it handed her over, and at what loading - the weight
 # the lesson's figures were measured at - and her client must say it
-# predicts her at the same and at the server's weight, within 2 lb: told
+# predicts her at the same and at the server's weight, within 3 lb: told
 # it as the lesson began, weighing her as that loading weighs. The count of
 # lessons flown is asserted against the count there are, and so is the
 # count handed over so.
@@ -249,15 +249,12 @@ foreach(_row IN LISTS _rows)
     # figures say that loading weighs, with the fuel she burned from the
     # tanks it does not name added back - within the pound the figures' own
     # check allows and a pound for rounding; and at the hand-over her
-    # client's prediction names the server's loading, and weighs her as the
-    # server does then but for the fuel the server has burned since the
-    # lesson last loaded her, within the same 2 lb (and with nothing of the
-    # rounding of that figure, a pound more). A put-back fills her tanks
-    # again on both, and her client is told so: burned is then a step's.
-    # **Left out, by name**: the fuel a lesson begun in the air burns
-    # before the hand-over is not told her client - no message carries a
-    # tank's contents (COMPLETION_PLAN.md, the tail) - so it is measured
-    # here, not asserted to be nothing.
+    # client's prediction names the server's loading, and **weighs her as
+    # the server does**, within 3 lb: the fuel the instructor burned since
+    # the lesson last loaded her - up to 1,120 lb, a lesson begun in the air
+    # - told her client with her tanks (`AIRCRAFT`, since version 24), and
+    # nothing added back here. What the server burned is still said, and
+    # reported, but not subtracted.
     if(NOT _server MATCHES "aircraft [0-9]+'s lesson ${_lesson}: handed over at (the ([^ \n]+) loading|her model's own loading), ([0-9]+) lb, (-?[0-9]+) lb burned since the lesson loaded her\n")
         message(FATAL_ERROR "${_lesson}: the server did not say at what loading she was "
                             "handed over:\n${_server}")
@@ -276,11 +273,12 @@ foreach(_row IN LISTS _rows)
                             "at the loading '${_server_loading}' and her client predicts her "
                             "at '${_client_loading}'\n${_out}\n${_server}")
     endif()
-    math(EXPR _handed_off "${_client_handed_lbs} - ${_server_handed_lbs} - ${_server_burned_lbs}")
+    math(EXPR _handed_off "${_client_handed_lbs} - ${_server_handed_lbs}")
     if(_handed_off GREATER 3 OR _handed_off LESS -3)
         message(FATAL_ERROR "${_lesson} in the ${_aircraft}: handed over, the server weighs her "
-                            "at ${_server_handed_lbs} lb, ${_server_burned_lbs} lb burned since "
-                            "the lesson loaded her, and her client at ${_client_handed_lbs} lb"
+                            "at ${_server_handed_lbs} lb (${_server_burned_lbs} lb burned since "
+                            "the lesson loaded her), and her client at ${_client_handed_lbs} lb, "
+                            "${_handed_off} lb off"
                             "\n${_out}\n${_server}")
     endif()
     if(_server_loading STREQUAL "")
@@ -307,7 +305,7 @@ foreach(_row IN LISTS _rows)
         string(APPEND _loaded ", told at the lesson's start, ${_client_lbs} lb "
                               "(${_burned_lbs} lb burned), ${_client_handed_lbs} lb handed over "
                               "against the server's ${_server_handed_lbs} (${_server_burned_lbs} lb "
-                              "burned untold)")
+                              "burned, told)")
         math(EXPR _loading_told "${_loading_told} + 1")
     else()
         message(FATAL_ERROR "${_lesson}: the client was never told the lesson's loading:\n"
