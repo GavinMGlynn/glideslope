@@ -189,10 +189,15 @@ of a damping sized for all of her. Past 2 the 120 Hz step reverses the point's
 speed instead of taking it off. Her airframe contacts, her two tail strikes,
 are kept as they were (at 1.05, within the limit): damped for the mass they
 move, she rotated early and left the runway at 145.6 knots, past her book's
-144.0. So her model does not move. Her wing tips, nacelles, nose and tail
-are BOGEYs of her pinned model's and are left too; her wing-tip BOGEYs, at
-3.75, are named past the limit in tools/ground.py (PAST_THE_STEP), a plan
-item of their own.
+144.0. So her model does not move. Her nacelles, nose and tail are BOGEYs
+of her pinned model's and are left too, all within the limit.
+
+**Her wing-tip BOGEYs damped for the mass they move** (2026-12-01): WING_TIP_1
+and WING_TIP_2, gear of her pinned model's that never retracts, are passed to
+ground.airframe_damped() by name (`bogeys=`) and damped as an airframe
+contact is, 27,229 lb/ft/s from 121,293: c dt / m_eff 0.84, from 3.75, past
+the 2 a 120 Hz step holds. They stay BOGEYs, with the scraping friction and
+spring scraping_airframe() gives them.
 """
 
 import re
@@ -474,4 +479,5 @@ def outputs():
 
 
 if __name__ == "__main__":
-    sys.exit(airliner.main(ground.airframe_damped(outputs(), SCRIPT, keep=("LEFT_TAIL_STRIKE", "RIGHT_TAIL_STRIKE")), SCRIPT))
+    sys.exit(airliner.main(ground.airframe_damped(outputs(), SCRIPT, keep=("LEFT_TAIL_STRIKE", "RIGHT_TAIL_STRIKE"),
+                                                     bogeys=("WING_TIP_1", "WING_TIP_2")), SCRIPT))
