@@ -31,7 +31,10 @@
 # her prediction begun from the one at 12.367 s, and her flaps begun at
 # 0.0000, up, as told at joining. Taken over (`SWAP=over`), red with it not
 # asking at the take-over: her levers told by the update at 3.967 s, her
-# prediction begun from the one at 11.725 s.
+# prediction begun from the one at 11.725 s. A 737-300 taken over
+# (`AIRCRAFT=737-300`), red with her flaps said and put as protocol 25 did,
+# as `fcs/flap-pos-norm`: told 0.2237, her normaliser's table of her
+# degrees, and begun at 0.4737; told over their travel, 0.0441 and 0.0441.
 #
 # **On the session's clock and its events**: the client stays until it has
 # heard its own aircraft for twenty simulated seconds (`--until-held 20`),
@@ -74,14 +77,40 @@ glideslope_warmed_up("${_rc}" "${_err}")
 if(NOT DEFINED SWAP)
     set(SWAP back)
 endif()
+# **AIRCRAFT**: `short_s23` (the default), whose motor winds her flaps for
+# a minute; or one whose flaps a kinematic runs in degrees, said over their
+# travel since protocol 26 - `c172p`, 0 to 30 in four seconds, whose AI
+# takes her lever a notch down four seconds in (`--test-ai-flap-lever 4
+# 0.3333`), so that her flaps are at 10 degrees of her 30 when she is taken
+# over and run in again on the client's own lever, up, once she is; or
+# `737-300`, whose AI takes her lever to 10 degrees of her 40 from the
+# start (0.25), 14 s on her kinematic, so that hers are between 1 and 2
+# degrees when she is taken over - where her model's normaliser, a table,
+# says an eighth and more of it, and a client begun at that figure, as
+# protocol 25's, puts them at five degrees and more.
+if(NOT DEFINED AIRCRAFT)
+    set(AIRCRAFT short_s23)
+endif()
+if(AIRCRAFT STREQUAL "short_s23")
+    set(_speed 95)
+    set(_ai_lever 0 1)
+elseif(AIRCRAFT STREQUAL "c172p")
+    set(_speed 80)
+    set(_ai_lever 4 0.3333)
+elseif(AIRCRAFT STREQUAL "737-300")
+    set(_speed 200)
+    set(_ai_lever 0 0.25)
+else()
+    message(FATAL_ERROR "AIRCRAFT is short_s23, c172p or 737-300, not ${AIRCRAFT}")
+endif()
 set(_ai_plan)
 if(SWAP STREQUAL "over")
-    file(WRITE "${WORK}/s23.plan"
-         "aircraft short_s23\n"
-         "start -33.905 151.290 3000 0 95\n"
-         "waypoint THE_HEADS -33.832 151.292 3000 95 flyover\n"
-         "waypoint BRIDGE -33.852 151.211 2500 95 flyover\n")
-    set(_ai_plan --plan "${WORK}/s23.plan" --test-ai-flap-lever 0 1)
+    file(WRITE "${WORK}/ai.plan"
+         "aircraft ${AIRCRAFT}\n"
+         "start -33.905 151.290 3000 0 ${_speed}\n"
+         "waypoint THE_HEADS -33.832 151.292 3000 ${_speed} flyover\n"
+         "waypoint BRIDGE -33.852 151.211 2500 ${_speed} flyover\n")
+    set(_ai_plan --plan "${WORK}/ai.plan" --test-ai-flap-lever ${_ai_lever})
 elseif(NOT SWAP STREQUAL "back")
     message(FATAL_ERROR "SWAP is back or over, not ${SWAP}")
 endif()
@@ -97,7 +126,7 @@ set(_heard "${WORK}/heard.txt")
 file(REMOVE "${_heard}")
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
-            --aircraft short_s23 --predict --from-held ${_swap} --until-held 20
+            --aircraft ${AIRCRAFT} --predict --from-held ${_swap} --until-held 20
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" ${_ai_plan}
@@ -109,15 +138,15 @@ if(NOT _rcs STREQUAL "0;0;0")
     message(FATAL_ERROR "the programs' exit codes were ${_rcs}:\n${_out}\n${_err}")
 endif()
 if(_out MATCHES "is a wreck" OR _err MATCHES "is a wreck")
-    message(FATAL_ERROR "the S.23 was a wreck:\n${_out}\n${_err}")
+    message(FATAL_ERROR "the ${AIRCRAFT} was a wreck:\n${_out}\n${_err}")
 endif()
 # The server's stdout reaches standard error through the relay.
-if(NOT _err MATCHES "asked for short_s23, and flies it\n")
-    message(FATAL_ERROR "the server did not give the S.23 asked for:\n${_err}")
+if(NOT _err MATCHES "asked for ${AIRCRAFT}, and flies it\n")
+    message(FATAL_ERROR "the server did not give the ${AIRCRAFT} asked for:\n${_err}")
 endif()
 if(SWAP STREQUAL "over")
     if(NOT _err MATCHES "taken over; aircraft [0-9]+, left, now the AI's")
-        message(FATAL_ERROR "the server did not give the AI's S.23 over:\n${_err}")
+        message(FATAL_ERROR "the server did not give the AI's ${AIRCRAFT} over:\n${_err}")
     endif()
 else()
     string(FIND "${_err}" "handed to the AI\n" _to_ai)
@@ -140,7 +169,7 @@ if(NOT _said MATCHES "flaps: the newest prediction begun from the word at ([0-9.
 endif()
 set(_begun_s "${CMAKE_MATCH_1}")
 set(_told_s "${CMAKE_MATCH_2}")
-message(STATUS "${SWAP}: the S.23's flaps told at ${_told}/10000, her lever ${_lever}/10000, "
+message(STATUS "${SWAP}: the ${AIRCRAFT}'s flaps told at ${_told}/10000, her lever ${_lever}/10000, "
                "by the update at ${_told_s} s; her prediction began them at ${_begun}/10000 "
                "from the update at ${_begun_s} s")
 if(NOT _begun_s STREQUAL _told_s)

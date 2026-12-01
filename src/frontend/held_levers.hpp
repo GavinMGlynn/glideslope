@@ -85,8 +85,10 @@ inline net::Watched levers_of(const sim::Aircraft& m, std::uint8_t index) {
         w.propeller = m.property("fcs/advance-cmd-norm[0]");
     }
     // And where her flaps are, which a client joining her begins them at.
-    if (m.has_property("fcs/flap-pos-norm")) {
-        w.flaps_at = m.property("fcs/flap-pos-norm");
+    // Over their travel (sim::Aircraft::flaps_at, since protocol 26): a
+    // kinematic's own output, which a client can put them back at.
+    if (const auto at = m.flaps_at()) {
+        w.flaps_at = *at;
     }
     return w;
 }

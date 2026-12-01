@@ -3157,6 +3157,31 @@ add_test(NAME the_client_with_the_window_taking_over_an_ais_short_s23_whose_flap
 set_tests_properties(the_client_with_the_window_taking_over_an_ais_short_s23_whose_flaps_are_moving_begins_her_prediction_with_them_where_the_servers_are
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_over_s23_flaps_moving)
+# **And aeroplanes whose flaps a kinematic runs in degrees**, said over
+# their travel since protocol 26: glideslope_cli taking over an AI's 737-300
+# whose flaps are moving, and the window client an AI's C172P whose flaps
+# are out a notch, each begins them where the server's are.
+add_test(NAME glideslope_cli_taking_over_an_ais_737_300_whose_flaps_are_moving_begins_her_prediction_with_them_where_the_servers_are
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_over_737_flaps_moving -DPORT=25021 -DSWAP=over
+        -DAIRCRAFT=737-300
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cli_swaps_s23_flaps_moving.cmake)
+set_tests_properties(glideslope_cli_taking_over_an_ais_737_300_whose_flaps_are_moving_begins_her_prediction_with_them_where_the_servers_are
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cli_over_737_flaps_moving)
+add_test(NAME the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps_out_begins_her_prediction_with_them_where_the_servers_are
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_over_c172p_flaps_out -DPORT=25023 -DSWAP=over
+        -DAIRCRAFT=c172p
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_swaps_s23_flaps_moving.cmake)
+set_tests_properties(the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps_out_begins_her_prediction_with_them_where_the_servers_are
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_over_c172p_flaps_out)
 # **And a predicting F-22A untouched agrees with the server**, her held trim
 # told her client (WATCH) and put on her prediction. See
 # cmake/server_first_input.cmake.

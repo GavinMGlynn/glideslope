@@ -132,6 +132,11 @@ Said first, because a transport's limits matter more than its features.
   Version `19` is on the same ground, and is the first whose watched
   controls end with where her flaps are ("State update", below), so that a
   client joining her begins her flaps there and not at her lever.
+  Version `1A` is on the same ground, with the same bytes, and is the first
+  whose watched controls say where her flaps are over their travel - where
+  a kinematic moves them, its own position from its first setting to its
+  last - and not as her model's normalised flap position, which a client
+  cannot put such flaps back at ("State update", below).
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -142,7 +147,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `19` |
+| 4 | 1 | version | `1A` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -189,7 +194,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `19`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `1A`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1689,7 +1694,7 @@ client is told of the one it watches.
 | `i16` | the held trim, -1 to 1 - or `-32768` where her model has none (since `0F`) |
 | `i16` | the first engine's mixture lever, full rich at 1, 0 to 1 (since `0F`) |
 | `i16` | the first engine's propeller lever, highest rpm or fine pitch at 1, 0 to 1 (since `0F`) |
-| `i16` | where her flaps are, up at 0 and fully down at 1 - 0 where her model has none (since `19`) |
+| `i16` | where her flaps are, up at 0 and fully down at 1 over their travel - 0 where her model has none (since `19`; over their travel as below since `1A`) |
 
 A flag other than `00` or `01`, or `-32768` in any control but the gear, the
 speedbrake lever and the held trim - the mixture and propeller levers and
@@ -1701,6 +1706,16 @@ takes a minute to wind them out. A client joining her begins its prediction
 with her flaps where this says and runs them to the lever from there, as the
 server does; begun at the lever, its flaps were where the server's would be
 only once the server's had stopped.
+
+**Where her flaps are is said over their travel** (since `1A`): where her
+flap lever drives a kinematic - every aeroplane with a flap lever but the
+S.23 - it is the kinematic's own position, from its first setting to its
+last: the 737-300's flaps at 20 degrees of her 0 to 40 are 0.5. Where it
+does not, it is her model's `fcs/flap-pos-norm` - the S.23's motor's, the
+F-22A's own. Before `1A` it was always `fcs/flap-pos-norm`, which a
+kinematic computes after its own position and reads nothing back from, so
+a client could not put such flaps where it said, and which the 737-300's
+model bends from her degrees (20 of them are 0.6875 of it).
 
 **The held trim is not a control**: no input carries it, and a client never
 sends it. It is a deflection the server's trim finds after a fly-by-wire

@@ -2187,14 +2187,13 @@ What the client with the window does that the command-line client does, and what
       joining client is told where her flaps are (protocol 25) and begins them there.
       *Verification: a client joining while her flaps are out shows them
       out, and its prediction replays with them.* Done 2026-11-30.
-- [ ] **A client taking an aircraft over or back begins her flaps where
+- [x] **A client taking an aircraft over or back begins her flaps where
       they are.** Both clients ask her levers again at a swap and begin her
-      flaps where the server says - done and tested for the S.23, taken over
-      and back. **Missing**: the eight aeroplanes whose flaps are a kinematic
-      in degrees (737, 747, 787, A320, A380, C172, C182, PA-28) keep the
-      client's flaps, since the levers carry no degrees.
+      flaps where the server says, told over their travel (protocol 26) so
+      that every aeroplane's can be put there, a kinematic's in degrees too.
       *Verification: both clients, swapping to an aircraft whose flaps are
       moving, begin them where the server's are, in every aircraft with flaps.*
+      Done 2026-12-01.
 - [ ] **The window client begins her flaps where they are after a
       prediction let go of, and on joining again.** Neither asks her levers,
       so she keeps the flaps it had. *Verification: a window client let go
