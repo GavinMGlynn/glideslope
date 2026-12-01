@@ -81,7 +81,8 @@ S.23 told 0.1379, begun 0.0865, where it had stood; C172P told 0.7583, begun
 C172P told 0.0444, begun 1.0000 (with the 10 s timeout then; the
 situation is the same at 30).
 
-The timeouts census is 84 uses, 72 long and 12 short (the joining again's
+The census of joining-again tests (`one_client_session.cmake`) counts 26,
+not 22. The timeouts census is 84 uses, 72 long and 12 short (the joining again's
 server a long one). Ports 25025 to 25032.
 
 **The selftest hash is unmoved**: nothing in `src/sim/` changed.
