@@ -2120,17 +2120,30 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
 // (COMPLETION_PLAN, Phase 12c, the heavy jets' autothrottle in rough air).
 // The Mosquito improves because gear down she sat at full throttle 65 s of
 // the 180, and clean 13. Reversals, worst: 211, 212, 207, 180, 259.
+// **Re-measured with the throttle's integral wound while the throttle chases**
+// (2026-12-02, autopilot.cpp's `throttle_integral_behind`): it had wound only
+// in the 1 to 2% of steps the throttle was not rate limited, and the bias was
+// the proportional term holding the throttle. Worst of the same three builds,
+// RMS kt (mean off): 747-400 3.77 (-0.31), A380 3.84 (-0.30), Learjet 3.69
+// (-0.26), Mosquito 4.59 (-1.22), 172P 3.23 (-0.98); reversals 208, 192, 198,
+// 191, 219. **The mean off is held too**: under 1 kt for the three jets, the
+// item's bound; the Mosquito and the 172P are held to 10% over what they
+// measure, because they run out of throttle - at full 19 and 79 s of the 180
+// - and a throttle at its stop cannot hold the mean (the 172P's +0.37 before
+// was her integral, frozen high, not a better hold).
 GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread) {
     struct Measured {
         const char* id;
         double rms_kts;
         int reversals;
+        // The most her mean may be off the speed asked, either way, kt.
+        double mean_off_kts;
     };
-    const Measured measured[] = {{"747-400", 4.33, 211},
-                                 {"a380", 6.33, 212},
-                                 {"learjet35a", 3.95, 207},
-                                 {"mosquito-fb6", 5.02, 180},
-                                 {"c172p", 3.11, 259}};
+    const Measured measured[] = {{"747-400", 3.77, 208, 1.0},
+                                 {"a380", 3.84, 192, 1.0},
+                                 {"learjet35a", 3.69, 198, 1.0},
+                                 {"mosquito-fb6", 4.59, 191, 1.1 * 1.22},
+                                 {"c172p", 3.23, 219, 1.1 * 0.98}};
     std::size_t flown = 0;
     for (const Measured& m : measured) {
         const RoughSpeedHold h = hold_speed_in_moderate_turbulence(m.id);
@@ -2139,6 +2152,10 @@ GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_t
                      "%d, travel %.2f, %.1f s at idle and %.1f s at full of 180\n",
                      m.id, h.spread_kts, h.rms_kts, h.mean_off_kts, h.reversals, h.travel,
                      h.at_idle_s, h.at_full_s);
+        check(std::abs(h.mean_off_kts) <= m.mean_off_kts,
+              std::string(m.id) + " held her speed " + std::to_string(h.mean_off_kts) +
+                  " kt off the speed asked on average (at most " +
+                  std::to_string(m.mean_off_kts) + " either way)");
         check(h.rms_kts <= 1.05 * m.rms_kts,
               std::string(m.id) + " held its speed to an RMS of " + std::to_string(h.rms_kts) +
                   " kt (at most " + std::to_string(1.05 * m.rms_kts) + ")");
