@@ -35,3 +35,6 @@ rotation, tips, damping, wheels-up, belly, tail strikes, every make script's
 
 **Also checked.** `glideslope_cli selftest` flies the C172P and does not move:
 a94a3d8df2f6923b on this build with her old a320.xml and with the new.
+
+**From the review.** The plan item was retitled "damped within what the step
+holds", since its old title said the opposite of what is now true.
