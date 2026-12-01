@@ -1448,6 +1448,58 @@ GLIDESLOPE_TEST(her_flaps_put_where_a_client_is_told_they_are_stay_there_in_ever
               " aircraft with a flap lever kept them where put, of 11");
 }
 
+// **A start's flap lever and where her flaps are agree**, in every aircraft
+// with a flap lever (11): started with her lever at each of its notches (the
+// S.23's, which has none, at nought, a half and one), her flaps are there by
+// sim::Aircraft::flaps_at. A client begins a new aeroplane at the flaps told
+// by putting them on her start's lever (InitialConditions::flaps), and a
+// kinematic's lever asks for its last setting times itself - her travel only
+// where her kinematic begins at nought, which her load holds her to; and the
+// 737-300's normaliser, a table, is not her travel (0.6875 at half of it).
+GLIDESLOPE_TEST(a_starts_flap_lever_puts_her_flaps_there_over_their_travel_in_every_aircraft_with_a_flap_lever) {
+    const auto catalogue = glideslope::sim::read_catalogue(data());
+    std::size_t with_lever = 0;
+    std::size_t agreed = 0;
+    std::size_t settings = 0;
+    std::set<std::string> ids;
+    for (const auto& entry : catalogue) {
+        Aircraft probe(data() / "jsbsim", entry.model);
+        if (!probe.flap_lever()) {
+            continue;
+        }
+        ++with_lever;
+        ids.insert(entry.id);
+        std::vector<double> levers = probe.flap_notches();
+        if (levers.empty()) {
+            levers = {0.0, 0.5, 1.0};
+        }
+        double worst = 0.0;
+        for (const double lever : levers) {
+            Aircraft a(data() / "jsbsim", entry.model);
+            set_up(a, entry.start_airspeed_kts, lever);
+            worst = std::max(worst, std::abs(a.flaps_at().value_or(-1.0) - lever));
+            ++settings;
+        }
+        std::printf("  %s: %zu lever settings, her flaps %.6f from each at worst\n",
+                    entry.id.c_str(), levers.size(), worst);
+        check(worst <= 1e-3, entry.id + "'s flaps started " + std::to_string(worst) +
+                                 " from her lever");
+        agreed += worst <= 1e-3 ? 1 : 0;
+    }
+    std::printf("  %zu of %zu aircraft with a flap lever, %zu settings\n", agreed, with_lever,
+                settings);
+    check(with_lever == 11 && agreed == with_lever,
+          std::to_string(agreed) + " of " + std::to_string(with_lever) +
+              " aircraft with a flap lever agreed, of 11");
+    // **The eleven the networked swaps walk** (cli_swaps_every_aircrafts_flaps.cmake
+    // names them): an aeroplane given a flap lever, or one losing hers, moves
+    // this list and that one together.
+    check(ids == std::set<std::string>{"737-300", "747-400", "787-8", "a320", "a380", "c172p",
+                                       "c182", "learjet35a", "mosquito-fb6", "pa28",
+                                       "short_s23"},
+          "the aircraft with a flap lever are the eleven the networked swaps walk");
+}
+
 // **A client working the speedbrakes is predicted as the server flies them**,
 // in every aircraft that has them: the lever run out and in again over six
 // seconds, on top of the turn, the climb and the throttle the other tests

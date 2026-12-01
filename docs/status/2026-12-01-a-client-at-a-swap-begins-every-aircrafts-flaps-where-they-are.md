@@ -50,31 +50,61 @@ byte for byte; `test_protocol`, `test_runway_ground`, `doc_client` and
   normalised flaps against a start. **Seen red** with `put_flaps_at` putting
   `fcs/flap-pos-norm` as before: the 737-300's flaps 0.5000 from where put,
   her aerodynamics 0.6873 from a start there.
-- **Networked**, the take-over tests of #464 (`--test-ai-flap-lever`) take
-  an `AIRCRAFT` and run with a kinematic aeroplane on each client, through
-  the same relay holding every datagram 100 ms:
-  - **glideslope_cli, a 737-300**: her AI takes her lever to 10 of her 40
-    degrees from the start, 14 s on her kinematic, and the client takes her
-    over at eight seconds, her flaps between 1 and 2 degrees - where her
-    normaliser's table says an eighth and more. Told 0.0441, begun 0.0441,
-    from the update that told them. **Seen red** with her flaps said and put
-    as before (`flaps_at` as `fcs/flap-pos-norm`): told 0.2237, begun
-    0.4737 - the client's start runs her lever's 0.2237 of her 40 degrees,
-    which her table reads as more.
-  - **The window client, a C172P**: her AI takes her lever a notch down four
-    seconds in, the client takes her over at eight and flies her on its own
-    lever, up, so her flaps run in from 10 degrees at a sixth of their
-    travel a second. Flown on to now from the word that gave her
-    (`Prediction::adopt`), they are begun within 0.1 (0.0333 on
-    linux-debug: told 0.3291, begun 0.2958) and must be told out by more
-    than 0.2. **Seen red** with `put_flaps_at` putting `fcs/flap-pos-norm`:
-    begun 0.0000, her own C172P's, told 0.3305.
-  - The cli's C172P was tried first and passed with the fix taken out: it
-    begins a taken-over aeroplane afresh (`InitialConditions::flaps`, run
-    to in trim), which a C172P's linear normaliser already agreed with. So
-    the cli flies the 737, whose table it did not.
+- **Unit**, `a_starts_flap_lever_puts_her_flaps_there_over_their_travel_in_every_aircraft_with_a_flap_lever`:
+  every aircraft with a flap lever (11, asserted, and named - the eleven the
+  networked walk flies), started at each of her lever's notches (49
+  settings; the S.23's at 0, 0.5 and 1), has her flaps there by `flaps_at`:
+  0.000000 off in the ten kinematics, 0.000132 the S.23's. This is what a
+  cli begins a swapped aeroplane on (`InitialConditions::flaps`). A start's
+  lever asks a kinematic for its last setting times itself, which is her
+  travel only from nought - every model's first setting is, and a model
+  whose is not is now refused at load. **Seen red** with `flaps_at` as
+  `fcs/flap-pos-norm`: the 737-300's 0.25 off (her table).
+- **Networked, glideslope_cli in every aircraft with flaps, over and back**
+  (`cli_swaps_every_aircrafts_flaps.cmake`): eleven sessions each way, one
+  after another, walked and counted (11 of 11, else red). Back: her lever
+  full down a second in, handed to the AI at three, taken back at eight.
+  Over: the server's AI flies her (a plan at a speed within her
+  `<plan_speeds>`) with her lever half down from the start, taken over at
+  eight. Each must begin her prediction from the update that told her
+  levers, with her flaps out of the up stop - every word before the swap
+  said up - and begun within 0.001 of where told. linux-debug, told and
+  begun (back / over): 737-300 0.0389 / 0.0475, 747-400 1.0000 / 0.4646,
+  787-8 0.2417 / 0.2878, A320 0.0455 / 0.0654, A380 0.2266 / 0.2693, C172P
+  1.0000 / 0.4083, C182 1.0000 / 0.4342, Learjet 0.5201 / 0.4806, Mosquito
+  0.7208 / 0.4750, PA-28 1.0000 / 0.4000, all begun at the same to 0.0001;
+  the S.23 0.1281 begun 0.1283, and 0.1999 begun 0.2000. Not required: that
+  they are still moving - stopped at the lever (the light aeroplanes, back),
+  a client begun at the lever is right. **Seen red** with her flaps said and
+  put as protocol 25 did: the 737-300 back told 0.1953, begun 0.4453; over
+  told 0.2378, begun 0.4878 - her start runs the lever told, which her
+  normaliser's table reads as more. The S.23's reds of #464 (not asking her
+  levers again) stand for the same script.
+- **Networked, the window client in an S.23 and a C172P, over and back**
+  (`client_swaps_flaps_moving.cmake`), each must say where her flaps had
+  been before she was put where told, which must differ from where told by
+  more than 0.01 - the aircraft left behind's, or where she was handed over
+  - so that a client that kept them is told otherwise. Back: begun from the
+  word that told them, within 0.001. Over: flown on from the word that gave
+  her (`Prediction::adopt`) on the client's lever, up, so begun where told
+  less her rate times the steps flown on, which the client now says - a
+  sixth of their travel a second for the C172P's kinematic between 0 and 10
+  degrees, at most a sixtieth for the S.23's motor - within 0.01.
+  The C172P back has her lever put full down a second in and is handed over
+  half a second later, her flaps not a third out: with one notch and the
+  hand-over at two seconds they had stopped at it first (had 0.3333, told
+  0.3333), and the test said it tested nothing. linux-debug, told / had /
+  begun: S.23 back 0.1411 / 0.0544 / 0.1413; S.23 over 0.2665 / 0 / 0.2642,
+  24 steps flown on, 0.2632 expected; C172P back 1.0000 / 0.2806 / 1.0000;
+  C172P over 0.3277 / 0 / 0.2944, 24 steps flown on, 0.2944 expected.
+  **Seen red** with `put_flaps_at` putting `fcs/flap-pos-norm`, as before:
+  the C172P over begun 0.0000, her own C172P's, told 0.3305; back begun
+  0.2819, where she was handed over, told 1.0000.
 
-The S.23's four swap tests, the late joiner's and the unit test pass
-unchanged on linux-debug; `ctest` 8 of 8 for the flaps.
+**The selftest hash is unmoved**: `5b8493497b1073e2` on linux-debug, with
+this branch's simulation and with main's sources for it put back
+(`glideslope_cli selftest`). The selftest flies a C172P with nothing that
+reads or puts her flaps' travel; what changed at load is only which
+kinematic is noted.
 
 Windows: `tools/windows_build.sh windows-debug glideslope glideslope_cli glideslope_server glideslope_tests` built this branch with MSVC (under the Windows lock).

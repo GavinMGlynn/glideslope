@@ -335,6 +335,9 @@ void Online::hear(Flight& flight) {
         // **Taken back, her flaps where the server says they are**, before
         // her prediction is begun: left where she was handed over, the
         // S.23's motor wound the server's on while the AI flew her.
+        // Where they were before: where she was handed over, which a
+        // client that kept its own would begin her at.
+        const std::optional<double> flaps_had = flight.flaps_at();
         if (word.levers) {
             flight.begin_flaps_at(word.levers->flaps_at);
         }
@@ -342,8 +345,10 @@ void Online::hear(Flight& flight) {
         if (word.levers) {
             if (const auto at = flight.flaps_at()) {
                 std::printf("glideslope: taken back, her prediction's flaps begun at %.4f, "
-                            "told %.4f where they are and %.4f the lever\n",
-                            *at, word.levers->flaps_at, word.levers->flaps);
+                            "told %.4f where they are and %.4f the lever; they had been "
+                            "%.4f\n",
+                            *at, word.levers->flaps_at, word.levers->flaps,
+                            flaps_had.value_or(0.0));
                 std::fflush(stdout);
             }
         }
