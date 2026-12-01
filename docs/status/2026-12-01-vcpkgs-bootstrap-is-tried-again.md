@@ -24,6 +24,10 @@ file: failing its first two runs, it is run three times and succeeds; passing
 at once, it is run once; always failing, it is run four times and its failure
 returned. Seen red with the loop cut to one try: "failing twice then passing:
 exit 1 after 1 runs, not 0 after 3" and "always failing: exit 1 after 1 runs,
-not a failure after 4". Linux debug configures with the change and runs the
+not a failure after 4". From the review: failing once with a second's pause
+between tries, it is run twice and has waited at least that second (red with
+the pause taken out: "exit 0 after 2 runs and 0 s"); and a command that is one
+false-like word (`false`) is still a command, where `if(NOT arg_COMMAND)` had
+refused it as missing (red with that check put back). Linux debug configures with the change and runs the
 test green. The retry on a real refused download is seen only when GitHub
 next refuses one; CI's log says each attempt.

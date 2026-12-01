@@ -13,7 +13,7 @@
 
 function(glideslope_run_retried out)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "TRIES;PAUSE_S;WORKING_DIRECTORY" "COMMAND")
-    if(NOT arg_TRIES OR NOT arg_COMMAND)
+    if(NOT arg_TRIES OR NOT DEFINED arg_COMMAND)
         message(FATAL_ERROR "glideslope_run_retried: TRIES and COMMAND are needed")
     endif()
     if(NOT DEFINED arg_PAUSE_S)
