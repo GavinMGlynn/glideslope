@@ -2503,19 +2503,29 @@ void Aircraft::set_motion(const Motion& m) {
             turboprops.emplace_back(turboprop, turboprop->GetPhase());
         }
     }
-    // **Her flaps kept where they are**: JSBSim's kinematic moves by its own
-    // fixed step whether or not the clock advances (FGKinemat::Run), so this
-    // run moved a kinematic's flaps a step toward her lever - a window
-    // client's take-back, her flaps put where told and then her motion set,
-    // began a C172P's 0.0028 short of the server's (CI run 46629844061). The
-    // S.23's motor's integrator winds on by its own step the same way.
-    const std::optional<double> flaps_were = flaps_at();
+    // **Her flight-control system not run**: every stateful component of
+    // JSBSim's moves by its channel's own fixed step whether or not the
+    // clock advances (FGFCS::GetChannelDeltaT) - a kinematic toward its
+    // input (FGKinemat: flaps, gear, speedbrakes, doors), an actuator by its
+    // rate limit and lag, a filter's lag, lead-lag, washout, second order
+    // and integrator, a PID's integral and derivative, a sensor's lag, drift
+    // and noise, a linear actuator, every delay line, and a channel with an
+    // execution rate counts a frame. So this run moved her a step: a window
+    // client's take-back began a C172P's flaps 0.0028 short of the server's
+    // (CI run 46629844061), and the S.23's motor's integrator wound on.
+    // Her surfaces and systems are where her last step left them, which is
+    // what the forces of this instant follow from, so the run leaves her
+    // flight-control system out: a model's rate of 0 makes FGModel::Run
+    // report nothing to do, which FGFCS::Run takes as its fast exit, and
+    // leaves its frame counter at 1 as it was made - as a rate of 1 (every
+    // model's, and never changed here) leaves it.
+    const auto fcs = exec_->GetFCS();
+    const unsigned int fcs_rate = fcs->GetRate();
+    fcs->SetRate(0);
     exec_->SuspendIntegration();
     exec_->Run();
     exec_->ResumeIntegration();
-    if (flaps_were) {
-        put_flaps_at(*flaps_were);
-    }
+    fcs->SetRate(fcs_rate);
     propagate->InitializeDerivatives();
     for (const auto& [turbine, phase] : turbines) {
         turbine->SetPhase(phase);

@@ -614,7 +614,8 @@ are the risks the phase order is built around:
   converge; a restore is therefore not free. Reconciliation does not use it:
   it sets the aircraft's motion alone (`Aircraft::set_motion`), and the
   client's own engines and actuators, flown on the same inputs, stay as they
-  are.
+  are - setting it runs none of her flight-control components, which would
+  each move a step with the clock stopped (2026-12-02).
 - **Sixteen aircraft are checked, and the handling of those written here is
   estimated.** The Cessna 172P and 182S, the Piper PA-28-180 and the Piper
   J-3 Cub fly to their handbooks, the Airbus A320 and A380 and Boeing
