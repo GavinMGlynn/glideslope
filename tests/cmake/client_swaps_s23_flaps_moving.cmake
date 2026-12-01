@@ -29,7 +29,10 @@
 # putting her flaps where it was told: begun at 0.0545, where she was handed
 # over, the server's at 0.1411. Taken over (`SWAP=over`), red with her flaps
 # not put where told in the flown-on adopt: begun at 0.0000, her own S.23's,
-# the server's at 0.2691.
+# the server's at 0.2691. A C172P taken over (`AIRCRAFT=c172p`), red with
+# her flaps put on `fcs/flap-pos-norm`, as before protocol 26, which her
+# kinematic does not read back: begun at 0.0000, her own C172P's, the
+# server's at 0.3305.
 #
 # **Its handshake tries for two minutes** (`--connect-wait 120`): the server
 # builds her S.23 before it admits the client, and on CI's Ubuntu debug runner
@@ -75,14 +78,40 @@ glideslope_warmed_up("${_rc}" "${_err}")
 if(NOT DEFINED SWAP)
     set(SWAP back)
 endif()
+# **AIRCRAFT**: `short_s23` (the default), whose motor winds her flaps for
+# a minute; or one whose flaps a kinematic runs in degrees, said over their
+# travel since protocol 26 - `c172p`, 0 to 30 in four seconds, whose AI
+# takes her lever a notch down four seconds in (`--test-ai-flap-lever 4
+# 0.3333`), so that her flaps are at 10 degrees of her 30 when she is taken
+# over and run in again on the client's own lever, up, once she is; or
+# `737-300`, whose AI takes her lever to 10 degrees of her 40 from the
+# start (0.25), 14 s on her kinematic, so that hers are between 1 and 2
+# degrees when she is taken over - where her model's normaliser, a table,
+# says an eighth and more of it, and a client begun at that figure, as
+# protocol 25's, puts them at five degrees and more.
+if(NOT DEFINED AIRCRAFT)
+    set(AIRCRAFT short_s23)
+endif()
+if(AIRCRAFT STREQUAL "short_s23")
+    set(_speed 95)
+    set(_ai_lever 0 1)
+elseif(AIRCRAFT STREQUAL "c172p")
+    set(_speed 80)
+    set(_ai_lever 4 0.3333)
+elseif(AIRCRAFT STREQUAL "737-300")
+    set(_speed 200)
+    set(_ai_lever 0 0.25)
+else()
+    message(FATAL_ERROR "AIRCRAFT is short_s23, c172p or 737-300, not ${AIRCRAFT}")
+endif()
 set(_ai_plan)
 if(SWAP STREQUAL "over")
-    file(WRITE "${WORK}/s23.plan"
-         "aircraft short_s23\n"
-         "start -33.905 151.290 3000 0 95\n"
-         "waypoint THE_HEADS -33.832 151.292 3000 95 flyover\n"
-         "waypoint BRIDGE -33.852 151.211 2500 95 flyover\n")
-    set(_ai_plan --plan "${WORK}/s23.plan" --test-ai-flap-lever 0 1)
+    file(WRITE "${WORK}/ai.plan"
+         "aircraft ${AIRCRAFT}\n"
+         "start -33.905 151.290 3000 0 ${_speed}\n"
+         "waypoint THE_HEADS -33.832 151.292 3000 ${_speed} flyover\n"
+         "waypoint BRIDGE -33.852 151.211 2500 ${_speed} flyover\n")
+    set(_ai_plan --plan "${WORK}/ai.plan" --test-ai-flap-lever ${_ai_lever})
 elseif(NOT SWAP STREQUAL "back")
     message(FATAL_ERROR "SWAP is back or over, not ${SWAP}")
 endif()
@@ -107,7 +136,7 @@ execute_process(
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
             --seed 1 --until-input-ends --seconds 600
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
-            --aircraft short_s23 --shot "${_shot}" --shot-at 1440 --view cockpit
+            --aircraft ${AIRCRAFT} --shot "${_shot}" --shot-at 1440 --view cockpit
             ${_swap}
             --connect-wait 120
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
@@ -124,12 +153,12 @@ glideslope_judge_leaks("${_err}")
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the client exited ${_rc}:\n${_out}\n${_err}")
 endif()
-if(NOT _err MATCHES "asked for short_s23, and flies it\n")
-    message(FATAL_ERROR "the server did not give the S.23 asked for:\n${_err}")
+if(NOT _err MATCHES "asked for ${AIRCRAFT}, and flies it\n")
+    message(FATAL_ERROR "the server did not give the ${AIRCRAFT} asked for:\n${_err}")
 endif()
 if(SWAP STREQUAL "over")
-    if(NOT _out MATCHES "glideslope: took over aircraft [0-9]+, the short_s23")
-        message(FATAL_ERROR "the client did not take the AI's S.23 over:\n${_out}")
+    if(NOT _out MATCHES "glideslope: took over aircraft [0-9]+, the ${AIRCRAFT}")
+        message(FATAL_ERROR "the client did not take the AI's ${AIRCRAFT} over:\n${_out}")
     endif()
 else()
     string(FIND "${_out}" "the server says the AI has aircraft" _to_ai)
@@ -146,10 +175,21 @@ endif()
 # her (Prediction::adopt), her flaps put where it said at its step: so they
 # are begun within a hundredth of it - the steps since, a few tenths of a
 # second, wind them on by under 0.01 - where a client that kept its own
-# aircraft's, up, is a tenth or more away.
+# aircraft's, up, is a tenth or more away. **The C172P's run faster**: in
+# from 10 degrees on her lever, up, at a sixth of their travel a second (10
+# of her 30 degrees in 2 s), so the few tenths of a second flown on move
+# them by up to a tenth - 0.0333 on linux-debug, told 0.3291 and begun
+# 0.2958 - and they are begun within a tenth, and must be told out by more
+# than two tenths, where a client that kept its own aircraft's, up, or began
+# them at the lever, up, is that far away.
 set(_within 10)
+set(_least_told 50)
 if(SWAP STREQUAL "over")
     set(_within 100)
+    if(AIRCRAFT STREQUAL "c172p")
+        set(_within 1000)
+        set(_least_told 2000)
+    endif()
     if(NOT _out MATCHES "glideslope: taken over, her flaps told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9])\\.([0-9][0-9][0-9][0-9]) the lever; her prediction's ([0-9])\\.([0-9][0-9][0-9][0-9]), flown on to now")
         message(FATAL_ERROR "taken over, the client did not say where its prediction's flaps "
                             "began:\n${_out}")
@@ -167,7 +207,7 @@ else()
     math(EXPR _told "${CMAKE_MATCH_3} * 10000 + 1${CMAKE_MATCH_4} - 10000")
     math(EXPR _lever "${CMAKE_MATCH_5} * 10000 + 1${CMAKE_MATCH_6} - 10000")
 endif()
-message(STATUS "${SWAP}: the S.23's flaps told at ${_told}/10000, her lever ${_lever}/10000; "
+message(STATUS "${SWAP}: the ${AIRCRAFT}'s flaps told at ${_told}/10000, her lever ${_lever}/10000; "
                "her prediction began them at ${_begun}/10000")
 # Moving: her motor runs her flaps toward her lever - out, or, taken over
 # and flown on the client's own lever, in again.
@@ -175,7 +215,7 @@ math(EXPR _short "${_lever} - ${_told}")
 if(_short LESS 0)
     math(EXPR _short "0 - ${_short}")
 endif()
-if(_told LESS_EQUAL 50 OR _short LESS_EQUAL 100)
+if(_told LESS_EQUAL ${_least_told} OR _short LESS_EQUAL 100)
     message(FATAL_ERROR "the server told her flaps at ${_told}/10000 and her lever at "
                         "${_lever}/10000: not moving, so the test tests nothing:\n${_out}")
 endif()

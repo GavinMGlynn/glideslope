@@ -48,7 +48,7 @@ std::shared_ptr<glideslope::sim::Terrain> flat_ground() {
         [](double, double) { return 0.0; }, [](double, double) { return false; });
 }
 
-void set_up(Aircraft& a, double airspeed_kts = 110.0) {
+void set_up(Aircraft& a, double airspeed_kts = 110.0, double flaps = 0.0) {
     a.set_terrain(flat_ground());
     InitialConditions ic;
     ic.latitude_deg = -33.9;
@@ -59,6 +59,7 @@ void set_up(Aircraft& a, double airspeed_kts = 110.0) {
     ic.airspeed_kts = airspeed_kts;
     ic.engine_running = true;
     ic.gear = 0.0;
+    ic.flaps = flaps;
     a.initialize(ic);
 }
 
@@ -1374,24 +1375,23 @@ GLIDESLOPE_TEST(a_copy_of_the_short_s23_put_back_from_her_state_has_her_flaps_wh
                                                 std::to_string(captured_at_s.size()));
 }
 
-// **Her flaps put where a client is told they are stay there**
-// (sim::Aircraft::put_flaps_at), in every aircraft with a flap lever: flown
-// a second with her flaps up, put half out with her lever there too, and
-// flown a second more. **Not in eight, named**: their flaps are a
-// `<kinematic>` in degrees (`fcs/flap-pos-deg`), and `fcs/flap-pos-norm` a
-// scale or a table of it after - the kinematic reads its own output back, in
-// degrees, so her flaps put in the normalised figure run on from where they
-// were. Each named one must still not keep them, so that a fix is seen; every
-// aircraft with a flap lever is checked, and counted.
+// **Her flaps put where a client is told they are stay there**, in every
+// aircraft with a flap lever (11): flown a second, her flaps put half out
+// over their travel (sim::Aircraft::put_flaps_at) with her lever there, and
+// flown a second more, they are where they were put, as the server reads
+// them (sim::Aircraft::flaps_at, what it tells a client) - and so is what
+// her aerodynamics read, the property her flap lever's kinematic moves, or
+// `fcs/flap-pos-norm` where a motor winds them. Before protocol 26 the eight
+// whose kinematic moves them in degrees - and the Learjet's and the
+// Mosquito's, whose `fcs/flap-pos-norm` nothing writes - had a normalised
+// figure put on a property their kinematic does not read back, and their
+// flaps ran on from where they were.
 GLIDESLOPE_TEST(her_flaps_put_where_a_client_is_told_they_are_stay_there_in_every_aircraft_with_a_flap_lever) {
     constexpr double put = 0.5;
     constexpr double bound = 0.01;
-    const std::set<std::string> in_degrees{"737-300", "747-400", "787-8", "a320",
-                                           "a380",    "c172p",   "c182",  "pa28"};
     const auto catalogue = glideslope::sim::read_catalogue(data());
     std::size_t with_lever = 0;
     std::size_t kept = 0;
-    std::size_t not_kept_as_named = 0;
     for (const auto& entry : catalogue) {
         Aircraft a(data() / "jsbsim", entry.model);
         if (!a.flap_lever()) {
@@ -1406,37 +1406,46 @@ GLIDESLOPE_TEST(her_flaps_put_where_a_client_is_told_they_are_stay_there_in_ever
             a.set_controls(c);
             a.step();
         }
-        const double before = a.property("fcs/flap-pos-norm");
+        const std::optional<double> before = a.flaps_at();
+        check(before.has_value(), entry.id + " has a flap lever and no flaps to say");
+        if (!before) {
+            continue;
+        }
+        // What her aerodynamics read where her flaps are put, from the
+        // same aeroplane started with her lever there: a kinematic runs to
+        // it in the start's trim, a motor's integrator is wound to it.
+        Aircraft at_lever(data() / "jsbsim", entry.model);
+        set_up(at_lever, entry.start_airspeed_kts, put);
+        const double deg_there = at_lever.property("fcs/flap-pos-deg");
+        const double norm_there = at_lever.property("fcs/flap-pos-norm");
         a.put_flaps_at(put);
         c.flaps = put;
         double worst = 0.0;
+        double worst_read = 0.0;
         for (int step = 0; step < steps_per_second; ++step) {
             a.set_controls(c);
             a.step();
-            worst = std::max(worst, std::abs(a.property("fcs/flap-pos-norm") - put));
+            worst = std::max(worst, std::abs(a.flaps_at().value_or(-1.0) - put));
+            worst_read = std::max({worst_read,
+                                   std::abs(a.property("fcs/flap-pos-deg") - deg_there) /
+                                       std::max(1.0, deg_there / put),
+                                   std::abs(a.property("fcs/flap-pos-norm") - norm_there)});
         }
-        const bool stayed = worst <= bound;
-        const bool named = in_degrees.count(entry.id) > 0;
-        std::printf("  %s: flaps %.4f, put at %.2f: %.4f from it at worst over a second%s\n",
-                    entry.id.c_str(), before, put, worst,
-                    named ? " (named: in degrees)" : "");
-        if (named) {
-            check(!stayed, entry.id + " is named as not keeping her flaps where put, and "
-                                      "kept them: take her off the list");
-            not_kept_as_named += stayed ? 0 : 1;
-        } else {
-            check(stayed, entry.id + "'s flaps, put at " + std::to_string(put) +
-                              " with her lever there, went " + std::to_string(worst) +
-                              " from it");
-            kept += stayed ? 1 : 0;
-        }
+        const bool stayed = worst <= bound && worst_read <= bound;
+        std::printf("  %s: flaps %.4f, put at %.2f: %.4f from it at worst over a second, "
+                    "what her aerodynamics read %.4f from a start there\n",
+                    entry.id.c_str(), *before, put, worst, worst_read);
+        check(stayed, entry.id + "'s flaps, put at " + std::to_string(put) +
+                          " with her lever there, went " + std::to_string(worst) +
+                          " from it, and what her aerodynamics read " +
+                          std::to_string(worst_read) + " from a start there");
+        kept += stayed ? 1 : 0;
     }
-    std::printf("  %zu of %zu aircraft with a flap lever kept them; %zu named in degrees\n",
-                kept, with_lever, not_kept_as_named);
-    check(with_lever == 11 && kept + not_kept_as_named == with_lever &&
-              not_kept_as_named == in_degrees.size(),
-          std::to_string(kept) + " kept and " + std::to_string(not_kept_as_named) +
-              " named of " + std::to_string(with_lever) + " aircraft with a flap lever");
+    std::printf("  %zu of %zu aircraft with a flap lever kept them where put; none left out\n",
+                kept, with_lever);
+    check(with_lever == 11 && kept == with_lever,
+          std::to_string(kept) + " of " + std::to_string(with_lever) +
+              " aircraft with a flap lever kept them where put, of 11");
 }
 
 // **A client working the speedbrakes is predicted as the server flies them**,

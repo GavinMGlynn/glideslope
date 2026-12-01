@@ -416,8 +416,11 @@ Tabulated tabulated(const std::filesystem::path& file) {
 // the model or in a system file it names, as lever positions - each setting
 // over the last, which is where JSBSim's kinematic puts a command of 1
 // (FGKinemat::Run). The 172P's 0, 10, 20 and 30 degrees are 0, 1/3, 2/3 and
-// 1. Empty where no kinematic is found.
-void find_flap_settings(JSBSim::Element* el, std::vector<double>& settings) {
+// 1. Empty where no kinematic is found. **And the property it moves**, into
+// `output`: where her flaps are in the kinematic's own units (the 172P's
+// fcs/flap-pos-deg), which JSBSim reads back from at every step.
+void find_flap_settings(JSBSim::Element* el, std::vector<double>& settings,
+                        std::string& output) {
     if (el == nullptr || !settings.empty()) {
         return;
     }
@@ -426,6 +429,14 @@ void find_flap_settings(JSBSim::Element* el, std::vector<double>& settings) {
         JSBSim::Element* traverse = el->FindElement("traverse");
         if (input != nullptr && traverse != nullptr &&
             input->GetDataLine().find("fcs/flap-cmd-norm") != std::string::npos) {
+            if (JSBSim::Element* out = el->FindElement("output")) {
+                const std::string line = out->GetDataLine();
+                const std::size_t first = line.find_first_not_of(" \t\r\n");
+                const std::size_t last = line.find_last_not_of(" \t\r\n");
+                if (first != std::string::npos) {
+                    output = line.substr(first, last - first + 1);
+                }
+            }
             for (JSBSim::Element* setting = traverse->FindElement("setting"); setting != nullptr;
                  setting = traverse->FindNextElement("setting")) {
                 JSBSim::Element* position = setting->FindElement("position");
@@ -440,7 +451,7 @@ void find_flap_settings(JSBSim::Element* el, std::vector<double>& settings) {
         }
     }
     for (unsigned int i = 0; i < el->GetNumElements(); ++i) {
-        find_flap_settings(el->GetElement(i), settings);
+        find_flap_settings(el->GetElement(i), settings, output);
     }
 }
 
@@ -452,14 +463,22 @@ JSBSim::Element* load_xml(JSBSim::FGXMLFileRead& reader, const std::filesystem::
     return reader.LoadXMLDocument(SGPath::fromUtf8(std::string(utf8.begin(), utf8.end())), false);
 }
 
-std::vector<double> flap_notches_of(const std::filesystem::path& file) {
+// **The kinematic her flap lever drives**: its settings, first to last as
+// the model gives them, and the property it moves. Empty where there is none.
+struct FlapKinematic {
     std::vector<double> settings;
+    std::string output;
+};
+
+FlapKinematic flap_kinematic_of(const std::filesystem::path& file) {
+    std::vector<double> settings;
+    std::string output;
     JSBSim::FGXMLFileRead reader;
     JSBSim::Element* root = load_xml(reader, file);
     if (root == nullptr) {
         return {};
     }
-    find_flap_settings(root, settings);
+    find_flap_settings(root, settings, output);
     for (JSBSim::Element* system = root->FindElement("system");
          system != nullptr && settings.empty(); system = root->FindNextElement("system")) {
         std::string name = system->GetAttributeValue("file");
@@ -472,13 +491,21 @@ std::vector<double> flap_notches_of(const std::filesystem::path& file) {
         for (const std::filesystem::path& at :
              {file.parent_path() / "Systems" / name, file.parent_path() / name}) {
             JSBSim::FGXMLFileRead system_reader;
-            find_flap_settings(load_xml(system_reader, at), settings);
+            find_flap_settings(load_xml(system_reader, at), settings, output);
             if (!settings.empty()) {
                 break;
             }
         }
     }
     if (settings.size() < 2 || settings.back() <= settings.front()) {
+        return {};
+    }
+    return {settings, output};
+}
+
+std::vector<double> flap_notches_of(const FlapKinematic& kinematic) {
+    const std::vector<double>& settings = kinematic.settings;
+    if (settings.empty()) {
         return {};
     }
     std::vector<double> notches;
@@ -640,7 +667,21 @@ Aircraft::Aircraft(const std::filesystem::path& jsbsim_root, const std::string& 
     if (t.beta_low <= t.beta_high) {
         beta_range_rad_ = {t.beta_low, t.beta_high};
     }
-    flap_notches_ = flap_notches_of(jsbsim_root / "aircraft" / model / (model + ".xml"));
+    {
+        const FlapKinematic kinematic =
+            flap_kinematic_of(jsbsim_root / "aircraft" / model / (model + ".xml"));
+        flap_notches_ = flap_notches_of(kinematic);
+        // Her flaps' travel, where a kinematic moves them: from its first
+        // setting to its last (aircraft.hpp, flaps_at).
+        if (!kinematic.output.empty() && kinematic.settings.size() >= 2) {
+            if (!exec_->GetPropertyManager()->HasNode(kinematic.output)) {
+                throw std::runtime_error(model + "'s flap kinematic moves " + kinematic.output +
+                                         ", which is not a property of hers");
+            }
+            flap_travel_ = FlapTravel{kinematic.output, kinematic.settings.front(),
+                                      kinematic.settings.back()};
+        }
+    }
     flap_lever_ = flap_lever_of(jsbsim_root / "aircraft" / model / (model + ".xml"));
     // The property JSBSim ties to that integrator's start (FGPID::bind).
     if (const std::string wound =
@@ -2575,11 +2616,31 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     }
 }
 
-void Aircraft::put_flaps_at(double norm) {
+std::optional<double> Aircraft::flaps_at() const {
+    if (flap_travel_) {
+        return (property(flap_travel_->output) - flap_travel_->first) /
+               (flap_travel_->last - flap_travel_->first);
+    }
+    if (!has_property("fcs/flap-pos-norm")) {
+        return std::nullopt;
+    }
+    return property("fcs/flap-pos-norm");
+}
+
+void Aircraft::put_flaps_at(double travel) {
+    const double at = std::clamp(travel, 0.0, 1.0);
+    if (flap_travel_) {
+        // The kinematic's own output, which it reads back and runs on from
+        // at its next step (FGKinemat::Run); what follows it - the
+        // normaliser to fcs/flap-pos-norm, her aerodynamics - reads it there.
+        set(flap_travel_->output,
+            flap_travel_->first + at * (flap_travel_->last - flap_travel_->first));
+        return;
+    }
     if (!has_property("fcs/flap-pos-norm")) {
         return;
     }
-    set("fcs/flap-pos-norm", std::clamp(norm, 0.0, 1.0));
+    set("fcs/flap-pos-norm", at);
     wind_flap_integrator_to_flaps();
 }
 
