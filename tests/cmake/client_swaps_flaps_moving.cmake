@@ -37,7 +37,7 @@
 # says them, and says where its prediction's flaps began, where told, her
 # lever, and where they had been. **Again** (`again`): it lowers her lever
 # as for `back`, stalls two seconds in (`--stall-after 2`), is let go by
-# the server (`--timeout 10`: the S.23 is built by each end in seconds, silent, in a debug build) and joins again by itself - its aircraft out of
+# the server (`--timeout 30`, the long one every test uses: the stall ends on the let-go, not a clock) and joins again by itself - its aircraft out of
 # the sky and a new one given, her flaps where the session's start has
 # them - with the flight it kept from the old session, whose flaps its own
 # lever ran on. A command-line client keeps the server running across the
@@ -101,6 +101,16 @@ glideslope_warmed_up("${_rc}" "${_err}")
 if(NOT DEFINED SWAP)
     set(SWAP back)
 endif()
+# **Two aircraft, for the two kinds of flap, and nine left out**: the
+# window client's path - her levers asked, her flaps put where they say
+# (sim::Aircraft::put_flaps_at) - is one for every aircraft; what differs is
+# how her flaps are moved and put, a motor (the S.23's) or a kinematic in
+# degrees (the C172P's and the nine others'). The 737-300, 747-400, 787-8,
+# A320, A380, C182, Learjet 35A, Mosquito FB.VI and PA-28 are left out of
+# the window client for that reason: every one of the eleven is put and
+# kept at her flaps in sim's unit tests, and flown across a swap by
+# glideslope_cli (cli_swaps_every_aircrafts_flaps.cmake), whose let-go and
+# joining again begin a new aeroplane at the flaps told as its swaps do.
 # **AIRCRAFT**: `short_s23` (the default), whose motor winds her flaps for
 # a minute, at most a sixtieth of their travel a second; or `c172p`, whose
 # flaps a kinematic runs in degrees, said over their travel since protocol
@@ -174,7 +184,7 @@ if(SWAP STREQUAL "again")
                 --after-ready "${_ready}" --until-exists "${_shot}"
                 --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
-                --data "${DATA}" --timeout 10 --store "${_store}" --ready-file "${_ready}"
+                --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
                 --seed 1 --until-input-ends --seconds 600
         COMMAND ${_client} --server 127.0.0.1 ${_relay} --server-key ${_key}
