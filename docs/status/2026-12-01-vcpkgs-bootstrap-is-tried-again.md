@@ -31,3 +31,11 @@ false-like word (`false`) is still a command, where `if(NOT arg_COMMAND)` had
 refused it as missing (red with that check put back). Linux debug configures with the change and runs the
 test green. The retry on a real refused download is seen only when GitHub
 next refuses one; CI's log says each attempt.
+
+**The same for CI's own downloads.** #468's own draft run then failed Windows
+release's build on ccache's zip, from GitHub's releases too, refused with
+"618 jwt:expired" - so the refusal is GitHub's signed download link, for any
+release asset, not vcpkg's. CI's ccache and nuget.exe downloads are now tried
+four times, as windows-setup's Fetch has tried its Vulkan downloads since
+2026-10-28, pausing 10, 20 and 30 s. Both steps' PowerShell parsed on the
+Windows host; they are run by the train's own full run.

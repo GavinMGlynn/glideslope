@@ -960,7 +960,19 @@ jobs:
           $ProgressPreference = 'SilentlyContinue'
           $dir = Join-Path $env:RUNNER_TEMP 'ccache'
           $zip = "$dir.zip"
-          Invoke-WebRequest -Uri 'https://github.com/ccache/ccache/releases/download/v4.14.1/ccache-4.14.1-windows-x86_64.zip' -OutFile $zip
+          # **Tried four times**, as windows-setup's Fetch is: GitHub's releases
+          # refused a download now and then ("618 jwt:expired", 2026-11-30 and
+          # 12-01), and a fresh try passes.
+          for ($try = 1; ; $try++) {
+            try {
+              Invoke-WebRequest -Uri 'https://github.com/ccache/ccache/releases/download/v4.14.1/ccache-4.14.1-windows-x86_64.zip' -OutFile $zip -TimeoutSec 120 -OperationTimeoutSeconds 60
+              break
+            } catch {
+              if ($try -ge 4) { throw "https://github.com/ccache/ccache/releases/download/v4.14.1/ccache-4.14.1-windows-x86_64.zip failed 4 times: $_" }
+              Write-Host "https://github.com/ccache/ccache/releases/download/v4.14.1/ccache-4.14.1-windows-x86_64.zip, try $try of 4: $_ - trying again"
+              Start-Sleep -Seconds (10 * $try)
+            }
+          }
           $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           if ($actual -ne '6219f3865ca59aec41ee4b678df171d5d35855ecb2b6dbbbd20690b3a68af7b4') { throw "ccache's zip is $actual" }
           7z e $zip "-o$dir" 'ccache-4.14.1-windows-x86_64\ccache.exe' -y | Out-Null
