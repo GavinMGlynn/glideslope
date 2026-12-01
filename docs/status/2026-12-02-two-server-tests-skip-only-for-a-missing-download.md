@@ -15,7 +15,7 @@ switch was added to the scripts.
 **Verification.** `the_server_tests_skip_only_for_a_missing_download_and_fail_for_any_other_stop`
 (tests/cmake/server_skip_check.cmake) runs each script against stand-in servers
 and judges how it ended: a failed download skips (and fails with the network
-required); a bad argument (exit 2) fails; a crash by signal fails. Eight cases
+required); a bad argument (exit 2) fails; a crash by signal fails (stand-ins are batch files on Windows, where the first run showed shell scripts do not run). Eight cases
 of eight, asserted. Seen red: with the old scripts restored, the check fails
 with "server_ai ... (network '1') skipped, where it should have failed"; the
 scripts were then put back.
