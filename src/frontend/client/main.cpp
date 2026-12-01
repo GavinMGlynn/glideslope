@@ -3107,13 +3107,18 @@ static int run_program(int argc, char** argv) {
                     // built afresh, with nothing predicted, and only put
                     // there).
                     flight->forget_held();
+                    // Where her flaps were before she was put where told:
+                    // the aircraft left behind's, which a client that kept
+                    // them would begin her at.
+                    const std::optional<double> flaps_had = flight->flaps_at();
+                    std::size_t flown_on = 0;
                     if (taken->law) {
                         if (flaps_at) {
                             flight->begin_flaps_at(*flaps_at);
                         }
                         flight->adopt(taken->motion, taken->law);
                     } else if (predicted_before && !taken->again) {
-                        flight->adopt(taken->motion, taken->server_steps, flaps_at);
+                        flown_on = flight->adopt(taken->motion, taken->server_steps, flaps_at);
                     } else {
                         if (flaps_at) {
                             flight->begin_flaps_at(*flaps_at);
@@ -3123,8 +3128,9 @@ static int run_program(int argc, char** argv) {
                     if (flaps_at && flight->flaps_at()) {
                         std::printf("glideslope: taken over, her flaps told %.4f where they "
                                     "are and %.4f the lever; her prediction's %.4f, flown on "
-                                    "to now\n",
-                                    *flaps_at, taken->levers->flaps, *flight->flaps_at());
+                                    "to now, %zu steps; they had been %.4f\n",
+                                    *flaps_at, taken->levers->flaps, *flight->flaps_at(),
+                                    flown_on, flaps_had.value_or(0.0));
                         std::fflush(stdout);
                     }
                     // Joined again, it is a new aircraft, which the old

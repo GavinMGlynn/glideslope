@@ -1,38 +1,38 @@
-# client_swaps_s23_flaps_moving.cmake - the client with the window,
-# taking back a Short S.23 the AI flew while her flaps were moving, begins
-# its prediction with them where the server's are.
+# client_swaps_flaps_moving.cmake - the client with the window, taking
+# an aircraft over or back while her flaps are moving, begins its
+# prediction with them where the server's are: a Short S.23, whose motor
+# winds them, and a C172P, whose kinematic runs them in degrees.
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope> -DDATA=<data>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         -DDRIVER=<gpu driver> -DIMPAIR=<glideslope_impair>
-#         -P client_swaps_s23_flaps_moving.cmake
+#         -DSWAP=back|over -DAIRCRAFT=short_s23|c172p
+#         -P client_swaps_flaps_moving.cmake
 #
-# **Built, not hoped for.** The S.23's flaps are wound by a motor, a minute
-# end to end. The client with the window joins her, her flaps up (the
-# server running one AI aircraft besides), through a relay holding every
-# datagram 100 ms each way. A second in it lowers her
-# flap lever a notch (`--press-after 1 F`, a third of the way), three
-# seconds in hands her to the AI (`--hand-over-after 3`), which holds what
-# she is doing, the lever with it, and eight seconds in takes her back
-# (`--take-back-after 8`): her motor is winding her flaps out the whole
-# time. While the AI has her, this client's own flight is not flown, so its
-# flaps are where she was handed over. Taken back, it asks her levers
-# (`WATCH` of its own) and begins its prediction from the update that says
-# them, and says where its prediction's flaps began, where the server said
-# they were and her lever. The shot, at twelve seconds, waits until the
-# server has said the pilot has her and has flown an input sent since.
+# **Built, not hoped for.** The client with the window flies her (the
+# server running one AI aircraft besides) through a relay holding every
+# datagram 100 ms each way. **Back**: it joins her flaps up, lowers her
+# flap lever a notch a second in (`--press-after 1 F`), hands her to the AI
+# while her flaps run out (`--hand-over-after`), which holds the lever, and
+# takes her back eight seconds in (`--take-back-after 8`). While the AI has
+# her, this client's own flight is not flown, so its flaps are where she was
+# handed over. Taken back, it asks her levers (`WATCH` of its own), begins
+# its prediction from the update that says them, and says where its
+# prediction's flaps began, where the server said they were, her lever, and
+# where they had been. The shot, at twelve seconds, waits until the server
+# has said the pilot has her and has flown an input sent since. **Over**:
+# the server's own AI flies one (`AIRCRAFT`, below); the client rides along
+# in her and takes her over eight seconds in, and says the same, and how
+# many steps its prediction flew on from the word that gave her.
 #
-# **What must hold**: the flaps the server told were moving - out of the up
-# stop by more than 0.005 and more than 0.01 from the lever, so that
-# a client that kept its own would be told otherwise - and the prediction
-# began them within a thousandth of them. Seen red with the client not
-# putting her flaps where it was told: begun at 0.0545, where she was handed
-# over, the server's at 0.1411. Taken over (`SWAP=over`), red with her flaps
-# not put where told in the flown-on adopt: begun at 0.0000, her own S.23's,
-# the server's at 0.2691. A C172P taken over (`AIRCRAFT=c172p`), red with
-# her flaps put on `fcs/flap-pos-norm`, as before protocol 26, which her
-# kinematic does not read back: begun at 0.0000, her own C172P's, the
-# server's at 0.3305.
+# **Seen red**: the S.23 back with the client not putting her flaps where it
+# was told - begun at 0.0545, where she was handed over, the server's at
+# 0.1411; the S.23 over with her flaps not put where told in the flown-on
+# adopt - begun at 0.0000, her own S.23's, the server's at 0.2691; the C172P
+# over with her flaps put on `fcs/flap-pos-norm`, as before protocol 26,
+# which her kinematic does not read back - begun at 0.0000, her own
+# C172P's, the server's at 0.3305. And the C172P back: see
+# docs/status/2026-12-01-a-client-at-a-swap-begins-every-aircrafts-flaps-where-they-are.md.
 #
 # **Its handshake tries for two minutes** (`--connect-wait 120`): the server
 # builds her S.23 before it admits the client, and on CI's Ubuntu debug runner
@@ -79,30 +79,36 @@ if(NOT DEFINED SWAP)
     set(SWAP back)
 endif()
 # **AIRCRAFT**: `short_s23` (the default), whose motor winds her flaps for
-# a minute; or one whose flaps a kinematic runs in degrees, said over their
-# travel since protocol 26 - `c172p`, 0 to 30 in four seconds, whose AI
-# takes her lever a notch down four seconds in (`--test-ai-flap-lever 4
-# 0.3333`), so that her flaps are at 10 degrees of her 30 when she is taken
-# over and run in again on the client's own lever, up, once she is; or
-# `737-300`, whose AI takes her lever to 10 degrees of her 40 from the
-# start (0.25), 14 s on her kinematic, so that hers are between 1 and 2
-# degrees when she is taken over - where her model's normaliser, a table,
-# says an eighth and more of it, and a client begun at that figure, as
-# protocol 25's, puts them at five degrees and more.
+# a minute, at most a sixtieth of their travel a second; or `c172p`, whose
+# flaps a kinematic runs in degrees, said over their travel since protocol
+# 26 - 0 to 10 of her 30 degrees in two seconds, a sixth of their travel a
+# second. Taken over, her AI takes her lever a notch down four seconds in
+# (`--test-ai-flap-lever 4 0.3333`), so that her flaps are at 10 degrees
+# when she is taken over, and run in on the client's own lever, up, once she
+# is. Taken back, the client's own lever is put full down a second in
+# (three notches, a tenth of a second apart), four seconds of her
+# kinematic, and she is handed over half a second later, her flaps not a
+# third of the way out - on linux-debug her hand-over is heard a second or
+# so after it is asked - so that where she was handed over is not where
+# they stop. With one notch and the hand-over at two seconds, they had
+# stopped at it before she was handed over (had 0.3333, told 0.3333).
 if(NOT DEFINED AIRCRAFT)
     set(AIRCRAFT short_s23)
 endif()
 if(AIRCRAFT STREQUAL "short_s23")
     set(_speed 95)
     set(_ai_lever 0 1)
+    set(_presses --press-after 1 F)
+    set(_hand_over 3)
+    set(_rate 167) # ten-thousandths of their travel a second, at most
 elseif(AIRCRAFT STREQUAL "c172p")
     set(_speed 80)
     set(_ai_lever 4 0.3333)
-elseif(AIRCRAFT STREQUAL "737-300")
-    set(_speed 200)
-    set(_ai_lever 0 0.25)
+    set(_presses --press-after 1 F --press-after 1.1 F --press-after 1.2 F)
+    set(_hand_over 1.5)
+    set(_rate 1667)
 else()
-    message(FATAL_ERROR "AIRCRAFT is short_s23, c172p or 737-300, not ${AIRCRAFT}")
+    message(FATAL_ERROR "AIRCRAFT is short_s23 or c172p, not ${AIRCRAFT}")
 endif()
 set(_ai_plan)
 if(SWAP STREQUAL "over")
@@ -119,7 +125,7 @@ endif()
 if(SWAP STREQUAL "over")
     set(_swap --ride-along --take-over-after 8)
 else()
-    set(_swap --press-after 1 F --hand-over-after 3 --take-back-after 8)
+    set(_swap ${_presses} --hand-over-after ${_hand_over} --take-back-after 8)
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
@@ -172,33 +178,33 @@ else()
 endif()
 
 # **Taken over, her prediction is flown on to now** from the word that gave
-# her (Prediction::adopt), her flaps put where it said at its step: so they
-# are begun within a hundredth of it - the steps since, a few tenths of a
-# second, wind them on by under 0.01 - where a client that kept its own
-# aircraft's, up, is a tenth or more away. **The C172P's run faster**: in
-# from 10 degrees on her lever, up, at a sixth of their travel a second (10
-# of her 30 degrees in 2 s), so the few tenths of a second flown on move
-# them by up to a tenth - 0.0333 on linux-debug, told 0.3291 and begun
-# 0.2958 - and they are begun within a tenth, and must be told out by more
-# than two tenths, where a client that kept its own aircraft's, up, or began
-# them at the lever, up, is that far away.
-set(_within 10)
-set(_least_told 50)
+# her (Prediction::adopt), her flaps put where it said at its step and then
+# flown the steps since on the client's own lever, up: so they are begun
+# where told less what her flaps run in over those steps - her rate
+# (`_rate`) times the steps flown, which the client says - within a
+# hundredth (linux-debug, the C172P: told 0.3291, begun 0.2958, 0.0333 flown
+# on). **Taken back**, her prediction is begun from the word that told
+# them, and nothing flown on: within a thousandth. **And in both, where they
+# had been differs from where told** by more than a hundredth - the
+# aircraft left behind's, up, or where she was handed over - so that a
+# client that kept them would be told otherwise.
 if(SWAP STREQUAL "over")
-    set(_within 100)
-    if(AIRCRAFT STREQUAL "c172p")
-        set(_within 1000)
-        set(_least_told 2000)
-    endif()
-    if(NOT _out MATCHES "glideslope: taken over, her flaps told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9])\\.([0-9][0-9][0-9][0-9]) the lever; her prediction's ([0-9])\\.([0-9][0-9][0-9][0-9]), flown on to now")
+    if(NOT _out MATCHES "glideslope: taken over, her flaps told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9])\\.([0-9][0-9][0-9][0-9]) the lever; her prediction's ([0-9])\\.([0-9][0-9][0-9][0-9]), flown on to now, ([0-9]+) steps; they had been ([0-9])\\.([0-9][0-9][0-9][0-9])")
         message(FATAL_ERROR "taken over, the client did not say where its prediction's flaps "
                             "began:\n${_out}")
     endif()
     math(EXPR _told "${CMAKE_MATCH_1} * 10000 + 1${CMAKE_MATCH_2} - 10000")
     math(EXPR _lever "${CMAKE_MATCH_3} * 10000 + 1${CMAKE_MATCH_4} - 10000")
     math(EXPR _begun "${CMAKE_MATCH_5} * 10000 + 1${CMAKE_MATCH_6} - 10000")
+    set(_steps "${CMAKE_MATCH_7}")
+    math(EXPR _had "${CMAKE_MATCH_8} * 10000 + 1${CMAKE_MATCH_9} - 10000")
+    math(EXPR _expected "${_told} - ${_rate} * ${_steps} / 120")
+    if(_expected LESS 0)
+        set(_expected 0)
+    endif()
+    set(_within 100)
 else()
-    if(NOT _out MATCHES "glideslope: taken back, her prediction's flaps begun at ([0-9])\\.([0-9][0-9][0-9][0-9]), told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9])\\.([0-9][0-9][0-9][0-9]) the lever")
+    if(NOT _out MATCHES "glideslope: taken back, her prediction's flaps begun at ([0-9])\\.([0-9][0-9][0-9][0-9]), told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9])\\.([0-9][0-9][0-9][0-9]) the lever; they had been ([0-9])\\.([0-9][0-9][0-9][0-9])")
         message(FATAL_ERROR "taken back, the client did not say where its prediction's flaps "
                             "began:\n${_out}")
     endif()
@@ -206,21 +212,25 @@ else()
     math(EXPR _begun "${CMAKE_MATCH_1} * 10000 + 1${CMAKE_MATCH_2} - 10000")
     math(EXPR _told "${CMAKE_MATCH_3} * 10000 + 1${CMAKE_MATCH_4} - 10000")
     math(EXPR _lever "${CMAKE_MATCH_5} * 10000 + 1${CMAKE_MATCH_6} - 10000")
+    math(EXPR _had "${CMAKE_MATCH_7} * 10000 + 1${CMAKE_MATCH_8} - 10000")
+    set(_steps 0)
+    set(_expected ${_told})
+    set(_within 10)
 endif()
-message(STATUS "${SWAP}: the ${AIRCRAFT}'s flaps told at ${_told}/10000, her lever ${_lever}/10000; "
-               "her prediction began them at ${_begun}/10000")
-# Moving: her motor runs her flaps toward her lever - out, or, taken over
-# and flown on the client's own lever, in again.
-math(EXPR _short "${_lever} - ${_told}")
-if(_short LESS 0)
-    math(EXPR _short "0 - ${_short}")
+message(STATUS "${SWAP}: the ${AIRCRAFT}'s flaps told at ${_told}/10000, her lever "
+               "${_lever}/10000, had been ${_had}/10000; her prediction began them at "
+               "${_begun}/10000, ${_steps} steps flown on, ${_expected}/10000 expected")
+math(EXPR _moved "${_told} - ${_had}")
+if(_moved LESS 0)
+    math(EXPR _moved "0 - ${_moved}")
 endif()
-if(_told LESS_EQUAL ${_least_told} OR _short LESS_EQUAL 100)
-    message(FATAL_ERROR "the server told her flaps at ${_told}/10000 and her lever at "
-                        "${_lever}/10000: not moving, so the test tests nothing:\n${_out}")
+if(_told LESS_EQUAL 50 OR _moved LESS_EQUAL 100)
+    message(FATAL_ERROR "the server told her flaps at ${_told}/10000, where they had been "
+                        "${_had}/10000: so the test tests nothing:\n${_out}")
 endif()
-math(EXPR _off "${_begun} - ${_told}")
+math(EXPR _off "${_begun} - ${_expected}")
 if(_off LESS -${_within} OR _off GREATER ${_within})
     message(FATAL_ERROR "her prediction began her flaps at ${_begun}/10000, where the server "
-                        "said ${_told}/10000:\n${_out}")
+                        "said ${_told}/10000 and ${_steps} steps flown on from it put them at "
+                        "${_expected}/10000:\n${_out}")
 endif()

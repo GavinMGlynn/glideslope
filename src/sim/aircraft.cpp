@@ -674,6 +674,15 @@ Aircraft::Aircraft(const std::filesystem::path& jsbsim_root, const std::string& 
         // Her flaps' travel, where a kinematic moves them: from its first
         // setting to its last (aircraft.hpp, flaps_at).
         if (!kinematic.output.empty() && kinematic.settings.size() >= 2) {
+            // **From nought**: a start's flap lever asks for her kinematic's
+            // last setting times itself (FGKinemat's scale), which is her
+            // travel only where the first is nought - as every model's is.
+            if (kinematic.settings.front() != 0.0) {
+                throw std::runtime_error(
+                    model + "'s flap kinematic begins at " +
+                    std::to_string(kinematic.settings.front()) +
+                    ", not nought: her flap lever and her flaps' travel would part");
+            }
             if (!exec_->GetPropertyManager()->HasNode(kinematic.output)) {
                 throw std::runtime_error(model + "'s flap kinematic moves " + kinematic.output +
                                          ", which is not a property of hers");
