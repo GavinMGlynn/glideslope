@@ -71,3 +71,24 @@ non-GET line withholds too. Those two tests had hung to their timeout on
 that failure rather than failing, since the judge stopped their inner half
 before it stopped the stand-in; ion_stalled.cmake now makes a credential a
 verdict first, as google_quota_refused.cmake does.
+
+## From the review of #467
+
+- The judge read past a withheld value: `?key=(withheld): Timeout was
+  reached`, what fetches.cpp now prints, was called a credential, and a `;`
+  in the text split CMake's list of matches. It now takes a value as
+  "(withheld)" or what a key is made of, case aside, after ?, &, #, `&amp;`,
+  or percent-escaped. `a_run_is_said_to_carry_a_credential_only_when_one_is_not_withheld`
+  (tests/cmake/credentials_judged.cmake) walks 17 lines - 7 carrying none,
+  that line among them, 9 carrying one, and the run's own key. Seen red
+  against the first judge: that line called a credential, and six that carry
+  one (`Key=`, `ACCESS_TOKEN=`, `#token=`, `&amp;key=`, two escaped) not.
+- `GLIDESLOPE_CESIUM_ION_API` and `GLIDESLOPE_GOOGLE_TILES_API` took
+  `http://127.0.0.1:80@evil.example` and `http://localhost:x@evil.example` as
+  the loopback. An `@` anywhere in the authority is now refused, and a
+  loopback's port must be digits; both are on the refused list (12 names
+  walked). Seen red: "http://127.0.0.1:80@evil.example is refused".
+- The redactor also withholds after `#` and `;` (`&amp;key=`), when escaped
+  (`%3Fkey%3D`, `%26key%3D`), and a `Proxy-Authorization:` header's value;
+  the unit test walks 48 plain spellings (six names, two cases, four places),
+  three escaped ones and the header. Seen red: "key after # is withheld".

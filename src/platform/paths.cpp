@@ -239,15 +239,24 @@ std::string keyed_service(const char* variable, const char* fallback) {
         api = fallback;
     }
     const bool secure = api.rfind("https://", 0) == 0;
+    // The authority - between :// and the path - is the host and its port and
+    // nothing else: `http://127.0.0.1:80@evil.example` is evil.example, with
+    // a user name of 127.0.0.1 and a password of 80.
+    const std::size_t scheme = api.find("://");
+    const std::size_t from = scheme == std::string::npos ? 0 : scheme + 3;
+    const std::string authority = api.substr(from, api.find_first_of("/?#", from) - from);
+    const bool userinfo = authority.find('@') != std::string::npos;
     bool loopback = false;
-    for (const char* here : {"http://127.0.0.1", "http://localhost", "http://[::1]"}) {
+    for (const char* here : {"127.0.0.1", "localhost", "[::1]"}) {
         const std::string h = here;
-        if (api.rfind(h, 0) == 0 &&
-            (api.size() == h.size() || api[h.size()] == ':' || api[h.size()] == '/')) {
-            loopback = true;
+        if (api.rfind("http://", 0) == 0 && authority.rfind(h, 0) == 0) {
+            const std::string port = authority.substr(h.size());
+            loopback = port.empty() ||
+                       (port[0] == ':' && port.size() > 1 &&
+                        port.find_first_not_of("0123456789", 1) == std::string::npos);
         }
     }
-    if (!secure && !loopback) {
+    if (userinfo || (!secure && !loopback)) {
         throw std::runtime_error(std::string(variable) +
                                  " must be https, or http on the loopback: your key "
                                  "would be sent in the clear");

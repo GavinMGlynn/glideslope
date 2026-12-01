@@ -110,7 +110,7 @@ void set_environment(const char* name, const std::string& value) {
 
 namespace {
 
-// Names five places `where` is to take from `variable`, and five it is to
+// Names five places `where` is to take from `variable`, and seven it is to
 // refuse, and that unset it is `fallback`.
 void walk_keyed_service(const char* variable, std::string (*where)(),
                         const std::string& fallback) {
@@ -131,6 +131,9 @@ void walk_keyed_service(const char* variable, std::string (*where)(),
         "http://localhost.example.org:80",
         "ftp://127.0.0.1",
         "api.cesium.com",
+        // The loopback as a user name and password, and somewhere else the host.
+        "http://127.0.0.1:80@evil.example",
+        "http://localhost:x@evil.example",
     };
     std::size_t walked = 0;
     for (const auto& [named, is] : taken) {
@@ -150,8 +153,8 @@ void walk_keyed_service(const char* variable, std::string (*where)(),
         ++walked;
     }
     set_environment(variable, "");
-    check(walked == taken.size() + refused.size() && walked == 10,
-          "ten names walked, five taken and five refused");
+    check(walked == taken.size() + refused.size() && walked == 12,
+          "twelve names walked, five taken and seven refused");
 }
 
 } // namespace
