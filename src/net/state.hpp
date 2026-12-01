@@ -242,7 +242,9 @@ struct Watched {
     // airborne start sets them as her book flies there.
     double mixture = 1.0;
     double propeller = 1.0;
-    // **Where her flaps are**, 0 up to 1 fully down (since 19, last): not
+    // **Where her flaps are**, 0 up to 1 fully down over their travel
+    // (since 19, last; over a kinematic's travel since 1A -
+    // sim::Aircraft::flaps_at): not
     // the lever, which `flaps` says. They part while her flaps move - for
     // a minute in the S.23, whose motor winds them - and a client joining
     // her begins its prediction with her flaps here, then runs them to the

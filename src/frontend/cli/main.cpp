@@ -4351,8 +4351,8 @@ private:
             aircraft_->set_weather(air_->air());
         }
         aircraft_->initialize(ic);
-        if (aircraft_->has_property("fcs/flap-pos-norm")) {
-            flaps_begun_ = aircraft_->property("fcs/flap-pos-norm");
+        if (const auto at = aircraft_->flaps_at()) {
+            flaps_begun_ = *at;
             flaps_begun_s_ = reconciled_s_;
         }
         aircraft_->set_motion(m);
@@ -4487,10 +4487,10 @@ private:
     // the least and most they are after her prediction begins, so that a
     // test sees they began where the server's were and never ran from up.
     void flap_stages() {
-        if (!aircraft_ || !aircraft_->has_property("fcs/flap-pos-norm")) {
+        if (!aircraft_ || !aircraft_->flaps_at()) {
             return;
         }
-        const double at = aircraft_->property("fcs/flap-pos-norm");
+        const double at = *aircraft_->flaps_at();
         flaps_least_ = std::min(flaps_least_.value_or(at), at);
         flaps_most_ = std::max(flaps_most_.value_or(at), at);
     }

@@ -237,16 +237,17 @@ GLIDESLOPE_TEST(an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong
     // no step, and `13`'s initiation's payload said no count of controls,
     // and `14`'s state update no control surfaces, and `15` no lesson, and
     // `16`'s lesson told nothing of her own flying, and `17`'s `AIRCRAFT`
-    // no tanks, and `18`'s watched controls not where her flaps are -
+    // no tanks, and `18`'s watched controls not where her flaps are, and
+    // `19`'s said them as her model's normalised flap position -
     // so a peer still on any of them is refused at the envelope rather than
     // read wrong.
-    check(glideslope::net::protocol_version == 0x19, "this is version 19");
+    check(glideslope::net::protocol_version == 0x1A, "this is version 1A");
     for (const std::uint8_t before : {std::uint8_t{0x0B}, std::uint8_t{0x0C}, std::uint8_t{0x0D},
                                       std::uint8_t{0x0E}, std::uint8_t{0x0F}, std::uint8_t{0x10},
                                       std::uint8_t{0x11}, std::uint8_t{0x12}, std::uint8_t{0x13},
                                       std::uint8_t{0x14}, std::uint8_t{0x15},
                                       std::uint8_t{0x16}, std::uint8_t{0x17},
-                                      std::uint8_t{0x18}}) {
+                                      std::uint8_t{0x18}, std::uint8_t{0x19}}) {
         std::vector<std::uint8_t> was = wire;
         was[4] = before;
         char hex[4];

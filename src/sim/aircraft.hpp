@@ -753,12 +753,24 @@ public:
     // a state of another model (a different number of engines or values).
     ReplayState replay_state() const;
     void set_replay_state(const ReplayState& state);
-    // **Her flaps put where `norm` says**, 0 up to 1 fully down, and the
-    // motor that winds them, where one does (the S.23's), with them - her
-    // lever left alone. For a client taking her over or back: the server
-    // says where her flaps are (net::Watched::flaps_at), which no motion
-    // carries. Nothing where her flaps are not `fcs/flap-pos-norm`.
-    void put_flaps_at(double norm);
+    // **Where her flaps are, over their travel**: 0 up, 1 fully down.
+    // Where a kinematic moves them - every aeroplane with a flap lever but
+    // the S.23 - its output from its first setting to its last: the 737's
+    // flaps at 20 degrees of her 40 are 0.5, where her normaliser's
+    // `fcs/flap-pos-norm` says 0.6875. Otherwise `fcs/flap-pos-norm` (the
+    // S.23's motor's, the F-22A's own); none where she has neither. What
+    // the server tells a client (net::Watched::flaps_at), and what an
+    // aeroplane's start asks of her flap lever (InitialConditions::flaps).
+    std::optional<double> flaps_at() const;
+    // **Her flaps put where `travel` says**, as flaps_at reads them, and
+    // left to run on from there: a kinematic's output put where it reads it
+    // back from - JSBSim's normaliser after it a step later, so
+    // `fcs/flap-pos-norm` until then is where they were - or her flaps'
+    // position and the motor that winds them (the S.23's) - her lever left
+    // alone. For a client taking her over or back: the server says where
+    // her flaps are (net::Watched::flaps_at), which no motion carries.
+    // Nothing where flaps_at is none.
+    void put_flaps_at(double travel);
     // The flight controls' properties ReplayState::controls holds, by name.
     std::vector<std::string> replay_properties() const;
     // **Every number in her JSBSim property tree**: the names of every
@@ -855,6 +867,15 @@ private:
     std::int64_t steps_since_standing_start_ = settling_steps;
     std::vector<double> flap_notches_;
     bool flap_lever_ = false;
+    // **Her flaps' travel, where her flap lever drives a kinematic**: the
+    // property it moves (the 172P's fcs/flap-pos-deg) and its first and
+    // last settings (flaps_at).
+    struct FlapTravel {
+        std::string output;
+        double first = 0.0;
+        double last = 1.0;
+    };
+    std::optional<FlapTravel> flap_travel_;
     // Where her flaps are wound by an integrator and not run by a
     // kinematic (the S.23's motor), the property that sets where it starts
     // (aircraft.cpp); empty for every other aeroplane.

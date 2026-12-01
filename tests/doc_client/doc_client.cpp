@@ -89,11 +89,12 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // came to tell her own flying of it too, and on 2026-11-30 to 18, when
 // `AIRCRAFT` came to carry each of her tanks' contents - which this client
 // does not read - and the same day to 19, when the watched controls came to
-// end with where her flaps are: the document gives the envelope's version as
-// `19`. A test
+// end with where her flaps are, and on 2026-12-01 to 1A, when where her
+// flaps are came to be said over their travel - which this client does not
+// read: the document gives the envelope's version as `1A`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x19;
+constexpr std::uint8_t kVersion = 0x1A;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.

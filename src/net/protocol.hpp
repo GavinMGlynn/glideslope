@@ -97,7 +97,13 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // flaps are, after her levers, so that a client joining her begins her
 // flaps there and not at the lever - the S.23's motor winds them for a
 // minute.
-inline constexpr std::uint8_t protocol_version = 25;
+// Version 26 (`1A`): the same ground and the same bytes, and where her flaps
+// are said over their travel - a kinematic's output from its first setting
+// to its last (sim::Aircraft::flaps_at) - not as `fcs/flap-pos-norm`, which
+// a client cannot put a kinematic's flaps at, and which the 737's normaliser
+// bends (20 degrees of her 40 is 0.6875 of it), so that a client taking her
+// over or back begins every aeroplane's flaps where the server's are.
+inline constexpr std::uint8_t protocol_version = 26;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

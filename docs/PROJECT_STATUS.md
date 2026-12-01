@@ -158,8 +158,8 @@ put back where her lesson began in every aeroplane's take-off, approach and
 circuit test, the S.23's motor-wound flaps with them - and a state put
 back or replayed carries her flap motor, and a client joining her is told
 where her flaps are and begins them there (protocol 25, 2026-11-30), as
-both clients now do taking her over or back (2026-12-01; not yet in the
-eight aeroplanes whose flaps are a kinematic in degrees) (the Learjet's JSBSim table assertion there was her gear let
+both clients now do taking her over or back (2026-12-01), in every
+aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is
 lifted clear, checked

@@ -207,14 +207,9 @@ public:
     // taken back from the AI, she had the flaps she was handed over with,
     // and the S.23's motor had wound the server's on since.
     void begin_flaps_at(double flaps_at) { aircraft_->put_flaps_at(flaps_at); }
-    // Where her flaps are now, 0 up to 1 down; none where her model's flaps
-    // are not `fcs/flap-pos-norm`.
-    std::optional<double> flaps_at() const {
-        if (!aircraft_->has_property("fcs/flap-pos-norm")) {
-            return std::nullopt;
-        }
-        return aircraft_->property("fcs/flap-pos-norm");
-    }
+    // Where her flaps are now, 0 up to 1 down over their travel
+    // (sim::Aircraft::flaps_at); none where her model has no flaps.
+    std::optional<double> flaps_at() const { return aircraft_->flaps_at(); }
     // **Loaded otherwise, as the server says** (`AIRCRAFT`'s loading, as a
     // lesson loads her): the loading her figures in `data` name `name` put
     // on her where she is, and a prediction begun again from there - the
