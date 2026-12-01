@@ -8,10 +8,13 @@
 # out of the server rather than out of its settings, so that a server which
 # printed a number and made a different number of aeroplanes would fail.
 #
-# The AI aircraft fly a plan over real terrain, so without the network this
-# reports itself skipped (exit 77), never passed.
+# The AI aircraft fly a plan over real terrain, so without the network (the server
+# saying a download was missing or refused) this reports itself skipped (exit
+# 77), never passed; a server that stops any other way fails.
 
 cmake_minimum_required(VERSION 3.28)
+
+include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 if(DEFINED CACHE)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -37,8 +40,10 @@ foreach(_case IN LISTS _cases)
         COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --seconds 1 ${_args}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
-        message(STATUS "the server could not run its AI aircraft: ${_err}")
-        cmake_language(EXIT 77)
+        # Skipped only for a download that was missing or refused, as the
+        # server says; any other way of stopping is a failure.
+        glideslope_skip_when_not_downloaded("${_rc}" "${_err}")
+        message(FATAL_ERROR "the server stopped (exit ${_rc}):\n${_err}")
     endif()
     if(NOT _out MATCHES "ran ([0-9]+) AI aircraft")
         message(FATAL_ERROR "the server did not say how many AI aircraft it ran:\n${_out}")

@@ -2163,6 +2163,11 @@ endif()
 # window is. Every case, run; see cmake/skip_or_fail.cmake.
 add_test(NAME a_warm_up_that_times_out_fails_and_a_test_skips_only_for_what_its_machine_has_not_got
     COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/skip_or_fail_check.cmake)
+# The two server tests skip only for a download the server says it could not
+# have, never for any other failure of it; see cmake/server_skip_check.cmake.
+add_test(NAME the_server_tests_skip_only_for_a_missing_download_and_fail_for_any_other_stop
+    COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_skip_check
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_skip_check.cmake)
 add_executable(glideslope_checklist_check tools/checklist_check.cpp)
 target_link_libraries(glideslope_checklist_check PRIVATE glideslope_gfx)
 glideslope_configure(glideslope_checklist_check)
