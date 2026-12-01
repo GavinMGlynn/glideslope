@@ -1448,6 +1448,49 @@ GLIDESLOPE_TEST(her_flaps_put_where_a_client_is_told_they_are_stay_there_in_ever
               " aircraft with a flap lever kept them where put, of 11");
 }
 
+// **Her flaps put where told stay there when her motion is set**, in every
+// aircraft with a flap lever (11): flown a second, her flaps put fully down
+// with her lever left up, and her own motion set on her
+// (sim::Aircraft::set_motion) - which runs her flight-control system once
+// without advancing her clock, and JSBSim's kinematic moves by its own
+// fixed step whatever the clock does (FGKinemat::Run). The window client
+// puts her flaps where told and then begins her prediction from the word's
+// motion: on CI's Ubuntu debug (run 46629844061) a C172P taken back with
+// her lever on this client still up was begun at 0.9972, told 1.0000 - one
+// step of her kinematic run in. Her flaps must be exactly where put.
+GLIDESLOPE_TEST(her_flaps_put_where_told_stay_there_when_her_motion_is_set_in_every_aircraft_with_a_flap_lever) {
+    const auto catalogue = glideslope::sim::read_catalogue(data());
+    std::size_t with_lever = 0;
+    std::size_t kept = 0;
+    for (const auto& entry : catalogue) {
+        Aircraft a(data() / "jsbsim", entry.model);
+        if (!a.flap_lever()) {
+            continue;
+        }
+        ++with_lever;
+        set_up(a, entry.start_airspeed_kts);
+        Controls c;
+        c.throttle = entry.start_throttle;
+        c.mixture = 1.0;
+        for (int step = 0; step < steps_per_second; ++step) {
+            a.set_controls(c);
+            a.step();
+        }
+        a.put_flaps_at(1.0);
+        a.set_motion(a.motion());
+        const double off = std::abs(a.flaps_at().value_or(-1.0) - 1.0);
+        std::printf("  %s: her flaps put down, her lever up, her motion set: %.6f off\n",
+                    entry.id.c_str(), off);
+        check(off <= 1e-9, entry.id + "'s flaps, put fully down, were " + std::to_string(off) +
+                               " from it once her motion was set");
+        kept += off <= 1e-9 ? 1 : 0;
+    }
+    std::printf("  %zu of %zu aircraft with a flap lever\n", kept, with_lever);
+    check(with_lever == 11 && kept == with_lever,
+          std::to_string(kept) + " of " + std::to_string(with_lever) +
+              " aircraft with a flap lever kept them, of 11");
+}
+
 // **A start's flap lever and where her flaps are agree**, in every aircraft
 // with a flap lever (11): started with her lever at each of its notches (the
 // S.23's, which has none, at nought, a half and one), her flaps are there by
