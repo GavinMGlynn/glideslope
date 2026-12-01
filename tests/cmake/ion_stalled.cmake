@@ -141,6 +141,15 @@ echo "gone $((now - from)) $(cat "$ended")"
                          "(${_said}${_shell_err}):\n${_err}")
         endif()
     endif()
+    # A credential in what it said fails it here, as a verdict: failed by the
+    # judge below, this half would end without stopping the stand-in, and
+    # the test would wait on it until its timeout.
+    if(_verdict MATCHES "^ENDED")
+        glideslope_credentials_said("${_err}" _credential)
+        if(NOT _credential STREQUAL "")
+            set(_verdict "FAIL: ${_credential}")
+        endif()
+    endif()
     # Leaks in the sanitized build are judged as every client test's are.
     if(_verdict MATCHES "^ENDED")
         glideslope_judge_leaks("${_err}")

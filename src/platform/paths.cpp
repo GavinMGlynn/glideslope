@@ -227,13 +227,17 @@ std::string cesium_ion_token() {
     return secret("GLIDESLOPE_CESIUM_ION_TOKEN", "cesium-ion-token");
 }
 
-std::string cesium_ion_api() {
-    std::string api = environment_path("GLIDESLOPE_CESIUM_ION_API").string();
+namespace {
+
+// Where a service that is sent the user's key is: `fallback`, unless the
+// variable names somewhere else. https, or http on the loopback only - the
+// key is in each request's query, and is not sent in the clear. No trailing
+// slash.
+std::string keyed_service(const char* variable, const char* fallback) {
+    std::string api = environment_path(variable).string();
     if (api.empty()) {
-        api = "https://api.cesium.com";
+        api = fallback;
     }
-    // The user's token goes in the query of every request to it, so it goes
-    // in the clear only as far as this machine.
     const bool secure = api.rfind("https://", 0) == 0;
     bool loopback = false;
     for (const char* here : {"http://127.0.0.1", "http://localhost", "http://[::1]"}) {
@@ -244,13 +248,24 @@ std::string cesium_ion_api() {
         }
     }
     if (!secure && !loopback) {
-        throw std::runtime_error("GLIDESLOPE_CESIUM_ION_API must be https, or http on "
-                                 "the loopback: your token would be sent in the clear");
+        throw std::runtime_error(std::string(variable) +
+                                 " must be https, or http on the loopback: your key "
+                                 "would be sent in the clear");
     }
     while (!api.empty() && api.back() == '/') {
         api.pop_back();
     }
     return api;
+}
+
+} // namespace
+
+std::string cesium_ion_api() {
+    return keyed_service("GLIDESLOPE_CESIUM_ION_API", "https://api.cesium.com");
+}
+
+std::string google_tiles_api() {
+    return keyed_service("GLIDESLOPE_GOOGLE_TILES_API", "https://tile.googleapis.com");
 }
 
 std::string google_maps_key() {

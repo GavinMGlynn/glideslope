@@ -40,7 +40,8 @@
 
 # The headers the copilot may include, beside its own.
 set(GLIDESLOPE_COPILOT_VISIBLE
-    sim/plan.hpp world/json.hpp world/runways.hpp platform/http.hpp)
+    sim/plan.hpp world/json.hpp world/runways.hpp platform/http.hpp
+    platform/credentials.hpp)
 
 # The names of glideslope's its compiled code may define or call, by part:
 # everything in those headers, and nothing else.
@@ -53,7 +54,7 @@ set(GLIDESLOPE_COPILOT_NAMES
     world::landing_length_m world::on_runway world::ContaminatedRunway world::reported_condition
     world::landing_distance_factor
     platform::HttpRequest platform::HttpResponse platform::HttpError platform::http_get
-    platform::http_post platform::refuse_unsafe_headers)
+    platform::http_post platform::refuse_unsafe_headers platform::without_credentials)
 
 # Refuses the configure for anything in `root`/src/copilot/ that is not a
 # .cpp or .hpp, or has an include that could reach past the staged copy.

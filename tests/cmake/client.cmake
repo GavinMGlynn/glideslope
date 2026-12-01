@@ -84,13 +84,58 @@ if(DEFINED CACHE)
         "${CACHE}/cesium-${_who}${PROVIDER}${DRIVER}${AIRCRAFT}${_imagery}${VIEW}${_case}${_weather}.sqlite")
 endif()
 
+# **A run's standard error carries no credential.** Cesium Native names the
+# URL of a tile that failed, and a URL to Google carries the key it was asked
+# with - the user's own on that way in - and one to Cesium ion its token; the
+# client withholds them (platform/credentials.hpp). This fails a run that says
+# one: a key or token query parameter whose value is not "(withheld)", or the
+# key or token this run was given, anywhere. Neither is repeated in the
+# failure - it may be the user's own. glideslope_credentials_said says why, or
+# nothing, for a test that must not stop there.
+function(glideslope_credentials_said stderr_text out)
+    set(${out} "" PARENT_SCOPE)
+    string(REGEX MATCHALL "[?&](key|access_token|token|api_key|apikey|password)=[^&\n\r \"']*"
+           _said "${stderr_text}")
+    foreach(_one IN LISTS _said)
+        if(NOT _one MATCHES "=(\\(withheld\\))?$")
+            string(REGEX MATCH "[a-z_]+=" _name "${_one}")
+            set(${out} "the run's standard error carries a credential, after "
+                       "${_name} - it is not repeated here" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+    foreach(_variable GLIDESLOPE_GOOGLE_MAPS_KEY GLIDESLOPE_CESIUM_ION_TOKEN)
+        set(_secret "$ENV{${_variable}}")
+        string(LENGTH "${_secret}" _length)
+        if(_length GREATER_EQUAL 8)
+            string(FIND "${stderr_text}" "${_secret}" _at)
+            if(NOT _at EQUAL -1)
+                set(${out} "the run's standard error carries the ${_variable} it was given"
+                    PARENT_SCOPE)
+                return()
+            endif()
+        endif()
+    endforeach()
+endfunction()
+
+function(glideslope_judge_credentials stderr_text)
+    glideslope_credentials_said("${stderr_text}" _why)
+    if(NOT _why STREQUAL "")
+        message(FATAL_ERROR "${_why}")
+    endif()
+endfunction()
+
 # Judges the leak reports in a run's standard error, as described above: fails
 # the test for a leak allocated in the client, and says how many were not.
 #
 # **It also refuses a locked cache.** Two programs treading on one SQLite file
 # lose nothing but the caching, which is why it went unnoticed for so long, so
 # this makes it loud: a run that reports one fails.
+#
+# **And a credential**: every test of the client judges its standard error
+# here, so every one of them holds it to glideslope_judge_credentials.
 function(glideslope_judge_leaks stderr_text)
+    glideslope_judge_credentials("${stderr_text}")
     if(stderr_text MATCHES "database is locked")
         message(FATAL_ERROR
                 "the Cesium cache was locked, so this run shared one with "

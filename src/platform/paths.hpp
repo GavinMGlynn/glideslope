@@ -59,6 +59,13 @@ std::string cesium_ion_token();
 // token is in each request's query, and is not sent in the clear.
 std::string cesium_ion_api();
 
+// **Where Google's Map Tiles API is**: https://tile.googleapis.com, unless
+// `GLIDESLOPE_GOOGLE_TILES_API` names somewhere else - a test's stand-in on
+// the loopback, which refuses the request. The user's own Google key goes
+// wherever this names, in each request's query, so it is held to the same
+// rule as cesium_ion_api(): https, or http on the loopback, or it throws.
+std::string google_tiles_api();
+
 // The user's own Google Maps Platform key, the same way: from
 // GLIDESLOPE_GOOGLE_MAPS_KEY, or the file `google-maps-key`.
 std::string google_maps_key();
