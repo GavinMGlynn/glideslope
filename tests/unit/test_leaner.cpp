@@ -169,14 +169,14 @@ double cut_off_s(const std::string& model) {
 struct LeverFlight {
     Aircraft aircraft;
     TestPilot pilot;
+    MixtureLeaner leaner; // started with her, before `c` reads her gear
     Controls c;
-    MixtureLeaner leaner;
     double altitude_ft;
 
     LeverFlight(const std::string& model, double altitude, double kts, double mixture)
         : aircraft(GLIDESLOPE_TEST_DATA_DIR, model), pilot(aircraft),
-          leaner((start(aircraft, altitude, kts), aircraft), mixture), altitude_ft(altitude) {
-        c = glideslope::test::controls_as_started(aircraft);
+          leaner((start(aircraft, altitude, kts), aircraft), mixture),
+          c(glideslope::test::controls_as_started(aircraft)), altitude_ft(altitude) {
         c.throttle = 1.0;
         c.mixture = mixture;
     }
