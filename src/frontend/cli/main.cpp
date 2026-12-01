@@ -407,8 +407,8 @@ bool connect_from_held = false;
 bool connect_nudge = false;
 // **(`--flap-lever-at S LEVER`)**: from S seconds in, its flap lever is
 // LEVER, 0 up to 1 down, whatever else it sends - a player's own hand on
-// it, for a test whose S.23 must have her flaps moving when she is taken
-// back (client_swaps_s23_flaps_moving.cmake).
+// it, for a test whose aircraft must have her flaps moving when she is
+// taken back (cli_swaps_every_aircrafts_flaps.cmake).
 double connect_flap_lever_at_s = -1.0;
 double connect_flap_lever = 0.0;
 // **(`--until-held S`)**: stay until its own aircraft has been heard for S

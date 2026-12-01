@@ -39,3 +39,7 @@ release asset, not vcpkg's. CI's ccache and nuget.exe downloads are now tried
 four times, as windows-setup's Fetch has tried its Vulkan downloads since
 2026-10-28, pausing 10, 20 and 30 s. Both steps' PowerShell parsed on the
 Windows host; they are run by the train's own full run.
+
+**From the review of the next train:** nuget.exe's comment now says it comes
+from dist.nuget.org, not GitHub, so its tries are a precaution; the plan
+item's lines are rewrapped.
