@@ -101,6 +101,26 @@ byte for byte; `test_protocol`, `test_runway_ground`, `doc_client` and
   the C172P over begun 0.0000, her own C172P's, told 0.3305; back begun
   0.2819, where she was handed over, told 1.0000.
 
+**Setting her motion no longer moves her flaps.** Train #472's full run
+(46629844061, Ubuntu linux-debug) failed the window client's C172P take-back:
+told 1.0000, begun 0.9972, no steps flown on. Her flaps are put where told
+and her prediction is then begun from the word's motion
+(`sim::Aircraft::set_motion`), which runs her flight-control system once
+with her clock suspended - and JSBSim's kinematic moves by its own fixed
+step whatever the clock does (`FGKinemat::Run`), so they ran one step toward
+the lever this client had on her, up on that run by its HUD (0.0028 is one
+step of the C172P's 20 to 30 degrees); locally it passed, begun 1.0000.
+`set_motion` now keeps her flaps where they were across that run
+(`flaps_at`, put back with `put_flaps_at`; the S.23's motor's integrator
+wound on a step too, 0.000047). New unit test
+`her_flaps_put_where_told_stay_there_when_her_motion_is_set_in_every_aircraft_with_a_flap_lever`:
+11 aircraft, flaps put fully down with the lever up, motion set, exactly
+where put. **Seen red** before the fix: the 737-300 0.001042 off (and, with
+the kinematics kept, the S.23 0.000047). Every correction sets her motion
+too, so a correction with nothing to fly again no longer nudges her flaps.
+A kinematic's other outputs - gear, speedbrakes - are nudged the same way
+by `set_motion`, not changed here.
+
 **The selftest hash is unmoved**: `5b8493497b1073e2` on linux-debug, with
 this branch's simulation and with main's sources for it put back
 (`glideslope_cli selftest`). The selftest flies a C172P with nothing that

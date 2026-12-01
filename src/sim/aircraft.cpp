@@ -2503,9 +2503,19 @@ void Aircraft::set_motion(const Motion& m) {
             turboprops.emplace_back(turboprop, turboprop->GetPhase());
         }
     }
+    // **Her flaps kept where they are**: JSBSim's kinematic moves by its own
+    // fixed step whether or not the clock advances (FGKinemat::Run), so this
+    // run moved a kinematic's flaps a step toward her lever - a window
+    // client's take-back, her flaps put where told and then her motion set,
+    // began a C172P's 0.0028 short of the server's (CI run 46629844061). The
+    // S.23's motor's integrator winds on by its own step the same way.
+    const std::optional<double> flaps_were = flaps_at();
     exec_->SuspendIntegration();
     exec_->Run();
     exec_->ResumeIntegration();
+    if (flaps_were) {
+        put_flaps_at(*flaps_were);
+    }
     propagate->InitializeDerivatives();
     for (const auto& [turbine, phase] : turbines) {
         turbine->SetPhase(phase);
