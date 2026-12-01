@@ -53,8 +53,8 @@ double isa_temperature_c(double height_m);
 
 // The conditions a report describes, at its station: the wind it reports, the
 // temperature offset from the standard atmosphere that makes the air at the
-// station's elevation the temperature it reports, and its QNH. A variable or
-// variable wind is calm, as is one the report does not give (see the
+// station's elevation the temperature it reports, and its QNH. A variable
+// wind is calm, as is one the report does not give (see the
 // WeatherReport overload below); an unreported temperature or pressure
 // standard.
 sim::Conditions surface_conditions(const SurfaceReport& report);
