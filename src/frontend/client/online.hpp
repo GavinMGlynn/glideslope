@@ -507,9 +507,17 @@ private:
     // input sent when it was.
     int went_back_seen_ = 0;
     std::optional<std::uint32_t> back_at_;
-    // Taken back, and not yet put where the server says it is.
+    // Taken back, or its prediction let go of, and not yet put where the
+    // server says it is.
     bool resuming_ = false;
-    // **Her levers asked again at a swap** - a take-over, a take-back - as
+    // **Its prediction let go of, not finite** (Flight::let_go_if_lost),
+    // and begun again from the server's word as a take-back is: her levers
+    // asked, and her flaps put where they say. The count of let-gos last
+    // seen, and whether the prediction to be begun is one let go of.
+    std::size_t let_go_seen_ = 0;
+    bool let_go_resuming_ = false;
+    // **Her levers asked again at a swap** - a take-over, a take-back, a
+    // prediction let go of, joining again - as
     // at joining (`join`): where her flaps are then, which an AI's S.23 has
     // her motor winding, and which no motion carries. The local time they
     // were first asked and last asked, while they are; a `WATCH` of its own
@@ -520,6 +528,8 @@ private:
     static constexpr double swap_levers_given_up_after_s = 60.0;
     void ask_levers(double local_s);
     void levers_said();
+    // Takes in a prediction let go of since last seen (`let_go_seen_`).
+    void notice_let_go(const Flight& flight);
     void send_wire_watch(std::uint8_t number);
     // Whether this update says its own aircraft's levers.
     bool says_own_levers(const net::StatePacket& state) const {
@@ -544,10 +554,12 @@ private:
         bool wrecked = false;
         // Adopted with a law flying her: the law told (`LAW_STATE`).
         std::optional<net::LawState> law;
-        // **Taken back, her levers as the server says them** in the same
-        // update (`WATCH` of its own): where her flaps are, which her
-        // prediction is begun at (Flight::begin_flaps_at).
+        // **Taken back, or let go of, her levers as the server says them**
+        // in the same update (`WATCH` of its own): where her flaps are,
+        // which her prediction is begun at (Flight::begin_flaps_at).
         std::optional<net::Watched> levers;
+        // Why it is begun again: taken back, or its prediction let go of.
+        bool let_go = false;
     };
     // Now only a word to put it where the server says (`hear`): the first
     // since joining, or since it was taken back.

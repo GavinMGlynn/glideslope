@@ -296,9 +296,16 @@ public:
     // flies at or after tick `tick` is given a NaN elevator, in the
     // prediction's input path only.
     void give_nan_at(std::int64_t tick) { nan_at_ = tick; }
-    // And the server's words, as heard, given a NaN for half a second of
-    // ticks from `tick` (`--test-nan-words-at`): a word not finite.
-    void give_nan_words_at(std::int64_t tick) { nan_words_at_ = tick; }
+    // And the server's words, as heard, given a NaN for `ticks` ticks -
+    // half a second unless a test says (`--test-nan-words-for`) - from
+    // `tick` (`--test-nan-words-at`): a word not finite.
+    void give_nan_words_at(std::int64_t tick, std::int64_t ticks) {
+        nan_words_at_ = tick;
+        nan_words_for_ = ticks;
+    }
+    // The server's motion as heard: given a NaN for a test
+    // (`give_nan_words_at`), every word, put right from, begun from or not.
+    sim::Motion as_heard(const sim::Motion& motion) const;
     // **Put right from a word already placed** (`place`), once its step has
     // been flown (frontend/own_words.hpp; sim::Prediction::reconcile_placed).
     sim::Prediction::Correction reconcile(const sim::Motion& motion,
@@ -533,6 +540,7 @@ private:
     std::size_t compared_when_let_go_ = 0;
     std::int64_t nan_at_ = -1;
     std::int64_t nan_words_at_ = -1;
+    std::int64_t nan_words_for_ = 0;
     bool loss_counted_ = false;
     // Where each step flown forward left the aircraft, and whether the
     // clocks' difference was known then (`prediction_errors_m`).
@@ -543,9 +551,6 @@ private:
     };
     std::deque<Predicted> predicted_at_;
     std::vector<double> prediction_errors_m_;
-    // The server's motion as heard: given a NaN for a test
-    // (`give_nan_words_at`), every word, put right from or not.
-    sim::Motion as_heard(const sim::Motion& motion) const;
     sim::Pacing pacing_;
     std::uint32_t sequence_ = 0;
     bool start_with_ai_ = false;
