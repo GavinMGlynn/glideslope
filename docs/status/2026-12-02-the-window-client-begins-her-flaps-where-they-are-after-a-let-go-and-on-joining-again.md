@@ -53,12 +53,24 @@ times steps flown on, the steps 0, asserted for joining again).
   linux-debug, told / had / begun: S.23 0.1377 / 0.0862 / 0.1377; C172P
   0.7611 / 0.4944 / 0.7611.
 - **Joining again**: stalled two seconds in, let go by the server
-  (`--timeout 10`, named in the timeouts census: a debug build builds an
-  S.23 silently for seconds, and at 3 s the server let the window client go
-  before it was given her, again and again), joined again by itself, a
-  command-line client keeping the server up. S.23 0.0060 / 0.3234 / 0.0060;
-  C172P 0.0389 / 1.0000 / 0.0389 - the new aircraft's flaps just begun to
-  run out on this client's lever.
+  (`--timeout 30`, the long one: the stall ends on the let-go, not a clock;
+  at 3 s a debug build building an S.23 silently was let go before it was
+  given her), joined again by itself, a command-line client keeping the
+  server up. S.23 0.0056 / 0.3234 / 0.0056; C172P 0.0486 / 1.0000 / 0.0486 -
+  the new aircraft's flaps just begun to run out on this client's lever.
+
+**Two aircraft, for the two kinds of flap**: the path is one for every
+aircraft; how her flaps are moved and put is a motor (the S.23) or a
+kinematic in degrees (the C172P). The 737-300, 747-400, 787-8, A320, A380,
+C182, Learjet 35A, Mosquito FB.VI and PA-28 are left out of the window
+client for that reason, named in the test: each is put and kept at her
+flaps in the unit tests and flown across a swap by `glideslope_cli`, whose
+let-go and joining again begin a new aeroplane at the flaps told as its
+swaps do.
+
+**A let-go of its own making** (a finite word): `let_go_if_lost` begins her
+at once from that word with the flaps she had, and she is begun again at
+the word that says her levers - flown meanwhile, then put right. Left so.
 
 **Seen red**, each linux-debug, the fix taken out - `notice_let_go` doing
 nothing and joining again asking nothing: all four red, "the client did not
@@ -66,10 +78,11 @@ say where its prediction's flaps began" (no levers asked, so none told).
 And with her levers asked but her flaps not put where they say: let go of,
 S.23 told 0.1379, begun 0.0865, where it had stood; C172P told 0.7583, begun
 0.4917; joined again, S.23 told 0.0063, begun 0.3234, the old flight's;
-C172P told 0.0444, begun 1.0000.
+C172P told 0.0444, begun 1.0000 (with the 10 s timeout then; the
+situation is the same at 30).
 
-The timeouts census is 84 uses, 71 long and 13 short (the joining again's
-server, 10 s). Ports 25025 to 25032.
+The timeouts census is 84 uses, 72 long and 12 short (the joining again's
+server a long one). Ports 25025 to 25032.
 
 **The selftest hash is unmoved**: nothing in `src/sim/` changed.
 
