@@ -19,6 +19,8 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
+
 if(DEFINED CACHE)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 endif()
@@ -37,8 +39,10 @@ execute_process(
             --ai 0 --fly "c172p@${_south}" --fly "c172p@${_north}" --seconds 2
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
-    message(STATUS "the server could not fly: ${_err}")
-    cmake_language(EXIT 77)
+    # Skipped only for a download that was missing or refused, as the server
+    # says; any other way of stopping is a failure, with what it said.
+    glideslope_skip_when_not_downloaded("${_rc}" "${_err}")
+    message(FATAL_ERROR "the server stopped (exit ${_rc}):\n${_err}")
 endif()
 
 # It stepped at a fixed rate for the time it was given.
