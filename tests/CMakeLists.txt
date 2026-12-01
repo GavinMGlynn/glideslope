@@ -4580,7 +4580,7 @@ set_tests_properties(the_pre_push_hook_runs_thousands_of_quick_tests_and_not_the
     PROPERTIES SKIP_RETURN_CODE 77)
 
 # **vcpkg's bootstrap is tried again when its download fails**: the retry
-# it runs through. See cmake/run_retried.cmake.
+# it runs through. See tests/cmake/run_retried.cmake.
 add_test(NAME a_failing_download_step_is_tried_again_up_to_four_times
     COMMAND ${CMAKE_COMMAND} -DSOURCE=${PROJECT_SOURCE_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/run_retried
