@@ -87,8 +87,12 @@ verdict first, as google_quota_refused.cmake does.
   `http://127.0.0.1:80@evil.example` and `http://localhost:x@evil.example` as
   the loopback. An `@` anywhere in the authority is now refused, and a
   loopback's port must be digits; both are on the refused list (12 names
-  walked). Seen red: "http://127.0.0.1:80@evil.example is refused".
+  walked; `http://localhost:x` and `http://127.0.0.1:9x` test the port
+  check alone, 14 walked). Seen red: "http://127.0.0.1:80@evil.example is
+  refused"; and with the digit check taken out, "http://localhost:x is
+  refused".
 - The redactor also withholds after `#` and `;` (`&amp;key=`), when escaped
-  (`%3Fkey%3D`, `%26key%3D`), and a `Proxy-Authorization:` header's value;
+  (`%3Fkey%3D`, `%26key%3D`, `%23key%3D`), and a `Proxy-Authorization:`
+  header's value;
   the unit test walks 48 plain spellings (six names, two cases, four places),
-  three escaped ones and the header. Seen red: "key after # is withheld".
+  four escaped ones and the header. Seen red: "key after # is withheld".

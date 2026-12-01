@@ -48,7 +48,8 @@ constexpr std::array<std::string_view, 3> headers = {
 // %3D after it, with the %3F or %26 before it if `escaped` - or 0 if none
 // does.
 std::size_t parameter_at(std::string_view text, std::size_t at, bool escaped) {
-    if (escaped && !holds_at(text, at, "%3f") && !holds_at(text, at, "%26")) {
+    if (escaped && !holds_at(text, at, "%3f") && !holds_at(text, at, "%26") &&
+        !holds_at(text, at, "%23")) {
         return 0;
     }
     const std::size_t from = escaped ? at + 3 : at;
