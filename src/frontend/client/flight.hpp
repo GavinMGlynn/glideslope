@@ -200,8 +200,10 @@ public:
     // **Her flaps where `flaps_at` says**, where given: the server's word
     // on them (net::Watched::flaps_at), put on her at that step - the
     // aircraft left behind's were hers, an S.23's motor winding them.
-    void adopt(const sim::Motion& motion, std::uint64_t server_steps,
-               std::optional<double> flaps_at = std::nullopt);
+    // Returns how many steps it flew on (sim::Prediction::adopt), none
+    // where it only put her there.
+    std::size_t adopt(const sim::Motion& motion, std::uint64_t server_steps,
+                      std::optional<double> flaps_at = std::nullopt);
     // **Her flaps put where the server says they are** (sim::Aircraft::
     // put_flaps_at), before a prediction is begun from its word (`adopt`):
     // taken back from the AI, she had the flaps she was handed over with,
