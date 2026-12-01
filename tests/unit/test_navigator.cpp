@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 #include "copilot/copilot.hpp"
 #include "frontend/briefs.hpp"
@@ -204,7 +205,7 @@ GLIDESLOPE_TEST(
                 std::make_shared<glideslope::sim::SteadyWeather>(wind));
         }
         aircraft.initialize(ic);
-        glideslope::sim::Controls controls;
+        glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
         controls.throttle = 0.7;
         glideslope::sim::Autopilot autopilot(aircraft, controls);
         glideslope::sim::Navigator navigator(aircraft, plan);
@@ -381,7 +382,7 @@ GLIDESLOPE_TEST(the_navigator_flies_an_orbit_round_its_centre_as_often_as_asked_
                     std::make_shared<glideslope::sim::SteadyWeather>(wind));
             }
             aircraft.initialize(ic);
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             controls.throttle = 0.7;
             glideslope::sim::Autopilot autopilot(aircraft, controls);
             glideslope::sim::Navigator navigator(aircraft, plan);
@@ -492,7 +493,7 @@ GLIDESLOPE_TEST(an_orbit_begun_from_its_centre_counts_its_turns_only_from_its_ci
                     std::make_shared<glideslope::sim::SteadyWeather>(wind));
             }
             aircraft.initialize(ic);
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             controls.throttle = 0.7;
             glideslope::sim::Autopilot autopilot(aircraft, controls);
             glideslope::sim::Navigator navigator(aircraft, plan);
@@ -2229,7 +2230,7 @@ void turns_onto_the_next_leg(const std::vector<AircraftClass>& group) {
             ic.engine_running = true;
             ic.gear = 0.0; // clean: up, where it retracts
             aircraft.initialize(ic);
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             controls.throttle = entry.start_throttle;
             glideslope::sim::Autopilot autopilot(aircraft, controls);
             glideslope::sim::Navigator navigator(aircraft, plan);
@@ -2406,7 +2407,7 @@ TurnFlown fly_legs(const glideslope::sim::CatalogueEntry& e, double kts,
         aircraft.set_weather(std::make_shared<glideslope::sim::SteadyWeather>(wind));
     }
     aircraft.initialize(ic);
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
     controls.throttle = e.start_throttle;
     glideslope::sim::Autopilot autopilot(aircraft, controls);
     glideslope::sim::Navigator navigator(aircraft, plan);
@@ -2809,7 +2810,7 @@ GLIDESLOPE_TEST(a_plan_that_takes_off_leaves_its_runway_and_flies_its_waypoints_
         ic.engine_running = true;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controller controller(aircraft, glideslope::sim::Controls{});
+        glideslope::sim::Controller controller(aircraft, glideslope::test::controls_as_started(aircraft));
         // The speed the take-off climbs her away at (Departure::speeds), read
         // while it flies her: a light aeroplane's published best-climb speed,
         // whatever she weighs.
@@ -3063,7 +3064,7 @@ GLIDESLOPE_TEST(every_light_aeroplane_is_handed_to_its_plan_at_its_climb_speed_a
         // climbs her at.
         check(aircraft.climb_floor_kts() && *aircraft.climb_floor_kts() == climb_kts,
               id + "'s autopilot floor is her climb speed, " + std::to_string(climb_kts));
-        glideslope::sim::Controller controller(aircraft, glideslope::sim::Controls{});
+        glideslope::sim::Controller controller(aircraft, glideslope::test::controls_as_started(aircraft));
         controller.to_ai_flying(plan, speeds);
         double take_off_climb_kts = 0.0;
         bool took_off = false;
@@ -3190,7 +3191,7 @@ GLIDESLOPE_TEST(every_aircraft_raises_its_take_off_flap_before_the_plan_has_it_a
         ic.engine_running = true;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controller controller(aircraft, glideslope::sim::Controls{});
+        glideslope::sim::Controller controller(aircraft, glideslope::test::controls_as_started(aircraft));
         controller.to_ai_flying(plan, speeds);
 
         // **Flaps the pilot works**: an aeroplane whose figures give its

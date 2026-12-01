@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "frontend/client/pass.hpp"
@@ -69,6 +70,7 @@ void set_up(Aircraft& a, double airspeed_kts = 110.0, double flaps = 0.0) {
 Controls flying(int frame) {
     const double t = static_cast<double>(frame) / steps_per_second;
     Controls c;
+    c.gear = 0.0;
     c.throttle = 0.7 + 0.2 * std::sin(t * 0.7);
     c.mixture = 1.0;
     c.aileron = 0.25 * std::sin(t * 1.3);
@@ -444,7 +446,7 @@ GLIDESLOPE_TEST(a_client_that_flew_different_inputs_is_put_back_where_the_server
     Prediction client(client_aircraft);
 
     // The client holds the stick over; the server never saw that input.
-    Controls hard;
+    Controls hard = glideslope::test::controls_as_started(server_aircraft);
     hard.throttle = 1.0;
     hard.mixture = 1.0;
     hard.aileron = 1.0;
@@ -452,7 +454,7 @@ GLIDESLOPE_TEST(a_client_that_flew_different_inputs_is_put_back_where_the_server
     for (int i = 0; i < steps_per_second * 3; ++i) {
         client.step(static_cast<std::uint32_t>(i + 1), hard);
     }
-    Controls level;
+    Controls level = glideslope::test::controls_as_started(server_aircraft);
     level.throttle = 0.7;
     level.mixture = 1.0;
     for (int i = 0; i < steps_per_second * 3; ++i) {
@@ -493,7 +495,7 @@ GLIDESLOPE_TEST(a_client_that_flew_different_inputs_is_put_back_by_the_servers_m
     Prediction client(client_aircraft);
 
     // The client holds the stick over; the server never saw that input.
-    Controls hard;
+    Controls hard = glideslope::test::controls_as_started(server_aircraft);
     hard.throttle = 1.0;
     hard.mixture = 1.0;
     hard.aileron = 1.0;
@@ -501,7 +503,7 @@ GLIDESLOPE_TEST(a_client_that_flew_different_inputs_is_put_back_by_the_servers_m
     for (int i = 0; i < steps_per_second * 3; ++i) {
         client.step(static_cast<std::uint32_t>(i + 1), hard);
     }
-    Controls level;
+    Controls level = glideslope::test::controls_as_started(server_aircraft);
     level.throttle = 0.7;
     level.mixture = 1.0;
     for (int i = 0; i < steps_per_second * 3; ++i) {
@@ -564,7 +566,7 @@ GLIDESLOPE_TEST(an_aircraft_taken_over_is_flown_on_to_now_from_the_word_that_gav
         ic.gear = 0.0;
         other.initialize(ic);
     }
-    Controls level;
+    Controls level = glideslope::test::controls_as_started(other);
     level.throttle = 0.8;
     level.mixture = 1.0;
     const auto controls_of = [](std::uint32_t sequence) {
@@ -1091,7 +1093,7 @@ GLIDESLOPE_TEST(every_step_a_client_flies_meets_the_air_at_the_moment_the_server
     set_up(client_aircraft);
     Prediction client(client_aircraft);
     clock = &client;
-    Controls c;
+    Controls c = glideslope::test::controls_as_started(client_aircraft);
     c.throttle = 0.7;
     c.mixture = 1.0;
     for (std::uint32_t s = 0; s < 200; ++s) {
@@ -1336,7 +1338,7 @@ GLIDESLOPE_TEST(a_copy_of_the_short_s23_put_back_from_her_state_has_her_flaps_wh
     const auto entry = glideslope::sim::find_aircraft(data(), "short_s23");
     Aircraft flown(data() / "jsbsim", entry.model);
     set_up(flown, entry.start_airspeed_kts);
-    Controls out;
+    Controls out = glideslope::test::controls_as_started(flown);
     out.throttle = entry.start_throttle;
     out.mixture = 1.0;
     out.flaps = 1.0;
@@ -1399,7 +1401,7 @@ GLIDESLOPE_TEST(her_flaps_put_where_a_client_is_told_they_are_stay_there_in_ever
         }
         ++with_lever;
         set_up(a, entry.start_airspeed_kts);
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(a);
         c.throttle = entry.start_throttle;
         c.mixture = 1.0;
         for (int step = 0; step < steps_per_second; ++step) {
@@ -1469,7 +1471,7 @@ GLIDESLOPE_TEST(her_flaps_put_where_told_stay_there_when_her_motion_is_set_in_ev
         }
         ++with_lever;
         set_up(a, entry.start_airspeed_kts);
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(a);
         c.throttle = entry.start_throttle;
         c.mixture = 1.0;
         for (int step = 0; step < steps_per_second; ++step) {
@@ -2072,6 +2074,7 @@ namespace {
 // steps after this client began it - a word each, as the clocks' difference.
 void words_at(Prediction& p, std::uint32_t first, std::uint32_t inputs, std::int64_t offset) {
     Controls c;
+    c.gear = 0.0;
     c.throttle = 0.7;
     c.mixture = 1.0;
     const std::uint64_t began_at = p.steps();
@@ -2098,7 +2101,7 @@ GLIDESLOPE_TEST(a_clocks_difference_is_sampled_from_where_each_input_was_sent_an
     std::size_t cases = 0;
     Aircraft a(data() / "jsbsim", "c172p");
     set_up(a);
-    Controls c;
+    Controls c = glideslope::test::controls_as_started(a);
     c.throttle = 0.7;
     c.mixture = 1.0;
     {
@@ -2261,7 +2264,7 @@ GLIDESLOPE_TEST(a_word_is_compared_at_the_step_flown_under_the_clocks_difference
     std::size_t cases = 0;
     Aircraft a(data() / "jsbsim", "c172p");
     set_up(a);
-    Controls c;
+    Controls c = glideslope::test::controls_as_started(a);
     c.throttle = 0.7;
     c.mixture = 1.0;
     Prediction p(a);
@@ -3087,7 +3090,7 @@ GLIDESLOPE_TEST(a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_se
     const std::uint64_t wreck_steps = 5 * steps_per_second;
     while (!again_at || steps < *again_at + 5 * steps_per_second) {
         ++sequence;
-        Controls k;
+        Controls k = glideslope::test::controls_as_started(client);
         k.throttle = 0.6;
         if (!again_at) {
             k.elevator = -1.0;
@@ -3251,7 +3254,7 @@ GLIDESLOPE_TEST(a_prediction_come_down_on_water_flies_again_when_the_server_does
     const std::uint64_t flight_steps = 10 * steps_per_second;
     while (flown_again < flights || steps < *again_at + flight_steps) {
         ++sequence;
-        Controls k;
+        Controls k = glideslope::test::controls_as_started(client);
         k.throttle = 0.6;
         // Untouched for ten seconds after each start again, and otherwise
         // into the water, until she has been flown again `flights` times.
@@ -3545,7 +3548,7 @@ GLIDESLOPE_TEST(a_prediction_whose_stovl_law_was_made_a_step_or_two_apart_from_t
             Aircraft client_aircraft(data() / "jsbsim", "f35b");
             start(server_aircraft);
             start(client_aircraft);
-            Controls untouched;
+            Controls untouched = glideslope::test::controls_as_started(server_aircraft);
             untouched.throttle = 0.6;
             Controller server(server_aircraft, untouched);
             Prediction client(client_aircraft);
@@ -3700,7 +3703,7 @@ GLIDESLOPE_TEST(a_prediction_told_what_the_server_held_her_on_seeds_a_law_made_o
         server.set_controls(held);
         server.step();
     }
-    Controls first;
+    Controls first = glideslope::test::controls_as_started(server);
     first.stovl = 1.0;
     first.throttle = 0.7;
     first.elevator = -1.0;

@@ -7,6 +7,7 @@
 // number of 120 Hz steps, each step's sound mixed for that step's time, and
 // what is heard is measured on the mix tapped.
 
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "audio/device.hpp"
@@ -363,7 +364,7 @@ GLIDESLOPE_TEST(every_aircraft_heard_with_her_engines_stopped_on_the_ground_is_s
                 ic.altitude_ft = 6.0;
             }
             aircraft.initialize(ic);
-            glideslope::sim::Controls idle;
+            glideslope::sim::Controls idle = glideslope::test::controls_as_started(aircraft);
             idle.left_brake = 1.0;
             idle.right_brake = 1.0;
             idle.mixture = 1.0;

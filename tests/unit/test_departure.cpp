@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -1333,7 +1334,7 @@ GroundRun ground_run(const glideslope::sim::CatalogueEntry& entry, double thrott
     ic.engine_running = true;
     ic.gear = 1.0;
     aircraft.initialize(ic);
-    glideslope::sim::Controls c;
+    glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
     c.throttle = throttle;
     c.reverse = reverse;
     stand_on_her_brakes(aircraft, c);
@@ -1695,7 +1696,7 @@ GLIDESLOPE_TEST(every_tail_wheel_aeroplane_started_at_rest_stands_on_all_three_w
         }
         ++tail_wheels;
         const double started = aircraft.state().pitch_deg;
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
         c.left_brake = 1.0;
         c.right_brake = 1.0;
         double least = started;
@@ -1892,7 +1893,7 @@ GLIDESLOPE_TEST(every_landplane_braked_to_a_stop_in_a_15_kt_crosswind_keeps_her_
                 aircraft.load(figures.loadings.at("solo").loading);
             }
             on_the_runway(aircraft);
-            glideslope::sim::Controls parked;
+            glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
             parked.left_brake = 1.0;
             parked.right_brake = 1.0;
             for (int step = 0; step < stand_s * steps_per_second; ++step) {
@@ -2335,7 +2336,7 @@ GLIDESLOPE_TEST(the_j3_cub_flown_stick_central_in_a_15_kt_crosswind_keeps_her_ta
                     }
                     return true;
                 };
-                glideslope::sim::Controls parked;
+                glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
                 parked.left_brake = 1.0;
                 parked.right_brake = 1.0;
                 bool going = true;
@@ -2585,7 +2586,7 @@ GLIDESLOPE_TEST(the_j3_cub_standing_tail_to_a_15_kt_wind_is_pushed_within_0_01_o
         ic.engine_running = true;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controls parked;
+        glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
         parked.left_brake = 1.0;
         parked.right_brake = 1.0;
         for (int step = 0; step < calm_stand_s * steps_per_second; ++step) {
@@ -2760,7 +2761,7 @@ GLIDESLOPE_TEST(the_j3_cub_standing_in_a_15_kt_beam_wind_is_pushed_within_0_03_o
             ic.engine_running = true;
             ic.gear = 1.0;
             aircraft.initialize(ic);
-            glideslope::sim::Controls parked;
+            glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
             parked.left_brake = 1.0;
             parked.right_brake = 1.0;
             for (int step = 0; step < calm_stand_s * steps_per_second; ++step) {
@@ -2888,7 +2889,7 @@ GLIDESLOPE_TEST(every_aircraft_standing_on_her_brakes_at_idle_stays_finite_and_o
         ic.engine_running = true;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
         stand_on_her_brakes(aircraft, c);
         const std::vector<std::string> names = aircraft.number_names();
         std::vector<double> before = aircraft.numbers();
@@ -3067,7 +3068,7 @@ std::vector<FullPowerOnBrakes> c172p_at_full_power_on_her_brakes(double elevator
         r.loading = name;
         r.weight_lbs = a.property("inertia/weight-lbs");
         r.cg_in = a.property("inertia/cg-x-in");
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(a);
         c.left_brake = 1.0;
         c.right_brake = 1.0;
         constexpr int settle = 5 * steps_per_second;
@@ -3240,7 +3241,7 @@ GLIDESLOPE_TEST(a_c172p_standing_at_full_power_turns_her_rudder_on_the_part_of_h
         ic.engine_running = true;
         ic.gear = 1.0;
         a.initialize(ic);
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(a);
         c.left_brake = 1.0;
         c.right_brake = 1.0;
         constexpr int settle = 5 * steps_per_second;
@@ -3355,7 +3356,7 @@ GLIDESLOPE_TEST(the_mosquito_braked_to_a_stop_from_10_kt_in_calm_air_tips_onto_h
             ic.gear = 1.0;
             aircraft.initialize(ic);
             const DepartureSpeeds speeds = glideslope::sim::departure_speeds(data(), "mosquito-fb6");
-            glideslope::sim::Controls parked;
+            glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
             parked.left_brake = 1.0;
             parked.right_brake = 1.0;
             for (int step = 0; step < 5 * steps_per_second; ++step) {
@@ -3509,7 +3510,7 @@ GLIDESLOPE_TEST(the_mosquito_standing_on_her_brakes_at_any_power_calm_or_in_15_k
                 ic.engine_running = true;
                 ic.gear = 1.0;
                 aircraft.initialize(ic);
-                glideslope::sim::Controls held;
+                glideslope::sim::Controls held = glideslope::test::controls_as_started(aircraft);
                 held.left_brake = 1.0;
                 held.right_brake = 1.0;
                 held.elevator = 1.0;
@@ -3667,7 +3668,7 @@ GLIDESLOPE_TEST(the_j3_cub_braked_stick_central_to_a_stop_from_10_kt_in_calm_air
                 }
             }
             check(!tail_wow.empty(), name + ": her tail wheel was found");
-            glideslope::sim::Controls parked;
+            glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
             parked.left_brake = 1.0;
             parked.right_brake = 1.0;
             for (int step = 0; step < 5 * steps_per_second; ++step) {
@@ -3877,7 +3878,7 @@ GLIDESLOPE_TEST(the_j3_cub_standing_at_every_loading_sinks_on_her_main_wheels_by
         ic.engine_running = false;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controls parked;
+        glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
         parked.left_brake = 1.0;
         parked.right_brake = 1.0;
         for (int step = 0; step < stand_s * steps_per_second; ++step) {
@@ -4082,7 +4083,7 @@ GLIDESLOPE_TEST(the_j3_cub_standing_tail_to_a_15_kt_wind_has_a_reversed_wings_ci
             }
         }
         check(!tail_wow.empty(), loading_name + ": her tail wheel was found");
-        glideslope::sim::Controls parked;
+        glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
         parked.left_brake = 1.0;
         parked.right_brake = 1.0;
         for (int step = 0; step < calm_stand_s * steps_per_second; ++step) {
@@ -4270,7 +4271,7 @@ StandingAcross stand_each_landplane_across(
             ic.engine_running = false;
             ic.gear = 1.0;
             aircraft.initialize(ic);
-            glideslope::sim::Controls c;
+            glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
             stand_on_her_brakes(aircraft, c);
             setting.set(c);
             std::vector<std::string> watched;

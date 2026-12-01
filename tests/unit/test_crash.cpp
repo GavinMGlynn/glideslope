@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -38,7 +39,7 @@ double resting_height_ft(const glideslope::sim::CatalogueEntry& entry) {
     ic.airspeed_kts = 0.0;
     ic.engine_running = false;
     aircraft.initialize(ic);
-    glideslope::sim::Controls c;
+    glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
     c.throttle = 0.0;
     c.left_brake = 1.0;
     c.right_brake = 1.0;

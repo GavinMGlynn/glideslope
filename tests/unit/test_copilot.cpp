@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "copilot/copilot.hpp"
@@ -530,7 +531,7 @@ GLIDESLOPE_TEST(every_aircrafts_brief_tells_the_approach_speed_the_ai_flies_her_
         ic.engine_running = true;
         ic.flaps = speeds->flap;
         aircraft.initialize(ic);
-        glideslope::sim::Controller controller(aircraft, glideslope::sim::Controls{});
+        glideslope::sim::Controller controller(aircraft, glideslope::test::controls_as_started(aircraft));
         if (const auto policy = glideslope::sim::learnt_landing(data, entry.model)) {
             controller.to_ai_approach(runway, *speeds, policy);
         } else {

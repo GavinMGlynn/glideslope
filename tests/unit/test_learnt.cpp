@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -952,7 +953,7 @@ GLIDESLOPE_TEST(an_aeroplane_handed_to_the_learnt_landing_at_the_gate_lands_with
     const auto policy = the_policy();
     const Start start{20.0, 5.0, 10.0};
     auto aircraft = at(*policy, start);
-    Controls pilot;
+    Controls pilot = glideslope::test::controls_as_started(*aircraft);
     pilot.elevator = 0.35;
     pilot.aileron = -0.2;
     pilot.rudder = 0.3;
@@ -1253,7 +1254,7 @@ GLIDESLOPE_TEST(the_learnt_landing_is_refused_a_j3cub_heavier_or_lighter_than_it
 GLIDESLOPE_TEST(a_copilots_route_during_a_learnt_landing_replaces_it_with_no_step_in_its_controls) {
     const auto policy = the_policy();
     auto aircraft = at(*policy, Start{0.0, 0.0, 0.0});
-    glideslope::sim::Controller controller(*aircraft, glideslope::sim::Controls{});
+    glideslope::sim::Controller controller(*aircraft, glideslope::test::controls_as_started(*aircraft));
     controller.to_ai_learnt_approach(a_runway(), speeds(), policy);
     Controls before;
     for (int tick = 0; tick < 5 * steps_per_second; ++tick) {

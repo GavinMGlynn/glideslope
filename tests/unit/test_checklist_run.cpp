@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -77,7 +78,7 @@ std::map<Phase, Watched> fly_the_cessna(bool flaps_down) {
 
     glideslope::sim::TestPilot pilot(aircraft);
     std::optional<glideslope::sim::TestPilot> flying;
-    glideslope::sim::Controls c;
+    glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
     c.flaps = flaps_down ? 1.0 : 0.0;
     const double heading = aircraft.property("attitude/psi-deg");
     double pitch = 0.0;

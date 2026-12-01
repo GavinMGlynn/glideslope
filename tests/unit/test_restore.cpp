@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -100,6 +101,7 @@ std::vector<Phase> phases() {
         {"static run-up", on_the_runway(), 10.0,
          [](TestPilot&, double) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 1.0;
              c.left_brake = c.right_brake = 1.0;
              return c;
@@ -107,6 +109,7 @@ std::vector<Phase> phases() {
         {"take-off roll", on_the_runway(), 12.0,
          [](TestPilot&, double t) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 1.0;
              c.flaps = 1.0 / 3.0;
              c.left_brake = c.right_brake = t < 4.0 ? 1.0 : 0.0;
@@ -115,6 +118,7 @@ std::vector<Phase> phases() {
         {"full-throttle climb", airborne(-600.0, 75.4, true), 20.0,
          [](TestPilot& p, double) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 1.0;
              c.elevator = p.pitch_to(p.pitch_for_speed(75.4));
              c.aileron = p.roll_to(0.0);
@@ -124,6 +128,7 @@ std::vector<Phase> phases() {
         {"cruise", airborne(8000.0, 110.0, true), 30.0,
          [](TestPilot& p, double) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 0.9;
              c.mixture = 0.8;
              c.elevator = p.pitch_to(p.pitch_for_altitude(8000.0));
@@ -134,6 +139,7 @@ std::vector<Phase> phases() {
         {"glide, engine stopped", airborne(6500.0, 66.0, false), 30.0,
          [](TestPilot& p, double) {
              Controls c;
+             c.gear = 1.0;
              c.mixture = 0.0;
              c.elevator = p.pitch_to(p.pitch_for_speed(66.0));
              c.aileron = p.roll_to(0.0);
@@ -143,6 +149,7 @@ std::vector<Phase> phases() {
         {"stall approach, flaps up", airborne(5000.0, 70.0, true), 20.0,
          [](TestPilot& p, double t) {
              Controls c;
+             c.gear = 1.0;
              c.elevator =
                  p.pitch_to(p.pitch_for_speed(t < 5.0 ? 70.0 : 70.0 - (t - 5.0)));
              c.aileron = p.roll_to(0.0);
@@ -152,6 +159,7 @@ std::vector<Phase> phases() {
         {"stall approach, full flaps", airborne(5000.0, 70.0, true), 20.0,
          [](TestPilot& p, double t) {
              Controls c;
+             c.gear = 1.0;
              c.flaps = 1.0;
              c.elevator =
                  p.pitch_to(p.pitch_for_speed(t < 5.0 ? 70.0 : 70.0 - (t - 5.0)));
@@ -162,6 +170,7 @@ std::vector<Phase> phases() {
         {"level turn, 30 degrees of bank", airborne(3000.0, 100.0, true), 30.0,
          [](TestPilot& p, double) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 0.85;
              c.elevator = p.pitch_to(p.pitch_for_altitude(3000.0));
              c.aileron = p.roll_to(30.0);
@@ -281,7 +290,7 @@ GLIDESLOPE_TEST(
     }
     const auto snapshot = rewound.capture();
     // Fly on for five seconds with different controls, then put it back.
-    Controls astray;
+    Controls astray = glideslope::test::controls_as_started(rewound);
     astray.throttle = 0.3;
     astray.aileron = 0.4;
     astray.elevator = -0.2;
@@ -299,7 +308,7 @@ GLIDESLOPE_TEST(
                  Separation{0.001, 0.001, 0.001}),
           "put back and freshly restored start in the same place");
     Separation worst;
-    Controls c;
+    Controls c = glideslope::test::controls_as_started(rewound);
     c.throttle = 0.9;
     c.mixture = 0.8;
     for (int i = 0; i < steps(10.0); ++i) {

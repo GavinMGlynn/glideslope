@@ -1,4 +1,5 @@
 #include "after_touch.hpp"
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -381,7 +382,7 @@ struct Flown {
 // place is open water for her; started from rest she is put down on it and
 // left half a minute to settle, as she floats within four seconds.
 void settle_afloat(glideslope::sim::Aircraft& aircraft) {
-    const glideslope::sim::Controls idle;
+    const glideslope::sim::Controls idle = glideslope::test::controls_as_started(aircraft);
     for (int i = 0; i < 30 * steps_per_second; ++i) {
         aircraft.set_controls(idle);
         aircraft.step();
@@ -875,7 +876,7 @@ GLIDESLOPE_TEST(every_landplane_takes_off_at_every_loading_within_ten_knots_of_i
             bool was_down = true;
             bool clear = false;
             std::optional<std::string> wreck;
-            glideslope::sim::Controls last;
+            glideslope::sim::Controls last = glideslope::test::controls_as_started(aircraft);
             for (int tick = 0; tick < 240 * steps_per_second &&
                                departure.stage() != glideslope::sim::Departure::Stage::done;
                  ++tick) {
@@ -1173,7 +1174,7 @@ GLIDESLOPE_TEST(a_take_off_to_a_plans_lowest_height_hands_on_no_take_off_trim) {
         aircraft.initialize(ic);
         glideslope::sim::Departure departure(aircraft, runway, speeds, to_ft);
         glideslope::sim::GroundJudge judge(false);
-        glideslope::sim::Controls last;
+        glideslope::sim::Controls last = glideslope::test::controls_as_started(aircraft);
         std::optional<std::string> wreck;
         for (int tick = 0; tick < 240 * steps_per_second &&
                            departure.stage() != glideslope::sim::Departure::Stage::done;
@@ -2098,7 +2099,7 @@ GLIDESLOPE_TEST(an_over_rotated_take_off_strikes_the_tail_and_its_debrief_says_s
         bool behind = true;
         bool on_her_wheels = false;
         for (int tick = 0; tick < 240 * steps_per_second; ++tick) {
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             if (departure) {
                 controls = departure->fly();
             } else {
@@ -3720,7 +3721,7 @@ void on_the_runway_at_rest(glideslope::sim::Aircraft& aircraft,
     ic.engine_running = true;
     ic.gear = 1.0;
     aircraft.initialize(ic);
-    glideslope::sim::Controls parked;
+    glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
     parked.left_brake = 1.0;
     parked.right_brake = 1.0;
     for (int step = 0; step < 5 * steps_per_second; ++step) {
@@ -4246,7 +4247,7 @@ GLIDESLOPE_TEST(a_gust_pushing_every_landplane_from_1_to_2_kt_with_her_throttle_
         ic.engine_running = true;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controls parked;
+        glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
         parked.left_brake = 1.0;
         parked.right_brake = 1.0;
         for (int step = 0; step < 5 * steps_per_second; ++step) {
@@ -4806,7 +4807,7 @@ GLIDESLOPE_TEST(the_j3_cub_held_at_every_walking_pace_in_a_15_kt_crosswind_stays
                 ic.engine_running = true;
                 ic.gear = 1.0;
                 aircraft.initialize(ic);
-                glideslope::sim::Controls parked;
+                glideslope::sim::Controls parked = glideslope::test::controls_as_started(aircraft);
                 parked.left_brake = 1.0;
                 parked.right_brake = 1.0;
                 for (int step = 0; step < settle_s * steps_per_second; ++step) {
@@ -5378,7 +5379,7 @@ Result fly_a_turn(const std::string& id, double sink_fpm) {
     const Lesson lesson = *found;
     LessonRun run(lesson, f.speeds);
 
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(*f.aircraft);
     controls.throttle = 0.7;
     glideslope::sim::Autopilot autopilot(*f.aircraft, controls);
     glideslope::sim::AutopilotModes modes = autopilot.modes();
@@ -5473,7 +5474,7 @@ Result fly_a_climb_and_descent(const std::string& id, double fast_by_kts) {
     const Lesson lesson = *found;
     LessonRun run(lesson, f.speeds);
 
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(*f.aircraft);
     controls.throttle = 0.8;
     glideslope::sim::Autopilot autopilot(*f.aircraft, controls);
     glideslope::sim::AutopilotModes modes = autopilot.modes();
@@ -6772,7 +6773,7 @@ GLIDESLOPE_TEST(a_light_aeroplane_slowed_level_below_her_climb_speed_settles_on_
     std::vector<std::string> faults;
     for (const Case& k : cases) {
         InFlight f = airborne(k.id, 5000.0, k.from_kts);
-        glideslope::sim::Controls held;
+        glideslope::sim::Controls held = glideslope::test::controls_as_started(*f.aircraft);
         held.throttle = glideslope::sim::find_aircraft(data(), k.id).start_throttle;
         glideslope::sim::Controller controller(*f.aircraft, held);
         controller.to_ai();
@@ -6892,7 +6893,7 @@ double held_for_a_plan(const std::string& id, double asked_kts,
         aircraft.set_weather(weather);
     }
     aircraft.initialize(ic);
-    glideslope::sim::Controls held;
+    glideslope::sim::Controls held = glideslope::test::controls_as_started(aircraft);
     held.throttle = entry.start_throttle;
     glideslope::sim::Controller controller(aircraft, held);
     const glideslope::sim::PlanSpeeds plannable = glideslope::sim::plan_speeds(data(), entry.model);
@@ -7133,7 +7134,7 @@ GLIDESLOPE_TEST(the_ai_pilot_notices_no_stall_cruising_or_climbing_in_moderate_t
         InFlight f = airborne(
             entry.id, stalls_are_practised_at(entry), 0.0, nullptr,
             std::make_shared<glideslope::world::ReportedWeather>(report, nullptr, 0.0));
-        glideslope::sim::Controls held;
+        glideslope::sim::Controls held = glideslope::test::controls_as_started(*f.aircraft);
         held.throttle = 0.7;
         glideslope::sim::Controller controller(*f.aircraft, held);
         controller.lands_with(*lands);
@@ -7453,7 +7454,7 @@ Result turn_any(const std::string& id) {
     const Lesson lesson = turns_for(entry);
     LessonRun run(lesson, f.speeds);
 
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(*f.aircraft);
     controls.throttle = 0.7;
     glideslope::sim::Autopilot autopilot(*f.aircraft, controls);
     glideslope::sim::AutopilotModes modes = autopilot.modes();
