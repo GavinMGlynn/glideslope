@@ -316,6 +316,7 @@ glideslope_check_copilot_symbols(glideslope_copilot "${CMAKE_CURRENT_BINARY_DIR}
 # input and sockets arrive with the phases that need them.
 # ---------------------------------------------------------------------------
 add_library(glideslope_platform STATIC
+    src/platform/credentials.cpp
     src/platform/store.cpp
     src/platform/paths.cpp
     src/platform/memory.cpp
@@ -406,6 +407,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
     # ---------------------------------------------------------------------------
     add_library(glideslope_gfx STATIC
         src/gfx/cesium_cache.cpp
+        src/gfx/cesium_log.cpp
         src/gfx/fetches.cpp
         src/gfx/hud.cpp
         src/gfx/renderer.cpp

@@ -108,16 +108,15 @@ void set_environment(const char* name, const std::string& value) {
 
 } // namespace
 
-// **The user's token goes wherever GLIDESLOPE_CESIUM_ION_API names**, in the
-// query of each request, so only https - or http no further than this machine -
-// may be named. A host that merely begins like the loopback is not it.
-GLIDESLOPE_TEST(a_cesium_ion_api_that_would_send_the_token_in_the_clear_is_refused) {
-    using glideslope::platform::cesium_ion_api;
-    // Each test is a process of its own, so what this sets goes with it.
-    const char* variable = "GLIDESLOPE_CESIUM_ION_API";
+namespace {
 
+// Names five places `where` is to take from `variable`, and five it is to
+// refuse, and that unset it is `fallback`.
+void walk_keyed_service(const char* variable, std::string (*where)(),
+                        const std::string& fallback) {
+    // Each test is a process of its own, so what this sets goes with it.
     set_environment(variable, "");
-    check(cesium_ion_api() == "https://api.cesium.com", "unset, it is Cesium's own");
+    check(where() == fallback, std::string("unset, it is ") + fallback);
 
     const std::vector<std::pair<std::string, std::string>> taken{
         {"https://ion.example.org/", "https://ion.example.org"},
@@ -136,14 +135,14 @@ GLIDESLOPE_TEST(a_cesium_ion_api_that_would_send_the_token_in_the_clear_is_refus
     std::size_t walked = 0;
     for (const auto& [named, is] : taken) {
         set_environment(variable, named);
-        check(cesium_ion_api() == is, named + " is taken, as " + is);
+        check(where() == is, named + " is taken, as " + is);
         ++walked;
     }
     for (const std::string& named : refused) {
         set_environment(variable, named);
         bool threw = false;
         try {
-            (void)cesium_ion_api();
+            (void)where();
         } catch (const std::runtime_error&) {
             threw = true;
         }
@@ -153,4 +152,21 @@ GLIDESLOPE_TEST(a_cesium_ion_api_that_would_send_the_token_in_the_clear_is_refus
     set_environment(variable, "");
     check(walked == taken.size() + refused.size() && walked == 10,
           "ten names walked, five taken and five refused");
+}
+
+} // namespace
+
+// **The user's token goes wherever GLIDESLOPE_CESIUM_ION_API names**, in the
+// query of each request, so only https - or http no further than this machine -
+// may be named. A host that merely begins like the loopback is not it.
+GLIDESLOPE_TEST(a_cesium_ion_api_that_would_send_the_token_in_the_clear_is_refused) {
+    walk_keyed_service("GLIDESLOPE_CESIUM_ION_API", glideslope::platform::cesium_ion_api,
+                       "https://api.cesium.com");
+}
+
+// **The user's Google key goes wherever GLIDESLOPE_GOOGLE_TILES_API names**,
+// the same way, and is held to the same rule.
+GLIDESLOPE_TEST(a_google_tiles_api_that_would_send_the_key_in_the_clear_is_refused) {
+    walk_keyed_service("GLIDESLOPE_GOOGLE_TILES_API", glideslope::platform::google_tiles_api,
+                       "https://tile.googleapis.com");
 }

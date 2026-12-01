@@ -1,5 +1,7 @@
 #include "gfx/cesium_cache.hpp"
 
+#include "gfx/cesium_log.hpp"
+
 #include <CesiumAsync/CacheItem.h>
 #include <CesiumAsync/HttpHeaders.h>
 #include <CesiumAsync/ICacheDatabase.h>
@@ -94,7 +96,7 @@ public:
     SharedCache(const std::filesystem::path& file, std::chrono::milliseconds rest)
         : rest_(rest) {
         const Ours marked;
-        cache_ = std::make_unique<CesiumAsync::SqliteCache>(spdlog::default_logger(),
+        cache_ = std::make_unique<CesiumAsync::SqliteCache>(cesium_log(),
                                                             file.string());
         db_ = marked.opened_meanwhile();
         // Without it the cache would open and quietly refuse a second writer

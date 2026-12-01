@@ -1,5 +1,7 @@
 #include "gfx/fetches.hpp"
 
+#include "gfx/cesium_log.hpp"
+#include "platform/credentials.hpp"
 #include "platform/http.hpp"
 
 #include <CesiumAsync/AsyncSystem.h>
@@ -83,7 +85,8 @@ public:
                 if (!only_get) {
                     std::fprintf(stderr,
                                  "glideslope: %s %s refused: only GETs are made\n",
-                                 verb.c_str(), url.c_str());
+                                 verb.c_str(),
+                                 platform::without_credentials(url).c_str());
                     return request;
                 }
                 try {
@@ -95,7 +98,10 @@ public:
                     q.abandon = closing.get();
                     request->set(platform::http_get(q));
                 } catch (const platform::HttpError& e) {
-                    std::fprintf(stderr, "glideslope: %s: %s\n", url.c_str(), e.what());
+                    // What it says names the URL, with any key in it
+                    // withheld (platform/http.hpp); the URL is not said again
+                    // here, where it would not be.
+                    std::fprintf(stderr, "glideslope: %s\n", e.what());
                 }
                 return request;
             });
@@ -253,7 +259,7 @@ std::shared_ptr<CesiumAsync::IAssetAccessor>
 cached_fetches(std::shared_ptr<CesiumAsync::IAssetAccessor> network,
                std::shared_ptr<CesiumAsync::ICacheDatabase> cache) {
     return std::make_shared<CesiumAsync::CachingAssetAccessor>(
-        spdlog::default_logger(),
+        cesium_log(),
         std::make_shared<AnsweredAccessor>(std::move(network)), std::move(cache));
 }
 
