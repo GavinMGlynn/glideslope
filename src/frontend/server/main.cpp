@@ -6762,8 +6762,9 @@ int run(const Options& o) {
     // tells them (frontend::runway_wet). A station that cannot be had stops
     // the server here, saying why, rather than flying it in air its operator
     // did not ask for.
-    // **A station whose report has no wind says what stands in for it**
-    // (world::surface_wind_said): the forecast's 10 m wind, or calm.
+    // **A station around the aircraft whose report has no wind says what
+    // stands in for it** (world::surface_wind_said): the forecast's 10 m
+    // wind, or calm. The weather flown says it as it changes (say_weather).
     const auto said_wind = [](const glideslope::world::WeatherReport& r) {
         const std::string said = glideslope::world::surface_wind_said(r);
         if (!said.empty()) {
@@ -6776,7 +6777,6 @@ int run(const Options& o) {
             station_weather = glideslope::frontend::fit_to_send(glideslope::world::fetch_weather(
                 o.weather_station, glideslope::world::utc_hour(std::chrono::system_clock::now()),
                 glideslope::world::http_fetch()));
-            said_wind(*station_weather);
         } catch (const std::exception& e) {
             std::fprintf(stderr, "glideslope_server: the weather at %s could not be had: %s\n",
                          o.weather_station.c_str(), e.what());
@@ -6943,8 +6943,7 @@ int run(const Options& o) {
         return glideslope::frontend::fit_to_send(std::move(r));
     };
     const auto say_weather = [](const glideslope::world::WeatherReport* r, double at_s) {
-        std::printf("weather at %.3f s: %s\n", at_s,
-                    r != nullptr ? r->surface.metar.raw.c_str() : "still air");
+        std::fputs(glideslope::frontend::weather_logged(r, at_s).c_str(), stdout);
         std::fflush(stdout);
     };
     std::optional<glideslope::world::WeatherFetch> weather_fetch;

@@ -18,12 +18,14 @@ and every client fly the same wind. `world::surface_conditions(WeatherReport)`
 does it, and the surface wind of the air's patterns and the lift reads it
 too.
 
-**What is said.** `world::surface_wind_said` names what stands in: the server
-logs `station YSSY: no wind reported; the forecast's at 10 m, from 049 at
-6 kt` (or `... no forecast wind near the ground: calm`) beside the station's
-METAR, for `--weather STATION` and for `--weather around`;
-`glideslope_cli weather` prints it as the wind and marks the forecast's 10 m
-wind as used.
+**What is said.** `world::surface_wind_said` names what stands in. The
+server's weather line (`frontend::weather_logged`) says it under the METAR
+whenever the weather flown changes - the first fetch of `--weather STATION`,
+each re-fetch of it, and a `--metar` - as `weather at 1800.000 s: no wind
+reported; the forecast's at 10 m, from 243 at 13 kt` (or `... no forecast
+wind near the ground: calm`); with `--weather around`, each station found
+says it beside its METAR as `station YSSY: ...`. `glideslope_cli weather`
+prints it as the wind and marks the forecast's 10 m wind as used.
 
 **Verification.**
 `a_report_with_no_wind_flies_the_forecasts_wind_at_10_m_and_says_so` reads
@@ -35,11 +37,19 @@ the recorded Sydney forecast, the forecast's 10 m wind at the station, at
 expected; a report with a wind keeps its own and says nothing. Seen red:
 with `surface_conditions(WeatherReport)` returning the METAR's alone, it
 failed at "at the station, the forecast's 10 m wind".
+`the_servers_log_says_a_weather_fetched_again_that_has_lost_its_wind` checks
+the server's weather line for a report with a wind, the same station fetched
+again with `/////KT` (the stand-in said), with no forecast (calm said) and
+for still air. Seen red: with the stand-in left out of the line, it failed
+at "fetched again with no wind". It checks the line the server prints, not
+a running server's re-fetch, which is due on the wall clock.
 
 The live test,
 `the_weather_now_at_an_airfield_is_fetched_from_aviationweather_and_open_meteo`,
-accepts a report with no wind when the forecast's 10 m wind stands in, and
-prints it; it still demands a station, place, day, temperature and pressure.
+accepts a report with no wind when the forecast's 10 m wind stands in and
+the raw METAR has `/////` for its wind group or no wind group at all, and
+prints it - a wind group the parser did not read still fails it (seen: the
+recording with `27015P99KT` put in failed it); it still demands a station, place, day, temperature and pressure.
 By 0130Z Sydney reported a wind again, so it was run against
 `glideslope_http_stub` (`GLIDESLOPE_WEATHER_SERVICE`) answering the recorded
 `/////KT` report and Open-Meteo's live forecast for Sydney: it passed, printing

@@ -214,6 +214,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_client_flying_again_from_before_a_blends_end_flies_the_servers_air
     a_clients_gusts_are_the_servers_at_the_servers_moment_and_differ_at_a_skewed_one
     still_air_is_said_as_an_empty_metar_and_flown_as_no_weather
+    the_servers_log_says_a_weather_fetched_again_that_has_lost_its_wind
     a_weather_is_taken_whole_or_not_at_all
     a_metar_too_long_to_send_is_cut_to_whole_words_and_flown_as_cut
     the_collision_ground_said_is_the_builds_coverage_strips_and_rules

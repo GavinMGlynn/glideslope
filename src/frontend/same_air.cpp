@@ -146,6 +146,20 @@ world::WeatherReport fit_to_send(world::WeatherReport report) {
     return report;
 }
 
+std::string weather_logged(const world::WeatherReport* report, double at_s) {
+    char at[48];
+    std::snprintf(at, sizeof(at), "weather at %.3f s: ", at_s);
+    if (report == nullptr) {
+        return std::string(at) + "still air\n";
+    }
+    std::string said = at + report->surface.metar.raw + "\n";
+    const std::string wind = world::surface_wind_said(*report);
+    if (!wind.empty()) {
+        said += at + wind + "\n";
+    }
+    return said;
+}
+
 WeatherSaid weather_said(const world::WeatherReport* report, double changed_at_s,
                          double blend_s, std::uint8_t station, double stations_changed_at_s) {
     WeatherSaid out;

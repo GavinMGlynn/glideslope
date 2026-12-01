@@ -25,6 +25,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -668,6 +669,15 @@ GLIDESLOPE_TEST(
     if (m.wind_speed_kt) {
         check(*m.wind_speed_kt >= 0.0 && *m.wind_speed_kt < 100.0, "a wind");
     } else {
+        // Not a group the parser missed (`27015P99KT`): every word of the
+        // report in knots, metres or kilometres an hour is a missing wind,
+        // `/////KT`, or there is none.
+        std::istringstream words(m.raw);
+        for (std::string w; words >> w;) {
+            const bool a_speed = w.ends_with("KT") || w.ends_with("MPS") || w.ends_with("KMH");
+            check(!a_speed || w.starts_with("/////"),
+                  "no wind read, but the report has the wind group " + w + ": " + m.raw);
+        }
         const std::string said = glideslope::world::surface_wind_said(report);
         std::printf("%s reports no wind: %s\n", m.raw.c_str(), said.c_str());
         check(said.find("the forecast's at 10 m") != std::string::npos,

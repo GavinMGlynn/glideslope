@@ -40,6 +40,13 @@ namespace glideslope::frontend {
 // returned as it was.
 world::WeatherReport fit_to_send(world::WeatherReport report);
 
+// **What the server logs as the weather changes**, at `at_s` on the session's
+// clock: "weather at T s: <METAR>", or "still air" with no report; and, where
+// the METAR gives no wind, a second line naming what stands in for it
+// (world::surface_wind_said) - at the first fetch, at every re-fetch of
+// `--weather STATION`, and for a `--metar`.
+std::string weather_logged(const world::WeatherReport* report, double at_s);
+
 // **The runways a report's runway states lie on**, laid on the air flown
 // once they are had - and never waited for. OurAirports' runways
 // (world::world_runways) are fetched and read on a thread of their own, begun
