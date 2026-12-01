@@ -100,3 +100,8 @@ start put it.
 
 **Selftest hash.** Not moved: nothing under `src/` changed, and
 `glideslope_cli selftest` links no test code.
+
+**From the review, on the train:** the autothrottle item moved into Phase
+12c, where this file and the test place it ("barely" reaching idle or full,
+not "without"), and both plan items trimmed to the plan's length; the
+figures stay here.
