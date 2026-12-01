@@ -139,6 +139,10 @@ env:
 #     7 on 2026-12-01: #470's flap swaps - every aircraft with flaps taken
 #     over and back by glideslope_cli, and the window client's C172P - put
 #     each of 6 at 34.0 of 33.75 on a night's way (run 46579242142).
+#     macOS release went past the account's 5 anyway, the extra shards
+#     waiting for a runner: to 6 when the window tests' 300 s skips were
+#     counted (36.6 of 33.75 at 5, run 43845148929), and to 7 on 2026-12-01
+#     for the same flap swaps (33.9 of 33.75 at 6, run 46596840163).
 #   - Build and test are separate steps, so each one's time is in plain view.
 #
 # A shard cannot finish sooner than its longest test, which is why no test may
