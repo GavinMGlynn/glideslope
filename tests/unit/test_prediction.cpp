@@ -1504,12 +1504,24 @@ GLIDESLOPE_TEST(her_flaps_put_where_told_stay_there_when_her_motion_is_set_in_ev
 // 46629844061) and, held there, still her gear and speedbrakes. Every
 // component's output, all of them, must be exactly where it was; how many
 // were moving on the step before is counted, and every aircraft has some.
+// And her levers' own, asserted moving and kept: retracting gear in 11
+// aircraft, flaps on a lever in 11, speedbrakes in 9. Left out of those:
+// the F-22A's and F-35B's flaps, their flight computers' with no lever to
+// throw, which are among every component's.
 GLIDESLOPE_TEST(every_flight_control_component_mid_travel_stays_where_it_was_when_her_motion_is_set_in_every_aircraft) {
     const auto catalogue = glideslope::sim::read_catalogue(data());
     std::size_t aircraft = 0;
     std::size_t components = 0;
     std::size_t kept = 0;
     std::size_t moving = 0;
+    // Her levers' own outputs - each one's aircraft, mid-travel, kept.
+    struct Kind {
+        const char* name;
+        std::size_t aircraft = 0;
+        std::size_t moving = 0;
+        std::size_t kept = 0;
+    };
+    std::array<Kind, 3> kinds{{{"retracting gear"}, {"flaps"}, {"speedbrakes"}}};
     for (const auto& entry : catalogue) {
         Aircraft a(data() / "jsbsim", entry.model);
         ++aircraft;
@@ -1530,13 +1542,30 @@ GLIDESLOPE_TEST(every_flight_control_component_mid_travel_stays_where_it_was_whe
         c.rudder = 1.0;
         c.throttle = entry.start_throttle > 0.5 ? 0.0 : 1.0;
         const std::vector<std::string> names = a.flight_control_outputs();
+        // Her levers' own positions: her gear's and speedbrakes' kinematics'
+        // outputs, and her flaps where she says they are (flaps_at), whichever
+        // output that reads.
+        const std::array<bool, 3> has{a.gear_retracts(), a.flap_lever(), a.speedbrakes()};
+        const auto position = [&](std::size_t k) {
+            return k == 0   ? a.property("gear/gear-pos-norm")
+                   : k == 1 ? a.flaps_at().value_or(-1.0)
+                            : a.property("fcs/speedbrake-pos-norm");
+        };
         std::vector<double> before(names.size());
+        std::array<double, 3> from{};
         for (int step = 0; step < 6; ++step) {
             for (std::size_t i = 0; i < names.size(); ++i) {
                 before[i] = a.property(names[i]);
             }
+            for (std::size_t k = 0; k < kinds.size(); ++k) {
+                from[k] = has[k] ? position(k) : 0.0;
+            }
             a.set_controls(c);
             a.step();
+        }
+        std::array<double, 3> was{};
+        for (std::size_t k = 0; k < kinds.size(); ++k) {
+            was[k] = has[k] ? position(k) : 0.0;
         }
         std::vector<double> were(names.size());
         std::size_t her_moving = 0;
@@ -1545,6 +1574,23 @@ GLIDESLOPE_TEST(every_flight_control_component_mid_travel_stays_where_it_was_whe
             her_moving += were[i] != before[i] ? 1U : 0U;
         }
         a.set_motion(a.motion());
+        for (std::size_t k = 0; k < kinds.size(); ++k) {
+            if (!has[k]) {
+                continue;
+            }
+            const double now = position(k);
+            std::printf("  %s: her %s %.6f to %.6f on the step before, %.6f once her motion "
+                        "was set\n",
+                        entry.id.c_str(), kinds[k].name, from[k], was[k], now);
+            check(was[k] != from[k],
+                  entry.id + "'s " + kinds[k].name + " were not moving when her motion was set");
+            check(now == was[k], entry.id + "'s " + kinds[k].name + " moved from " +
+                                     std::to_string(was[k]) + " to " + std::to_string(now) +
+                                     " when her motion was set");
+            ++kinds[k].aircraft;
+            kinds[k].moving += was[k] != from[k] ? 1U : 0U;
+            kinds[k].kept += now == was[k] ? 1U : 0U;
+        }
         std::size_t her_kept = 0;
         std::string first_moved;
         for (std::size_t i = 0; i < names.size(); ++i) {
@@ -1571,6 +1617,19 @@ GLIDESLOPE_TEST(every_flight_control_component_mid_travel_stays_where_it_was_whe
     }
     std::printf("  %zu aircraft, %zu of %zu components kept, %zu of them moving\n", aircraft,
                 kept, components, moving);
+    // The F-22A's and F-35B's flaps are their flight computers', with no
+    // lever to throw: counted among every component, not here.
+    const std::array<std::size_t, 3> expected{11, 11, 9};
+    for (std::size_t k = 0; k < kinds.size(); ++k) {
+        std::printf("  %s: %zu aircraft, %zu moving, %zu kept\n", kinds[k].name,
+                    kinds[k].aircraft, kinds[k].moving, kinds[k].kept);
+        check(kinds[k].aircraft == expected[k] && kinds[k].moving == kinds[k].aircraft &&
+                  kinds[k].kept == kinds[k].aircraft,
+              std::string(kinds[k].name) + ": " + std::to_string(kinds[k].kept) + " kept and " +
+                  std::to_string(kinds[k].moving) + " moving of " +
+                  std::to_string(kinds[k].aircraft) + " aircraft, of " +
+                  std::to_string(expected[k]));
+    }
     check(aircraft == 16 && aircraft == catalogue.size() && kept == components,
           std::to_string(kept) + " of " + std::to_string(components) + " components in " +
               std::to_string(aircraft) + " aircraft kept, of 16");
