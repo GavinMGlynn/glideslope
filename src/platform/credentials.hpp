@@ -14,10 +14,11 @@ inline constexpr std::string_view withheld = "(withheld)";
 //
 // - the value of a URL's query parameter named key, access_token, token,
 //   api_key, apikey or password (case aside) - a Google Maps Platform key
-//   rides in `key`, and a Cesium ion token in `access_token`;
+//   rides in `key`, and a Cesium ion token in `access_token` - after ?, &, #
+//   or ; (`&amp;key=`), or percent-escaped (`%3Fkey%3D`, `%26key%3D`);
 // - what follows `Bearer `;
-// - the value of an `Authorization:` or `X-Goog-Api-Key:` header, to the end
-//   of its line.
+// - the value of an `Authorization:`, `Proxy-Authorization:` or
+//   `X-Goog-Api-Key:` header, to the end of its line.
 //
 // **Why**: a URL is what a failed request is reported by, and a URL to Google
 // or to Cesium ion carries the user's own key in it. Whatever is logged or

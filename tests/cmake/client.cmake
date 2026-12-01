@@ -94,11 +94,19 @@ endif()
 # nothing, for a test that must not stop there.
 function(glideslope_credentials_said stderr_text out)
     set(${out} "" PARENT_SCOPE)
-    string(REGEX MATCHALL "[?&](key|access_token|token|api_key|apikey|password)=[^&\n\r \"']*"
-           _said "${stderr_text}")
+    # Case aside, as the client withholds them; and a ; made an & - it would
+    # split the list of matches, and `&amp;key=` is a parameter all the same.
+    string(TOLOWER "${stderr_text}" _text)
+    string(REPLACE ";" "&" _text "${_text}")
+    # A parameter after ?, & or #, or percent-escaped; its value "(withheld)",
+    # or what a key is made of - never the text after it, such as the ": "
+    # and the reason HttpError's message goes on with.
+    string(REGEX MATCHALL
+           "([?&#]|%3f|%26)(key|access_token|token|api_key|apikey|password)(=|%3d)(\\(withheld\\)|[a-z0-9._~%+/=-]*)"
+           _said "${_text}")
     foreach(_one IN LISTS _said)
-        if(NOT _one MATCHES "=(\\(withheld\\))?$")
-            string(REGEX MATCH "[a-z_]+=" _name "${_one}")
+        if(NOT _one MATCHES "(=|%3d)(\\(withheld\\))?$")
+            string(REGEX MATCH "[a-z_]+(=|%3d)" _name "${_one}")
             set(${out} "the run's standard error carries a credential, after "
                        "${_name} - it is not repeated here" PARENT_SCOPE)
             return()
