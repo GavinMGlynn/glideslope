@@ -67,7 +67,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # The stalling client's key: its public half begins 11fc7622 (see
 # server_slots.cmake). The other one's begins f661fe1f.
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --stall-once-rolled
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --gear up --stall-once-rolled
             --after-ready "${_ready}" --done "${_done}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300

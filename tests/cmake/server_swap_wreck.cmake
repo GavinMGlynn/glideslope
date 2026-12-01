@@ -47,7 +47,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --store "${_store}"
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 45 --after 1 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 45 --after 1 --fly --gear up
             --hand-over-at 2 --take-back-at 4 --dive-after 6 --heard "${_heard}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")

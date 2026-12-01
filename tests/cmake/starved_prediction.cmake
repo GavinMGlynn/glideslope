@@ -74,7 +74,7 @@ port_lock_hold(${_relay})
 string(TIMESTAMP _began "%s")
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 120 --after 1
-            --predict --until-compared 400 --heard "${_heard}" --slow-steps ${SLOW_US}
+            --predict --gear up --until-compared 400 --heard "${_heard}" --slow-steps ${SLOW_US}
             --track "${WORK}/track.txt"
     COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}"

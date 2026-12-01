@@ -98,7 +98,7 @@ execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 5 --after 6
             --heard "${_extra}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 20 --after 2
-            --predict --heard "${_predicting}" --track "${_shown}" --long-frame-after-switch
+            --predict --gear up --heard "${_predicting}" --track "${_shown}" --long-frame-after-switch
             --hand-over-at 8 --take-back-at 14 --watch-ai --slow-write 10 500
     # Hears everything, and outlasts the one that predicts.
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 30 --after 1

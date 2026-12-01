@@ -225,8 +225,14 @@ public:
     // **For a test, a pilot whose controls keep changing** (`--test-pilot`):
     // each input sent is frontend::test_pilot's, as glideslope_cli's are, in
     // place of the stick - so that how many steps of each input are flown
-    // here and on the server matters.
-    void fly_test_pilot() { test_pilot_ = true; }
+    // here and on the server matters. **Her gear the stick's**: where her
+    // levers put it as she joined - her start's, as the server held her on
+    // it (frontend::keep_held) - or where her person's gear key has put it;
+    // or `gear`, where the test says it (`--test-pilot-gear`).
+    void fly_test_pilot(std::optional<double> gear) {
+        test_pilot_ = true;
+        test_pilot_gear_ = gear;
+    }
     // **Joined again, the newest word the old session had**, on its clock:
     // a server started again counts from nought, under it.
     std::optional<double> old_session_s() const { return old_session_s_; }
@@ -637,6 +643,7 @@ private:
     bool late_after_take_over_ = false;
     bool spend_requests_first_ = false;
     bool test_pilot_ = false;
+    std::optional<double> test_pilot_gear_;
     // The newest update's time on the session's clock, and the old
     // session's newest when it joined again.
     std::optional<double> newest_heard_s_;

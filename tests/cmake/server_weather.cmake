@@ -86,9 +86,9 @@ port_lock_hold(${_relay_own})
 execute_process(
     # Each writes down the pipe to the next (server_impaired.cmake says how).
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_same}" "${_key}" 25 --after 1
-            --predict --heard "${_same}"
+            --predict --gear up --heard "${_same}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_own}" "${_key}" 25 --after 1
-            --predict --own-air --heard "${_own}"
+            --predict --gear up --own-air --heard "${_own}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --players 2 --data "${DATA}" --timeout 30 --store "${_store}"
             --metar "${_west}" --station ${_station}

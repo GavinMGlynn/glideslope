@@ -84,7 +84,7 @@ execute_process(
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0
             --seed 1 --until-input-ends --seconds 290 --forge-refusal-after 50
-    COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 280 --fly --leave-once-back
+    COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 280 --fly --gear up --leave-once-back
             --after-ready "${_ready}" --done "${_done}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

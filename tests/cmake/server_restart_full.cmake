@@ -72,10 +72,10 @@ set(_secret 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
 set(_timeout_s 60)
 math(EXPR _timeout_steps "${_timeout_s} * 120")
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --fly --no-goodbye
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --fly --gear up --no-goodbye
             --after-ready "${_ready}" --heard "${_first}" --done "${_first_done}"
             --key ${_secret}
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --fly --gear up
             --after-ready "${_first_done}" --heard "${_second}" --key ${_secret}
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --players 1 --data "${DATA}" --timeout ${_timeout_s} --store "${_store}"

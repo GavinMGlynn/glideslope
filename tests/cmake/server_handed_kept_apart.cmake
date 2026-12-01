@@ -106,7 +106,7 @@ if(DEFINED PLANNED)
                       "copilot+file=2")
 endif()
 if(DEFINED COPILOT)
-    set(_handing --predict --copilot-at 5 --copilot c172p
+    set(_handing --predict --gear up --copilot-at 5 --copilot c172p
                  "fly to Manly at 3,000 ft, then orbit over Manly beach"
                  --copilot-provider anthropic --copilot-model claude-haiku-4-5-20251001
                  --copilot-stay 600 --copilot-playback "${COPILOT}")

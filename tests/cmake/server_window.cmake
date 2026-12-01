@@ -63,7 +63,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 5 --fly --after 1
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 5 --fly --gear up --after 1
     # Until the client has gone - dropped, here - rather than for a fixed
     # time, which on a slow runner ended before the client had joined.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --data "${DATA}"

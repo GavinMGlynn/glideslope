@@ -23,7 +23,7 @@ set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 # is what comes out of the pipeline; the client's own words in HEARD.
 execute_process(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${KEY}" 20 --after 1
-            --fly --heard "${HEARD}"
+            --fly --gear up --heard "${HEARD}"
             --copilot c172p "fly to Manly at 3,000 ft, then orbit over Manly beach"
             --copilot-provider anthropic --copilot-model claude-haiku-4-5-20251001
             --copilot-playback "${RECORDINGS}/manly-server-anthropic.jsonl"

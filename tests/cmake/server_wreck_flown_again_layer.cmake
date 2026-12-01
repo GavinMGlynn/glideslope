@@ -61,7 +61,7 @@ execute_process(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 120
             --until-exists "${_c_in}"
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 120 --after 1
-            --told-file "${_c_in}" --fly --dive-after 4 --wreck-file "${_wrecked}"
+            --told-file "${_c_in}" --fly --gear up --dive-after 4 --wreck-file "${_wrecked}"
             --until-flying-again 1
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 15
             --after-ready "${_wrecked}"
