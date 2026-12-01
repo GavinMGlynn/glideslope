@@ -251,6 +251,23 @@ constexpr double a_hands_pace = 1.0 / static_cast<double>(steps_per_second);
 constexpr double throttle_per_knot = 0.08;
 constexpr double throttle_integral_per_knot = 0.02;
 constexpr double throttle_rate = 0.25;
+// **The integral winds unless the throttle is more than a second of its
+// travel behind what is asked, or at a stop pushed further.** It used to
+// wind only while the throttle was exactly where it was asked to be - the
+// rate limit not binding at all - and in rough air the throttle is always
+// chasing: at 4,000 ft in moderate turbulence the integral moved in 1 to 2%
+// of the steps. The integral is what holds the throttle a speed needs, so,
+// frozen, the proportional term held it instead, from a steady error: the
+// A380's integral sat at 0.20 while she flew on 0.57, 0.37 of throttle that
+// at 0.08 a knot is 4.6 kt slow (she was 5.2 slow, the 747-400 2.6), and
+// gear down the drag had hidden most of it. A second behind still holds it
+// through a change of speed asked, where the throttle runs to its stop
+// seconds behind and an integral wound all that time would overshoot.
+// Measured in that air, mean off the speed asked: wound whenever not at a
+// stop, with the error clamped to 3, 5 or 10 kt, the A380 -0.50, -0.32,
+// -0.30 and the 747-400 -0.41, -0.25, -0.22; wound within a tenth of travel
+// behind, -0.51 and -0.59; within a quarter (a second), -0.30 and -0.31.
+constexpr double throttle_integral_behind = throttle_rate * 1.0;
 // **The throttle does not answer speed the climb has traded for height**
 // (Lambregts' total energy, AIAA 83-2239: the throttle for the energy's
 // rate, the elevator for how it is shared). Climbing faster than asked she
@@ -1174,7 +1191,8 @@ Controls Autopilot::fly() {
             std::clamp(toward(last_.throttle, wanted, throttle_rate * dt), 0.0, 1.0);
         if (holding_speed_ || on_speed) {
             throttle_integral_ = next;
-        } else if (next == wanted) {
+        } else if (std::abs(wanted - next) <= throttle_integral_behind &&
+                   !((next <= 0.0 && wanted < 0.0) || (next >= 1.0 && wanted > 1.0))) {
             throttle_integral_ += throttle_integral_per_knot * speed_off * dt;
         }
         c.throttle = next;
