@@ -2200,11 +2200,14 @@ What the client with the window does that the command-line client does, and what
       a window client let go of, or joining again, with an S.23's flaps
       moving begins them where the server's are - and a C172P's.*
       Done 2026-12-02.
-- [ ] **Setting her motion nudges her gear and speedbrakes a step**: it
-      runs her flight controls once with the clock stopped, and a
-      kinematic moves anyway; her flaps are now held, these are not.
-      *Verification: every aircraft with retracting gear or speedbrakes,
-      her motion set mid-travel, keeps them where they were.*
+- [x] **Setting her motion moves no flight-control component**: it ran
+      her flight controls once with the clock stopped, and every stateful
+      component - gear, flaps, speedbrakes, actuators, filters, PIDs,
+      sensors, delays - moved a step anyway; now that run leaves them out.
+      *Verification: every aircraft, every component's output read with
+      gear, flaps, speedbrakes, stick and power mid-travel, is exactly
+      where it was once her motion is set.*
+      Done 2026-12-02.
 - [x] **A start begins her flight controls from the start**, not where her
       last flight left them: every filter, actuator, integrator and pid,
       the F-22A's rate loops and the S.23's boost loops among them.

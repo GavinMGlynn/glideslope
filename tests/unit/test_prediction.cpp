@@ -1491,6 +1491,91 @@ GLIDESLOPE_TEST(her_flaps_put_where_told_stay_there_when_her_motion_is_set_in_ev
               " aircraft with a flap lever kept them, of 11");
 }
 
+// **Every flight-control component stays where it was when her motion is
+// set**, mid-travel, in every aircraft (16): flown a second clean with her
+// gear up, then every lever she has thrown at once - her gear down, her
+// flaps and speedbrakes out, full stick, rudder and power - and flown six
+// steps more, so that her kinematics (gear, flaps, speedbrakes, doors), her
+// actuators' rate limits and lags, her filters, her PIDs (the F-22A's rate
+// loops) and her sensors are part-way; then her own motion is set on her
+// (sim::Aircraft::set_motion). That runs her models once with her clock
+// stopped, and every one of those components of JSBSim's moves by its own
+// fixed step whatever the clock does: before, it moved her flaps (CI run
+// 46629844061) and, held there, still her gear and speedbrakes. Every
+// component's output, all of them, must be exactly where it was; how many
+// were moving on the step before is counted, and every aircraft has some.
+GLIDESLOPE_TEST(every_flight_control_component_mid_travel_stays_where_it_was_when_her_motion_is_set_in_every_aircraft) {
+    const auto catalogue = glideslope::sim::read_catalogue(data());
+    std::size_t aircraft = 0;
+    std::size_t components = 0;
+    std::size_t kept = 0;
+    std::size_t moving = 0;
+    for (const auto& entry : catalogue) {
+        Aircraft a(data() / "jsbsim", entry.model);
+        ++aircraft;
+        set_up(a, entry.start_airspeed_kts);
+        Controls c;
+        c.throttle = entry.start_throttle;
+        c.mixture = 1.0;
+        c.gear = 0.0;
+        for (int step = 0; step < steps_per_second; ++step) {
+            a.set_controls(c);
+            a.step();
+        }
+        c.gear = 1.0;
+        c.flaps = 1.0;
+        c.speedbrake = 1.0;
+        c.elevator = 1.0;
+        c.aileron = 1.0;
+        c.rudder = 1.0;
+        c.throttle = entry.start_throttle > 0.5 ? 0.0 : 1.0;
+        const std::vector<std::string> names = a.flight_control_outputs();
+        std::vector<double> before(names.size());
+        for (int step = 0; step < 6; ++step) {
+            for (std::size_t i = 0; i < names.size(); ++i) {
+                before[i] = a.property(names[i]);
+            }
+            a.set_controls(c);
+            a.step();
+        }
+        std::vector<double> were(names.size());
+        std::size_t her_moving = 0;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            were[i] = a.property(names[i]);
+            her_moving += were[i] != before[i] ? 1U : 0U;
+        }
+        a.set_motion(a.motion());
+        std::size_t her_kept = 0;
+        std::string first_moved;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const double now = a.property(names[i]);
+            if (now == were[i]) {
+                ++her_kept;
+            } else if (first_moved.empty()) {
+                first_moved = names[i] + " " + std::to_string(were[i]) + " to " +
+                              std::to_string(now);
+            }
+        }
+        std::printf("  %s: %zu of %zu components kept, %zu of them moving%s%s\n",
+                    entry.id.c_str(), her_kept, names.size(), her_moving,
+                    first_moved.empty() ? "" : "; first moved: ", first_moved.c_str());
+        check(her_kept == names.size(),
+              entry.id + ": " + std::to_string(names.size() - her_kept) + " of " +
+                  std::to_string(names.size()) +
+                  " flight-control components moved when her motion was set, first " +
+                  first_moved);
+        check(her_moving > 0, entry.id + " had no flight-control component moving");
+        components += names.size();
+        kept += her_kept;
+        moving += her_moving;
+    }
+    std::printf("  %zu aircraft, %zu of %zu components kept, %zu of them moving\n", aircraft,
+                kept, components, moving);
+    check(aircraft == 16 && aircraft == catalogue.size() && kept == components,
+          std::to_string(kept) + " of " + std::to_string(components) + " components in " +
+              std::to_string(aircraft) + " aircraft kept, of 16");
+}
+
 // **A start's flap lever and where her flaps are agree**, in every aircraft
 // with a flap lever (11): started with her lever at each of its notches (the
 // S.23's, which has none, at nought, a half and one), her flaps are there by
