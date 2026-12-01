@@ -1747,7 +1747,9 @@ int weather(const std::string& station) {
                 report.surface.longitude_deg, report.surface.elevation_m, m.day, m.hour,
                 m.minute);
     if (!m.wind_speed_kt) {
-        std::printf("  wind          not reported\n");
+        // What flies in its place, as the server says it.
+        std::printf("  wind          %s\n",
+                    glideslope::world::surface_wind_said(report).c_str());
     } else if (*m.wind_speed_kt == 0.0) {
         std::printf("  wind          calm\n");
     } else {
@@ -1779,7 +1781,9 @@ int weather(const std::string& station) {
             std::atan2(-w.wind_east_mps, -w.wind_north_mps) / radians + 360.0, 360.0);
         std::printf("  %5.0f m above the ground     from %03.0f at %3.0f kt%s\n",
                     w.height_m, from, speed * knots_per_mps,
-                    w.height_m <= 10.0 ? "  (the METAR's is used)" : "");
+                    w.height_m > 10.0      ? ""
+                    : m.wind_speed_kt ? "  (the METAR's is used)"
+                                      : "  (used: the METAR has none)");
     }
     std::printf("winds aloft for %s UTC\n", hour.c_str());
     std::printf("  %8s %9s %16s %13s\n", "pressure", "height", "wind", "temperature");
