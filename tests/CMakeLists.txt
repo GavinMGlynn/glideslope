@@ -2117,6 +2117,11 @@ add_test(NAME every_compiled_unit_test_is_registered_with_ctest
         -DREGISTERED_FILE=${CMAKE_CURRENT_BINARY_DIR}/registered_unit_tests.txt
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/registered_tests.cmake)
 
+# What judges every client test's standard error for a key or token calls a
+# line a credential when it carries one, and only then (client.cmake).
+add_test(NAME a_run_is_said_to_carry_a_credential_only_when_one_is_not_withheld
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/credentials_judged.cmake)
+
 # ---------------------------------------------------------------------------
 # The platform gate, walked in script mode with toolchains described by -D
 # flags - a 32-bit toolchain and old compilers are not things any CI machine

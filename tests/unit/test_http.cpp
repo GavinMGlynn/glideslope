@@ -542,9 +542,10 @@ GLIDESLOPE_TEST(cesium_ions_layer_json_is_fetched_and_read) {
 }
 
 // **A credential in a URL is withheld from whatever reports it**: each of the
-// six query parameters a key or token rides in, first in the query and after
-// another, in any case; a bearer token; and the two headers that carry one -
-// and nothing else of the text is changed. HttpError's message passes through
+// six query parameters a key or token rides in, first in the query, after
+// another, after # and after `&amp;`, in any case; percent-escaped, as a URL
+// inside another's query; a bearer token; and the three headers that carry
+// one - and nothing else of the text is changed. HttpError's message passes through
 // the same, since it names the URL that failed.
 GLIDESLOPE_TEST(a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it) {
     using glideslope::platform::without_credentials;
@@ -556,7 +557,7 @@ GLIDESLOPE_TEST(a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_
         for (const std::string& spelt : {name, std::string(1, static_cast<char>(
                                                    std::toupper(name[0]))) +
                                                    name.substr(1)}) {
-            for (const char* before : {"?", "?session=s&"}) {
+            for (const char* before : {"?", "?session=s&", "#", "?session=s&amp;"}) {
                 const std::string url = "Received status code 429 for tileset "
                                         "https://tile.example/v1/root.json" +
                                         std::string(before) + spelt + "=" + secret +
@@ -572,14 +573,28 @@ GLIDESLOPE_TEST(a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_
             }
         }
     }
-    check(walked == names.size() * 2 * 2 && walked == 24,
-          "24 spellings walked: six names, two cases, two places");
+    check(walked == names.size() * 2 * 4 && walked == 48,
+          "48 spellings walked: six names, two cases, four places");
+
+    for (const char* escaped : {"%3F", "%26", "%3f"}) {
+        const std::string url = "https://x.example/go?to=https%3A%2F%2Ft.example%2Froot.json" +
+                                std::string(escaped) + "key%3D" + secret +
+                                "%26session%3Dkept";
+        check(without_credentials(url) ==
+                  "https://x.example/go?to=https%3A%2F%2Ft.example%2Froot.json" +
+                      std::string(escaped) + "key%3D(withheld)%26session%3Dkept",
+              std::string("a key after ") + escaped + " is withheld: " +
+                  without_credentials(url));
+    }
 
     check(without_credentials("Authorization: Bearer " + secret + "\nnext") ==
               "Authorization: (withheld)\nnext",
           "an Authorization header, to the end of its line");
     check(without_credentials("x-goog-api-key: " + secret) == "x-goog-api-key: (withheld)",
           "Google's key header");
+    check(without_credentials("Proxy-Authorization: Basic " + secret) ==
+              "Proxy-Authorization: (withheld)",
+          "a proxy's Authorization header");
     check(without_credentials("sent bearer " + secret + " to it") ==
               "sent bearer (withheld) to it",
           "a bearer token on its own");
