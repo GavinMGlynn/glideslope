@@ -770,19 +770,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Six shards: at four, shards 2 and 3 of run 43571140116 were cut
+        # Seven shards: at four, shards 2 and 3 of run 43571140116 were cut
         # off at 45 minutes in both attempts, once #362's turns-on-final
         # tests came; at five, measured again with the window tests' 300 s
         # skips counted (run 43845148929), a night's way dealt 36.6 of its
         # 33.75 minutes a shard. Five is the account's macOS job limit, so
-        # the sixth waits for a runner; the skips are their own plan item.
+        # the sixth and seventh wait for runners; the skips are their own
+        # plan item.
+        # Seven since #470's flap swaps of every aircraft: a night's way
+        # dealt six shards 33.9 of their 33.75 minutes (run 46596840163).
         include:
-          - { preset: macos-release, shard: 1, of: 6 }
-          - { preset: macos-release, shard: 2, of: 6 }
-          - { preset: macos-release, shard: 3, of: 6 }
-          - { preset: macos-release, shard: 4, of: 6 }
-          - { preset: macos-release, shard: 5, of: 6 }
-          - { preset: macos-release, shard: 6, of: 6 }
+          - { preset: macos-release, shard: 1, of: 7 }
+          - { preset: macos-release, shard: 2, of: 7 }
+          - { preset: macos-release, shard: 3, of: 7 }
+          - { preset: macos-release, shard: 4, of: 7 }
+          - { preset: macos-release, shard: 5, of: 7 }
+          - { preset: macos-release, shard: 6, of: 7 }
+          - { preset: macos-release, shard: 7, of: 7 }
     steps:
       - uses: actions/checkout@v5
         with: { submodules: true }
