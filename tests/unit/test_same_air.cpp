@@ -359,6 +359,35 @@ GLIDESLOPE_TEST(still_air_is_said_as_an_empty_metar_and_flown_as_no_weather) {
           "and then still air flies the standard atmosphere with no wind");
 }
 
+// **The server's log says the weather as it changes, and a wind that is not
+// reported**: a station fetched again whose new report has lost its wind
+// (`/////KT`, Sydney's 0030Z on 2026-12-01) says, with its METAR, that the
+// forecast's 10 m wind is flown instead - at a re-fetch as at the first.
+GLIDESLOPE_TEST(the_servers_log_says_a_weather_fetched_again_that_has_lost_its_wind) {
+    const glideslope::world::WeatherReport first =
+        a_full_report("YSSY 020600Z 34018KT 9999 24/12 Q1012");
+    const glideslope::world::WeatherReport again =
+        a_full_report("YSSY 020630Z /////KT 9999 24/12 Q1012");
+    check(glideslope::frontend::weather_logged(&first, 0.0) ==
+              "weather at 0.000 s: YSSY 020600Z 34018KT 9999 24/12 Q1012\n",
+          "a reported wind: the METAR alone, not " +
+              glideslope::frontend::weather_logged(&first, 0.0));
+    // The forecast's 10 m wind is 3 m/s north and 6 east: from 243 at 13 kt.
+    const std::string said = glideslope::frontend::weather_logged(&again, 1800.0);
+    check(said == "weather at 1800.000 s: YSSY 020630Z /////KT 9999 24/12 Q1012\n"
+                  "weather at 1800.000 s: no wind reported; the forecast's at 10 m, "
+                  "from 243 at 13 kt\n",
+          "fetched again with no wind: what stands in is said, not " + said);
+    glideslope::world::WeatherReport no_forecast = again;
+    no_forecast.aloft.reset();
+    check(glideslope::frontend::weather_logged(&no_forecast, 1800.0).ends_with(
+              "weather at 1800.000 s: no wind reported, and no forecast wind near the "
+              "ground: calm\n"),
+          "with no forecast either: calm, said");
+    check(glideslope::frontend::weather_logged(nullptr, 5.0) == "weather at 5.000 s: still air\n",
+          "no weather: still air");
+}
+
 // **A forecast with no weather before it is no weather**, and a weather
 // whose forecast follows is not taken until it has come.
 GLIDESLOPE_TEST(a_weather_is_taken_whole_or_not_at_all) {
