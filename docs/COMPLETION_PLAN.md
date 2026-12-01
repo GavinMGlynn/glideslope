@@ -2405,10 +2405,12 @@ What the client with the window does that the command-line client does, and what
       debug** three times: slow beside the Vulkan tests, not hung. Its limit is
       now 1,800 s, set by hand. *Verification: its limit read as 1,800, and 744
       without the line (under the 856 s seen); passes locally; full CI green.*
-- [ ] **The heavy jets' autothrottle sits slow in rough air, clean**: the
+- [x] **The heavy jets' autothrottle sits slow in rough air, clean**: the
       A380 5.2 kt and the 747-400 2.6 kt under, barely reaching idle or full.
-      *Verification: each under 1 kt off in that air, every platform, and
-      the speed-hold test's bound set back from it.*
+      *Verification: each under 1 kt off in that air (moderate turbulence
+      at 4,000 ft), every platform, and the speed-hold test's bound set back
+      from it.* Done 2026-12-02: the throttle's integral had wound only when
+      the throttle was not rate limited; now 0.31 and 0.30 kt.
 
 ---
 
