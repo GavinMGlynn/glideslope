@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -779,7 +780,7 @@ GLIDESLOPE_TEST(a_flight_computers_flaps_meet_every_checklist_flap_line_across_t
         }
         if (rotate_kts > 0.0) {
             const auto a = start(0.0, 0.0, 1.0);
-            glideslope::sim::Controls c;
+            glideslope::sim::Controls c = glideslope::test::controls_as_started(*a);
             int i = 0;
             for (; i < 65 * steps_per_second; ++i) {
                 const bool standing = i < 5 * steps_per_second;

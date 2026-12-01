@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -127,7 +128,7 @@ GLIDESLOPE_TEST(an_aircraft_restored_in_a_gust_flies_on_in_the_same_air) {
     glideslope::sim::Aircraft flown(GLIDESLOPE_TEST_DATA_DIR, "c172p");
     flown.set_weather(weather);
     flown.initialize(ic);
-    glideslope::sim::Controls c;
+    glideslope::sim::Controls c = glideslope::test::controls_as_started(flown);
     c.throttle = 0.7;
     for (int i = 0; i < 15 * 120; ++i) {
         flown.set_controls(c);
@@ -245,7 +246,7 @@ GLIDESLOPE_TEST(a_recorded_gusty_metar_gives_winds_between_its_mean_and_gust_spe
         aircraft.set_weather(std::make_shared<glideslope::world::ReportedWeather>(
             report_for(surface), nullptr, 0.0));
         aircraft.initialize(ic);
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
         c.throttle = 0.7;
         for (int i = 0; i < 60 * 120; ++i) {
             aircraft.set_controls(c);

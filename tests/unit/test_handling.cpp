@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -246,7 +247,7 @@ GLIDESLOPE_TEST(the_f15c_lifts_its_nose_wheel_near_its_flight_manuals_speed_at_e
         ic.airspeed_kts = 0.0;
         ic.gear = 1.0;
         a.initialize(ic);
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(a);
         c.throttle = 0.99; // military
         c.elevator = 1.0;  // full aft
         double off_kts = 0.0;

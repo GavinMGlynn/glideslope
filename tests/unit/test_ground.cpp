@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -63,7 +64,7 @@ Rest set_down(std::shared_ptr<Terrain> terrain, double elevation_ft, double lati
     // ground, and end over end facing down a slope.
     ic.altitude_ft = elevation_ft;
     a.initialize(ic);
-    Controls c;
+    Controls c = glideslope::test::controls_as_started(a);
     c.left_brake = c.right_brake = 1.0;
     a.set_controls(c);
     for (int i = 0; i < 20 * 120; ++i) {
@@ -179,7 +180,7 @@ GLIDESLOPE_TEST(
         ic.altitude_ft = terrain->height_m(latitude, 6.0) * feet_per_metre;
         ic.engine_running = false;
         a.initialize(ic);
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(a);
         c.mixture = 0.0;
         a.set_controls(c);
         for (int i = 0; i < 10 * 120; ++i) {
@@ -409,7 +410,7 @@ GLIDESLOPE_TEST(the_short_s23_takes_off_from_the_sea_and_from_a_lake_within_its_
         a.initialize(ic);
         check(std::abs(a.property("inertia/weight-lbs") - 45000.0) < 1.0,
               name + ": at 45,000 lb");
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(a);
         c.propeller = 1.0;
         c.mixture = 1.0;
         for (int i = 0; i < 20 * 120; ++i) { // afloat within four seconds

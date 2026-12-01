@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "platform/input.hpp"
@@ -283,6 +284,7 @@ GLIDESLOPE_TEST(a_binding_moves_every_lever_the_controls_have) {
 // gate and it turned 3,185.
 GLIDESLOPE_TEST(the_short_s23_in_coarse_pitch_at_normal_boost_turns_within_its_rated_rpm) {
     Controls cruising;
+    cruising.gear = 0.0;
     cruising.throttle = 1.0;
     cruising.mixture = 0.5;   // NORMAL, not through the gate
     cruising.propeller = 0.0; // COARSE
@@ -328,7 +330,7 @@ GLIDESLOPE_TEST(the_short_s23_started_again_starts_with_the_flaps_asked_and_not_
     ic.gear = 0.0;
     aircraft.initialize(ic);
     // Wound out by her own motor, a minute to full.
-    Controls out;
+    Controls out = glideslope::test::controls_as_started(aircraft);
     out.throttle = 0.7;
     out.flaps = 1.0;
     for (int i = 0; i < 70 * steps_per_second; ++i) {
@@ -395,13 +397,12 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
         return false;
     };
     Controls wind_up;
+    wind_up.gear = 1.0;
     wind_up.throttle = 1.0;
     wind_up.elevator = 0.15;
     wind_up.aileron = 0.2;
     wind_up.rudder = 0.2;
     wind_up.flaps = 1.0;
-    Controls neutral;
-    neutral.throttle = 0.6;
     const auto fly = [](glideslope::sim::Aircraft& a, const Controls& c, int seconds) {
         for (int i = 0; i < seconds * steps_per_second; ++i) {
             a.set_controls(c);
@@ -449,6 +450,11 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
                 ic.airspeed_kts = 0.0;
                 ic.gear = 1.0;
             }
+            // Flown on after her start with the stick and pedals let go, her
+            // gear where her start put it.
+            Controls neutral;
+            neutral.throttle = 0.6;
+            neutral.gear = ic.gear;
             const std::string start =
                 entry.id + way_names[static_cast<std::size_t>(way)];
             const auto ground = [&](glideslope::sim::Aircraft& a) {
@@ -562,6 +568,7 @@ GLIDESLOPE_TEST(every_aircraft_started_again_after_a_flight_starts_her_flight_co
 
 GLIDESLOPE_TEST(the_mosquitos_rpm_follows_its_propeller_lever) {
     Controls flying;
+    flying.gear = 0.0;
     flying.throttle = 0.7;
     flying.mixture = 1.0;
 

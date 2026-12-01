@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/catalogue.hpp"
@@ -2065,7 +2066,7 @@ GLIDESLOPE_TEST(the_f35bs_thrust_split_at_either_end_and_the_middle_keeps_her_th
     std::vector<double> middle(static_cast<std::size_t>(steps), 0.0);
     for (const double split : splits) {
         auto a = f35b_standing("full", 0.0, 0.0);
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(*a);
         c.left_brake = c.right_brake = 1.0;
         c.throttle = 0.99; // her STOVL top, so the engine is the same either side of converting
         // Spooled up first, so that what she makes is the engine's steady thrust.
@@ -3489,7 +3490,7 @@ GLIDESLOPE_TEST(stovl_selected_with_the_stick_forward_from_the_first_step_descen
     for (const Start& start : starts) {
         TransitionFlight f = f35b_level_at(start.height_ft, start.kcas);
         const double least = f.a->property("fcs/stovl-convert-least-ft");
-        Controls pilot;
+        Controls pilot = glideslope::test::controls_as_started(*f.a);
         pilot.stovl = 1.0;
         pilot.throttle = 0.7;
         pilot.elevator = -1.0;
@@ -3575,7 +3576,7 @@ GLIDESLOPE_TEST(heavier_than_she_can_hover_the_f35bs_stovl_mode_holds_her_wing_b
     const double least = a.property("fcs/stovl-convert-least-ft");
     check(weight > most, "her model's weight " + std::to_string(weight) +
                              " lb is not over her hover limit " + std::to_string(most));
-    Controls pilot;
+    Controls pilot = glideslope::test::controls_as_started(a);
     pilot.stovl = 1.0;
     pilot.throttle = 0.7;
     pilot.elevator = -1.0;
@@ -3661,14 +3662,14 @@ GLIDESLOPE_TEST(a_heavy_f35b_selected_into_stovl_mode_at_any_moment_of_ten_secon
         const double least = a.property("fcs/stovl-convert-least-ft");
         check(a.property("inertia/weight-lbs") > a.property("fcs/stovl-hover-most-lbs"),
               "she is not over her hover limit");
-        Controls untouched;
+        Controls untouched = glideslope::test::controls_as_started(a);
         untouched.throttle = 0.6;
         for (int i = 0; i < at; ++i) {
             a.set_controls(untouched);
             a.step();
         }
         const AircraftState selected = a.state();
-        Controls pilot;
+        Controls pilot = glideslope::test::controls_as_started(a);
         pilot.stovl = 1.0;
         pilot.throttle = 0.7;
         pilot.elevator = -1.0;
@@ -3734,7 +3735,7 @@ GLIDESLOPE_TEST(on_the_ground_heavier_than_she_can_hover_the_f35bs_stovl_selecto
     const double weight = a.property("inertia/weight-lbs");
     check(weight > a.property("fcs/stovl-hover-most-lbs"),
           "standing at " + std::to_string(weight) + " lb, not over her hover limit");
-    Controls pilot;
+    Controls pilot = glideslope::test::controls_as_started(a);
     pilot.stovl = 1.0;
     pilot.throttle = 0.0;
     pilot.elevator = 1.0;
@@ -3796,7 +3797,7 @@ GLIDESLOPE_TEST(burned_below_her_hover_limit_in_stovl_mode_the_f35b_converts_and
     const double least = a.property("fcs/stovl-convert-least-ft");
     const double began_lbs = a.property("inertia/weight-lbs");
     check(began_lbs > most, "begun at " + std::to_string(began_lbs) + " lb, not over the limit");
-    Controls pilot;
+    Controls pilot = glideslope::test::controls_as_started(a);
     pilot.stovl = 1.0;
     pilot.throttle = 0.7;
     Controller controller(a, pilot);

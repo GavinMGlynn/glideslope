@@ -1,4 +1,5 @@
 #include "after_touch.hpp"
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -549,7 +550,7 @@ GLIDESLOPE_TEST(the_f22a_given_back_in_her_flare_near_her_bound_closes_her_throt
     ic.gear = 1.0;
     aircraft.initialize(ic);
     Lander lander(aircraft, runway, speeds);
-    glideslope::sim::Controls last;
+    glideslope::sim::Controls last = glideslope::test::controls_as_started(aircraft);
     double margin_deg = 1e9;
     for (int tick = 0; tick < 300 * steps_per_second && lander.stage() != Lander::Stage::flare;
          ++tick) {

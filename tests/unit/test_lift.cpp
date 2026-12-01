@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -663,7 +664,7 @@ GLIDESLOPE_TEST(
         }
         a.initialize(ic);
         sim::TestPilot pilot(a);
-        sim::Controls c;
+        sim::Controls c = glideslope::test::controls_as_started(a);
         c.mixture = 0.0;
         std::vector<Sample> out;
         for (int i = 0; i < static_cast<int>(flight_s) * 120; ++i) {

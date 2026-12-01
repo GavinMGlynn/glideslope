@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -40,6 +41,7 @@ InitialConditions cruising() {
 // flights taking the same steps are flown identically.
 Controls scripted(std::int64_t step) {
     Controls c;
+    c.gear = 1.0;
     c.throttle = 0.8;
     c.elevator = 0.1 * std::sin(static_cast<double>(step) * 0.01);
     c.aileron = (step >= 300 && step < 420) ? 0.2 : 0.0;
@@ -124,7 +126,7 @@ GLIDESLOPE_TEST(the_elevator_pulled_back_pitches_the_nose_up) {
     for (const double pull : {0.5, -0.5}) {
         Aircraft aircraft(data_dir, "c172p");
         aircraft.initialize(cruising());
-        Controls c;
+        Controls c = glideslope::test::controls_as_started(aircraft);
         c.throttle = 0.7;
         c.elevator = pull;
         aircraft.set_controls(c);

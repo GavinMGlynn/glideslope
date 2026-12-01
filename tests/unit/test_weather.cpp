@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -451,7 +452,7 @@ Drift fly_north(std::shared_ptr<glideslope::sim::Weather> weather) {
     for (int i = 0; i < 70 * 120; ++i) {
         const auto s = aircraft.state();
         double error = std::remainder(0.0 - s.heading_deg, 360.0);
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
         c.throttle = 0.7;
         c.elevator = pilot.pitch_to(pilot.pitch_for_altitude(3000.0));
         c.aileron = pilot.roll_to(std::clamp(error * 2.0, -15.0, 15.0));
@@ -812,7 +813,7 @@ GLIDESLOPE_TEST(
             break;
         }
         const double target = ground + std::max(10.0, 300.0 - descent_mps * i / 120.0);
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
         c.throttle = 0.35;
         c.elevator = pilot.pitch_to(pilot.pitch_for_altitude(target / 0.3048));
         c.aileron = pilot.roll_to(0.0);
@@ -2041,7 +2042,7 @@ Stopped braked_on_runway_24(const std::string& metar) {
         if (braking && kts < 0.5) {
             break;
         }
-        glideslope::sim::Controls c;
+        glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
         c.throttle = braking ? 0.0 : 1.0;
         c.left_brake = braking ? 1.0 : 0.0;
         c.right_brake = c.left_brake;

@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -51,7 +52,7 @@ Flown fly(double altitude_ft, double kts, double mixture, double throttle, doubl
     ic.engine_running = true;
     aircraft.initialize(ic);
     TestPilot pilot(aircraft);
-    Controls c;
+    Controls c = glideslope::test::controls_as_started(aircraft);
     c.throttle = throttle;
     c.mixture = mixture;
     // A step on the mixture handed over, so the engine reports its ratio.
@@ -175,6 +176,7 @@ struct LeverFlight {
     LeverFlight(const std::string& model, double altitude, double kts, double mixture)
         : aircraft(GLIDESLOPE_TEST_DATA_DIR, model), pilot(aircraft),
           leaner((start(aircraft, altitude, kts), aircraft), mixture), altitude_ft(altitude) {
+        c = glideslope::test::controls_as_started(aircraft);
         c.throttle = 1.0;
         c.mixture = mixture;
     }

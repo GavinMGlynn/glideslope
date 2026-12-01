@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "frontend/held_levers.hpp"
@@ -106,7 +107,7 @@ double take_off(const std::filesystem::path& from, const CatalogueEntry& e) {
     }
     aircraft.initialize(ic);
     if (e.seaplane) {
-        const glideslope::sim::Controls idle;
+        const glideslope::sim::Controls idle = glideslope::test::controls_as_started(aircraft);
         for (int i = 0; i < 30 * steps_per_second; ++i) {
             aircraft.set_controls(idle);
             aircraft.step();
