@@ -9,9 +9,11 @@
 # failed (anything else, with its message). The stand-ins stop as the real
 # server does: a line on standard error, then a non-zero exit.
 #
-# **Coverage asserted**: two scripts by four stand-ins by the network being
-# required or not, eight in all, are walked; the stand-ins are a download that
-# failed, a bad argument, a crash by signal, and a server that is not there.
+# **Coverage asserted**: two scripts by four cases, eight in all, are walked.
+# The cases are three stand-ins - a download that failed, a bad argument, a
+# crash by signal - and the failed download again with the network required.
+# A bad argument or a crash fails whether the network is required or not, so
+# those are not doubled.
 
 cmake_minimum_required(VERSION 3.28)
 

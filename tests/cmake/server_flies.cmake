@@ -14,8 +14,9 @@
 # place really is. A server flying both over one terrain - or over no terrain,
 # taking the ellipsoid for the ground - would fail both bands at once.
 #
-# It needs the DEM's tiles, so without the network it reports itself skipped
-# (exit 77), never passed.
+# It needs the DEM's tiles, so without the network (the server saying a
+# download was missing or refused) it reports itself skipped (exit 77), never
+# passed; a server that stops any other way fails.
 
 cmake_minimum_required(VERSION 3.28)
 
