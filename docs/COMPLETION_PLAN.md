@@ -2234,10 +2234,14 @@ What the client with the window does that the command-line client does, and what
       differs, and only her model's own value lets her rest on three wheels.
       *Verification: damped for the mass it moves, she rests on three wheels
       at Courchevel.*
-- [x] **The A320's wing-tip BOGEYs are damped past what the step holds**
-      (3.75), as gear of her pinned model's; now damped for the mass they
-      move, at 0.84. *Verification: within the step's limit, and her early
+- [x] **The A320's wing-tip BOGEYs are damped within what the step
+      holds**: damped for the mass they move, at 0.84. *Verification: within the step's limit, and her early
       rotation still leaves the runway sooner.*
+- [ ] **The live weather test fails when an airfield's report has no wind**:
+      Sydney's 0030Z METAR on 2026-12-01 gave `/////KT`, and the test
+      demands a wind. *Verification: a report whose wind is missing is
+      handled and said, from a recorded METAR, and the live test passes on
+      one.*
 - [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
       are unmeasured and each counts 60 s. That held a night's shards at
       33.7 of their 33.75 minutes until they went from nine to ten.
