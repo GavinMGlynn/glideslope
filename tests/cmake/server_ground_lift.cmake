@@ -76,9 +76,9 @@ port_lock_hold(${_relay_liftless})
 execute_process(
     # Each writes down the pipe to the next (server_impaired.cmake says how).
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_lift}" "${_key}" 25 --after 1
-            --predict --heard "${_lift}"
+            --predict --gear up --heard "${_lift}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_liftless}" "${_key}" 25 --after 1
-            --predict --no-ground-lift --heard "${_liftless}"
+            --predict --gear up --no-ground-lift --heard "${_liftless}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --players 2 --data "${DATA}" --timeout 30 --store "${_store}"
             --plan "${_plan}" --metar "${_south}" --station ${_station}

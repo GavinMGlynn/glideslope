@@ -69,7 +69,7 @@ execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 120 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 120 --fly --gear up
             --again-from-elsewhere "${_gone}" --until-exists "${_gone}"
             --after-ready "${_ready}" --heard "${_heard}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2

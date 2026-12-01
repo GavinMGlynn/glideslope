@@ -2071,6 +2071,17 @@ add_test(NAME every_set_of_controls_a_test_makes_from_nothing_states_its_gear_or
 set_tests_properties(every_set_of_controls_a_test_makes_from_nothing_states_its_gear_or_is_named_as_never_flown
     PROPERTIES SKIP_RETURN_CODE 77)
 
+# And every client a multi-process test flies states her gear, or flies the
+# gear the server started her with: the clients' own pilots flew every
+# aircraft gear-down too (tests/tools/clients_gear_stated.py).
+add_test(NAME every_client_a_multi_process_test_flies_states_her_gear_or_flies_the_one_she_started_with
+    COMMAND ${CMAKE_COMMAND} "-DPYTHON=${Python3_EXECUTABLE}"
+        -DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tools/clients_gear_stated.py
+        "-DARGS=${CMAKE_CURRENT_SOURCE_DIR}"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/python_test.cmake)
+set_tests_properties(every_client_a_multi_process_test_flies_states_her_gear_or_flies_the_one_she_started_with
+    PROPERTIES SKIP_RETURN_CODE 77)
+
 # And their lift terms keyed to the angle of attack, the same way
 # (tests/tools/alpha_lift_terms.py).
 add_test(NAME every_flight_models_angle_of_attack_lift_terms_leave_out_the_crosswind_or_are_named_with_their_reason

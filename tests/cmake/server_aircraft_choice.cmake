@@ -73,7 +73,7 @@ execute_process(
             --asked-payload 217a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a
             --after-ready "${_ready}" --until-exists "${_done}" --heard "${_oversized}"
             --key 5c7d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 15 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 15 --fly --gear up
             --aircraft pa28 --loading no-such-loading --after-ready "${_ready}" --done "${_done}" --heard "${_asker}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

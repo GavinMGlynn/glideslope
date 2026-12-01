@@ -67,7 +67,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # staying client's, f661fe1f.
 set(_dropped_key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --gear up
             --after-ready "${_staying}" --heard "${_first}" --done "${_first_done}"
             --key ${_dropped_key}
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300

@@ -215,6 +215,10 @@ struct Options {
     // machine's pace, not steered to the server's (sim::Pacing) - what the
     // paced test shows failing.
     bool test_pilot = false;
+    // **And its gear where the test says** (`--test-pilot-gear up|down`), not
+    // where her levers put it as she joined: for a test that means it
+    // otherwise than she was started.
+    std::optional<double> test_pilot_gear;
     bool unpaced = false;
     // For a test: A pressed in the frame the take-over is asked, while the
     // server has yet to answer it.
@@ -433,7 +437,9 @@ void usage(std::FILE* out) {
         "  --test-spend-requests-first  for a test: spend the server's second\n"
         "                of requests just before asking for her levers\n"
         "  --test-pilot  for a test: on a server, send a pilot's controls that\n"
-        "                keep changing, as glideslope_cli's, not the stick\n"
+        "                keep changing, as glideslope_cli's, not the stick; its\n"
+        "                gear as her levers put it when she joined\n"
+        "  --test-pilot-gear up|down  for a test: and its gear there instead\n"
         "  --unpaced     for a test: fly at this machine's pace, not steered to\n"
         "                the server's\n"
         "  --press-a-with-take-over  for a test: press A in the frame\n"
@@ -825,6 +831,10 @@ static int run_program(int argc, char** argv) {
             o.spend_requests_first = true;
         } else if (a == "--test-pilot") {
             o.test_pilot = true;
+        } else if (a == "--test-pilot-gear" && has_value) {
+            const std::string gear(args[++i]);
+            ok = gear == "up" || gear == "down";
+            o.test_pilot_gear = gear == "down" ? 1.0 : 0.0;
         } else if (a == "--unpaced") {
             o.unpaced = true;
         } else if (a == "--press-a-with-take-over") {
@@ -1352,7 +1362,7 @@ static int run_program(int argc, char** argv) {
                 online->spend_requests_first();
             }
             if (o.test_pilot) {
-                online->fly_test_pilot();
+                online->fly_test_pilot(o.test_pilot_gear);
             }
             // **While she waits**: the window shows why, as the server says
             // it, over the sky - redrawn ten times a second, and its events

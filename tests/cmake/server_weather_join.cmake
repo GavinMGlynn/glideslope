@@ -70,9 +70,9 @@ math(EXPR _relay_during "${PORT} + 6")
 port_lock_hold(${_relay_during})
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_before}" "${_key}" 25
-            --after-ready "${_ready}" --predict --heard "${_before}"
+            --after-ready "${_ready}" --predict --gear up --heard "${_before}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_during}" "${_key}" 25
-            --after-ready "${_changed}" --after 2 --predict --heard "${_during}"
+            --after-ready "${_changed}" --after 2 --predict --gear up --heard "${_during}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --players 2 --data "${DATA}" --timeout 30 --store "${_store}"
             --ready-file "${_ready}" --changed-file "${_changed}"

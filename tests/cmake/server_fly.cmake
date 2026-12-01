@@ -55,7 +55,7 @@ execute_process(
     # third of them still unread.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --store "${_store}"
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 6 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 6 --fly --gear up
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
 if(NOT _rc EQUAL 0)

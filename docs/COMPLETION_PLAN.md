@@ -2715,10 +2715,11 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
       with SourceForge unreachable, every file is fetched from its second
       source with its pinned bytes.* Done 2026-10-01: Software Heritage for
       60, and a release of this repository for the other 15.
-- [ ] **Many airborne tests fly with the gear down without meaning to.**
+- [x] **Many airborne tests fly with the gear down without meaning to.**
       *Verification: every airborne test's gear is what it states, audited,
-      and every test green.* The unit tests' controls do (2026-12-02);
-      **missing**: the multi-process tests' `--test-pilot` sends it down.
+      and every test green.* The unit tests' controls do, and every client a
+      multi-process test flies states her gear or flies the one she started
+      with (2026-12-02).
 - [ ] **The go-around beside rising ground takes 26.9 to 778.7 s on CI**
       against a 900 s timeout, and timed out once on #202's Ubuntu debug.
       Fix its step or its cost, not the timeout. *Verification: it takes

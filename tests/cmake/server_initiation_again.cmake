@@ -70,7 +70,7 @@ execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 5 --again-when-let-go
             --after-ready "${_ready}" --heard "${_heard}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --gear up
             --after-ready "${_ready}" --until-exists "${_heard}"
             --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

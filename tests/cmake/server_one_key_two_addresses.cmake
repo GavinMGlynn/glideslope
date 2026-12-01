@@ -58,10 +58,10 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # Both clients hold the key whose public half begins 11fc7622.
 set(_secret 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --gear up
             --after-ready "${_ready}" --heard "${_first}" --until-exists "${_second_done}"
             --key ${_secret}
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 8 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 8 --fly --gear up
             --after-ready "${_first}" --done "${_second_done}" --key ${_secret}
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --players 4 --data "${DATA}" --timeout 30 --store "${_store}"
