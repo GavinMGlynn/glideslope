@@ -6762,12 +6762,21 @@ int run(const Options& o) {
     // tells them (frontend::runway_wet). A station that cannot be had stops
     // the server here, saying why, rather than flying it in air its operator
     // did not ask for.
+    // **A station whose report has no wind says what stands in for it**
+    // (world::surface_wind_said): the forecast's 10 m wind, or calm.
+    const auto said_wind = [](const glideslope::world::WeatherReport& r) {
+        const std::string said = glideslope::world::surface_wind_said(r);
+        if (!said.empty()) {
+            std::printf("station %s: %s\n", r.surface.metar.station.c_str(), said.c_str());
+        }
+    };
     std::optional<glideslope::world::WeatherReport> station_weather;
     if ((!o.fly.empty() || o.ai > 0) && o.metar.empty() && !o.weather_station.empty()) {
         try {
             station_weather = glideslope::frontend::fit_to_send(glideslope::world::fetch_weather(
                 o.weather_station, glideslope::world::utc_hour(std::chrono::system_clock::now()),
                 glideslope::world::http_fetch()));
+            said_wind(*station_weather);
         } catch (const std::exception& e) {
             std::fprintf(stderr, "glideslope_server: the weather at %s could not be had: %s\n",
                          o.weather_station.c_str(), e.what());
@@ -6960,6 +6969,7 @@ int run(const Options& o) {
                     std::printf("station %s at %.4f,%.4f: %s\n", r.surface.metar.station.c_str(),
                                 r.surface.latitude_deg, r.surface.longitude_deg,
                                 r.surface.metar.raw.c_str());
+                    said_wind(r);
                 }
                 std::fflush(stdout);
                 fleet->stations_change(std::move(found));
@@ -6995,6 +7005,7 @@ int run(const Options& o) {
                     std::printf("station %s at %.4f,%.4f: %s\n", r.surface.metar.station.c_str(),
                                 r.surface.latitude_deg, r.surface.longitude_deg,
                                 r.surface.metar.raw.c_str());
+                    said_wind(r);
                 }
                 std::printf("stations at 0.000 s: %zu found\n", found.size());
                 fleet->fly_in(std::move(found), o.weather_blend_s);

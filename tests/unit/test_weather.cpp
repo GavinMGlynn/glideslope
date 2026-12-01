@@ -661,8 +661,18 @@ GLIDESLOPE_TEST(
     check(m.day == static_cast<int>(static_cast<unsigned>(today.day())) ||
               m.day == static_cast<int>(static_cast<unsigned>(yesterday.day())),
           "observed today or yesterday: day " + std::to_string(m.day));
-    check(m.wind_speed_kt && *m.wind_speed_kt >= 0.0 && *m.wind_speed_kt < 100.0,
-          "a wind");
+    // **A wind, or none and that said**: a station whose anemometer is out
+    // reports `/////KT` (Sydney's 0030Z, 2026-12-01), and the forecast's 10 m
+    // wind stands in for it
+    // (a_report_with_no_wind_flies_the_forecasts_wind_at_10_m_and_says_so).
+    if (m.wind_speed_kt) {
+        check(*m.wind_speed_kt >= 0.0 && *m.wind_speed_kt < 100.0, "a wind");
+    } else {
+        const std::string said = glideslope::world::surface_wind_said(report);
+        std::printf("%s reports no wind: %s\n", m.raw.c_str(), said.c_str());
+        check(said.find("the forecast's at 10 m") != std::string::npos,
+              "no wind reported, and the forecast's flown instead: " + said);
+    }
     check(m.temperature_c && *m.temperature_c > -10.0 && *m.temperature_c < 50.0,
           "a temperature");
     check(m.qnh_hpa && *m.qnh_hpa > 950.0 && *m.qnh_hpa < 1060.0, "a pressure");
@@ -814,6 +824,110 @@ GLIDESLOPE_TEST(
           "the wind all the way down is the profile's, within 0.01 ft/s: " +
               std::to_string(worst));
     check(std::abs(first_north - last_north) > 0.5, "and it changed on the way down");
+}
+
+GLIDESLOPE_TEST(
+    a_report_with_no_wind_flies_the_forecasts_wind_at_10_m_and_says_so) {
+    // Sydney's 0030Z report on 2026-12-01, as aviationweather.gov gave it:
+    // `/////KT`, its anemometer out, and no wdir or wspd in its JSON.
+    const auto read = [](const char* name) {
+        std::ifstream in(std::filesystem::path(GLIDESLOPE_TEST_SOURCE_DIR) / "data/weather" / name,
+                         std::ios::binary);
+        check(static_cast<bool>(in), std::string("can read ") + name);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    const std::string json = read("aviationweather-no-wind-yssy-2026-12-01T0030Z.json");
+    const auto doc = glideslope::world::parse_json(json);
+    check(doc.array().size() == 1, "one report recorded");
+    const auto& item = doc.array().front();
+    check(item.at("rawOb").string().find(" /////KT ") != std::string::npos &&
+              item.find("wdir") == nullptr && item.find("wspd") == nullptr,
+          "the recording is a missing wind, with no wdir or wspd");
+
+    // Read: no wind, and everything else it reports.
+    const auto reports = glideslope::world::parse_aviationweather(json);
+    check(reports.size() == 1, "one report read");
+    glideslope::world::WeatherReport report;
+    report.surface = reports.front();
+    const Metar& m = report.surface.metar;
+    check(m.station == "YSSY" && m.day == 1 && m.hour == 0 && m.minute == 30,
+          "Sydney at 0030Z on the 1st");
+    check(!m.wind_speed_kt && !m.wind_from_deg && !m.gust_kt, "no wind read");
+    check(m.temperature_c && *m.temperature_c == 22.0 && m.qnh_hpa && *m.qnh_hpa == 1024.0 &&
+              m.visibility_m && *m.visibility_m == 10000.0 && m.clouds.size() == 2,
+          "its temperature, QNH, visibility and cloud read");
+
+    // With no forecast over it, calm air, and that said.
+    {
+        const auto c = glideslope::world::surface_conditions(report);
+        check(c.wind_north_mps == 0.0 && c.wind_east_mps == 0.0, "no forecast: calm");
+        check(glideslope::world::surface_wind_said(report) ==
+                  "no wind reported, and no forecast wind near the ground: calm",
+              "no forecast: said calm, not " + glideslope::world::surface_wind_said(report));
+    }
+
+    // With the forecast over it, the forecast's wind 10 m above the ground -
+    // the anemometer's height - stands in for the METAR's, and is said.
+    report.aloft = glideslope::world::parse_open_meteo(
+        read("open-meteo-sydney-2026-09-18.json"), "2026-09-18T08:00");
+    const auto& at10 = report.aloft->near_ground.front();
+    check(at10.height_m == 10.0, "the forecast's lowest wind is at 10 m");
+    const double ten_kt = std::hypot(at10.wind_north_mps, at10.wind_east_mps) * 3600.0 / 1852.0;
+    check(ten_kt > 1.0, "the forecast's 10 m wind is a wind: " + std::to_string(ten_kt) + " kt");
+    const auto c = glideslope::world::surface_conditions(report);
+    check(c.wind_north_mps == at10.wind_north_mps && c.wind_east_mps == at10.wind_east_mps,
+          "at the station, the forecast's 10 m wind");
+    check(c.temperature_offset_c ==
+                  glideslope::world::surface_conditions(report.surface).temperature_offset_c &&
+              c.sea_level_pressure_hpa == 1024.0,
+          "and the report's temperature and pressure");
+    const double ground = report.surface.elevation_m;
+    const auto at = [&](double above_ground) {
+        return glideslope::world::conditions_at(report, ground + above_ground);
+    };
+    check(near(at(10.0).wind_north_mps, at10.wind_north_mps, 1e-9) &&
+              near(at(10.0).wind_east_mps, at10.wind_east_mps, 1e-9),
+          "10 m above the ground: the forecast's 10 m wind");
+    const double factor = std::log(2.0 / 0.03) / std::log(10.0 / 0.03);
+    check(near(at(2.0).wind_north_mps, at10.wind_north_mps * factor, 1e-9) &&
+              near(at(2.0).wind_east_mps, at10.wind_east_mps * factor, 1e-9),
+          "2 m: falling logarithmically below it, as a reported wind does");
+    constexpr double degrees = 180.0 / 3.14159265358979323846;
+    const double from = std::fmod(
+        std::atan2(-at10.wind_east_mps, -at10.wind_north_mps) * degrees + 360.0, 360.0);
+    char expected[128];
+    std::snprintf(expected, sizeof(expected),
+                  "no wind reported; the forecast's at 10 m, from %03.0f at %.0f kt", from,
+                  ten_kt);
+    check(glideslope::world::surface_wind_said(report) == expected,
+          "said: " + glideslope::world::surface_wind_said(report) + ", not " + expected);
+
+    // JSBSim is given it, at the station.
+    glideslope::sim::Aircraft aircraft(GLIDESLOPE_TEST_DATA_DIR, "c172p");
+    glideslope::sim::InitialConditions ic;
+    ic.latitude_deg = report.surface.latitude_deg;
+    ic.longitude_deg = report.surface.longitude_deg;
+    ic.terrain_elevation_ft = ground / 0.3048;
+    ic.altitude_ft = ic.terrain_elevation_ft;
+    aircraft.initialize(ic);
+    aircraft.set_weather(std::make_shared<glideslope::sim::SteadyWeather>(c));
+    aircraft.step();
+    check(near(aircraft.property("atmosphere/wind-north-fps"), at10.wind_north_mps / 0.3048,
+               0.01) &&
+              near(aircraft.property("atmosphere/wind-east-fps"), at10.wind_east_mps / 0.3048,
+                   0.01),
+          "JSBSim flies the forecast's wind");
+
+    // A report with a wind keeps its own, and says nothing.
+    glideslope::world::WeatherReport windy;
+    windy.surface = sydney_metar();
+    windy.aloft = report.aloft;
+    check(windy.surface.metar.wind_speed_kt.has_value(), "the other recording has a wind");
+    check(glideslope::world::surface_wind_said(windy).empty(), "a reported wind is not said");
+    const auto own = glideslope::world::surface_conditions(windy.surface);
+    const auto flown = glideslope::world::surface_conditions(windy);
+    check(flown.wind_north_mps == own.wind_north_mps && flown.wind_east_mps == own.wind_east_mps,
+          "a reported wind is the METAR's");
 }
 
 GLIDESLOPE_TEST(reported_wind_shear_is_read_and_gives_the_approach_the_models_shear) {
