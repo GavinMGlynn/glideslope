@@ -2194,11 +2194,12 @@ What the client with the window does that the command-line client does, and what
       *Verification: both clients, swapping to an aircraft whose flaps are
       moving, begin them where the server's are, in every aircraft with flaps.*
       Done 2026-12-01.
-- [ ] **The window client begins her flaps where they are after a
-      prediction let go of, and on joining again.** Neither asks her levers,
-      so she keeps the flaps it had. *Verification: a window client let go
-      of, or joining again, with an S.23's flaps moving begins them where
-      the server's are.*
+- [x] **The window client begins her flaps where they are after a
+      prediction let go of, and on joining again.** Both now ask her levers,
+      as at a swap, and begin her flaps where the server says. *Verification:
+      a window client let go of, or joining again, with an S.23's flaps
+      moving begins them where the server's are - and a C172P's.*
+      Done 2026-12-02.
 - [ ] **Setting her motion nudges her gear and speedbrakes a step**: it
       runs her flight controls once with the clock stopped, and a
       kinematic moves anyway; her flaps are now held, these are not.

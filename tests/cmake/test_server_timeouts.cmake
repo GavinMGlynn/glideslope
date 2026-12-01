@@ -54,15 +54,18 @@ endforeach()
 # 2026-11-29: client_lesson_put_back_fails.cmake's server, a long one; 81
 # and 69 since 2026-11-30: client_joins_s23_flaps_out.cmake's server, a long
 # one; 83 and 71 since 2026-12-01: cli_swaps_every_aircrafts_flaps.cmake's
-# and client_swaps_flaps_moving.cmake's servers, a long one each).
-set(_expect_uses 83)
+# and client_swaps_flaps_moving.cmake's servers, a long one each; 84 and 71
+# since 2026-12-02: client_swaps_flaps_moving.cmake's server joining again,
+# a short one).
+set(_expect_uses 84)
 set(_expect_long 71)
-set(_expect_short 12)
+set(_expect_short 13)
 set(_expect_nonvalue 4)
 
 # **The named short uses**: "file|value|times|reason".
 set(_short_uses
     "cmake/client_joins_again.cmake|3|2|a client let go for its silence must notice and join again by itself (two servers)"
+    "cmake/client_swaps_flaps_moving.cmake|10|1|joining again (SWAP again), a client let go for its silence must join again by itself"
     "cmake/client_kept_while_away.cmake|2|1|a window kept away longer than the timeout must not be let go: the timeout is what it outlasts"
     "cmake/server_behind.cmake|3|1|a server made a quarter of real time must hear every client within the timeout, or let it go: the short one is the situation"
     "cmake/server_initiation_again.cmake|3|1|a silent client waits to be let go for silence, then its initiation is replayed"

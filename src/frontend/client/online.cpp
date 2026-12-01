@@ -329,14 +329,19 @@ void Online::hear(Flight& flight) {
     // replay in a sanitized build is long by itself. Held across them, the
     // lock kept the keeper waiting on it, and the session silent - what the
     // keeper is for. What follows is the frame loop's alone.
+    // **A prediction let go of since last heard** - by a word put right
+    // from, or by a take-over's flying on (Flight::adopt) - is begun again
+    // from the server's word as a take-back is.
+    notice_let_go(flight);
     if (own_word_) {
         const OwnWord word = *own_word_;
         own_word_.reset();
-        // **Taken back, her flaps where the server says they are**, before
-        // her prediction is begun: left where she was handed over, the
-        // S.23's motor wound the server's on while the AI flew her.
-        // Where they were before: where she was handed over, which a
-        // client that kept its own would begin her at.
+        // **Taken back, or let go of, her flaps where the server says they
+        // are**, before her prediction is begun: left where she was handed
+        // over, the S.23's motor wound the server's on while the AI flew
+        // her; let go of, her prediction's stood where it was lost while the
+        // server's ran on. Where they were before: what a client that kept
+        // its own would begin her at.
         const std::optional<double> flaps_had = flight.flaps_at();
         if (word.levers) {
             flight.begin_flaps_at(word.levers->flaps_at);
@@ -344,10 +349,11 @@ void Online::hear(Flight& flight) {
         flight.adopt(word.motion, word.law);
         if (word.levers) {
             if (const auto at = flight.flaps_at()) {
-                std::printf("glideslope: taken back, her prediction's flaps begun at %.4f, "
+                std::printf("glideslope: %s, her prediction's flaps begun at %.4f, "
                             "told %.4f where they are and %.4f the lever; they had been "
                             "%.4f\n",
-                            *at, word.levers->flaps_at, word.levers->flaps,
+                            word.let_go ? "let go of" : "taken back", *at,
+                            word.levers->flaps_at, word.levers->flaps,
                             flaps_had.value_or(0.0));
                 std::fflush(stdout);
             }
@@ -376,8 +382,10 @@ void Online::hear(Flight& flight) {
                          word.wrecked, word.stovl_height_asked_ft, word.stovl_carried);
     if (flight.let_go() != let_go_before) {
         // **Let go of, not finite** (Flight::let_go_if_lost), and started
-        // again from the server's word: what was held for it is dropped.
+        // again from the server's word: what was held for it is dropped,
+        // and her levers asked, to begin it where her flaps are.
         words_.drop("let go of, not finite");
+        notice_let_go(flight);
     }
     ++corrections_;
     ++frames_heard_own_;
@@ -394,6 +402,27 @@ void Online::hear(Flight& flight) {
     }
     if (!c.snapped) {
         corrected_ = true;
+    }
+}
+
+void Online::notice_let_go(const Flight& flight) {
+    if (flight.let_go() == let_go_seen_) {
+        return;
+    }
+    const auto lock = held();
+    let_go_seen_ = flight.let_go();
+    // **Begun again as a take-back is**: from the first word that says her
+    // levers, her flaps put where they say. Let go of, her prediction kept
+    // the flaps it had - stood where it was lost, while the server's ran on
+    // - and would be begun again with them (Flight::let_go_if_lost).
+    if (mine_ == net::no_aircraft || own_ai_flying_) {
+        return;
+    }
+    resuming_ = true;
+    let_go_resuming_ = true;
+    own_word_.reset();
+    if (!levers_asked_first_s_) {
+        ask_levers(arrived_s_);
     }
 }
 
@@ -451,6 +480,7 @@ void Online::noticed() {
     applied_ = 0;
     own_ai_flying_ = false;
     resuming_ = false;
+    let_go_resuming_ = false;
     // The server forgot what the old session rode along in.
     watching_ = net::no_aircraft;
     watched_.clear();
@@ -531,8 +561,19 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             taken_at_ = sequence_;
             taken_back_ = false;
             rejoined_ = true;
+            resuming_ = false;
+            let_go_resuming_ = false;
             reconciled_s_ = state.simulation_time_s;
             let_go_own_word();
+            // **And her levers asked**, as at a take-over: where her flaps
+            // are on the server, which the flight this client kept from the
+            // old session says nothing of. The server forgot what the old
+            // session rode along in, so this update cannot say them.
+            if (says_own_levers(state)) {
+                taken_->levers = state.watched;
+            } else {
+                ask_levers(local_s);
+            }
             for (const net::AircraftState& a : state.aircraft) {
                 if (a.index == mine_) {
                     own_ai_flying_ = a.controller == net::Controller::ai;
@@ -562,6 +603,7 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             rejoined_ = false;
             taking_over_.reset();
             resuming_ = false;
+            let_go_resuming_ = false;
             reconciled_s_ = state.simulation_time_s;
             let_go_own_word();
             // **Riding along in nothing, and her levers asked** - where her
@@ -651,6 +693,7 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
                     // word, not on the levers she was held on at joining.
                     flight.forget_held();
                     resuming_ = true;
+                    let_go_resuming_ = false;
                     taken_back_ = true;
                     rejoined_ = false;
                     taken_at_ = sequence_;
@@ -680,6 +723,11 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // it begins her there.
             reconciled_s_ = state.simulation_time_s;
             let_go_own_word();
+        } else if (resuming_ && sim::first_not_finite(flight.as_heard(motion_of(*state.yours)))) {
+            // **A word not finite is no start**: the next is waited for, as
+            // Flight::let_go_if_lost waits, her levers still asked.
+            reconciled_s_ = state.simulation_time_s;
+            let_go_own_word();
         } else if (resuming_ && levers_asked_first_s_ && !says_own_levers(state)) {
             // **Taken back, and her levers not yet said**: begun from the
             // first word that says them, her flaps where they are then.
@@ -694,13 +742,16 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // heard together are those waiting since it joined.
             reconciled_s_ = state.simulation_time_s;
             OwnWord word;
-            if ((resuming_ || own_word_) && taken_back_ && says_own_levers(state)) {
+            if ((resuming_ || own_word_) && (taken_back_ || let_go_resuming_) &&
+                says_own_levers(state)) {
                 word.levers = state.watched;
+                word.let_go = let_go_resuming_;
                 if (levers_asked_first_s_) {
                     levers_said();
                 }
             }
             resuming_ = false;
+            let_go_resuming_ = false;
             word.motion = motion_of(*state.yours);
             let_go_own_word();
             if (net::stovl_height_asked(*state.yours)) {
@@ -994,8 +1045,9 @@ std::optional<Online::OwnLoading> Online::own_loading() const {
 
 std::optional<Joined> Online::taken_over() {
     const auto lock = held();
-    // **Not until her levers are said**, asked at a take-over - or given up.
-    if (taken_ && !taken_->again && levers_asked_first_s_) {
+    // **Not until her levers are said**, asked at a take-over or at joining
+    // again - or given up.
+    if (taken_ && levers_asked_first_s_) {
         return std::nullopt;
     }
     std::optional<Joined> out;

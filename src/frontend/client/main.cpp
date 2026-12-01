@@ -230,8 +230,9 @@ struct Options {
     // tick T (client::Flight::give_nan_at).
     std::int64_t nan_at = -1;
     // And the server's words as heard, for half a second from tick T
-    // (`--test-nan-words-at T`).
+    // (`--test-nan-words-at T`), or for S seconds (`--test-nan-words-for S`).
     std::int64_t nan_words_at = -1;
+    std::int64_t nan_words_for = glideslope::sim::steps_per_second / 2;
     // Test flag (`--test-say-air POINTS FILE`): on a server, as it quits at
     // --quit-at, the air its flight flies of the server's stations, said at
     // POINTS to FILE to the last bit (frontend::air_at_points) - to compare
@@ -457,6 +458,7 @@ void usage(std::FILE* out) {
         "                go of and taken back from the server's word (for tests)\n"
         "  --test-nan-words-at T  on a server, hear the server's words on your\n"
         "                own aircraft with a NaN for half a second from tick T\n"
+        "  --test-nan-words-for S  and for S seconds, not half of one\n"
         "  --learnt-landing-after S  on a server, ask for your own aircraft to be\n"
         "                handed to the learnt landing S seconds after joining, as L\n"
         "                does (for tests)\n"
@@ -882,6 +884,15 @@ static int run_program(int argc, char** argv) {
             char* end = nullptr;
             o.nan_words_at = std::strtoll(text.c_str(), &end, 10);
             ok = end != text.c_str() && *end == '\0' && o.nan_words_at >= 0;
+        } else if (a == "--test-nan-words-for" && has_value) {
+            const std::string text(args[++i]);
+            char* end = nullptr;
+            const double s_for = std::strtod(text.c_str(), &end);
+            ok = end != text.c_str() && *end == '\0' && s_for > 0.0 && s_for <= 3600.0;
+            if (ok) {
+                o.nan_words_for = static_cast<std::int64_t>(std::llround(
+                    s_for * static_cast<double>(glideslope::sim::steps_per_second)));
+            }
         } else if (a == "--hand-over-after" && has_value) {
             o.hand_over_after_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
         } else if (a == "--stall-after" && has_value) {
@@ -1507,7 +1518,7 @@ static int run_program(int argc, char** argv) {
                 flight->give_nan_at(o.nan_at);
             }
             if (o.nan_words_at >= 0) {
-                flight->give_nan_words_at(o.nan_words_at);
+                flight->give_nan_words_at(o.nan_words_at, o.nan_words_for);
             }
             if (joined) {
                 flight->adopt(joined->motion, joined->law);
@@ -3086,7 +3097,7 @@ static int run_program(int argc, char** argv) {
                             flight->give_nan_at(o.nan_at);
                         }
                         if (o.nan_words_at >= 0) {
-                            flight->give_nan_words_at(o.nan_words_at);
+                            flight->give_nan_words_at(o.nan_words_at, o.nan_words_for);
                         }
                         remove_parts(aircraft_mesh);
                         has_aircraft_mesh = false;
@@ -3126,11 +3137,12 @@ static int run_program(int argc, char** argv) {
                         flight->adopt(taken->motion);
                     }
                     if (flaps_at && flight->flaps_at()) {
-                        std::printf("glideslope: taken over, her flaps told %.4f where they "
+                        std::printf("glideslope: %s, her flaps told %.4f where they "
                                     "are and %.4f the lever; her prediction's %.4f, flown on "
                                     "to now, %zu steps; they had been %.4f\n",
-                                    *flaps_at, taken->levers->flaps, *flight->flaps_at(),
-                                    flown_on, flaps_had.value_or(0.0));
+                                    taken->again ? "joined again" : "taken over", *flaps_at,
+                                    taken->levers->flaps, *flight->flaps_at(), flown_on,
+                                    flaps_had.value_or(0.0));
                         std::fflush(stdout);
                     }
                     // Joined again, it is a new aircraft, which the old

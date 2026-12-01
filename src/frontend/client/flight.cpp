@@ -419,10 +419,9 @@ std::optional<std::uint64_t> Flight::place(std::uint32_t last_applied, std::size
 
 sim::Motion Flight::as_heard(const sim::Motion& motion) const {
     // **A test's words not finite** (`--test-nan-words-at`): the server's
-    // motion as heard given a NaN for half a second of ticks.
+    // motion as heard given a NaN for the ticks it says.
     sim::Motion heard = motion;
-    if (nan_words_at_ >= 0 && tick_ >= nan_words_at_ &&
-        tick_ < nan_words_at_ + static_cast<std::int64_t>(sim::steps_per_second / 2)) {
+    if (nan_words_at_ >= 0 && tick_ >= nan_words_at_ && tick_ < nan_words_at_ + nan_words_for_) {
         heard.uvw_mps[0] = std::numeric_limits<double>::quiet_NaN();
     }
     return heard;
