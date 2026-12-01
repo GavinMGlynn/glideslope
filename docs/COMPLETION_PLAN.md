@@ -2725,10 +2725,13 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
       request errors. *Verification: a refused request through the stand-in
       logs no key, and a test reading every client's standard error finds
       none.*
-- [ ] **Two server tests still skip on any failure of their server**
-      (server_ai.cmake and server_flies.cmake, line 39 of each). *Verification:
-      a server that stops for anything but a missing download fails them,
-      seen red.*
+- [x] **Two server tests skipped on any failure of their server**
+      (server_ai.cmake and server_flies.cmake). They now skip only when the
+      server says a download was missing or refused, by the one rule the other
+      tests use, and fail on any other stop. *Verification: stand-in servers
+      that fail a download, take a bad argument or crash are run through
+      both; only the download skips, and it fails where the network is
+      required; seen red with the old scripts.*
 - [x] **A gear unit that had never touched the ground could report a NaN
       side friction** (the A320's nose tip, windows-clang, CI run
       45972866440): JSBSim leaves it unset until the first touch, so it
