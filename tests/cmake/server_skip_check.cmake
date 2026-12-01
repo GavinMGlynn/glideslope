@@ -17,20 +17,28 @@ cmake_minimum_required(VERSION 3.28)
 
 set(_here "${CMAKE_CURRENT_LIST_DIR}")
 file(MAKE_DIRECTORY "${WORK}")
-set(_stub_download "${WORK}/stub_download.sh")
-file(WRITE "${_stub_download}" "#!/usr/bin/env bash
-echo \"glideslope_server: could not download https://copernicus-dem-30m.s3.amazonaws.com/x.tif: status 503\" >&2
-exit 1
-")
-set(_stub_argument "${WORK}/stub_argument.sh")
-file(WRITE "${_stub_argument}" "#!/usr/bin/env bash
-echo \"glideslope_server: --ai needs a whole number\" >&2
-exit 2
-")
-set(_stub_signal "${WORK}/stub_signal.sh")
-file(WRITE "${_stub_signal}" "#!/usr/bin/env bash
-kill -SEGV $$
-")
+# A stand-in is a shell script, or on Windows a batch file, which stops in one
+# way. A crash by signal is, on Windows, an exit with an access violation's code.
+if(WIN32)
+    set(_ext cmd)
+    set(_signal "@echo off\r\nexit /b -1073741819\r\n")
+    function(_stub path said code)
+        file(WRITE "${path}" "@echo off\r\necho ${said} 1>&2\r\nexit /b ${code}\r\n")
+    endfunction()
+else()
+    set(_ext sh)
+    set(_signal "#!/usr/bin/env bash\nkill -SEGV $$\n")
+    function(_stub path said code)
+        file(WRITE "${path}" "#!/usr/bin/env bash\necho \"${said}\" >&2\nexit ${code}\n")
+    endfunction()
+endif()
+set(_stub_download "${WORK}/stub_download.${_ext}")
+_stub("${_stub_download}"
+      "glideslope_server: could not download https://copernicus-dem-30m.s3.amazonaws.com/x.tif: status 503" 1)
+set(_stub_argument "${WORK}/stub_argument.${_ext}")
+_stub("${_stub_argument}" "glideslope_server: --ai needs a whole number" 2)
+set(_stub_signal "${WORK}/stub_signal.${_ext}")
+file(WRITE "${_stub_signal}" "${_signal}")
 file(CHMOD "${_stub_download}" "${_stub_argument}" "${_stub_signal}"
      PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 
