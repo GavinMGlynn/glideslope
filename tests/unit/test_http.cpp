@@ -576,7 +576,7 @@ GLIDESLOPE_TEST(a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_
     check(walked == names.size() * 2 * 4 && walked == 48,
           "48 spellings walked: six names, two cases, four places");
 
-    for (const char* escaped : {"%3F", "%26", "%3f"}) {
+    for (const char* escaped : {"%3F", "%26", "%3f", "%23"}) {
         const std::string url = "https://x.example/go?to=https%3A%2F%2Ft.example%2Froot.json" +
                                 std::string(escaped) + "key%3D" + secret +
                                 "%26session%3Dkept";
