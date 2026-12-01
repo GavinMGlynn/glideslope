@@ -22,6 +22,8 @@
 #
 # A build that already names a toolchain file - its own vcpkg - is left alone.
 
+include("${CMAKE_CURRENT_LIST_DIR}/RunRetried.cmake")
+
 set(GLIDESLOPE_VCPKG_COMMIT "56bb2411609227288b70117ead2c47585ba07713")
 set(GLIDESLOPE_VCPKG_REPOSITORY "https://github.com/microsoft/vcpkg.git")
 
@@ -112,10 +114,13 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
         else()
             set(_bootstrap "${_vcpkg}/bootstrap-vcpkg.sh")
         endif()
-        execute_process(COMMAND "${_bootstrap}" -disableMetrics
-                        WORKING_DIRECTORY "${_vcpkg}" RESULT_VARIABLE _rc)
+        # **Tried four times**: it downloads vcpkg's tool from GitHub's
+        # releases, which now and then refuses (RunRetried.cmake).
+        glideslope_run_retried(_rc TRIES 4 PAUSE_S 15
+                               COMMAND "${_bootstrap}" -disableMetrics
+                               WORKING_DIRECTORY "${_vcpkg}")
         if(NOT _rc EQUAL 0)
-            message(FATAL_ERROR "vcpkg: bootstrapping failed (${_rc})")
+            message(FATAL_ERROR "vcpkg: bootstrapping failed in four tries (${_rc})")
         endif()
         string(TIMESTAMP _t3 "%s" UTC)
         math(EXPR _bootstrap_s "${_t3} - ${_t2}")
