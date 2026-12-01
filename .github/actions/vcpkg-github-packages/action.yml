@@ -72,7 +72,19 @@ runs:
         }
         # nuget.exe 6.14.0, pinned by SHA-256.
         $nuget = Join-Path $env:RUNNER_TEMP 'nuget.exe'
-        Invoke-WebRequest -Uri 'https://dist.nuget.org/win-x86-commandline/v6.14.0/nuget.exe' -OutFile $nuget
+        # **Tried four times**, as windows-setup's Fetch is: GitHub's releases
+        # refused a download now and then ("618 jwt:expired", 2026-11-30 and
+        # 12-01), and a fresh try passes.
+        for ($try = 1; ; $try++) {
+          try {
+            Invoke-WebRequest -Uri 'https://dist.nuget.org/win-x86-commandline/v6.14.0/nuget.exe' -OutFile $nuget -TimeoutSec 120 -OperationTimeoutSeconds 60
+            break
+          } catch {
+            if ($try -ge 4) { throw "https://dist.nuget.org/win-x86-commandline/v6.14.0/nuget.exe failed 4 times: $_" }
+            Write-Host "https://dist.nuget.org/win-x86-commandline/v6.14.0/nuget.exe, try $try of 4: $_ - trying again"
+            Start-Sleep -Seconds (10 * $try)
+          }
+        }
         $actual = (Get-FileHash $nuget -Algorithm SHA256).Hash.ToLower()
         if ($actual -ne '92dbed160ddee0f64b901e907439e021211b428e57c089ecc12fc38dcc4bd9a5') { throw "nuget.exe is $actual" }
         # A config of its own, in the runner's temporary directory, which goes
