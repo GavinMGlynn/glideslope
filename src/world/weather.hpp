@@ -54,7 +54,9 @@ double isa_temperature_c(double height_m);
 // The conditions a report describes, at its station: the wind it reports, the
 // temperature offset from the standard atmosphere that makes the air at the
 // station's elevation the temperature it reports, and its QNH. A variable or
-// unreported wind is calm; an unreported temperature or pressure standard.
+// variable wind is calm, as is one the report does not give (see the
+// WeatherReport overload below); an unreported temperature or pressure
+// standard.
 sim::Conditions surface_conditions(const SurfaceReport& report);
 
 // **How far a METAR's present weather reaches**: 8 km. Weather reported
@@ -153,6 +155,23 @@ struct WeatherReport {
 // to its climb speed (sim::in_gusts), as a pilot adds half the gust factor
 // to the approach (FAA-H-8083-3C, chapter 9).
 double gust_factor_kt(const WeatherReport& report);
+
+// **The conditions at a flight's station**: its METAR's, as the overload above
+// reads them - but **a METAR whose wind is missing** takes the forecast's.
+// A station whose anemometer is out reports `/////KT`, and aviationweather.gov
+// then gives the report no wdir or wspd (Sydney, 0030Z on 2026-12-01); a
+// report may also carry no wind group at all. The air there is not calm
+// because nobody measured it: it is the forecast's wind 10 m above the
+// ground over the station - the anemometer's height - which is the model's
+// wind for that place. With no forecast, or none that near the ground, calm,
+// as before. Every machine that has the report has the forecast it carries,
+// so the server and its clients agree on it.
+sim::Conditions surface_conditions(const WeatherReport& report);
+
+// **What a report's surface wind is taken from, said**: empty when its METAR
+// reports one; otherwise that it does not, and whether the forecast's 10 m
+// wind ("from 080 at 14 kt") or calm air stands in for it - for a log.
+std::string surface_wind_said(const WeatherReport& report);
 
 // The seed a station's report at a time gives its air: from the station and
 // the observation's day, hour and minute, so every machine that has the report

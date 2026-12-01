@@ -355,8 +355,59 @@ sim::Conditions surface_conditions(const SurfaceReport& report) {
     return c;
 }
 
-sim::Conditions conditions_at(const WeatherReport& report, double height_msl_m) {
+namespace {
+
+// The forecast's wind at the anemometer's height over a report's station, if
+// it gives one.
+const NearGroundWind* forecast_at_anemometer(const WeatherReport& report) {
+    if (!report.aloft) {
+        return nullptr;
+    }
+    for (const NearGroundWind& w : report.aloft->near_ground) {
+        if (w.height_m == anemometer_height_m) {
+            return &w;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+sim::Conditions surface_conditions(const WeatherReport& report) {
     sim::Conditions c = surface_conditions(report.surface);
+    if (!report.surface.metar.wind_speed_kt) {
+        if (const NearGroundWind* w = forecast_at_anemometer(report)) {
+            c.wind_north_mps = w->wind_north_mps;
+            c.wind_east_mps = w->wind_east_mps;
+            c.wind_at_20ft_mps = std::hypot(w->wind_north_mps, w->wind_east_mps);
+        }
+    }
+    return c;
+}
+
+std::string surface_wind_said(const WeatherReport& report) {
+    if (report.surface.metar.wind_speed_kt) {
+        return {};
+    }
+    const NearGroundWind* w = forecast_at_anemometer(report);
+    if (w == nullptr) {
+        return "no wind reported, and no forecast wind near the ground: calm";
+    }
+    constexpr double knots_per_mps = 3600.0 / 1852.0;
+    constexpr double degrees = 180.0 / 3.14159265358979323846;
+    const double speed = std::hypot(w->wind_north_mps, w->wind_east_mps);
+    // From a direction: the opposite of where it blows.
+    const double from =
+        std::fmod(std::atan2(-w->wind_east_mps, -w->wind_north_mps) * degrees + 360.0, 360.0);
+    char said[128];
+    std::snprintf(said, sizeof(said),
+                  "no wind reported; the forecast's at 10 m, from %03.0f at %.0f kt", from,
+                  speed * knots_per_mps);
+    return said;
+}
+
+sim::Conditions conditions_at(const WeatherReport& report, double height_msl_m) {
+    sim::Conditions c = surface_conditions(report);
     // JSBSim's own turbulence is left off: with_air_motion makes the air's.
     c.turbulence_severity = 0;
     c.gust_factor_kt = gust_factor_kt(report);
@@ -466,7 +517,7 @@ Lift lift_of(const WeatherReport& report) {
         return isa_temperature_c(height_msl_m) +
                conditions_at(report, height_msl_m).temperature_offset_c;
     };
-    const sim::Conditions surface = surface_conditions(report.surface);
+    const sim::Conditions surface = surface_conditions(report);
     Lift lift;
     // Without the forecast's temperatures above it, the layer cannot be judged:
     // the standard atmosphere's lapse would make one at any hour, night or day.
@@ -536,7 +587,7 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
     }
 
     // The surface wind: which way the patterns are carried, and how fast.
-    const sim::Conditions surface = surface_conditions(report.surface);
+    const sim::Conditions surface = surface_conditions(report);
     const double speed = std::hypot(surface.wind_north_mps, surface.wind_east_mps);
     Enu along{0.0, 1.0, 0.0};
     if (speed > 0.5) {
