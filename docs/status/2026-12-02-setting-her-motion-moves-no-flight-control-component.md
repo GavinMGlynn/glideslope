@@ -41,10 +41,17 @@ rudder and a change of power at once, six steps flown; every component's
 output (`flight_control_outputs`) is read, her own motion set, and every one
 read again: exactly equal. 896 of 896 components in 16 aircraft kept, 292 of
 them moving on the step before; every aircraft has some moving (the J-3 Cub
-fewest, 1). Coverage is asserted: 16 aircraft, the catalogue's, and every
-component of each. **Seen red** with main's `set_motion` (its flaps hold
-kept): the 737-300 first, 10 of 26 components moved, her yaw damper
--0.028511 to -0.035439. The test reads the components' outputs, not their
+fewest, 1). Her levers' own positions are asserted besides, each moving on
+the step before and exactly kept: retracting gear (`gear/gear-pos-norm`) in
+11 aircraft, flaps on a lever (`flaps_at`) in 11, speedbrakes
+(`fcs/speedbrake-pos-norm`) in 9 - all moving, all kept. Left out of those:
+the F-22A's and F-35B's flaps, their flight computers' with no lever to
+throw, which are among every component's. Coverage is asserted: 16
+aircraft, the catalogue's, every component of each, and 11, 11 and 9 of the
+levers. **Seen red** with main's `set_motion` (its flaps hold kept): the
+737-300 first, her gear 0.010000 to 0.011667 once her motion was set (and,
+before the levers were asserted, 10 of 26 components moved, her yaw damper
+-0.028511 to -0.035439 first). The test reads the components' outputs, not their
 hidden state (a filter's previous input, a PID's integral); those are
 unreached by a run that does not execute the components at all.
 `her_flaps_put_where_told_stay_there_when_her_motion_is_set_in_every_aircraft_with_a_flap_lever`
