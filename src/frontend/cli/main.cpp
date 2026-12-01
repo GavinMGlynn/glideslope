@@ -405,6 +405,43 @@ bool connect_hand_over_when_slowing = false;
 // pedals.
 bool connect_from_held = false;
 bool connect_nudge = false;
+// **(`--gear up|down`)**: where its own pilot - `--fly`'s stick, or
+// `--predict`'s test pilot (frontend::test_pilot) - holds her gear lever.
+// **Stated by every client that flies her so**, and refused unstated: this
+// client cannot know her start before her first input (a player joins
+// airborne with her gear up, or on final with it down), and sim::Controls'
+// own gear is down, which flew every multi-process test's aircraft
+// gear-down from her first input until 2026-12-02. `--from-held` flies the
+// gear the server held her on, and `--stovl-land` lands her on it: neither
+// takes this.
+std::optional<double> connect_gear;
+// `--gear up|down` read at `args[i]`, moving `i` past it: false where it is
+// not that, and exit code 2, said, in `refused` where its word is neither.
+bool read_connect_gear(const std::vector<std::string_view>& args, std::size_t& i, int& refused) {
+    if (args[i] != "--gear" || i + 1 >= args.size()) {
+        return false;
+    }
+    const std::string_view gear = args[++i];
+    if (gear != "up" && gear != "down") {
+        std::fprintf(stderr, "glideslope_cli: --gear is up or down\n");
+        refused = 2;
+    }
+    connect_gear = gear == "down" ? 1.0 : 0.0;
+    return true;
+}
+// A short form's `--fly` without `--gear`, refused, said; 0 where it is not.
+int fly_states_gear(bool fly) {
+    if (fly && !connect_gear) {
+        std::fprintf(stderr, "glideslope_cli: a client that flies her states her "
+                             "gear: --gear up or --gear down\n");
+        return 2;
+    }
+    if (!fly && connect_gear) {
+        std::fprintf(stderr, "glideslope_cli: --gear is for its own pilot, with --fly\n");
+        return 2;
+    }
+    return 0;
+}
 // **(`--flap-lever-at S LEVER`)**: from S seconds in, its flap lever is
 // LEVER, 0 up to 1 down, whatever else it sends - a player's own hand on
 // it, for a test whose aircraft must have her flaps moving when she is
@@ -647,9 +684,9 @@ void print_usage(std::FILE* out) {
         "                            LAT LON, and how much of the way the coast was\n"
         "                            near\n"
         "\n"
-        "  connect --server HOST PORT --server-key HEX [SECONDS] [--fly]\n"
+        "  connect --server HOST PORT --server-key HEX [SECONDS] [--fly --gear up|down]\n"
         "                            connect to a server named on the command line\n"
-        "  connect --online [SECONDS] [--fly]\n"
+        "  connect --online [SECONDS] [--fly --gear up|down]\n"
         "                            connect to the server named in server.txt, a\n"
         "                            line of host, port and public key in\n"
         "                            glideslope's config directory\n"
@@ -767,6 +804,9 @@ void print_usage(std::FILE* out) {
         "                            moves the stick back and right a fortieth for\n"
         "                            half a second once settled, then centres the\n"
         "                            stick and pedals\n"
+        "                            --gear up|down (with --fly or --predict, and\n"
+        "                            needed there) holds its pilot's gear lever up\n"
+        "                            or down; not with --from-held or --stovl-land\n"
         "                            --flap-lever-at S LEVER puts its flap lever at\n"
         "                            LEVER, 0 up to 1 down, from S seconds in\n"
         "                            --unpaced (with --predict) flies at this\n"
@@ -2255,6 +2295,8 @@ public:
     }
     glideslope::sim::Controls stovl_pilot(std::uint32_t sequence) {
         glideslope::sim::Controls c;
+        // Gear down: it lands her, vertically.
+        c.gear = 1.0;
         c.throttle = 0.6;
         if (!stovl_selected_at_ && sequence >= stovl_selected_from && prediction_ &&
             prediction_->settled()) {
@@ -2435,8 +2477,9 @@ public:
     // arrives, late or not at all, matters - a stick held still would make
     // every input the same and prediction trivially right.
     // The window client's `--test-pilot` flies the same (frontend/test_pilot.hpp).
+    // Her gear where the test says (`--gear`).
     static glideslope::sim::Controls pilot(std::uint32_t sequence) {
-        return glideslope::frontend::test_pilot(sequence);
+        return glideslope::frontend::test_pilot(sequence, connect_gear.value_or(0.0));
     }
 
     // **The server's weather** (REQUIREMENTS.md 6.3), each whole one as it is
@@ -5140,6 +5183,9 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
     stick.throttle = 1.0;
     stick.aileron = -1.0;
     stick.elevator = 0.2;
+    // Her gear where the test says (`--gear`, which a client that flies
+    // states).
+    stick.gear = connect_gear.value_or(0.0);
     glideslope::net::InputSender& sending = streams.sending;
     std::uint32_t& sequence = streams.sequence;
     // The input count when this stay began: `until_applied` waits for the
@@ -6938,9 +6984,16 @@ static int run_program(int argc, char** argv) {
                     ++i;
                 } else if (args[i] == "--fly") {
                     fly = true;
+                } else if (int refused = 0; read_connect_gear(args, i, refused)) {
+                    if (refused != 0) {
+                        return refused;
+                    }
                 } else {
                     stay_s = std::strtod(std::string(args[i]).c_str(), nullptr);
                 }
+            }
+            if (const int refused = fly_states_gear(fly); refused != 0) {
+                return refused;
             }
             if (host.empty() || port.empty() || key.empty()) {
                 std::fprintf(stderr, "glideslope_cli: --server wants a host and a "
@@ -6968,13 +7021,22 @@ static int run_program(int argc, char** argv) {
                     fly = true;
                     continue;
                 }
+                if (int refused = 0; read_connect_gear(args, i, refused)) {
+                    if (refused != 0) {
+                        return refused;
+                    }
+                    continue;
+                }
                 stay_s = std::strtod(std::string(args[i]).c_str(), nullptr);
+            }
+            if (const int refused = fly_states_gear(fly); refused != 0) {
+                return refused;
             }
             const std::string where =
                 server->host + ":" + std::to_string(server->port);
             return connect_to(where, server->key_hex, stay_s, false, fly, 0.0);
         }
-        if (args.size() >= 3 && args.size() <= 37 && args[0] == "connect") {
+        if (args.size() >= 3 && args.size() <= 39 && args[0] == "connect") {
             double stay_s = 0.0;
             bool again = false;
             bool again_when_let_go = false;
@@ -7186,6 +7248,12 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--nudge") {
                     connect_nudge = true;
+                    continue;
+                }
+                if (int refused = 0; read_connect_gear(args, i, refused)) {
+                    if (refused != 0) {
+                        return refused;
+                    }
                     continue;
                 }
                 if (args[i] == "--flap-lever-at" && i + 2 < args.size()) {
@@ -7527,6 +7595,20 @@ static int run_program(int argc, char** argv) {
             if (fly && stay_s <= 0.0) {
                 std::fprintf(stderr, "glideslope_cli: --fly needs seconds to fly "
                                      "for\n");
+                return 2;
+            }
+            // **Its gear stated, wherever its own pilot flies her**
+            // (`connect_gear`), and only there.
+            const bool own_pilot = (fly || predict) && !connect_from_held && !connect_stovl_land;
+            if (own_pilot && !connect_gear) {
+                std::fprintf(stderr, "glideslope_cli: a client that flies her states her "
+                                     "gear: --gear up or --gear down\n");
+                return 2;
+            }
+            if (!own_pilot && connect_gear) {
+                std::fprintf(stderr, "glideslope_cli: --gear is for its own pilot, with --fly "
+                                     "or --predict: --from-held flies the gear the server "
+                                     "held her on, and --stovl-land lands her on hers\n");
                 return 2;
             }
             if (stall_once_rolled && (stay_s <= 0.0 || !fly)) {

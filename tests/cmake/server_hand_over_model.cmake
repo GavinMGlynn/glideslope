@@ -99,7 +99,7 @@ function(hand_over what)
     # is what comes out of the pipeline.
     execute_process(
         COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300 --after 1
-                --predict ${_asking} --heard "${_heard}"
+                --predict --gear up ${_asking} --heard "${_heard}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}"
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err)

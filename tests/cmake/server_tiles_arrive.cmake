@@ -82,9 +82,9 @@ if(DEFINED STUB_PORT_FILE)
         COMMAND "${CMAKE_COMMAND}" -E env "GLIDESLOPE_CACHE=${EMPTY_CACHE}"
                 "GLIDESLOPE_DEM_SOURCE=http://127.0.0.1:${_stub}"
                 "${CLIENT}" connect "127.0.0.1:${_relay_fetching}" "${KEY}" 280 --after 1
-                --predict --until-compared-on-ground 300 --heard "${_fetching}"
+                --predict --gear up --until-compared-on-ground 300 --heard "${_fetching}"
         COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_liftless}" "${KEY}" 25 --after 1
-                --predict --no-ground-lift --heard "${_liftless}"
+                --predict --gear up --no-ground-lift --heard "${_liftless}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --players 2 --data "${DATA}" --timeout 30 --store "${STORE}"
                 --plan "${PLAN}" --metar "${_south}" --station ${_station}

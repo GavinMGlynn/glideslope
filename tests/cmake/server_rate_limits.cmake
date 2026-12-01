@@ -72,7 +72,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # says as it lets the session go - are on standard output; the client says
 # what came of its flood on standard error.
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --fly --flood
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --fly --gear up --flood
             --after-ready "${_ready}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

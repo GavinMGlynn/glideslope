@@ -71,7 +71,7 @@ execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --players 2
             --headless --data "${DATA}" --timeout 30 --store "${_store}"
             --ready-file "${_ready}"
-    COMMAND "${CLI}" connect "127.0.0.1:${PORT}" "${_key}" 600 --fly
+    COMMAND "${CLI}" connect "127.0.0.1:${PORT}" "${_key}" 600 --fly --gear up
             --after-ready "${_ready}" --until-exists "${_done}"
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --shot "${_shot}" --shot-at 600 --view behind --ride-along-person

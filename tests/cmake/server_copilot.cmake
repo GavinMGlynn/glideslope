@@ -161,13 +161,13 @@ if(FOR STREQUAL "another")
     # (A list, not a set(): the address holds ${PORT} itself, and
     # test_ports.cmake reads a set() of it as a port derived.)
     list(APPEND _other COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}"
-                "${_key}" 40 --fly)
+                "${_key}" 40 --fly --gear up)
     set(_players --players 2)
 endif()
 execute_process(
     ${_other}
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300 --after 1
-            --predict --copilot-at 5 ${_asking} --heard "${_heard}"
+            --predict --gear up --copilot-at 5 ${_asking} --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" ${_plan} ${_players}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err)

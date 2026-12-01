@@ -65,7 +65,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # the client stays at most ten minutes waiting for them.
 set(_handed 14400)
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1 --fly
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1 --fly --gear up
             --hand-over-at 2 --heard "${_heard}" --until-exists "${_stopped}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --ai 2 --headless
             --data "${DATA}" --store "${_store}" --steps-after-hand-over ${_handed}

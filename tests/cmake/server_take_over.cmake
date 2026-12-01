@@ -73,7 +73,7 @@ file(REMOVE "${_taker}" "${_other}" "${_third}")
 execute_process(
     # Each writes down the pipe to the next (server_impaired.cmake says how).
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 22 --after 2
-            --predict --watch-ai --take-over-at 14 --heard "${_taker}"
+            --predict --gear up --watch-ai --take-over-at 14 --heard "${_taker}"
             --long-frame-after-switch --late-update-after-take-over
             --track "${WORK}/taker-track.txt"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 22 --after 5
@@ -176,7 +176,7 @@ endif()
 set(_forbidden "${WORK}/forbidden.txt")
 file(REMOVE "${_forbidden}")
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 8 --after 1 --predict
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 8 --after 1 --predict --gear up
             --take-over-at 3 --heard "${_forbidden}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --no-take-over --data "${DATA}" --timeout 30 --store "${_store}"

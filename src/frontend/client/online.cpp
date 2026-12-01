@@ -187,7 +187,9 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
         sent_at_s_ = local_s;
         ++sequence_;
         const net::ControlList sent = net::as_sent(
-            (test_pilot_ ? frontend::test_pilot(sequence_) : stick).as_list());
+            (test_pilot_ ? frontend::test_pilot(sequence_, test_pilot_gear_.value_or(stick.gear))
+                         : stick)
+                .as_list());
         sent_ = sim::Controls::from_list(sent);
         // The first, with nothing flown before it, is flown at once, from
         // the step its prediction is at; any other from after the ticks owed.
