@@ -2708,14 +2708,20 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
       with SourceForge unreachable, every file is fetched from its second
       source with its pinned bytes.* Done 2026-10-01: Software Heritage for
       60, and a release of this repository for the other 15.
-- [x] **Many airborne tests fly with the gear down without meaning to.**
+- [ ] **Many airborne tests fly with the gear down without meaning to.**
       A test that hands a controller default controls lowers the gear of
       every aircraft whose gear retracts. *Verification: every airborne
       test's gear is what it states - the helper starts it as the aircraft
       starts, an audit names the tests that mean it down - and every test is
-      green.* Done 2026-12-02: all 215 controls tests make from nothing
-      state their gear, checked by a test; one test's figures re-measured
-      with the gear up.
+      green.* The unit tests' 215 controls now state their gear, checked by
+      a test (2026-12-02). **Missing**: the multi-process tests' pilot
+      (`--test-pilot`, both clients) still sends the gear down.
+- [ ] **The heavy jets' autothrottle sits slow in rough air, clean.** In
+      moderate turbulence at 4,000 ft with the gear up, the A380 holds a
+      mean 5.2 kt under the speed asked and the 747-400 2.6 kt, without
+      reaching idle or full (gear down: 0.8 and 0.4 kt). *Verification: each
+      jet's mean off the speed asked is under 1 kt in that air, every
+      platform, and the speed-hold test's bound is set back from it.*
 - [ ] **The go-around beside rising ground takes 26.9 to 778.7 s on CI**
       against a 900 s timeout, and timed out once on #202's Ubuntu debug.
       Fix its step or its cost, not the timeout. *Verification: it takes

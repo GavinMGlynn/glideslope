@@ -1994,6 +1994,13 @@ struct RoughSpeedHold {
     double rms_kts = 0.0;
     int reversals = 0;
     double travel = 0.0;
+    // Seconds of the three measured that the throttle was at idle, and at
+    // full: where the autothrottle has nothing left to give.
+    double at_idle_s = 0.0;
+    double at_full_s = 0.0;
+    // Her mean off the speed asked, kt: the part of the RMS that is a bias
+    // and not the gusts.
+    double mean_off_kts = 0.0;
 };
 
 // `id` at its catalogue start speed and throttle, at 4,000 ft heading north
@@ -2051,8 +2058,14 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
         lowest = std::min(lowest, kts);
         highest = std::max(highest, kts);
         sum_sq += (kts - e.start_airspeed_kts) * (kts - e.start_airspeed_kts);
+        out.mean_off_kts += kts - e.start_airspeed_kts;
         ++measured;
         out.travel += std::abs(c.throttle - last_throttle);
+        if (c.throttle <= 0.001) {
+            out.at_idle_s += 1.0 / steps_per_second;
+        } else if (c.throttle >= 0.999) {
+            out.at_full_s += 1.0 / steps_per_second;
+        }
         last_throttle = c.throttle;
         if (direction >= 0 && c.throttle > extreme) {
             extreme = c.throttle;
@@ -2068,6 +2081,7 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
     }
     out.spread_kts = highest - lowest;
     out.rms_kts = std::sqrt(sum_sq / measured);
+    out.mean_off_kts /= measured;
     return out;
 }
 
@@ -2091,13 +2105,21 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
 // seconds ahead, the RMS went 747-400 3.35 -> 3.61, A380 3.81 -> 4.27,
 // Learjet 3.21 -> 3.63, Mosquito 6.14 -> 8.18, 172P 2.99 -> 3.23, with
 // 10 to 25% fewer reversals; the turbulence's own trend is noise to it.
-// **Re-measured with their gear up, as they are started** (2026-12-02,
-// linux-debug): until then the controls they were handed lowered the gear of
-// every one whose gear retracts, and they were measured with it down. Clean,
-// with less drag to damp a gust's speed, RMS 747-400 3.31 -> 4.33, A380
-// 3.63 -> 6.33, Learjet 3.22 -> 3.95, Mosquito 6.21 -> 5.02; reversals 212 ->
-// 211, 204 -> 212, 206 -> 207, 150 -> 178. The 172P's gear is fixed, and
-// she is unchanged.
+// **Re-measured with their gear up, as they are started** (2026-12-02):
+// until then the controls they were handed lowered the gear of every one
+// whose gear retracts, and they were measured with it down. Each figure below
+// is the worst of linux-debug, linux-release and an x86-64-v2 release build
+// (no fused multiply-adds, as CI builds), and the bound is 5% over it in RMS
+// and 10% in reversals, as before. Clean, RMS kt (mean off the speed asked):
+// 747-400 4.33 (-2.6), A380 6.33 (-5.2), Learjet 3.90 to 3.95 (-1.9 to -2.1),
+// Mosquito 4.96 to 5.02 (-3.2 to -3.3), 172P 3.09 to 3.11 (+0.4); with the
+// gear down they were 3.31 (-0.4), 3.62 (-0.8), 3.21 (-0.9), 6.27 (-5.0) and
+// the same. **The jets' rise is a bias, not the gusts**: their spread is as
+// it was, 21 to 23 kt, and their throttles barely touch idle or full (at most
+// 1.6 s of the 180), but clean they settle slow - its own item
+// (COMPLETION_PLAN, Phase 12c, the heavy jets' autothrottle in rough air).
+// The Mosquito improves because gear down she sat at full throttle 65 s of
+// the 180, and clean 13. Reversals, worst: 211, 212, 207, 180, 259.
 GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread) {
     struct Measured {
         const char* id;
@@ -2107,14 +2129,16 @@ GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_t
     const Measured measured[] = {{"747-400", 4.33, 211},
                                  {"a380", 6.33, 212},
                                  {"learjet35a", 3.95, 207},
-                                 {"mosquito-fb6", 5.02, 178},
-                                 {"c172p", 3.09, 255}};
+                                 {"mosquito-fb6", 5.02, 180},
+                                 {"c172p", 3.11, 259}};
     std::size_t flown = 0;
     for (const Measured& m : measured) {
         const RoughSpeedHold h = hold_speed_in_moderate_turbulence(m.id);
         std::fprintf(stderr,
-                     "%s: speed spread %.2f kt, RMS %.2f kt; throttle reversals %d, travel %.2f\n",
-                     m.id, h.spread_kts, h.rms_kts, h.reversals, h.travel);
+                     "%s: speed spread %.2f kt, RMS %.2f kt, mean %+.2f kt; throttle reversals "
+                     "%d, travel %.2f, %.1f s at idle and %.1f s at full of 180\n",
+                     m.id, h.spread_kts, h.rms_kts, h.mean_off_kts, h.reversals, h.travel,
+                     h.at_idle_s, h.at_full_s);
         check(h.rms_kts <= 1.05 * m.rms_kts,
               std::string(m.id) + " held its speed to an RMS of " + std::to_string(h.rms_kts) +
                   " kt (at most " + std::to_string(1.05 * m.rms_kts) + ")");
