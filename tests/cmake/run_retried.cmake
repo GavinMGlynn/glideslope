@@ -23,8 +23,11 @@ endif()
 ]=])
 
 function(runs_of pass_at out_rc out_runs)
+    if(NOT DEFINED pause_s)
+        set(pause_s 0)
+    endif()
     file(REMOVE "${counter}")
-    glideslope_run_retried(rc TRIES 4 PAUSE_S 0
+    glideslope_run_retried(rc TRIES 4 PAUSE_S ${pause_s}
         COMMAND "${CMAKE_COMMAND}" -DCOUNTER=${counter} -DPASS_AT=${pass_at}
                 -P "${WORK}/flaky.cmake")
     file(STRINGS "${counter}" lines)
@@ -46,4 +49,19 @@ runs_of(99 rc runs)
 if(rc EQUAL 0 OR NOT runs EQUAL 4)
     message(SEND_ERROR "always failing: exit ${rc} after ${runs} runs, not a failure after 4")
 endif()
-message(STATUS "3 cases: fails twice then passes, passes at once, always fails")
+# The pause between tries: failing once, with a second's pause, it is run
+# twice and has waited at least that second.
+set(pause_s 1)
+string(TIMESTAMP before "%s" UTC)
+runs_of(2 rc runs)
+string(TIMESTAMP after "%s" UTC)
+math(EXPR waited "${after} - ${before}")
+if(NOT rc EQUAL 0 OR NOT runs EQUAL 2 OR waited LESS 1)
+    message(SEND_ERROR "failing once with a 1 s pause: exit ${rc} after ${runs} runs and ${waited} s, not 0 after 2 and at least 1 s")
+endif()
+# A command that is one false-like word is still a command.
+glideslope_run_retried(rc_false TRIES 1 COMMAND false)
+if(rc_false EQUAL 0)
+    message(SEND_ERROR "COMMAND false was said to succeed")
+endif()
+message(STATUS "5 cases: fails twice then passes, passes at once, always fails, pauses, a one-word command")
