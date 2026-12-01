@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "gfx/aircraft.hpp"
@@ -580,7 +581,7 @@ GLIDESLOPE_TEST(each_visual_models_wheels_sit_on_the_ground_the_aeroplane_stands
         ic.engine_running = false;
         ic.gear = 1.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controls held;
+        glideslope::sim::Controls held = glideslope::test::controls_as_started(aircraft);
         held.left_brake = 1.0;
         held.right_brake = 1.0;
         aircraft.set_controls(held);

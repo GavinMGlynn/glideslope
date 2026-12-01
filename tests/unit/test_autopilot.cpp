@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -72,7 +73,7 @@ std::vector<double> after_a_step(const std::function<void(AutopilotModes&)>& cha
             std::make_shared<glideslope::world::ReportedWeather>(report, nullptr, 0.0));
     }
     aircraft.initialize(ic);
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
     controls.throttle = 0.7;
     Autopilot autopilot(aircraft, controls);
     AutopilotModes modes = autopilot.modes();
@@ -334,7 +335,7 @@ Engaged engage_after(const CatalogueEntry& e, const Handed& h) {
     ic.airspeed_kts = e.start_airspeed_kts;
     ic.engine_running = true;
     aircraft.initialize(ic);
-    glideslope::sim::Controls pilot;
+    glideslope::sim::Controls pilot = glideslope::test::controls_as_started(aircraft);
     pilot.elevator = h.elevator;
     pilot.aileron = h.aileron;
     pilot.rudder = h.rudder;
@@ -446,7 +447,7 @@ NearTheCeiling near_the_ceiling(const CatalogueEntry& e, double climb_kts) {
     ic.engine_running = true;
     aircraft.initialize(ic);
     glideslope::sim::TestPilot pilot(aircraft);
-    glideslope::sim::Controls c;
+    glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
     c.throttle = 1.0;
     std::optional<glideslope::sim::MixtureLeaner> leaner;
     if (aircraft.mixture_lever()) {
@@ -500,7 +501,7 @@ double level_throttle(const CatalogueEntry& e, double altitude_ft, double kts,
     ic.engine_running = true;
     aircraft.initialize(ic);
     glideslope::sim::TestPilot pilot(aircraft);
-    glideslope::sim::Controls c;
+    glideslope::sim::Controls c = glideslope::test::controls_as_started(aircraft);
     c.throttle = 1.0;
     c.mixture = mixture;
     for (int i = 0; i < 120 * steps_per_second; ++i) {
@@ -671,7 +672,7 @@ void turns_near_the_ceiling_as_at_3000_ft(const std::string& id) {
             ic.airspeed_kts = kts;
             ic.engine_running = true;
             aircraft.initialize(ic);
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             controls.throttle = e.start_throttle;
             if (altitude_ft == ceiling_ft) {
                 controls.mixture = ceiling.mixture;
@@ -858,7 +859,7 @@ void gives_up_height_not_airspeed(const std::string& id) {
             ic.airspeed_kts = kts;
             ic.engine_running = true;
             aircraft.initialize(ic);
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             controls.throttle = s.throttle;
             if (s.from_ft == ceiling_ft) {
                 controls.mixture = ceiling.mixture;
@@ -1010,7 +1011,7 @@ GLIDESLOPE_TEST(every_aircraft_asked_for_a_steady_bank_of_15_or_25_degrees_holds
                 ic.engine_running = true;
                 ic.gear = 0.0;
                 aircraft.initialize(ic);
-                glideslope::sim::Controls controls;
+                glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
                 controls.throttle = e.start_throttle;
                 Autopilot autopilot(aircraft, controls);
                 AutopilotModes modes = autopilot.modes();
@@ -1087,7 +1088,7 @@ GLIDESLOPE_TEST(the_ailerons_trim_from_a_turn_in_gusts_is_gone_within_half_a_sec
         gusts.turbulence_severity = 3; // moderate
         aircraft.set_weather(std::make_shared<glideslope::sim::SteadyWeather>(gusts));
         aircraft.initialize(ic);
-        glideslope::sim::Controls controls;
+        glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
         controls.throttle = e.start_throttle;
         Autopilot autopilot(aircraft, controls);
         AutopilotModes modes = autopilot.modes();
@@ -1158,7 +1159,7 @@ GLIDESLOPE_TEST(every_aircraft_turns_ninety_degrees_without_overbanking_or_overs
             ic.airspeed_kts = e.start_airspeed_kts;
             ic.engine_running = true;
             aircraft.initialize(ic);
-            glideslope::sim::Controls controls;
+            glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
             controls.throttle = e.start_throttle;
             Autopilot autopilot(aircraft, controls);
             AutopilotModes modes = autopilot.modes();
@@ -1796,7 +1797,7 @@ GLIDESLOPE_TEST(a_light_aeroplane_whose_flaps_go_out_while_the_floor_holds_it_fl
         ic.airspeed_kts = climb_kts;
         ic.engine_running = true;
         aircraft.initialize(ic);
-        glideslope::sim::Controls controls;
+        glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
         controls.throttle = 1.0;
         controls.mixture = ceiling.mixture;
         Autopilot autopilot(aircraft, controls);
@@ -1896,7 +1897,7 @@ Upset handed_an_upset(bool on_elevator) {
     ic.gear = 0.0;
     ic.engine_running = true;
     aircraft.initialize(ic);
-    glideslope::sim::Controls pilot;
+    glideslope::sim::Controls pilot = glideslope::test::controls_as_started(aircraft);
     pilot.throttle = 0.7;
     pilot.aileron = -1.0;
     int rolled = 0;
@@ -2021,7 +2022,7 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
     aircraft.set_weather(
         std::make_shared<glideslope::world::ReportedWeather>(report, nullptr, 0.0));
     aircraft.initialize(ic);
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
     controls.throttle = e.start_throttle;
     Autopilot autopilot(aircraft, controls);
     AutopilotModes modes = autopilot.modes();
@@ -2090,16 +2091,23 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
 // seconds ahead, the RMS went 747-400 3.35 -> 3.61, A380 3.81 -> 4.27,
 // Learjet 3.21 -> 3.63, Mosquito 6.14 -> 8.18, 172P 2.99 -> 3.23, with
 // 10 to 25% fewer reversals; the turbulence's own trend is noise to it.
+// **Re-measured with their gear up, as they are started** (2026-12-02,
+// linux-debug): until then the controls they were handed lowered the gear of
+// every one whose gear retracts, and they were measured with it down. Clean,
+// with less drag to damp a gust's speed, RMS 747-400 3.31 -> 4.33, A380
+// 3.63 -> 6.33, Learjet 3.22 -> 3.95, Mosquito 6.21 -> 5.02; reversals 212 ->
+// 211, 204 -> 212, 206 -> 207, 150 -> 178. The 172P's gear is fixed, and
+// she is unchanged.
 GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread) {
     struct Measured {
         const char* id;
         double rms_kts;
         int reversals;
     };
-    const Measured measured[] = {{"747-400", 3.31, 212},
-                                 {"a380", 3.63, 204},
-                                 {"learjet35a", 3.22, 206},
-                                 {"mosquito-fb6", 6.21, 150},
+    const Measured measured[] = {{"747-400", 4.33, 211},
+                                 {"a380", 6.33, 212},
+                                 {"learjet35a", 3.95, 207},
+                                 {"mosquito-fb6", 5.02, 178},
                                  {"c172p", 3.09, 255}};
     std::size_t flown = 0;
     for (const Measured& m : measured) {
@@ -2145,7 +2153,7 @@ LevelOff level_off_from_a_descent(const std::string& id) {
     ic.engine_running = true;
     ic.gear = 0.0;
     aircraft.initialize(ic);
-    glideslope::sim::Controls controls;
+    glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
     controls.throttle = e.start_throttle;
     std::optional<Autopilot> autopilot(std::in_place, aircraft, controls);
     AutopilotModes modes = autopilot->modes();

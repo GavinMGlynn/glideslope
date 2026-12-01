@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -72,6 +73,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         {"the takeoff roll", on_the_runway,
          [](TestPilot& p) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 1.0;
              c.rudder = p.steer_to(340.0);
              return c;
@@ -79,6 +81,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         {"the climb", airborne(1000.0, 75.0),
          [](TestPilot& p) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 1.0;
              c.elevator = p.pitch_to(p.pitch_for_speed(75.0));
              c.aileron = p.roll_to(0.0);
@@ -88,6 +91,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         {"the cruise", airborne(3000.0, 100.0),
          [](TestPilot& p) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 0.7;
              c.elevator = p.pitch_to(p.pitch_for_altitude(3000.0));
              c.aileron = p.roll_to(0.0);
@@ -97,6 +101,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         {"a turn", airborne(3000.0, 100.0),
          [](TestPilot& p) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 0.8;
              c.elevator = p.pitch_to(p.pitch_for_altitude(3000.0));
              c.aileron = p.roll_to(30.0);
@@ -106,6 +111,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         {"the descent", airborne(3000.0, 90.0),
          [](TestPilot& p) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 0.2;
              c.elevator = p.pitch_to(p.pitch_for_speed(90.0));
              c.aileron = p.roll_to(0.0);
@@ -115,6 +121,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         {"the approach", airborne(1000.0, 65.0),
          [](TestPilot& p) {
              Controls c;
+             c.gear = 1.0;
              c.throttle = 0.3;
              c.flaps = 1.0;
              c.elevator = p.pitch_to(p.pitch_for_speed(65.0));
@@ -268,7 +275,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
         }
         aircraft.initialize(ic);
         TestPilot pilot(aircraft);
-        Controls hands;
+        Controls hands = glideslope::test::controls_as_started(aircraft);
         hands.throttle = 0.75;
         // A ratio of about 12.6 to 1, near the most power, at 10,000 ft.
         hands.mixture = 0.6;
@@ -292,7 +299,7 @@ GLIDESLOPE_TEST(handing_the_aircraft_between_pilot_and_ai_steps_nothing_in_any_p
                 controller.to_pilot();
                 // The pilot's hands: full rich, never touched, and holding
                 // the aeroplane level.
-                hands = Controls{};
+                hands = glideslope::test::controls_as_started(aircraft);
                 hands.throttle = 0.75;
             }
             if (take_back && i >= 60 * steps_per_second) {
@@ -329,7 +336,7 @@ namespace {
 // the coast to Manly.
 struct UpTheCoast {
     Aircraft aircraft{GLIDESLOPE_TEST_DATA_DIR, "c172p"};
-    Controller controller{aircraft, Controls{}};
+    Controller controller{aircraft, glideslope::test::controls_with_gear(1.0)};
     explicit UpTheCoast(double feet) {
         glideslope::sim::InitialConditions ic;
         ic.latitude_deg = -33.89;
@@ -458,7 +465,7 @@ GLIDESLOPE_TEST(a_glide_with_the_engine_stopped_holds_its_airspeed_on_the_elevat
 // heading loop's integral, found on the away heading, is let go with it.
 GLIDESLOPE_TEST(a_plan_turned_away_from_and_let_go_is_flown_on_past_every_waypoint_in_order) {
     Aircraft aircraft{GLIDESLOPE_TEST_DATA_DIR, "c172p"};
-    Controller controller{aircraft, Controls{}};
+    Controller controller{aircraft, glideslope::test::controls_with_gear(1.0)};
     glideslope::sim::InitialConditions ic;
     ic.latitude_deg = -33.89;
     ic.longitude_deg = 151.28;
@@ -478,7 +485,7 @@ GLIDESLOPE_TEST(a_plan_turned_away_from_and_let_go_is_flown_on_past_every_waypoi
     std::size_t next = controller.navigator()->next();
     double heading_when_turned = 0.0;
     double most_step = 0.0;
-    Controls last;
+    Controls last = glideslope::test::controls_as_started(aircraft);
     bool first = true;
     int step = 0;
     for (; step < 900 * second && !controller.navigator()->finished(); ++step) {

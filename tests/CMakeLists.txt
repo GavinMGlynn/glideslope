@@ -2058,6 +2058,18 @@ add_test(NAME every_flight_models_angle_of_attack_pitch_terms_leave_out_the_cros
 set_tests_properties(every_flight_models_angle_of_attack_pitch_terms_leave_out_the_crosswind_or_are_named_with_their_reason
     PROPERTIES SKIP_RETURN_CODE 77)
 
+# Every set of controls a test makes from nothing states its gear - as the
+# aircraft started (tests/unit/as_started.hpp), up, or down with its test
+# named - or is named as never flown: Controls' own gear is down, and many
+# airborne tests flew gear-down without meaning to (tests/tools/gear_stated.py).
+add_test(NAME every_set_of_controls_a_test_makes_from_nothing_states_its_gear_or_is_named_as_never_flown
+    COMMAND ${CMAKE_COMMAND} "-DPYTHON=${Python3_EXECUTABLE}"
+        -DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tools/gear_stated.py
+        "-DARGS=${CMAKE_CURRENT_SOURCE_DIR}"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/python_test.cmake)
+set_tests_properties(every_set_of_controls_a_test_makes_from_nothing_states_its_gear_or_is_named_as_never_flown
+    PROPERTIES SKIP_RETURN_CODE 77)
+
 # And their lift terms keyed to the angle of attack, the same way
 # (tests/tools/alpha_lift_terms.py).
 add_test(NAME every_flight_models_angle_of_attack_lift_terms_leave_out_the_crosswind_or_are_named_with_their_reason

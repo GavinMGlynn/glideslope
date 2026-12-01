@@ -2,6 +2,7 @@
 // is begun where it begins, demonstrated by the AI pilot to an empty debrief,
 // and handed over to the pilot with no step in any control.
 
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "frontend/lesson_test_pilot.hpp"
@@ -425,7 +426,7 @@ Hers fly_it_herself(const std::string& id, glideslope::frontend::LessonTestHand 
                 break;
             }
             instructor.controller().set_pilot(pilot.fly(instructor.aircraft().state(),
-                                                         glideslope::sim::Controls{},
+                                                         glideslope::test::controls_as_started(instructor.aircraft()),
                                                          1.0 / steps_per_second));
         }
         (void)instructor.step();
@@ -502,7 +503,7 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
     // Full throttle and nothing else for twenty seconds, then her flight
     // over part-way, as a wreck ends it: judged as it stood, and counted as
     // the stages she had flown, not the lesson's end the judging takes it to.
-    glideslope::sim::Controls hands;
+    glideslope::sim::Controls hands = glideslope::test::controls_as_started(instructor.aircraft());
     hands.throttle = 1.0;
     for (int i = 0; i < 20 * steps_per_second; ++i) {
         instructor.controller().set_pilot(hands);
@@ -538,6 +539,7 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
     }
     double least_gear = 1.0;
     glideslope::sim::Controls jet_hands;
+    jet_hands.gear = 1.0;
     for (int i = 0; i < 3 * steps_per_second; ++i) {
         jet.controller().set_pilot(jet_hands);
         (void)jet.step();

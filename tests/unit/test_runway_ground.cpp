@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -732,7 +733,7 @@ void off_16r_to_the_orbit(const std::string& group) {
             w.altitude_ft += g.geoid->undulation(w.latitude_deg, w.longitude_deg) * feet_per_metre;
         }
         const glideslope::sim::Waypoint orbit = plan.waypoints.back();
-        glideslope::sim::Controller controller(aircraft, glideslope::sim::Controls{});
+        glideslope::sim::Controller controller(aircraft, glideslope::test::controls_as_started(aircraft));
         controller.to_ai_flying(plan, *speeds);
         double unstuck_along_m = 0.0;
         double handed_over_s = -1.0;

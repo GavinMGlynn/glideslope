@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "platform/input.hpp"
@@ -192,6 +193,7 @@ GLIDESLOPE_TEST(
     stick.axis(6, -1.0);
     stick.axis(7, -1.0);
     Controls controls;
+    controls.gear = 1.0; // as the C172P below is started
     mapper.apply(joysticks.read(), controls);
     for (int notch = 0; notch < 2; ++notch) {
         stick.button(2, true);

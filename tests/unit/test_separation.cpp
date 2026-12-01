@@ -1,3 +1,4 @@
+#include "as_started.hpp"
 #include "harness.hpp"
 
 #include "sim/aircraft.hpp"
@@ -349,7 +350,7 @@ Flight fly_two(double second_north_m, double second_ft, double second_heading_de
         ic.airspeed_kts = 100.0;
         ic.gear = 0.0;
         one->aircraft.initialize(ic);
-        glideslope::sim::Controls controls;
+        glideslope::sim::Controls controls = glideslope::test::controls_as_started(one->aircraft);
         controls.throttle = 0.7;
         one->controller.emplace(one->aircraft, controls);
         one->controller->to_ai();
@@ -477,7 +478,7 @@ Between fly_between_layers(bool monitor, double seconds) {
         ic.airspeed_kts = 100.0;
         ic.gear = 0.0;
         one->aircraft.initialize(ic);
-        glideslope::sim::Controls controls;
+        glideslope::sim::Controls controls = glideslope::test::controls_as_started(one->aircraft);
         controls.throttle = 0.7;
         one->controller.emplace(one->aircraft, controls);
         one->controller->to_ai();
@@ -638,7 +639,7 @@ GLIDESLOPE_TEST(an_autopilot_holding_a_climb_stops_at_its_ceiling_and_one_holdin
         ic.airspeed_kts = 90.0;
         ic.gear = 0.0;
         aircraft.initialize(ic);
-        glideslope::sim::Controls controls;
+        glideslope::sim::Controls controls = glideslope::test::controls_as_started(aircraft);
         controls.throttle = 0.7;
         glideslope::sim::Autopilot autopilot(aircraft, controls);
         glideslope::sim::AutopilotModes m = autopilot.modes();
