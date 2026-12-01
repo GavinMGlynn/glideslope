@@ -85,7 +85,9 @@ endif()
 message(STATUS "both clients join through net::ClientSession")
 
 # --- 3. every such test runs one of the two ---------------------------------
-set(_expected 22)
+# 26 since 2026-12-02: the window client's flaps let go of and joining
+# again, in an S.23 and a C172P (client_swaps_flaps_moving.cmake).
+set(_expected 26)
 # **Left out, each by name and why**, and asserted to be exactly these: a
 # test that runs no client cannot drop out of the count unnoticed.
 #   - this test, which reads and runs no client;

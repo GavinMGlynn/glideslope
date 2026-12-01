@@ -172,7 +172,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 # The client connects once the server is flying (client.cmake says why).
 set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
-set(_client "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
+set(_client_args --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft ${AIRCRAFT} --shot "${_shot}" --shot-at 1440 --view cockpit
             ${_swap} --connect-wait 120 --after-ready "${_ready}")
 if(SWAP STREQUAL "again")
@@ -187,7 +187,7 @@ if(SWAP STREQUAL "again")
                 --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
                 --seed 1 --until-input-ends --seconds 600
-        COMMAND ${_client} --server 127.0.0.1 ${_relay} --server-key ${_key}
+        COMMAND "${CLIENT}" ${_client_args} --server 127.0.0.1 ${_relay} --server-key ${_key}
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 else()
@@ -199,7 +199,7 @@ else()
                 ${_ai_plan}
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
                 --seed 1 --until-input-ends --seconds 600
-        COMMAND ${_client} --server 127.0.0.1 ${_relay} --server-key ${_key}
+        COMMAND "${CLIENT}" ${_client_args} --server 127.0.0.1 ${_relay} --server-key ${_key}
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 endif()
