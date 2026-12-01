@@ -2701,11 +2701,13 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
       against a 900 s timeout, and timed out once on #202's Ubuntu debug.
       Fix its step or its cost, not the timeout. *Verification: it takes
       under a stated time on every CI platform, a month of runs.*
-- [ ] **Cesium Native's log names URLs that carry a key.** A refused or
+- [x] **Cesium Native's log names URLs that carry a key.** A refused or
       failed Google tile is logged to standard error with its URL, and a
       Google URL carries the key it was asked with - the user's own, on that
-      way in. *Verification: a refused request through the stand-in logs no
-      key, and a test reading every client's standard error finds none.*
+      way in. Now every key and token is withheld from the log and from
+      request errors. *Verification: a refused request through the stand-in
+      logs no key, and a test reading every client's standard error finds
+      none.*
 - [ ] **Two server tests still skip on any failure of their server**
       (server_ai.cmake and server_flies.cmake, line 39 of each). *Verification:
       a server that stops for anything but a missing download fails them,

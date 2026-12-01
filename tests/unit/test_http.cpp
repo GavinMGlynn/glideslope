@@ -11,6 +11,7 @@
 #include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifdef __linux__
 #include <csignal>
@@ -538,4 +539,61 @@ GLIDESLOPE_TEST(cesium_ions_layer_json_is_fetched_and_read) {
               available->kind() == glideslope::world::Json::Kind::array &&
               available->array().size() > 10,
           "and which are available, level by level");
+}
+
+// **A credential in a URL is withheld from whatever reports it**: each of the
+// six query parameters a key or token rides in, first in the query and after
+// another, in any case; a bearer token; and the two headers that carry one -
+// and nothing else of the text is changed. HttpError's message passes through
+// the same, since it names the URL that failed.
+GLIDESLOPE_TEST(a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it) {
+    using glideslope::platform::without_credentials;
+    const std::string secret = "AIzaFAKE-not_a.key~0%2B9";
+    const std::vector<std::string> names{"key", "access_token", "token",
+                                         "api_key", "apikey", "password"};
+    std::size_t walked = 0;
+    for (const std::string& name : names) {
+        for (const std::string& spelt : {name, std::string(1, static_cast<char>(
+                                                   std::toupper(name[0]))) +
+                                                   name.substr(1)}) {
+            for (const char* before : {"?", "?session=s&"}) {
+                const std::string url = "Received status code 429 for tileset "
+                                        "https://tile.example/v1/root.json" +
+                                        std::string(before) + spelt + "=" + secret +
+                                        "&session=kept";
+                const std::string said = without_credentials(url);
+                check(said.find(secret) == std::string::npos,
+                      spelt + " after " + before + " is withheld: " + said);
+                check(said == "Received status code 429 for tileset "
+                              "https://tile.example/v1/root.json" +
+                                  std::string(before) + spelt + "=(withheld)&session=kept",
+                      "and nothing else is changed: " + said);
+                ++walked;
+            }
+        }
+    }
+    check(walked == names.size() * 2 * 2 && walked == 24,
+          "24 spellings walked: six names, two cases, two places");
+
+    check(without_credentials("Authorization: Bearer " + secret + "\nnext") ==
+              "Authorization: (withheld)\nnext",
+          "an Authorization header, to the end of its line");
+    check(without_credentials("x-goog-api-key: " + secret) == "x-goog-api-key: (withheld)",
+          "Google's key header");
+    check(without_credentials("sent bearer " + secret + " to it") ==
+              "sent bearer (withheld) to it",
+          "a bearer token on its own");
+    // Not a credential: a parameter merely ending in one of the names, and
+    // the word key in prose.
+    const std::string kept = "https://x.example/a?monkey=1&keys=2 and the key=3";
+    check(without_credentials(kept) == kept, "nothing that is not a credential is touched");
+
+    const glideslope::platform::HttpError error("https://api.example/v1/assets/1/"
+                                                "endpoint?access_token=" +
+                                                secret + ": no answer");
+    check(std::string(error.what()).find(secret) == std::string::npos &&
+              std::string(error.what()) ==
+                  "https://api.example/v1/assets/1/endpoint?access_token=(withheld): "
+                  "no answer",
+          std::string("an HttpError withholds it: ") + error.what());
 }

@@ -511,6 +511,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_server_txt_names_a_host_a_port_and_a_key
     anything_that_is_not_a_server_line_is_refused
     a_cesium_ion_api_that_would_send_the_token_in_the_clear_is_refused
+    a_google_tiles_api_that_would_send_the_key_in_the_clear_is_refused
     a_store_gives_back_what_was_put_in_it
     what_a_store_keeps_outlives_the_store_that_kept_it
     a_store_keeps_awkward_values_unchanged
@@ -1015,6 +1016,7 @@ set(GLIDESLOPE_UNIT_TESTS
     an_https_get_fetches_a_pinned_file_byte_for_byte
     an_https_get_follows_redirects_to_the_file
     an_http_error_status_is_a_response_and_a_failed_request_is_an_error
+    a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it
     the_dem_meets_surveyed_airfields_and_coastlines_within_its_stated_accuracy
     the_dem_holds_summits_below_their_surveyed_heights_by_its_resolution
     a_dem_tile_is_fetched_once_checked_against_its_etag_and_read_from_the_cache_after
@@ -2595,6 +2597,16 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/google_quota_refused.cmake)
     set_tests_properties(a_google_terrain_shot_refused_for_quota_draws_no_frame_and_says_so_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 600)
+    # The same refusal, reached with the user's own Google key: its URL
+    # carries that key, and the log of it must not.
+    add_test(NAME a_google_terrain_shot_refused_through_the_users_own_key_logs_no_key_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DSTALL=$<TARGET_FILE:glideslope_ion_stall>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DWAY=key
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/google_quota_refused.cmake)
+    set_tests_properties(a_google_terrain_shot_refused_through_the_users_own_key_logs_no_key_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 600)
     # How far each provider's drawn terrain is from the ground the aircraft
     # meets, at the twelve surveyed runway ends, and the open provider's from

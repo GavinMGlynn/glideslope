@@ -2,7 +2,8 @@
 # for quota says so, and draws no frame.
 #
 #   cmake -DPROGRAM=<glideslope> -DSTALL=<glideslope_ion_stall> -DDRIVER=<driver>
-#         -DWORK=<dir> -DCACHE=<downloads dir> -P google_quota_refused.cmake
+#         -DWORK=<dir> -DCACHE=<downloads dir> [-DWAY=ion|key]
+#         -P google_quota_refused.cmake
 #
 # **Built on purpose**: Google's Photorealistic 3D Tiles through Cesium ion are
 # fetched with ion's own Google project, whose quota of 150 root requests a
@@ -19,12 +20,26 @@
 # skipped, never passed - and the stand-in must have refused it, or nothing
 # was tested.
 #
+# **Neither way in logs its key** (WAY, ion by default). Cesium Native logs
+# the refusal at error level with the tileset's URL, and that URL carries a
+# key: through ion, the one ion's answer named; with the user's own Google key
+# (WAY=key, GLIDESLOPE_GOOGLE_TILES_API naming the stand-in), the user's. The
+# run is given a fake key and a fake token, and must log the refusal with the
+# key withheld - "key=(withheld)" seen, so the log was there to read - and say
+# neither anywhere (client.cmake's glideslope_judge_credentials).
+#
 # With STALL_PORT_FILE, this is the inner half, started beside the stand-in.
 
 cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
-set(_stem "${WORK}/google-quota-${DRIVER}")
+if(NOT DEFINED WAY)
+    set(WAY ion)
+endif()
+if(NOT WAY MATCHES "^(ion|key)$")
+    message(FATAL_ERROR "WAY is ion or key, not ${WAY}")
+endif()
+set(_stem "${WORK}/google-quota-${WAY}-${DRIVER}")
 
 if(DEFINED STALL_PORT_FILE)
     while(NOT EXISTS "${STALL_PORT_FILE}")
@@ -40,9 +55,15 @@ if(DEFINED STALL_PORT_FILE)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
     set(ENV{GLIDESLOPE_CESIUM_CACHE} "${_cache}")
     set(ENV{GLIDESLOPE_CESIUM_ION_API} "http://127.0.0.1:${_port}")
-    set(ENV{GLIDESLOPE_CESIUM_ION_TOKEN} "not-a-token")
-    # No Google key anywhere, so the way in is ion's.
-    set(ENV{GLIDESLOPE_GOOGLE_MAPS_KEY} "")
+    set(ENV{GLIDESLOPE_GOOGLE_TILES_API} "http://127.0.0.1:${_port}")
+    if(WAY STREQUAL "ion")
+        set(ENV{GLIDESLOPE_CESIUM_ION_TOKEN} "fake-ion-token-for-the-log-test")
+        # No Google key anywhere, so the way in is ion's.
+        set(ENV{GLIDESLOPE_GOOGLE_MAPS_KEY} "")
+    else()
+        set(ENV{GLIDESLOPE_CESIUM_ION_TOKEN} "")
+        set(ENV{GLIDESLOPE_GOOGLE_MAPS_KEY} "fake-google-key-for-the-log-test")
+    endif()
     set(ENV{XDG_CONFIG_HOME} "${_nowhere}")
     set(ENV{APPDATA} "${_nowhere}")
     set(ENV{HOME} "${_nowhere}")
@@ -69,6 +90,15 @@ if(DEFINED STALL_PORT_FILE)
     elseif(EXISTS "${_stem}.bmp")
         set(_verdict "FAIL: the run said it was refused, and wrote a frame all the same")
     else()
+        glideslope_credentials_said("${_err}" _credential)
+    endif()
+    if(DEFINED _credential AND NOT _credential STREQUAL "")
+        set(_verdict "FAIL: ${_credential}")
+    elseif(DEFINED _credential AND NOT _err MATCHES "root\\.json\\?key=\\(withheld\\)")
+        # Withheld, or not logged at all: the second would test nothing.
+        string(CONCAT _verdict "FAIL: the refused tileset's URL was not logged with "
+                     "its key withheld")
+    elseif(DEFINED _credential)
         string(REGEX MATCH "could not download[^\n]*" _said "${_err}")
         set(_verdict "REFUSED: exit ${_rc}, saying: ${_said}")
         glideslope_judge_leaks("${_err}")
@@ -85,6 +115,7 @@ file(REMOVE "${_port_file}" "${_result_file}")
 execute_process(COMMAND "${STALL}" quota "${_port_file}"
                 COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=${PROGRAM}" "-DSTALL=${STALL}"
                         "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
+                        "-DWAY=${WAY}"
                         "-DSTALL_PORT_FILE=${_port_file}"
                         "-DRESULT_FILE=${_result_file}"
                         -P "${CMAKE_CURRENT_LIST_FILE}"
@@ -102,7 +133,13 @@ if(NOT _verdict MATCHES "^REFUSED")
     message(FATAL_ERROR "${_verdict}\n${_stall_said}")
 endif()
 # The run was refused by the stand-in, not stopped by something else.
-if(NOT _stall_said MATCHES "answered 1 endpoints and held 0 transfers, and refused ([1-9][0-9]*) requests")
+# Through ion the stand-in is asked where the tiles are first; with a key, not.
+if(WAY STREQUAL "ion")
+    set(_endpoints 1)
+else()
+    set(_endpoints 0)
+endif()
+if(NOT _stall_said MATCHES "answered ${_endpoints} endpoints and held 0 transfers, and refused ([1-9][0-9]*) requests")
     message(FATAL_ERROR "the stand-in refused nothing, so nothing was tested:\n"
                         "${_stall_said}\n${_verdict}")
 endif()

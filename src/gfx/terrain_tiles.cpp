@@ -52,7 +52,6 @@
 #include <CesiumUtility/IntrusivePointer.h>
 #include <CesiumUtility/JsonValue.h>
 
-#include <spdlog/sinks/stdout_sinks.h>
 #include <spdlog/spdlog.h>
 
 #include <glm/ext/matrix_double4x4.hpp>
@@ -107,20 +106,6 @@ void register_tile_readers() {
 }
 
 } // namespace
-
-void log_to_standard_error() {
-    // Once: spdlog refuses a logger of a name it already holds.
-    static const bool done = [] {
-        spdlog::set_default_logger(spdlog::stderr_logger_mt("glideslope"));
-        // Warnings and worse only. Cesium Native says at info level which
-        // URLs it fetched, and a Cesium ion URL carries the user's own token
-        // in it - which would then be in whatever the output was kept in,
-        // including a CI log. What goes wrong is still said.
-        spdlog::set_level(spdlog::level::warn);
-        return true;
-    }();
-    (void)done;
-}
 
 namespace {
 
@@ -1948,6 +1933,8 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
     Cesium3DTilesSelection::TilesetExternals externals{
         accessor, std::make_shared<RendererResources>(renderer, impl_->skipped),
         impl_->async, std::make_shared<CesiumUtility::CreditSystem>()};
+    // Not whatever spdlog's default is: the log that withholds credentials.
+    externals.pLogger = cesium_log();
 
     impl_->credit_system = externals.pCreditSystem;
     impl_->provider = options.provider;
@@ -2043,7 +2030,7 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         // reaches the same tiles through ion's asset 2275207.
         if (!options.google_key.empty()) {
             const std::string root =
-                "https://tile.googleapis.com/v1/3dtiles/root.json?key=" +
+                platform::google_tiles_api() + "/v1/3dtiles/root.json?key=" +
                 options.google_key;
             carrying(host_of(root), query_of(root));
             externals.pAssetAccessor = accessor;

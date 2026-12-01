@@ -6,11 +6,14 @@
 // Each uses the system's certificate store and proxy settings, and is updated
 // with the system.
 
+#include "platform/credentials.hpp"
+
 #include <atomic>
 #include <cstdint>
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,8 +22,12 @@ namespace glideslope::platform {
 // The request could not be made or completed: no network, no such host, a TLS
 // failure, a timeout, a body over its limit, or no HTTP client on this system.
 // An HTTP error status is not an HttpError; it is a response.
+//
+// What it says has every credential withheld (platform/credentials.hpp): it
+// names the URL, and a URL to Cesium ion or Google carries the user's key.
 struct HttpError : std::runtime_error {
-    using std::runtime_error::runtime_error;
+    explicit HttpError(std::string_view what)
+        : std::runtime_error(without_credentials(what)) {}
 };
 
 struct HttpRequest {
