@@ -74,7 +74,8 @@ runs:
         $nuget = Join-Path $env:RUNNER_TEMP 'nuget.exe'
         # **Tried four times**, as windows-setup's Fetch is: GitHub's releases
         # refused a download now and then ("618 jwt:expired", 2026-11-30 and
-        # 12-01), and a fresh try passes.
+        # 12-01), and a fresh try passed. nuget.exe comes from dist.nuget.org,
+        # not GitHub, so here the tries are a precaution.
         for ($try = 1; ; $try++) {
           try {
             Invoke-WebRequest -Uri 'https://dist.nuget.org/win-x86-commandline/v6.14.0/nuget.exe' -OutFile $nuget -TimeoutSec 120 -OperationTimeoutSeconds 60

@@ -2469,9 +2469,10 @@ The pipeline: its length, its caches and what it costs a pull request.
 - [x] **A refused download of vcpkg's tool failed a whole CI job**: three
       times on 2026-11-30 and 12-01 (HTTP 618 from GitHub's releases), each
       passing when run again. The bootstrap, and CI's ccache and nuget
-      downloads, are now tried four times, pausing longer each time. *Verification: a step failing twice then passing is
-      run three times and passes; one always failing is run four times and
-      fails.* Done 2026-12-01.
+      downloads, are now tried four times, pausing longer each time.
+      *Verification: a step failing twice then passing is run three times
+      and passes; one always failing is run four times and fails.* Done
+      2026-12-01.
 - [ ] **vcpkg rebuilds every package when GitHub updates a runner's compiler**
       (26-28 minutes a Windows configure). *Verification: a new runner image
       costs one rebuild, saved, not one per run.* Windows restores from
