@@ -4188,9 +4188,11 @@ public:
                 if (a.slot < 0 && ai_flying(a) && ai_gear_cycles_ && a.flown_on &&
                     a.aircraft->gear_retracts()) {
                     const double at = a.aircraft->property("gear/gear-pos-norm");
-                    const double lever = a.aircraft->property("gear/gear-cmd-norm");
-                    a.flown_on->gear = at <= 0.01 ? 1.0 : at >= 0.99 ? 0.0 : lever;
+                    double& lever = ai_gear_lever_[a.index];
+                    lever = at <= 0.01 ? 1.0 : at >= 0.99 ? 0.0 : lever;
+                    a.flown_on->gear = lever;
                     a.aircraft->set_controls(*a.flown_on);
+                    a.controller->gear_put(a.flown_on->gear);
                 }
                 // **Her STOVL law made**, and what it was seeded with, for a
                 // test to hold her client's prediction's against.
@@ -5749,6 +5751,8 @@ private:
     double ai_flap_lever_s_ = -1.0;
     double ai_flap_lever_ = 0.0;
     bool ai_gear_cycles_ = false;
+    // Each AI aircraft's gear lever as the cycling puts it, by number.
+    std::map<std::uint8_t, double> ai_gear_lever_;
     // Players given aircraft so far, and how many a wreck waits for
     // (`--test-wreck-waits-for-joins`; nought, none).
     int joins_ = 0;
