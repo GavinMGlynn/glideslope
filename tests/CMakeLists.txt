@@ -4755,11 +4755,16 @@ set_tests_properties(every_preset_ci_deals_has_a_shard_test_of_its_own_and_every
 # a night's shards at 33.7 of their 33.75 minutes. Every test of the build is
 # in tests/ci_costs/macos-debug.txt, or named with its reason in
 # tests/ci_costs/macos-debug.exempt; see cmake/macos_debug_costs.cmake.
-add_test(NAME every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason
-    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DBUILD=${PROJECT_BINARY_DIR}
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/macos_debug_costs.cmake)
-set_tests_properties(every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason
-    PROPERTIES TIMEOUT 600 COST 2)
+# Checked against a Linux build's list, the list macos-debug.known and the
+# exempt file are written against: Linux alone registers two of the tests the
+# file names, so on another system the file would name tests that are not there.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason
+        COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DBUILD=${PROJECT_BINARY_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/macos_debug_costs.cmake)
+    set_tests_properties(every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason
+        PROPERTIES TIMEOUT 600 COST 2)
+endif()
 
 # **A test skipped on CI says why**: ctest prints nothing of a skip, so CI's
 # test jobs print what each skipped test said from ctest's JUnit report

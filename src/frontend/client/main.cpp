@@ -2707,14 +2707,23 @@ static int run_program(int argc, char** argv) {
             // only the earliest it may be asked.
             if (online && joined && flight) {
                 // **Her gear going up, as her levers are told**, riding along
-                // (`--take-over-as-her-gear-goes-up`): down seen, then up.
+                // (`--take-over-as-her-gear-goes-up`): down seen, then up. Down
+                // counts only once the take-over may be asked, so that the ask
+                // follows her lever going up, and not the end of a retraction
+                // the time came in: her answer then has the whole retraction
+                // to arrive in, however slow the machine.
                 bool her_gear_going_up = !o.take_over_as_gear_goes_up;
                 if (o.take_over_as_gear_goes_up &&
                     online->watching() != glideslope::net::no_aircraft) {
                     if (const auto her = online->watched_controls(seconds_since_start());
                         her && her->gear) {
                         if (*her->gear >= 0.5) {
-                            seen_her_gear_down = true;
+                            seen_her_gear_down =
+                                seen_her_gear_down ||
+                                (take_overs_asked < o.take_over_after_s.size() &&
+                                 static_cast<double>(ticks) >=
+                                     o.take_over_after_s[take_overs_asked] *
+                                         glideslope::sim::steps_per_second);
                         } else if (seen_her_gear_down) {
                             her_gear_going_up = true;
                         }

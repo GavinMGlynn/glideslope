@@ -44,7 +44,15 @@ from the aircraft's levers", named by the review of #480.
   retracting gear lever down when up, up when down: always moving, her lever
   up saying she retracts it), and `glideslope --take-over-as-her-gear-goes-up`
   (`--take-over-after` waits too for the aircraft ridden in to put her gear
-  lever up, having had it down - an event, as her levers are told).
+  lever up, having had it down - an event, as her levers are told). Her
+  lever down counts only once the take-over may be asked, so the ask follows
+  her lever going up and her answer has the retraction's 5 s to arrive in.
+  First written, down counted from the start: at 8 s the ask went at once
+  if her lever was already up, anywhere in a retraction, and on the train's
+  full run (#485) five of these two tests' runs, on macOS release, Windows
+  release and Windows clang, landed just after one ended (on macOS, her
+  lever down again and her gear at 0.0383), and the check of the situation
+  built failed them.
 
 Nothing on the wire changes; the protocol number does not move.
 
