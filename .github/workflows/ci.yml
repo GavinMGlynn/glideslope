@@ -143,6 +143,10 @@ env:
 #     waiting for a runner: to 6 when the window tests' 300 s skips were
 #     counted (36.6 of 33.75 at 5, run 43845148929), and to 7 on 2026-12-01
 #     for the same flap swaps (33.9 of 33.75 at 6, run 46596840163).
+#     Ubuntu and Rocky linux-release went to 5 on 2026-12-02: #480's tests,
+#     unmeasured and so dealt 60 s each, put each of 4 at 45.2 minutes of
+#     work on a gust sweep night, over three quarters of their limits (run
+#     46776420945); 36.2 at 5.
 #   - Build and test are separate steps, so each one's time is in plain view.
 #
 # A shard cannot finish sooner than its longest test, which is why no test may
@@ -384,10 +388,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-release, shard: 1, of: 4 }
-          - { preset: linux-release, shard: 2, of: 4 }
-          - { preset: linux-release, shard: 3, of: 4 }
-          - { preset: linux-release, shard: 4, of: 4 }
+          - { preset: linux-release, shard: 1, of: 5 }
+          - { preset: linux-release, shard: 2, of: 5 }
+          - { preset: linux-release, shard: 3, of: 5 }
+          - { preset: linux-release, shard: 4, of: 5 }
+          - { preset: linux-release, shard: 5, of: 5 }
     env:
       CXX: g++-14
       CC: gcc-14
@@ -579,10 +584,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-release, shard: 1, of: 4 }
-          - { preset: linux-release, shard: 2, of: 4 }
-          - { preset: linux-release, shard: 3, of: 4 }
-          - { preset: linux-release, shard: 4, of: 4 }
+          - { preset: linux-release, shard: 1, of: 5 }
+          - { preset: linux-release, shard: 2, of: 5 }
+          - { preset: linux-release, shard: 3, of: 5 }
+          - { preset: linux-release, shard: 4, of: 5 }
+          - { preset: linux-release, shard: 5, of: 5 }
     steps:
       - name: git, for the checkout
         run: |
