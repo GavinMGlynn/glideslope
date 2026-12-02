@@ -57,3 +57,14 @@ host, so the Linux check could not say (I first reported 37.6 and called it
 fine; it was not). ci.yml now deals macOS debug in 13: 29.4 on the Linux
 listing, about 31.7 with Metal's 50 tests, which it lacks. The first full run
 on macOS asserts it. The plan item stays open for the two.
+
+**Windows debug's table, on the train (#485).** Its shard 3/13 ran past its
+45 minutes three times running (run 46948186269, the last with Actions
+healthy) and was cut off with its tests passing: two tests new to the table
+since it was measured, costed at 60 s, took 270 s each, and 444 others had
+grown. `tools/ci_test_costs.py --finished` over the train's runs 46928273374
+and 46891719116, merged into the table: each test the longer of its figure
+and theirs, 45 new to it, 444 raised, a test those runs did not run keeping
+its figure (the tool alone keeps only what the runs ran, and would have
+dropped the 596 the night's runs alone run). The deal at 13 shards is held to
+three quarters of 45 minutes on Windows's own run.
