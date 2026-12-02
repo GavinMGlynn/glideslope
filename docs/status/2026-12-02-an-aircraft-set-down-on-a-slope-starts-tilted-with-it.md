@@ -39,6 +39,22 @@ there before she is raised until her deepest wheel touches. Level terrain,
 and no terrain at all, fit exactly level (heights are taken from the first
 point's, so a constant terrain gives noughts, not rounding), so every start
 on level ground is the same to the bit as before.
+`on_level_terrain_a_start_at_rest_is_tilted_not_at_all` pins that: every
+flight model on terrain of one height, facing each eighth of a turn, at
+45.4 N and 33.9 S, at sea level and 2,000 m (16 x 2 x 2 x 8, 512 starts,
+counted), has a tilt of exactly nought and starts at her old attitude.
+Seen red with a deliberate 1e-12 degrees added to the tilt (every start
+named, the 737-300's first), and green with it taken out.
+
+**Intended: every start at rest on real ground now tilts a little.** The
+DEM is never exactly level, so every start at rest on it - a player set
+down at a runway, a lesson begun on the ground, and the server's AI
+take-off plans, started at rest at their runway's threshold
+(`src/frontend/server/main.cpp`, the plan's `takeoff` start) - now starts
+tilted by the ground's slope under her, a fraction of a degree on a
+runway, where before she started level and settled on to it in her first
+steps. That is the point of the change, not a side effect: she starts
+where she will rest, rather than falling there.
 
 With that, `tools/make_c172p.py` no longer keeps her tail strike: it is damped
 for the mass it moves, 391 lb/ft/s (c dt / m_eff 0.82), and `PAST_THE_STEP`
@@ -55,10 +71,14 @@ set-downs, counted and asserted, and each model's scaled contacts counted
 against `<contact` in its file. Straight after `initialize` each must be at
 exactly the same place and attitude (1e-6 ft and degrees), and ten seconds
 on rest within 2 degrees of the same attitude. Two are left out of the rest,
-named in the test with why, and checked to be met: the 737-300 facing up
+named in the test with why, and each checked to be reached: the 737-300 facing up
 the slope at four times her damping (empty, her centre of gravity all but
 over her mains: she sits on her tail at x1 and x0.25, on three wheels at
 x4), and the Mosquito facing down it, braked, at a quarter (she noses over).
+Their starts are still held exactly; which way each tips is not asserted:
+a settling that ends on an edge can end on the other side on a build
+without fused multiply-adds, and a test that held the side would be one
+that only sometimes tests its rule.
 Position at rest is not held: braked tyres slip on 18% while she settles,
 up to 3 ft, by an amount the damping changes.
 
