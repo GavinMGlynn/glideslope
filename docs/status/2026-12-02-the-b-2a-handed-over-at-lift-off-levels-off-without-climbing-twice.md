@@ -25,9 +25,14 @@ only moved the first overshoot by a few feet, which is why it showed there:
 
 **What changed.** `src/sim/autopilot.cpp`: asked for less climb than she
 has (`climb_fpm > climb_wanted`), the integral is seeded at the pitch that
-climb wants - her pitch with her flight path (asin of climb over true
-airspeed) taken off and the asked climb's path put on, the attitude at the
-angle of attack she has. That is not only a climb faster than asked: it is
+climb wants: her angle of attack times the cosine of her bank, plus the path
+of the climb asked through the air (asin of it over true airspeed) - the
+speed law's own pitch-to-path relation, the attitude at the angle of attack
+she has. It is taken from the air, not from her climb over the ground: as
+first written it was her pitch less the path of her inertial climb
+(`h-dot`), which takes an updraft for a climb and seeds a hand-over in one
+nose-down by the updraft's angle (the third review of #483; below). That is
+not only a climb faster than asked: it is
 also a level hand-over above the height held, and a level one with a descent
 asked, and every take-off's level-off at its lead. Asked for more (a dive
 asked to climb, a level hand-over below its height) or for the climb she has
@@ -64,7 +69,17 @@ The path seed pushes a level hand-over over harder at first, and the
 737-300's and F-15C's noses come back up to 1.04 and 0.29 degrees above
 where they were handed over within the ten seconds - after the first three,
 for the 737-300 - as the descent settles. **The B-2A**: 838 ft on the old
-seed, 751 on the path seed.
+seed, 751 on the path seed. Seeded from the air instead of her inertial
+climb, every row of this table and every lift-off figure below is the same
+in all three builds (the C182 807 ft, was 808): in still air her angle of
+attack is her pitch less her path.
+
+**In an updraft** (`an_autopilot_handed_over_level_in_an_updraft_is_seeded_at_her_level_pitch`):
+the C172P, 737-300 and F-15C, each started at her speed in still air and in
+a steady 3 m/s updraft (591 ft/min over the ground) and asked to hold her
+height, are seeded at 0.34, 2.50 and 2.10 degrees, their level pitch in
+still air to the hundredth, in all three builds. Seen red on the seed as
+first written: the C172P seeded at -2.86 degrees against 0.34.
 
 **The test** (`every_landplane_handed_over_at_lift_off_climbs_away_through_500_ft_and_never_touches_the_runway`)
 now gives every landplane it flies a ceiling, at the worst of linux-debug,
@@ -105,43 +120,41 @@ B-2A's ceiling lowered to 740 ft ("b2 handed over at lift-off climbed to
 back to the old one, which failed it three ways - the B-2A at 838.4 ft over
 777, the F-22A at 1,103.5 over 1,087, the F-35B at 835.7 over 804.
 
-**What else moved, and how near its bound** (the review of #483). 611 tests
-named for hand-overs, level-offs, the autopilot, take-offs, lift-offs,
+**What else moved, and how near its bound** (the reviews of #483). 611
+tests named for hand-overs, level-offs, the autopilot, take-offs, lift-offs,
 climbs, stalls, dives, spirals, captures, holds, orbits, turns, gusts,
 circuits, approaches and separation (`ctest -R`, the gust sweep left out)
-were run in linux-release on the old seed and on this one, printed figures
-compared: 83 tests printed a different line (15 of them multi-process tests, where lines move run to run), all 611 passed on this seed
-(on the old, all but the lift-off test). The gust sweep, 589 tests, passed
-once in linux-release on this seed. The figures that moved toward a bound,
-in linux-release, linux-debug and x86-64-v2 alike (debug and v2 to the same
-digits; release by a hundredth here and there):
+were run in linux-release on the old seed and on the inertial one, printed
+figures compared: 83 tests printed a different line (15 of them
+multi-process tests, where lines move run to run). On the air seed, 614
+(the same and the new updraft test) passed, and the gust sweep, 589 tests,
+passed once. The figures that moved toward a bound, the worst of
+linux-release, linux-debug and x86-64-v2 (which agree to the hundredth but
+for the Learjet's and Mosquito's reversals):
 
-| test | figure | old seed | this seed | bound |
-|---|---|---|---|---|
-| the autopilot holds five classes' speeds in turbulence | C172P mean off | -0.98 kt | -1.07 kt | 1.078, reset to 1.177 (below) |
-| | A380 RMS | 3.84 kt | 3.96 kt | 4.03, reset to 4.16 (below) |
-| | 747-400 RMS | 3.77 kt | 3.83 kt | 3.96 |
-| | Mosquito mean off | -1.18 kt | -1.21 kt | 1.34 |
-| engaged in a descent, levels off within half a g | 737-300 g off 1 | 0.294 | 0.318 | 0.5 |
-| the trim is never held for a stall | 737-300 pitch off on average | 3.80 deg | 3.60 (3.63 debug, v2) | 4 |
+| test | figure | old seed | inertial seed | air seed | bound |
+|---|---|---|---|---|---|
+| the autopilot holds five classes' speeds in turbulence | C172P mean off | -0.98 kt | -1.07 | -0.99 | 1.078 |
+| | A380 RMS | 3.84 kt | 3.96 | 3.88 | 4.03 |
+| | 747-400 RMS | 3.77 kt | 3.83 | 3.84 | 3.96 |
+| | Mosquito mean off | -1.18 kt | -1.21 | -1.23 | 1.34 |
+| engaged in a descent, levels off within half a g | 737-300 g off 1 | 0.294 | 0.318 | 0.318 | 0.5 |
+| the trim is never held for a stall | 737-300 pitch off on average | 3.80 deg | 3.60 | 3.40 | 4 |
 
-**Why the seed moves the speed-hold figures, and their bounds reset**
-(the second review of #483). That test engages each aircraft on the step
-after `initialize`, where every one reads 834 ft/min of climb against none
-asked: climbing faster than asked, so the path seed - the C172P's integral
--4.45 degrees where the old seed gave +3.34. The minute before the
-measuring settles that out, but the seeded gusts then meet another flight,
-and every figure moves a little. The two that moved near their bounds are
-reset by the test's own rule from the worst of linux-debug, linux-release
-and x86-64-v2, which agree: the 172P's mean -0.98 -> -1.07 kt (-1.0663 in
-release), bound 1.1 x 0.98 = 1.078 -> 1.1 x 1.07 = 1.177; the A380's RMS
-3.84 -> 3.96, bound 1.05 x 3.84 = 4.03 -> 1.05 x 3.96 = 4.16. The rest
-moved less and keep theirs. This supersedes the figures for those two in
-2026-12-02-the-heavy-jets-autothrottle-holds-speed-in-rough-air-clean.md;
-the test's comment has the new ones. Each new bound seen red, then put
-back: the A380's figure set to 3.76 ("RMS of 3.957016 kt (at most
-3.948000)"), the 172P's bound to 1.0 ("-1.066349 kt off ... at most
-1.000000").
+**The speed-hold figures, and why the seed moves them at all.** That test
+engages each aircraft on the step after `initialize`, in a gust of its
+fixed turbulence seed that lifts every one of them 834 ft/min over the
+ground - a gust, not a climb. With no climb asked, that is "less climb than
+she has", so every one takes the new seed. The inertial seed took the gust
+for a climb and seeded the C172P at -4.45 degrees, her pitch less a
+4.3-degree gust angle: the C172P's mean went to -1.07 and the A380's RMS to
+3.96, and the second review reset their bounds to 1.177 and 4.16. Seeded
+from the air, they are -0.99 and 3.88: near main's -0.98 and 3.84, inside
+main's bounds (1.1 x 0.98 = 1.078; 1.05 x 3.84 = 4.03), and those bounds are
+put back. They still move a little because the seed is not the old one, and
+the gusts then meet a slightly different flight. The resets of the second
+review, and their red checks, are undone; the heavy-jets status file's
+figures stand.
 
 Everything else that moved moved by little or away from its bound: the
 F-15C climbing past her envelope 1,040 -> 987 ft over (1,200), the circuit

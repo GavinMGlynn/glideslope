@@ -619,29 +619,36 @@ Controls Autopilot::fly() {
     //
     // **Asked for less climb than she has, it is the pitch that climb
     // wants** - climbing faster than asked, level above the height held, or
-    // level with a descent asked: her pitch with her flight path taken off
-    // and the path of the climb asked put on, at the angle of attack she
-    // has, the attitude she would fly the climb asked at. Seeded as above,
-    // it is her pitch plus the proportional part of the climb she must
-    // lose, a pitch for more climb than she has, not less: the B-2A, handed
-    // over by her climb-out at lift-off 20 ft past 500 ft and climbing 3,800
-    // ft/min, was seeded at the top of the envelope, 15 degrees, for a level
-    // flight that wants 2; the command walked down, and as her climb came
-    // off the integral, not wound while it walked, raised her nose again to
-    // 9 degrees, and she climbed a second time, to 838 ft. The command still
-    // walks from her pitch. **Its cost**: handed over level and asked to
-    // descend - to a height 1,000 ft below or at 1,000 ft/min - it pushes
-    // her over harder than the old seed, and the nose comes back up briefly
-    // past where she was handed over within ten seconds, as the descent
-    // settles: the 737-300 1.04 degrees, the F-15C 0.29; the old seed, 0.
+    // level with a descent asked: the angle of attack she has, times the
+    // cosine of her bank, plus the flight path of the climb asked through
+    // the air (asin of it over her true airspeed) - the attitude she would
+    // fly the climb asked at. The pitch-to-path relation is the speed law's
+    // own (below: the pitch less the angle of attack is the path, wings
+    // level), with the bank's cosine for a banked wing. **From the air, not
+    // from her climb over the ground**: taken as her pitch less the path of
+    // her inertial climb, a hand-over in an updraft took the updraft for a
+    // climb - the speed-hold test's turbulence reads 834 ft/min up at its
+    // first step whatever the aircraft, and the C172P, level, was seeded at
+    // -4.45 degrees, her pitch less a 4.3-degree gust angle.
+    // Seeded as above instead, it is her pitch plus the proportional part of
+    // the climb she must lose, a pitch for more climb than she has, not less:
+    // the B-2A, handed over by her climb-out at lift-off 20 ft past 500 ft
+    // and climbing 3,800 ft/min, was seeded at the top of the envelope, 15
+    // degrees, for a level flight that wants 2; the command walked down, and
+    // as her climb came off the integral, not wound while it walked, raised
+    // her nose again to 9 degrees, and she climbed a second time, to 838 ft.
+    // The command still walks from her pitch. **Its cost**: handed over
+    // level and asked to descend - to a height 1,000 ft below or at 1,000
+    // ft/min - it pushes her over harder than the old seed, and the nose
+    // comes back up briefly past where she was handed over within ten
+    // seconds as the descent settles (docs/status, 2026-12-02, has the
+    // figures).
     // **Asked for more, it is seeded as above**: the same sign error, but
     // measured, it never asked the nose the wrong way - the C172P, 737-300
     // and F-15C handed over diving at 2,000 and at 6,000 ft/min and asked
     // to hold their height: its floor, -10 degrees, holds the integral
     // where the pitch wanted from it is up, and it winds up at 0.002
-    // degrees a second for each ft/min short. Seeded by the path there too
-    // at 2,000 ft/min, they pulled out harder (docs/status, 2026-12-02), a
-    // change nothing asked for.
+    // degrees a second for each ft/min short.
     if (seed_climb_) {
         seed_climb_ = false;
         const double speed_fps = std::max(a_.property("velocities/vt-fps"), 1.0);
@@ -650,7 +657,9 @@ Controls Autopilot::fly() {
         };
         pitch_integral_deg_ = std::clamp(
             climb_fpm > climb_wanted
-                ? pitch_command_deg_ - path_deg(climb_fpm) + path_deg(climb_wanted)
+                ? a_.property("aero/alpha-deg") *
+                          std::cos(a_.property("attitude/phi-deg") * std::numbers::pi / 180.0) +
+                      path_deg(climb_wanted)
                 : pitch_command_deg_ - pitch_per_fpm * (climb_wanted - climb_fpm),
             least_pitch_deg, most_pitch_deg);
     }
