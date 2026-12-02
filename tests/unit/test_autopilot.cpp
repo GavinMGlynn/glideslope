@@ -2339,7 +2339,7 @@ TrimFlown fly_for_the_trim(const CatalogueEntry& e, bool approach) {
 // first in the roster that publishes how it lands, on an approach and in a
 // best-rate climb, each in moderate turbulence for ninety seconds: the rule
 // never engages, and the nose follows the pitch asked within 4 degrees on
-// average (the 737-300's approach, the worst, 3.3); the B-2A's approach is
+// average (the 737-300's approach, the worst, 3.80); the B-2A's approach is
 // named, below. Read off the angle alone, past a peak a gust had set low, it could
 // refuse the trim in just such flight. Coverage: every class flown.
 GLIDESLOPE_TEST(the_trim_is_never_held_for_a_stall_on_approaches_and_climbs_in_moderate_turbulence) {
