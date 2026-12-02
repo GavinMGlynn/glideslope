@@ -44,5 +44,9 @@ tests of #451 and #452. `macos-debug.known` was made again from the rebased
 build. Of 2,339 tests: 2,280 measured, 57 never run on macOS debug, 2
 awaiting measurement (this check itself, and
 `a_cli_landing_her_vertically_with_a_gear_stated_is_refused`, newer than those
-runs). macOS debug's ten shards deal at about 37.6 minutes of work each on this
-build's list. The plan item stays open for those two.
+runs). At ten shards the dealing held 38.2 minutes of work each on a Linux
+listing, over the 33.75 a shard may hold; the size is asserted only on a macOS
+host, so the Linux check could not say (I first reported 37.6 and called it
+fine; it was not). ci.yml now deals macOS debug in 13: 29.4 on the Linux
+listing, about 31.7 with Metal's 50 tests, which it lacks. The first full run
+on macOS asserts it. The plan item stays open for the two.

@@ -149,6 +149,12 @@ env:
 #     46776420945); 36.2 at 5. Rocky's, the same tests in 45 minutes, went to
 #     6 the same day, 30.1 each: its shards had been sized against Ubuntu's
 #     60, the two jobs' rows being the same text (tests/cmake/ci_shards.cmake).
+#     macOS debug went from 10 to 13 on 2026-12-02: its table measured again
+#     (110 tests had counted 60 s each), the dealing at 10 holds 38.2 minutes
+#     of work a shard on a Linux listing, over 33.75; Metal's 50 tests, which
+#     that listing lacks, add about 2.5 to 3 at 12 or 13 (31.8 + 2.5 at 12,
+#     29.4 + 2.3 at 13). The size is asserted only on a macOS host
+#     (tests/cmake/ci_shards.cmake), so the first full run on macOS says.
 #   - Build and test are separate steps, so each one's time is in plain view.
 #
 # A shard cannot finish sooner than its longest test, which is why no test may
@@ -866,22 +872,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Thirteen since 2026-12-02: the table measured again (the 110 tests
+        # at 60 s are now measured, and the two sweep days it lacked), the
+        # dealing at ten holds 38.2 minutes of work a shard, over 33.75, and
+        # Metal's 50 tests, which a Linux listing lacks, add about 3 more; at
+        # twelve 31.8 + 2.5 is still over, at thirteen 29.4 + 2.3 = 31.7.
+        # macOS's five runners queue them as before.
         # Ten since 2026-11-30: at nine, a night's way held 33.7 of its
         # 33.75 minutes (run 46287359017), 110 of its tests unmeasured at
         # 60 s each. Ten jobs queue on macOS's five runners as nine did.
         # (tests/cmake/ci_shards.cmake finds a job by `include:` followed
         # by its first row, so nothing goes between them.)
         include:
-          - { preset: macos-debug, shard: 1, of: 10 }
-          - { preset: macos-debug, shard: 2, of: 10 }
-          - { preset: macos-debug, shard: 3, of: 10 }
-          - { preset: macos-debug, shard: 4, of: 10 }
-          - { preset: macos-debug, shard: 5, of: 10 }
-          - { preset: macos-debug, shard: 6, of: 10 }
-          - { preset: macos-debug, shard: 7, of: 10 }
-          - { preset: macos-debug, shard: 8, of: 10 }
-          - { preset: macos-debug, shard: 9, of: 10 }
-          - { preset: macos-debug, shard: 10, of: 10 }
+          - { preset: macos-debug, shard: 1, of: 13 }
+          - { preset: macos-debug, shard: 2, of: 13 }
+          - { preset: macos-debug, shard: 3, of: 13 }
+          - { preset: macos-debug, shard: 4, of: 13 }
+          - { preset: macos-debug, shard: 5, of: 13 }
+          - { preset: macos-debug, shard: 6, of: 13 }
+          - { preset: macos-debug, shard: 7, of: 13 }
+          - { preset: macos-debug, shard: 8, of: 13 }
+          - { preset: macos-debug, shard: 9, of: 13 }
+          - { preset: macos-debug, shard: 10, of: 13 }
+          - { preset: macos-debug, shard: 11, of: 13 }
+          - { preset: macos-debug, shard: 12, of: 13 }
+          - { preset: macos-debug, shard: 13, of: 13 }
     steps:
       - uses: actions/checkout@v5
         with: { submodules: true }
