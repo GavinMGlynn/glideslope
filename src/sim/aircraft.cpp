@@ -1105,9 +1105,31 @@ void Aircraft::initialize(const InitialConditions& ic) {
         }
         return false;
     };
+    //
+    // **And on sloping ground she stands tilted with it**, her standing
+    // attitude taken from the ground under her, not from the horizon.
+    // Started level on Courchevel's slope, 11 degrees up her heading, the
+    // C172P stood on her nose wheel alone, her mains 1.5 ft above the
+    // ground, and fell on to them pitching up at half a radian a second: she
+    // went on over them until her tail struck, 22.8 degrees nose up, and
+    // whether she came back to her nose wheel or sat on her tail turned on
+    // that contact's damping - 1,692 lb/ft/s brought her back, 391 left her
+    // on her tail. A start must not hang on a damper; set down along the
+    // ground, she settles on her struts alone. The ground is the plane
+    // through the terrain under every contact she has, by least squares, so
+    // that it spans her wheels and her wing tips; level terrain, and
+    // JSBSim's own ground with no terrain, tilt her not at all.
     if (ic.airspeed_kts == 0.0 && ic.pitch_deg == 0.0 && !hydrodynamics_ && on_a_wheel()) {
+        double pitch_deg = 0.0;
         if (const Stance s = stance(); s.found && s.tail_wheel) {
-            fgic->SetThetaDegIC(s.standing_pitch_deg);
+            pitch_deg = s.standing_pitch_deg;
+        }
+        const GroundTilt tilt = ground_tilt(ic.latitude_deg, ic.longitude_deg, ic.heading_deg);
+        pitch_deg += tilt.pitch_deg;
+        const double roll_deg = ic.roll_deg == 0.0 ? tilt.roll_deg : ic.roll_deg;
+        if (pitch_deg != 0.0 || roll_deg != ic.roll_deg) {
+            fgic->SetThetaDegIC(pitch_deg);
+            fgic->SetPhiDegIC(roll_deg);
             // In trim, as the first run was, so that asked flap reaches its
             // command here too.
             exec_->SetTrimStatus(true);
@@ -1682,6 +1704,78 @@ std::vector<Aircraft::ContactPoint> Aircraft::contact_points() const {
         out.push_back({unit->GetLocationX(), unit->GetLocationY(), unit->GetLocationZ(),
                        is_wheel(*unit), unit->GetName(), unit->IsBogey()});
     }
+    return out;
+}
+
+// The plane h = c + a f + b r through the terrain's height h under each
+// contact, f feet ahead of her centre of gravity and r to her right, by least
+// squares. Offsets on the WGS84 ellipsoid's meridian and prime-vertical
+// radii at her latitude. Her pitch along it is atan(a); across it, the
+// ground rising to her right lifts her right wheels, so she rolls left:
+// -atan(b cos pitch).
+Aircraft::GroundTilt Aircraft::ground_tilt(double latitude_deg, double longitude_deg,
+                                           double heading_deg) const {
+    GroundTilt out;
+    if (!terrain_) {
+        return out;
+    }
+    constexpr double degrees = 180.0 / 3.14159265358979323846;
+    constexpr double feet_per_metre = 1.0 / 0.3048;
+    constexpr double a_m = 6378137.0;
+    constexpr double e2 = 6.69437999014e-3;
+    const double s = std::sin(latitude_deg / degrees);
+    const double w = 1.0 - e2 * s * s;
+    const double meridian_ft = a_m * (1.0 - e2) / (w * std::sqrt(w)) * feet_per_metre;
+    const double vertical_ft = a_m / std::sqrt(w) * feet_per_metre;
+    const double psi = heading_deg / degrees;
+    const double cg_x = property("inertia/cg-x-in");
+    const double cg_y = property("inertia/cg-y-in");
+    double n = 0.0, sf = 0.0, sr = 0.0, sh = 0.0, sff = 0.0, srr = 0.0, sfr = 0.0, sfh = 0.0,
+           srh = 0.0;
+    double h0_ft = 0.0;
+    for (const ContactPoint& p : contact_points()) {
+        const double f = -(p.x_in - cg_x) / 12.0; // structural x runs aft
+        const double r = (p.y_in - cg_y) / 12.0;
+        const double north = f * std::cos(psi) - r * std::sin(psi);
+        const double east = f * std::sin(psi) + r * std::cos(psi);
+        // From the first, so that level terrain fits exactly level.
+        const double h_ft =
+            terrain_->height_m(latitude_deg + north / meridian_ft * degrees,
+                               longitude_deg + east / (vertical_ft * std::cos(latitude_deg /
+                                                                              degrees)) *
+                                                   degrees) *
+            feet_per_metre;
+        if (n == 0.0) {
+            h0_ft = h_ft;
+        }
+        const double h = h_ft - h0_ft;
+        n += 1.0;
+        sf += f;
+        sr += r;
+        sh += h;
+        sff += f * f;
+        srr += r * r;
+        sfr += f * r;
+        sfh += f * h;
+        srh += r * h;
+    }
+    if (n < 3.0) {
+        return out;
+    }
+    // Centred, the normal equations for a and b alone.
+    const double cff = sff - sf * sf / n;
+    const double crr = srr - sr * sr / n;
+    const double cfr = sfr - sf * sr / n;
+    const double cfh = sfh - sf * sh / n;
+    const double crh = srh - sr * sh / n;
+    const double det = cff * crr - cfr * cfr;
+    if (det <= 1e-9 * (cff * crr) || cff <= 0.0 || crr <= 0.0) {
+        return out;
+    }
+    const double a = (cfh * crr - crh * cfr) / det;
+    const double b = (crh * cff - cfh * cfr) / det;
+    out.pitch_deg = std::atan(a) * degrees;
+    out.roll_deg = -std::atan(b * std::cos(std::atan(a))) * degrees;
     return out;
 }
 

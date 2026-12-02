@@ -2230,18 +2230,22 @@ What the client with the window does that the command-line client does, and what
       the slide test counts rest only after two seconds still (2026-11-30).
       *Verification: set down gear-up, she comes to rest on her belly, and
       the slide test judges her at rest only once she stays still.*
-- [ ] **Every model's airframe contacts are damped for the mass they move**,
+- [x] **Every model's airframe contacts are damped for the mass they move**,
       as the F-35B's were; thirteen others were past what a 120 Hz step
-      holds. All are now but the C172P's tail strike (past the limit; the next
-      item) and the A320's tail strikes (within it, kept because damping them
-      moved her early rotation past her book's speed). *Verification: every
+      holds. All are now, the C172P's tail strike last (2026-12-02), but the
+      A320's tail strikes (within the limit, kept because damping them moved
+      her early rotation past her book's speed). *Verification: every
       model's contacts are within the step's limit, and each, set down on
-      either tip, settles.*
-- [ ] **The C172P set down on Courchevel's slope starts in a different
-      place for each tail-strike damping**: the tail's height when she starts
-      differs, and only her model's own value lets her rest on three wheels.
-      *Verification: damped for the mass it moves, she rests on three wheels
-      at Courchevel.*
+      either tip, settles.* Done 2026-12-02.
+- [x] **The C172P set down on Courchevel's slope rests on three wheels
+      whatever her tail strike's damping.** Her start was the same at every
+      damping; it set her level on the slope, and she fell from her nose
+      wheel over her mains on to her tail, where only her model's damping
+      threw her back. A start at rest now tilts her with the ground under
+      her. *Verification: damped for the mass it moves, she rests on three
+      wheels at Courchevel; every model set down on a slope starts in the
+      same place, and rests at the same attitude, at a quarter and four times
+      its contacts' damping.* Done 2026-12-02.
 - [x] **The A320's wing-tip BOGEYs are damped within what the step
       holds**: damped for the mass they move, at 0.84. *Verification:
       within the step's limit, and her early rotation still leaves the

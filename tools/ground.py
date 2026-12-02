@@ -728,12 +728,7 @@ def check():
 # **Contacts left past the step's limit, by name, and why.** Each is a plan
 # item of its own (docs/COMPLETION_PLAN.md); check_damping() fails if one of
 # them comes under the limit, so that this list cannot go stale.
-PAST_THE_STEP = {
-    ("c172p", "TAIL_STRIKE"): "kept by tools/make_c172p.py: at any other damping she does not "
-                              "come to rest on three wheels on Courchevel's slope, though her "
-                              "tail is feet clear of it from the first step - the plan item "
-                              "\"The C172P's rest at Courchevel turns on her tail strike's damping\"",
-}
+PAST_THE_STEP = {}
 
 
 def check_damping():
