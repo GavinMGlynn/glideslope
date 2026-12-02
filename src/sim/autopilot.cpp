@@ -617,18 +617,27 @@ Controls Autopilot::fly() {
     // top is 15 in every mode here: the stall entry's higher one
     // (hold_height_to_the_stall) is engaged level, never in such a climb.
     //
-    // **Handed over climbing faster than the climb asked, it is the pitch
-    // that climb wants**: her pitch with her flight path taken off and the
-    // path of the climb asked put on - at the angle of attack she has, the
-    // attitude she would fly the climb asked at. Seeded as above, it is her
-    // pitch plus the proportional part of the climb she must lose, which is
-    // a pitch for a steeper climb than the one she has, not a shallower
-    // one: the B-2A, handed over by her climb-out at lift-off 20 ft past
-    // 500 ft and climbing 3,800 ft/min, was seeded at the top of the
-    // envelope, 15 degrees, for a level flight that wants 2; the command
-    // walked down, and as her climb came off the integral, not wound while
-    // it walked, raised her nose again to 9 degrees, and she climbed a
-    // second time, to 838 ft. The command still walks from her pitch.
+    // **Asked for less climb than she has, it is the pitch that climb
+    // wants** - climbing faster than asked, level above the height held, or
+    // level with a descent asked: her pitch with her flight path taken off
+    // and the path of the climb asked put on, at the angle of attack she
+    // has, the attitude she would fly the climb asked at. Seeded as above,
+    // it is her pitch plus the proportional part of the climb she must
+    // lose, a pitch for more climb than she has, not less: the B-2A, handed
+    // over by her climb-out at lift-off 20 ft past 500 ft and climbing 3,800
+    // ft/min, was seeded at the top of the envelope, 15 degrees, for a level
+    // flight that wants 2; the command walked down, and as her climb came
+    // off the integral, not wound while it walked, raised her nose again to
+    // 9 degrees, and she climbed a second time, to 838 ft. The command still
+    // walks from her pitch.
+    // **Asked for more, it is seeded as above**: the same sign error, but
+    // measured, it never asked the nose the wrong way - the C172P, 737-300
+    // and F-15C handed over diving at 2,000 and at 6,000 ft/min and asked
+    // to hold their height: its floor, -10 degrees, holds the integral
+    // where the pitch wanted from it is up, and it winds up at 0.002
+    // degrees a second for each ft/min short. Seeded by the path there too
+    // at 2,000 ft/min, they pulled out harder (docs/status, 2026-12-02), a
+    // change nothing asked for.
     if (seed_climb_) {
         seed_climb_ = false;
         const double speed_fps = std::max(a_.property("velocities/vt-fps"), 1.0);
