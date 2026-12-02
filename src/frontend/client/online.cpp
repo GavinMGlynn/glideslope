@@ -538,7 +538,8 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
     if (levers_asked_first_s_ && !says_own_levers(state)) {
         if (local_s - *levers_asked_first_s_ >= swap_levers_given_up_after_s) {
             std::printf("glideslope: the server did not say aircraft %u's levers at the "
-                        "swap; her flaps begun where this client had them\n",
+                        "swap; her flaps begun where this client had them, and taken "
+                        "over, its stick where it was\n",
                         static_cast<unsigned>(mine_));
             std::fflush(stdout);
             levers_said();

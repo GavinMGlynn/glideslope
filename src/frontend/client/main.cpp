@@ -3233,8 +3233,13 @@ static int run_program(int argc, char** argv) {
                 if (const auto asked = online->taking_over();
                     asked && ticks - take_over_asked_at > 5 * glideslope::sim::steps_per_second) {
                     online->give_up_take_over();
+                    // **And its inputs sent again**: none is sent while a
+                    // take-over is asked (Online::fly), so an answer never
+                    // coming - a refusal the server could not queue - would
+                    // otherwise stall it for good. Five seconds of flight,
+                    // counted in steps: simulated time.
                     std::printf("glideslope: no answer to the take-over of aircraft %u in 5 s "
-                                "of flight: given up\n",
+                                "of flight: given up, its inputs sent again\n",
                                 static_cast<unsigned>(*asked));
                 }
                 // **A held for the answer**, which has come: for whichever
