@@ -9003,17 +9003,61 @@ GLIDESLOPE_TEST(a_take_off_handed_over_at_lift_off_is_not_given_a_landing) {
 // handed to the autopilot within three minutes. Given the plain autopilot
 // instead, which held the height she was handed over at, seven of the 13
 // touched the runway again within 30 s.
+//
+// **And no higher than her ceiling** (`lift_off_ceilings_ft`): the most
+// she has been measured climbing to, the worst of linux-debug,
+// linux-release and an x86-64-v2 release build (no fused multiply-adds, as
+// CI builds), plus a tenth of what that is over 500 ft - the margin for
+// the drift between machines. A light aeroplane or a clean jet levels at
+// 500 ft and the ceiling bounds her overshoot; an airliner's take-off is
+// over only once her flap is up (sim::Departure), so hers bounds where
+// that left her. The B-2A climbed to 838 ft on 2026-12-02, with nothing
+// bounding it: handed to the autopilot 20 ft past 500 ft at 3,800 ft/min,
+// its climb loop was seeded for a steeper climb, not a level one, and she
+// climbed a second time (sim/autopilot.cpp, the seed). Every aircraft
+// flown has a ceiling and every ceiling is flown, asserted.
+namespace {
+const std::map<std::string, double>& lift_off_ceilings_ft() {
+    // The worst of the three builds, then 500 + 1.1 x (worst - 500),
+    // rounded up. Measured 2026-12-02, the same to the foot in all three:
+    // 737-300 1,094; 747-400 1,371; 787-8 818; A320 1,325; A380 1,601;
+    // B-2A 751; C172P 678; C182 808; F-15C 796; F-22A 1,033; F-35B 775;
+    // Cub 580; Learjet 35A 822; Mosquito 658; PA-28 653.
+    static const std::map<std::string, double> ceilings = {
+        {"737-300", 1154.0}, {"747-400", 1459.0},    {"787-8", 851.0},
+        {"a320", 1409.0},    {"a380", 1712.0},       {"b2", 777.0},
+        {"c172p", 697.0},    {"c182", 840.0},        {"f15c", 827.0},
+        {"f22", 1087.0},     {"f35b", 804.0},        {"j3cub", 589.0},
+        {"learjet35a", 855.0}, {"mosquito-fb6", 675.0}, {"pa28", 669.0},
+    };
+    return ceilings;
+}
+} // namespace
+
 GLIDESLOPE_TEST(every_landplane_handed_over_at_lift_off_climbs_away_through_500_ft_and_never_touches_the_runway) {
     std::vector<std::string> wrong;
+    std::set<std::string> bounded;
     every_landplane_taking_off([&](const std::string& id,
                                    const glideslope::sim::CatalogueEntry& entry) {
         const HandedOverTakingOff r = take_off_handed_over(entry, HandedOver::at_lift_off, 180.0);
+        const auto ceiling = lift_off_ceilings_ft().find(id);
         std::printf("  %-13s handed over %.1f ft up climbing %.0f ft/min at %.2f throttle: %s, "
-                    "%.0f ft at most, %.0f at the end%s%s\n",
+                    "%.0f ft at most (ceiling %.0f), %.0f at the end%s%s\n",
                     id.c_str(), r.handed_ft, r.climb_fpm, r.throttle,
                     r.given_take_off ? "the climb-out" : "NOT the climb-out", r.highest_ft,
+                    ceiling != lift_off_ceilings_ft().end() ? ceiling->second : 0.0,
                     r.last_ft, r.came_down ? ", TOUCHING THE RUNWAY AGAIN" : "",
                     r.autopilot_flying ? ", the autopilot's" : ", still taking off");
+        if (ceiling == lift_off_ceilings_ft().end()) {
+            wrong.push_back(id + " has no ceiling");
+        } else {
+            bounded.insert(id);
+            if (r.highest_ft > ceiling->second) {
+                wrong.push_back(id + " handed over at lift-off climbed to " +
+                                std::to_string(r.highest_ft) + " ft, over her ceiling of " +
+                                std::to_string(ceiling->second));
+            }
+        }
         const std::string where = id + " handed over at lift-off";
         if (!r.handed) {
             wrong.push_back(id + " never left the ground");
@@ -9033,6 +9077,12 @@ GLIDESLOPE_TEST(every_landplane_handed_over_at_lift_off_climbs_away_through_500_
         }
     });
     say_wrong(wrong);
+    std::printf("  ceilings: %zu given, %zu flown and bounded\n", lift_off_ceilings_ft().size(),
+                bounded.size());
+    check(bounded.size() == lift_off_ceilings_ft().size() && bounded.size() == 15,
+          "every landplane flown bounded by its ceiling and every ceiling flown: " +
+              std::to_string(bounded.size()) + " of " +
+              std::to_string(lift_off_ceilings_ft().size()) + ", 15 expected");
 }
 
 namespace {

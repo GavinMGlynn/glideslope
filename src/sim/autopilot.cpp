@@ -616,11 +616,30 @@ Controls Autopilot::fly() {
     // the top while the climb went, and was 2,041 ft above her height. The
     // top is 15 in every mode here: the stall entry's higher one
     // (hold_height_to_the_stall) is engaged level, never in such a climb.
+    //
+    // **Handed over climbing faster than the climb asked, it is the pitch
+    // that climb wants**: her pitch with her flight path taken off and the
+    // path of the climb asked put on - at the angle of attack she has, the
+    // attitude she would fly the climb asked at. Seeded as above, it is her
+    // pitch plus the proportional part of the climb she must lose, which is
+    // a pitch for a steeper climb than the one she has, not a shallower
+    // one: the B-2A, handed over by her climb-out at lift-off 20 ft past
+    // 500 ft and climbing 3,800 ft/min, was seeded at the top of the
+    // envelope, 15 degrees, for a level flight that wants 2; the command
+    // walked down, and as her climb came off the integral, not wound while
+    // it walked, raised her nose again to 9 degrees, and she climbed a
+    // second time, to 838 ft. The command still walks from her pitch.
     if (seed_climb_) {
         seed_climb_ = false;
-        pitch_integral_deg_ =
-            std::clamp(pitch_command_deg_ - pitch_per_fpm * (climb_wanted - climb_fpm),
-                       least_pitch_deg, most_pitch_deg);
+        const double speed_fps = std::max(a_.property("velocities/vt-fps"), 1.0);
+        const auto path_deg = [&](double fpm) {
+            return degrees(std::asin(std::clamp(fpm / 60.0 / speed_fps, -1.0, 1.0)));
+        };
+        pitch_integral_deg_ = std::clamp(
+            climb_fpm > climb_wanted
+                ? pitch_command_deg_ - path_deg(climb_fpm) + path_deg(climb_wanted)
+                : pitch_command_deg_ - pitch_per_fpm * (climb_wanted - climb_fpm),
+            least_pitch_deg, most_pitch_deg);
     }
 
     // The airspeed and its trend, kept current whatever the modes and the

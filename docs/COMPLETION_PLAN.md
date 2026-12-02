@@ -2411,10 +2411,12 @@ What the client with the window does that the command-line client does, and what
       at 4,000 ft), every platform, and the speed-hold test's bound set back
       from it.* Done 2026-12-02: the throttle's integral had wound only when
       the throttle was not rate limited; now 0.31 and 0.30 kt.
-- [ ] **The B-2A handed to the autopilot at lift-off overshoots her
+- [x] **The B-2A handed to the autopilot at lift-off overshoots her
       level-off**: up to 838 ft against 500 asked since 2026-12-02 (758
       before), and only a floor bounds it. *Verification: her overshoot
-      bounded, the bound named in the test, green on every platform.*
+      bounded, the bound named in the test, green on every platform.* Done
+      2026-12-02: the climb loop was seeded for a steeper climb and she
+      climbed twice; now 751 ft, every landplane in the test under a ceiling.
 - [ ] **After a take-over, the window client's stick is not set from the
       aircraft's levers**: the person's and `--test-pilot`'s, gear included.
       *Verification: taking over an aircraft retracting her gear, the stick
