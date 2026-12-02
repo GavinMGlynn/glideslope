@@ -24,11 +24,15 @@ from the aircraft's levers", named by the review of #480.
   input is), until her person's next input; the controls levers do not say -
   brakes, supercharger, throttle offsets, cooling flaps, reverse, STOVL
   selector - are the player's, as before. It says her gear lever and where
-  her gear is at a take-over, for a retracting gear.
+  her gear is at a take-over, and at her person's first input since, her
+  gear command until it and in it, for a retracting gear.
 - The window client (`Online::fly`) sends nothing from asking a take-over
   until the frame loop has taken her up (`Online::taken_over`), her levers
   said; the aircraft left flies on its last input until the server gives it
-  to the AI, as through a lost datagram. Taken up, the stick is put at her
+  to the AI, as through a lost datagram. **The wait is bounded**: a
+  take-over unanswered for five seconds of flight, counted in steps, is
+  given up as before, and now says its inputs are sent again - a refusal
+  the server could not queue never comes. Taken up, the stick is put at her
   levers (frontend::keep_held), so the person's input moves on from them and
   `--test-pilot` flies her gear there. It says the stick as it was, her
   levers told, and the first input sent after (frontend::levers_said).
@@ -56,6 +60,9 @@ her gear, through a relay holding every datagram 100 ms:
 
 Both assert the situation built: the server says her lever up and her gear
 between up and down at the take-over, and the stick's own gear was down.
+**And the server's side**: her gear command from the take-over to her
+person's first input applied, and in that input, must both be up - the
+hold, and nothing sent while the take-over was asked.
 
 **Figures, linux-debug.** The server took her over with her gear lever at
 0 and her gear at 0.9267 - retracting. The stick was gear 1, flaps 1,
@@ -63,7 +70,8 @@ throttle 0.4991, pitch trim 0.2103 (her on-final start's); her levers told
 aileron -0.0015, elevator -0.0508, rudder 0.0002, throttle 0.5369, flaps 0,
 gear 0, trims 0, mixture and propeller 1, speedbrake 0. Stick: 12 of 12
 levers sent as told, 7 of them differing from the stick's own. Test pilot:
-its gear sent 0, as told.
+its gear sent 0, as told. On the server, her gear command 0 until her
+first input and 0 in it, both runs.
 
 **The hook needed her controller told too.** First written, the cycling
 put her gear lever on the model after her controller had flown, as
@@ -78,13 +86,37 @@ itself.
 out (the server's change and the sending held off left in): both red - the
 stick's "the first input after the take-over sent aileron 0/10000, her lever
 told -15/10000", and the test pilot's "sent gear 10000/10000, her lever told
-0/10000", its own gear down. Green again restored.
+0/10000", its own gear down. Green again restored. Then, from the review
+of #484, each on the stick's test:
+
+- **The server's hold reverted** (`taken->held = player->held`): red, "the
+  server held her gear command at 2667/10000 until her first input and was
+  sent 167/10000 in it" - her controller catching up to the player's gear,
+  down, and the client seeded from levers told part way there.
+- **The client's sending held off reverted** (inputs sent while the
+  take-over is asked): red, "her gear command at 0/10000 until her first
+  input and was sent 10000/10000 in it" - the aircraft left's stick, gear
+  down, the first input she flew.
+
+Green again with both restored.
 
 **Limits, named.** Her prediction is flown on from the word that gave her
 (sim::Prediction::adopt) on the inputs this client last sent - the aircraft
 left's - for the steps between that word and now, where the server flew her
 levers: a one-way latency's worth of steps, put right by the next
 correction. Joining again, the stick is not put at the new aircraft's
-levers either (the take-over only, here). Both are 12c tails.
+levers either (the take-over only, here). Both are 12c tails. And where
+her levers are never said at the swap, given up after a minute
+(`swap_levers_given_up_after_s`, which says so), the stick is not put at
+them: it keeps its own, as before - named in the first tail.
+
+**Brakes and the STOVL selector are the player's** at a take-over, her
+levers not saying them: a player in a Learjet taking over a hovering F-35B
+gives her a conventional selector. A 12c item of its own; not fixed here.
+
+**Reordering**: the relay holds every datagram the same 100 ms, no jitter,
+so an input of the old stick's overtaken by the take-over is not built
+here; the server takes only the newest input (`take_newest`), and none is
+sent while the take-over is asked.
 
 **The selftest hash**: `src/sim/` gains only `Controller::gear_put`, which nothing the selftest flies calls: `5b8493497b1073e2`, as on main.

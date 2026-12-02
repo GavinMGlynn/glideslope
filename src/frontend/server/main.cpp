@@ -2195,6 +2195,19 @@ public:
     bool fly(std::uint8_t index, const glideslope::sim::Controls& controls) {
         for (Aircraft& a : flown_) {
             if (a.index == index && !ai_flying(a)) {
+                // **Her first input since a take-over, said** with the gear
+                // command she was held on until it and the one it brings:
+                // a test holds both to her lever (client_take_over_stick.cmake).
+                if (a.taken_over_unflown) {
+                    a.taken_over_unflown = false;
+                    if (a.aircraft->gear_retracts()) {
+                        std::printf("aircraft %u's first input since the take-over: her gear "
+                                    "command %.4f until it, %.4f in it\n",
+                                    static_cast<unsigned>(a.index),
+                                    a.aircraft->property("gear/gear-cmd-norm"), controls.gear);
+                        std::fflush(stdout);
+                    }
+                }
                 a.held = controls;
                 return true;
             }
@@ -4306,6 +4319,8 @@ public:
         // The furthest it has banked, either way: what a test reads to know
         // that the inputs meant for it were the ones it flew by.
         double most_roll_deg = 0.0;
+        // Taken over, and no input of her person's applied since.
+        bool taken_over_unflown = false;
         // **Where it started, and what it crashes by**: flown again from
         // `start` after a wreck; judged against the ground by `judge`, and
         // against other aircraft by its wingspan.
@@ -4538,6 +4553,7 @@ public:
             glideslope::net::as_sent(hers.as_list()));
         taken->controller->set_pilot(taken->held);
         taken->controller->to_pilot();
+        taken->taken_over_unflown = true;
         given_back(*taken, "taken over");
         // The one left: the AI's now, holding what it is doing, and numbered as
         // the AI's are.
