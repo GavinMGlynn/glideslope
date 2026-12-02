@@ -2131,6 +2131,15 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
 // measure, because they run out of throttle - at full 19 and 79 s of the 180
 // - and a throttle at its stop cannot hold the mean (the 172P's +0.37 before
 // was her integral, frozen high, not a better hold).
+// **Re-measured with the climb loop's integral seeded at the pitch the climb
+// asked wants** (2026-12-02, autopilot.cpp's `seed_climb_`): engaged on the
+// step after `initialize`, every one of them reads 834 ft/min of climb
+// against none asked, and so takes that seed (the 172P -4.45 degrees, was
+// +3.34); the minute before the measuring settles it, but the gusts then
+// meet another flight. Worst of the same three builds, which agree: the
+// A380's RMS 3.84 -> 3.96 and the 172P's mean -0.98 -> -1.07, each bound
+// reset from it by the same rule; the rest moved less (747-400 3.83,
+// Learjet 3.71, Mosquito 4.56 and -1.21) and keep theirs.
 GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread) {
     struct Measured {
         const char* id;
@@ -2140,10 +2149,10 @@ GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_t
         double mean_off_kts;
     };
     const Measured measured[] = {{"747-400", 3.77, 208, 1.0},
-                                 {"a380", 3.84, 192, 1.0},
+                                 {"a380", 3.96, 192, 1.0},
                                  {"learjet35a", 3.69, 198, 1.0},
                                  {"mosquito-fb6", 4.59, 191, 1.1 * 1.22},
-                                 {"c172p", 3.23, 219, 1.1 * 0.98}};
+                                 {"c172p", 3.23, 219, 1.1 * 1.07}};
     std::size_t flown = 0;
     for (const Measured& m : measured) {
         const RoughSpeedHold h = hold_speed_in_moderate_turbulence(m.id);

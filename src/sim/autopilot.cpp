@@ -629,7 +629,11 @@ Controls Autopilot::fly() {
     // flight that wants 2; the command walked down, and as her climb came
     // off the integral, not wound while it walked, raised her nose again to
     // 9 degrees, and she climbed a second time, to 838 ft. The command still
-    // walks from her pitch.
+    // walks from her pitch. **Its cost**: handed over level and asked to
+    // descend - to a height 1,000 ft below or at 1,000 ft/min - it pushes
+    // her over harder than the old seed, and the nose comes back up briefly
+    // past where she was handed over within ten seconds, as the descent
+    // settles: the 737-300 1.04 degrees, the F-15C 0.29; the old seed, 0.
     // **Asked for more, it is seeded as above**: the same sign error, but
     // measured, it never asked the nose the wrong way - the C172P, 737-300
     // and F-15C handed over diving at 2,000 and at 6,000 ft/min and asked
