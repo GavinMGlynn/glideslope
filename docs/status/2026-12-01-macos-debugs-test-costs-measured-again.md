@@ -66,5 +66,11 @@ grown. `tools/ci_test_costs.py --finished` over the train's runs 46928273374
 and 46891719116, merged into the table: each test the longer of its figure
 and theirs, 45 new to it, 444 raised, a test those runs did not run keeping
 its figure (the tool alone keeps only what the runs ran, and would have
-dropped the 596 the night's runs alone run). The deal at 13 shards is held to
-three quarters of 45 minutes on Windows's own run.
+dropped the 596 the night's runs alone run). On Windows, the full run that
+followed (46984394714) found each of 13 shards holding 34.1 minutes of work a
+night's way, over three quarters of 45: Windows debug goes to 14. Its Linux
+debug shard 10/15 was cut off at 60 on the same take-over tests, so Linux
+debug's table was measured the same way (44 new, 537 raised): 42.3 minutes a
+shard at most at 15, a night's way, inside 45; and nightly.yml's repeat job,
+those figures five times over, held 96.0 a shard at 10, over 90: it goes to
+12, about 80. The shard checks pass on Linux; Windows's own run says for 14.
