@@ -153,6 +153,23 @@ if(NOT _her_lever EQUAL 0 OR _her_gear LESS_EQUAL 0 OR _her_gear GREATER_EQUAL 1
                         "nothing:\n${_err}")
 endif()
 
+# **And the server held her there**: her gear command from the take-over to
+# her person's first input applied - the hold, not the player's stick - and
+# in that input - nothing sent while the take-over was asked, the aircraft
+# left's stick - both up.
+if(NOT _err MATCHES "aircraft [0-9]+'s first input since the take-over: her gear command ([0-9.]+) until it, ([0-9.]+) in it\n")
+    message(FATAL_ERROR "the server did not say her first input since the take-over:\n${_err}")
+endif()
+_tenths_of_thousandths("${CMAKE_MATCH_1}" _held_gear)
+_tenths_of_thousandths("${CMAKE_MATCH_2}" _first_gear)
+message(STATUS "on the server, her gear command ${_held_gear}/10000 until her first input, "
+               "${_first_gear}/10000 in it")
+if(NOT _held_gear EQUAL 0 OR NOT _first_gear EQUAL 0)
+    message(FATAL_ERROR "the server held her gear command at ${_held_gear}/10000 until her "
+                        "first input and was sent ${_first_gear}/10000 in it, not her lever, "
+                        "up:\n${_err}")
+endif()
+
 foreach(_what was told first)
     if(_what STREQUAL "was")
         set(_pattern "glideslope: taken over, the stick was: ([^\n]*)\n")

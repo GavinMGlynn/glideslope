@@ -2425,9 +2425,16 @@ What the client with the window does that the command-line client does, and what
       her on them, not on the player's stick; all twelve levers checked.
 - [ ] **Taken over, her prediction flies on from the server's word on the
       stick last sent** (found 2026-12-02): the aircraft left's, for a
-      latency's worth of steps, where the server flies her levers.
-      *Verification: a take-over's first correction no larger with her
-      levers differing from the stick's than with them alike.*
+      latency's worth of steps, where the server flies her levers. And
+      where her levers are never said (given up after a minute), the window
+      client's stick is not put at them. *Verification: a take-over's first
+      correction no larger with her levers differing from the stick's than
+      with them alike.*
+- [ ] **Taken over, she is held on the player's brakes and STOVL
+      selector** (found 2026-12-02): her levers do not say them, so a
+      player in a Learjet taking over a hovering F-35B gives her a
+      conventional selector. *Verification: taking over a hovering F-35B
+      from another aircraft, she stays in her mode.*
 - [ ] **Joining again, the window client's stick is not set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over. *Verification: joined again in a retracting-gear aircraft
