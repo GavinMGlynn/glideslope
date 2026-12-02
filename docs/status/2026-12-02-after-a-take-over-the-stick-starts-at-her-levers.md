@@ -52,7 +52,12 @@ from the aircraft's levers", named by the review of #480.
   full run (#485) five of these two tests' runs, on macOS release, Windows
   release and Windows clang, landed just after one ended (on macOS, her
   lever down again and her gear at 0.0383), and the check of the situation
-  built failed them.
+  built failed them. Then, the ask held for a fresh retraction after 8 s
+  came up to 10 s later, and the test pilot's sine waves had by then flown
+  the client's own Learjet into the ground: the server refuses a take-over
+  from a wreck, and the test-pilot test failed on every release platform.
+  The test now lets the ask go from 1 s; 10 runs of the two tests, all
+  passed, linux-release.
 
 Nothing on the wire changes; the protocol number does not move.
 
