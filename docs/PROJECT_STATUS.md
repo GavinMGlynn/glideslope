@@ -167,9 +167,11 @@ lifted clear, checked
 in all 11 retracting aeroplanes - the F-35B, once thrown off her belly by
 her airframe contacts' damping, and the Learjet, once tipped over, rest on
 theirs since 2026-11-30; every aircraft set down on either wing tip settles,
-each airframe contact damped for the mass it moves since 2026-12-01 but the
-C172P's tail strike, kept past the step's limit for now, and the A320's tail
-strikes, within it and kept for her early rotation),
+each airframe contact damped for the mass it moves since 2026-12-01, the
+C172P's tail strike since 2026-12-02, but the A320's tail strikes, within
+the step's limit and kept for her early rotation; an aircraft set down at
+rest on sloping ground starts tilted with it, not level, so that where she
+comes to rest does not turn on her contacts' damping, 2026-12-02),
 each of the 42 begun by a scripted player in the window client: 2 flown
 through (a turn well, a turn badly), and 40 only begun - 20 s of a steady
 hand, then handed to the AI; her client is told the loading the lesson
