@@ -33,8 +33,9 @@ from the aircraft's levers", named by the review of #480.
   take-over unanswered for five seconds, counted in the client's own steps
   (which keep to its wall clock, so a held-up server does not slow them), is
   given up as before, and now says its inputs are sent again - a refusal
-  the server could not queue never comes. Five seconds is about 1.7 times the
-  worst wait on record (a join unheard for 3 s on a loaded runner) and stays
+  the server could not queue never comes. Five seconds is longer than the 3 s a
+  test server once gave a join before dropping it on a loaded runner (the
+  join's real wait, cut off there, is not known), and stays
   under the server's 10 s drop of a silent client. Taken up, the stick is put at her
   levers (frontend::keep_held), so the person's input moves on from them and
   `--test-pilot` flies her gear there. It says the stick as it was, her

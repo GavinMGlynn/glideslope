@@ -5,7 +5,9 @@ build; 57 are named as never run on macOS debug, and 2 newer than every run
 the table was measured from (this check itself, and
 `a_cli_landing_her_vertically_with_a_gear_stated_is_refused`) await
 measurement (see below), to be measured by the next full macOS debug run. The
-plan item stays open for them.
+plan item stays open for them. These are #458's own figures; landed on train
+#485 with #483's and #484's three new tests, the check reads 2,342 tests, 5
+awaiting.
 
 **What was wrong.** 110 of macOS debug's tests were in no table and each
 counted 60 s.
