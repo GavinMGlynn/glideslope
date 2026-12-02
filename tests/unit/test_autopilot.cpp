@@ -2498,8 +2498,10 @@ GLIDESLOPE_TEST(an_autopilot_handed_a_fighter_climbing_past_its_pitch_envelope_b
 // from her pitch less the path of her inertial climb (#483 as first
 // written), the speed-hold test's C172P, in a gust reading 834 ft/min up,
 // was seeded at -4.45 degrees. A light aeroplane, an airliner and a fighter,
-// each started at her speed in still air and in a steady 3 m/s (590 ft/min)
-// updraft, three counted: the seed within a degree of her pitch in still air.
+// each started at her speed in still air and in a steady 3 m/s (591 ft/min)
+// updraft, three counted: the seed within a tenth of a degree of her pitch in
+// still air (it matches to the hundredth; the inertial seed missed the C172P
+// by 3.20 degrees, the 737-300 by 1.16 and the F-15C by 1.04).
 GLIDESLOPE_TEST(an_autopilot_handed_over_level_in_an_updraft_is_seeded_at_her_level_pitch) {
     struct Type {
         const char* id;
@@ -2507,6 +2509,7 @@ GLIDESLOPE_TEST(an_autopilot_handed_over_level_in_an_updraft_is_seeded_at_her_le
         double kts;
     };
     int flown = 0;
+    std::vector<std::string> wrong;
     for (const Type t : {Type{"c172p", 3000.0, 100.0}, Type{"737-300", 10000.0, 250.0},
                          Type{"f15c", 5000.0, 300.0}}) {
         // Her pitch, her climb and the seed, started in air rising at
@@ -2545,17 +2548,25 @@ GLIDESLOPE_TEST(an_autopilot_handed_over_level_in_an_updraft_is_seeded_at_her_le
         };
         const Seeded still = seeded(0.0);
         const Seeded rising = seeded(3.0);
-        std::printf("  %-8s level pitch %.2f deg in still air; in a 590 ft/min updraft pitch %.2f, "
+        std::printf("  %-8s level pitch %.2f deg in still air; in a 591 ft/min updraft pitch %.2f, "
                     "climbing %.0f ft/min over the ground, seeded %.2f\n",
                     t.id, still.pitch_deg, rising.pitch_deg, rising.climb_fpm, rising.seed_deg);
-        check(rising.climb_fpm > 400.0, std::string(t.id) + " climbed only " +
-                                            std::to_string(rising.climb_fpm) +
-                                            " ft/min over the ground in the updraft");
-        check(std::abs(rising.seed_deg - still.pitch_deg) <= 1.0,
-              std::string(t.id) + " handed over level in an updraft was seeded at " +
-                  std::to_string(rising.seed_deg) + " degrees, her level pitch " +
-                  std::to_string(still.pitch_deg));
+        if (rising.climb_fpm <= 400.0) {
+            wrong.push_back(std::string(t.id) + " climbed only " +
+                            std::to_string(rising.climb_fpm) +
+                            " ft/min over the ground in the updraft");
+        }
+        if (std::abs(rising.seed_deg - still.pitch_deg) > 0.1) {
+            wrong.push_back(std::string(t.id) + " handed over level in an updraft was seeded at " +
+                            std::to_string(rising.seed_deg) + " degrees, her level pitch " +
+                            std::to_string(still.pitch_deg));
+        }
         ++flown;
     }
+    for (const std::string& w : wrong) {
+        std::printf("  WRONG: %s\n", w.c_str());
+    }
+    check(wrong.empty(), std::to_string(wrong.size()) + " wrong, the first: " +
+                             (wrong.empty() ? std::string() : wrong.front()));
     check(flown == 3, std::to_string(flown) + " of 3 flown");
 }
