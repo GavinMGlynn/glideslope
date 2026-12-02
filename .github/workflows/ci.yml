@@ -159,6 +159,10 @@ env:
 #     that listing lacks, add about 2.5 to 3 at 12 or 13 (31.8 + 2.5 at 12,
 #     29.4 + 2.3 at 13). The size is asserted only on a macOS host
 #     (tests/cmake/ci_shards.cmake), so the first full run on macOS says.
+#     Windows debug went from 13 to 14 on 2026-12-02: its shard 3/13 was cut
+#     off at 45 three times on train #485 with tests new to its table at 60 s
+#     taking 270; its table measured again, each of 13 held 34.1 minutes of
+#     work a night's way on Windows, over 33.75 (run 46984394714).
 #   - Build and test are separate steps, so each one's time is in plain view.
 #
 # A shard cannot finish sooner than its longest test, which is why no test may
@@ -1116,19 +1120,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: windows-debug, shard: 1, of: 13 }
-          - { preset: windows-debug, shard: 2, of: 13 }
-          - { preset: windows-debug, shard: 3, of: 13 }
-          - { preset: windows-debug, shard: 4, of: 13 }
-          - { preset: windows-debug, shard: 5, of: 13 }
-          - { preset: windows-debug, shard: 6, of: 13 }
-          - { preset: windows-debug, shard: 7, of: 13 }
-          - { preset: windows-debug, shard: 8, of: 13 }
-          - { preset: windows-debug, shard: 9, of: 13 }
-          - { preset: windows-debug, shard: 10, of: 13 }
-          - { preset: windows-debug, shard: 11, of: 13 }
-          - { preset: windows-debug, shard: 12, of: 13 }
-          - { preset: windows-debug, shard: 13, of: 13 }
+          - { preset: windows-debug, shard: 1, of: 14 }
+          - { preset: windows-debug, shard: 2, of: 14 }
+          - { preset: windows-debug, shard: 3, of: 14 }
+          - { preset: windows-debug, shard: 4, of: 14 }
+          - { preset: windows-debug, shard: 5, of: 14 }
+          - { preset: windows-debug, shard: 6, of: 14 }
+          - { preset: windows-debug, shard: 7, of: 14 }
+          - { preset: windows-debug, shard: 8, of: 14 }
+          - { preset: windows-debug, shard: 9, of: 14 }
+          - { preset: windows-debug, shard: 10, of: 14 }
+          - { preset: windows-debug, shard: 11, of: 14 }
+          - { preset: windows-debug, shard: 12, of: 14 }
+          - { preset: windows-debug, shard: 13, of: 14 }
+          - { preset: windows-debug, shard: 14, of: 14 }
     env:
       SDL_LOGGING: gpu=debug
     steps:
