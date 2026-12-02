@@ -14,8 +14,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <algorithm>
+#include <map>
 #include <memory>
+#include <random>
+#include <regex>
 #include <string>
+#include <tuple>
 
 using glideslope::sim::Aircraft;
 using glideslope::sim::AircraftState;
@@ -519,4 +524,221 @@ GLIDESLOPE_TEST(the_ground_found_at_a_place_is_the_terrains_there_however_near_a
           "and the height above it is 300 m less: " +
               std::to_string(south.height_above_ground_ft) + " ft, then " +
               std::to_string(north.height_above_ground_ft) + " ft");
+}
+
+namespace {
+
+// **Every flight model, copied with each contact's damping scaled by
+// `factor`**: each `damping_coeff` and `damping_coeff_rebound`, and where a
+// strut's force is a function of its compression speed (the Cub's mains,
+// tools/make_j3cub.py), each term that multiplies that speed. Returns the
+// copy's directory; `scaled` is set to the number of contacts, per model, at
+// least one of whose damping terms was scaled.
+std::filesystem::path damping_scaled(const std::filesystem::path& into, double factor,
+                                     std::map<std::string, int>& scaled) {
+    std::filesystem::remove_all(into);
+    std::filesystem::create_directories(into);
+    std::filesystem::copy(std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR), into,
+                          std::filesystem::copy_options::recursive);
+    const std::regex coeff(R"((<damping_coeff(?:_rebound)?[^>]*>\s*)([-+0-9.eE]+)())");
+    const std::regex speed_term(R"((<value>\s*)([-+0-9.eE]+)(\s*</value>\s*<property>)"
+                                R"(gear/unit\[\d+\]/compression-velocity-fps))");
+    const auto scale = [factor](const std::regex& re, const std::string& s, bool& hit) {
+        std::string result;
+        std::size_t last = 0;
+        for (auto m = std::sregex_iterator(s.begin(), s.end(), re);
+             m != std::sregex_iterator(); ++m) {
+            hit = true;
+            result += s.substr(last, static_cast<std::size_t>(m->position()) - last);
+            char value[64];
+            std::snprintf(value, sizeof value, "%.17g", std::stod((*m)[2].str()) * factor);
+            result += (*m)[1].str() + value + (*m)[3].str();
+            last = static_cast<std::size_t>(m->position() + m->length());
+        }
+        return result + s.substr(last);
+    };
+    for (const auto& dir : std::filesystem::directory_iterator(into / "aircraft")) {
+        const std::string id = dir.path().filename().string();
+        const std::filesystem::path file = dir.path() / (id + ".xml");
+        std::string text;
+        {
+            std::ifstream in(file, std::ios::binary);
+            text.assign(std::istreambuf_iterator<char>(in), {});
+        }
+        std::string out;
+        int contacts = 0;
+        std::size_t at = 0;
+        // Contact by contact, so that each is counted once.
+        for (std::size_t open = text.find("<contact", at); open != std::string::npos;
+             open = text.find("<contact", at)) {
+            const std::size_t close = text.find("</contact>", open);
+            out += text.substr(at, open - at);
+            bool hit = false;
+            out += scale(speed_term, scale(coeff, text.substr(open, close - open), hit), hit);
+            contacts += hit ? 1 : 0;
+            at = close;
+        }
+        out += text.substr(at);
+        scaled[id] = contacts;
+        std::ofstream(file, std::ios::binary) << out;
+    }
+    return into;
+}
+
+} // namespace
+
+GLIDESLOPE_TEST(
+    an_aircraft_set_down_on_a_slope_starts_and_rests_in_the_same_place_whatever_its_contacts_damping) {
+    // **A start does not hang on a damper.** Every flight model is set down
+    // at rest, brakes on, on ground rising 18% to the north-east -
+    // Courchevel's slope - facing up it, across it and down it, once with
+    // its contacts' damping as committed and again with a quarter of it and
+    // with four times it. Straight after initialize, before a step, each must
+    // be at exactly the same place and attitude whatever its damping; and ten
+    // seconds on, resting at the same attitude within two degrees - where
+    // started level the dampers sat ten of them on their tails or noses at
+    // one damping and on three wheels at another, 10 to 22 degrees apart.
+    // Not the same place: braked tyres on an 18% slope slip while she
+    // settles, by up to 3 ft, and the damping changes how far. Started level on Courchevel's slope, the C172P fell from
+    // her nose wheel on to her mains and over them on to her tail, and her
+    // model's tail-strike damping, 1,692 lb/ft/s, brought her back to her
+    // nose wheel where damped for the mass it moves, 391, she sat on her tail.
+    constexpr double latitude = 45.39772;
+    constexpr double longitude = 6.63538;
+    constexpr double base_m = 2000.0;
+    constexpr double grade = 0.18;
+    const auto slope = std::make_shared<FunctionTerrain>([](double lat, double lon) {
+        const double north_m = (lat - latitude) / degrees * 6378137.0;
+        const double east_m =
+            (lon - longitude) / degrees * 6378137.0 * std::cos(latitude / degrees);
+        return base_m + grade * (north_m + east_m) / std::sqrt(2.0);
+    });
+    const std::filesystem::path scratch =
+        std::filesystem::temp_directory_path() /
+        ("glideslope_damping_scaled_" + std::to_string(std::random_device{}()));
+    struct Place {
+        double latitude, longitude, altitude, pitch, roll, heading;
+    };
+    const auto where = [](const Aircraft& a) {
+        return Place{a.property("position/lat-geod-deg"), a.property("position/long-gc-deg"),
+                     a.property("position/geod-alt-ft"),  a.property("attitude/theta-deg"),
+                     a.property("attitude/phi-deg"),      a.property("attitude/psi-deg")};
+    };
+    const auto apart = [](const Place& a, const Place& b) {
+        const double earth_ft = 6378137.0 * feet_per_metre;
+        const double ft = std::hypot((b.latitude - a.latitude) / degrees * earth_ft,
+                                     (b.longitude - a.longitude) / degrees * earth_ft *
+                                         std::cos(latitude / degrees),
+                                     b.altitude - a.altitude);
+        const double deg = std::max({std::abs(b.pitch - a.pitch), std::abs(b.roll - a.roll),
+                                     std::abs(b.heading - a.heading)});
+        return std::pair{ft, deg};
+    };
+    constexpr int seconds = 10;
+    const auto put_down = [&](const std::filesystem::path& jsbsim, const std::string& model,
+                              double heading) {
+        Aircraft a(jsbsim, model);
+        a.set_terrain(slope);
+        InitialConditions ic;
+        ic.latitude_deg = latitude;
+        ic.longitude_deg = longitude;
+        ic.heading_deg = heading;
+        ic.terrain_elevation_ft = base_m * feet_per_metre;
+        ic.altitude_ft = base_m * feet_per_metre;
+        a.initialize(ic);
+        const Place start = where(a);
+        Controls c = glideslope::test::controls_as_started(a);
+        c.left_brake = c.right_brake = 1.0;
+        a.set_controls(c);
+        for (int i = 0; i < seconds * 120; ++i) {
+            a.step();
+        }
+        return std::pair{start, where(a)};
+    };
+    std::map<std::string, int> committed_count;
+    const std::filesystem::path committed =
+        damping_scaled(scratch / "committed", 1.0, committed_count);
+    const double headings[] = {45.0, 135.0, 225.0}; // up, across and down the slope
+    std::size_t models = 0;
+    std::size_t compared = 0;
+    std::string moved; // every set-down its damping moved, each on a line
+    std::map<std::pair<std::string, double>, std::pair<Place, Place>> as_committed;
+    // **Left out of the rest, and why**: two that rest where their committed
+    // damping does not because the slope puts them at the edge of tipping,
+    // so that how a settling ends picks a side. Each starts in the same place
+    // all the same, and that is still checked. The 737-300 facing up it,
+    // empty, has her centre of gravity all but over her main wheels: she
+    // sits on her tail at her model's damping and a quarter of it, and comes
+    // back to her nose wheel at four times it. The Mosquito facing down it,
+    // brakes on, stands on her tail wheel at her model's damping and four
+    // times it, and at a quarter of it noses over.
+    const std::map<std::tuple<std::string, double, double>, const char*> left_out{
+        {{"737-300", 45.0, 4.0}, "the 737-300 facing up the slope, at the edge of sitting on her tail"},
+        {{"mosquito-fb6", 225.0, 0.25}, "the Mosquito facing down the slope, braked, at the edge of nosing over"},
+    };
+    std::size_t named_seen = 0;
+    for (const double factor : {0.25, 4.0}) {
+        std::map<std::string, int> count;
+        const std::filesystem::path scaled =
+            damping_scaled(scratch / (factor < 1.0 ? "quarter" : "fourfold"), factor, count);
+        for (const auto& [model, contacts] : count) {
+            // Every contact of the model is damped, so every one is scaled:
+            // as many as `<contact` appears in its file.
+            std::string text;
+            {
+                std::ifstream in(committed / "aircraft" / model / (model + ".xml"),
+                                 std::ios::binary);
+                text.assign(std::istreambuf_iterator<char>(in), {});
+            }
+            int written = 0;
+            for (std::size_t at = text.find("<contact"); at != std::string::npos;
+                 at = text.find("<contact", at + 1)) {
+                ++written;
+            }
+            check(contacts == written, model + ": " + std::to_string(contacts) + " of its " +
+                                           std::to_string(written) + " contacts scaled");
+            for (const double heading : headings) {
+                const auto key = std::pair{model, heading};
+                if (as_committed.count(key) == 0) {
+                    as_committed[key] = put_down(committed, model, heading);
+                }
+                const Place start_a = as_committed[key].first;
+                const Place rest_a = as_committed[key].second;
+                const auto [start_b, rest_b] = put_down(scaled, model, heading);
+                const auto [start_ft, start_deg] = apart(start_a, start_b);
+                const auto [rest_ft, rest_deg] = apart(rest_a, rest_b);
+                char line[320];
+                std::snprintf(line, sizeof line,
+                              "%s facing %.0f, damping x%.2f: started %.2g ft and %.2g "
+                              "degrees, and rested %.4f ft and %.4f degrees, from her "
+                              "committed damping's (pitch at rest %.3f, against %.3f)",
+                              model.c_str(), heading, factor, start_ft, start_deg, rest_ft,
+                              rest_deg, rest_b.pitch, rest_a.pitch);
+                std::printf("  %s\n", line);
+                const auto left = left_out.find({model, heading, factor});
+                if (left != left_out.end()) {
+                    ++named_seen;
+                    std::printf("    left out of the rest: %s\n", left->second);
+                    if (!(start_ft < 1e-6 && start_deg < 1e-6)) {
+                        moved += std::string("\n    ") + line;
+                    }
+                } else if (!(start_ft < 1e-6 && start_deg < 1e-6 && rest_deg < 2.0)) {
+                    moved += std::string("\n    ") + line;
+                }
+                ++compared;
+            }
+        }
+        models = count.size();
+    }
+    std::filesystem::remove_all(scratch);
+    check(moved.empty(), "set down elsewhere for another damping:" + moved);
+    check(named_seen == left_out.size(), std::to_string(named_seen) + " of the " +
+                                             std::to_string(left_out.size()) +
+                                             " left out of the rest were met");
+    // **Coverage, asserted**: every flight model, each way on the slope, at
+    // both scalings.
+    const std::size_t space = 2 * std::size(headings) * models;
+    check(models == 16, std::to_string(models) + " flight models walked, not sixteen");
+    check(compared == space,
+          std::to_string(compared) + " set-downs compared, of " + std::to_string(space));
 }

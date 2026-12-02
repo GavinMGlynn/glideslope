@@ -655,6 +655,17 @@ public:
         double strike_pitch_deg = 90.0;
     };
     Stance stance() const;
+    // **The ground's tilt under her**, facing `heading_deg` at that place:
+    // the plane through her terrain's height under each of her contact
+    // points, by least squares, as the pitch (nose up positive) and the
+    // roll (right wing down positive) that lay her along it. Nought with no
+    // terrain, where JSBSim's own ground is level, and where her contacts
+    // span no area to fit a plane to.
+    struct GroundTilt {
+        double pitch_deg = 0.0;
+        double roll_deg = 0.0;
+    };
+    GroundTilt ground_tilt(double latitude_deg, double longitude_deg, double heading_deg) const;
     // Whether the last `initialize` asked to trim and JSBSim could.
     bool trimmed() const {
         return trimmed_;
