@@ -13,10 +13,12 @@
 # down, landing flap, approach power. The server's own AI flies another
 # Learjet 35A at 3,000 ft, her gear cycled (`--test-ai-gear-cycles`: lever
 # down when her gear is up, up when it is down, so that her lever up says
-# she is retracting it). The client rides along in her, and once eight
-# seconds have passed and her levers have been told down and then up
+# she is retracting it). The client rides along in her, and once a second
+# has passed and her levers have been told down and then up
 # (`--take-over-as-her-gear-goes-up`: events, not a clock) it takes her
-# over. The server says her gear lever and where her gear is at the
+# over: at the first retraction to begin, up to 10 s of her cycle later,
+# before the test pilot's sine waves have flown the client's own Learjet
+# into the ground (a wreck cannot hand over, and the take-over is refused). The server says her gear lever and where her gear is at the
 # take-over: up, and between up and down - she is retracting it.
 #
 # **What must hold** (`PILOT=stick`): the client says its stick as it was,
@@ -98,7 +100,7 @@ execute_process(
             --seed 1 --until-input-ends --seconds 900
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft learjet35a --shot "${_shot}" --shot-at 2400 --view cockpit
-            --ride-along --take-over-after 8 --take-over-as-her-gear-goes-up ${_pilot}
+            --ride-along --take-over-after 1 --take-over-as-her-gear-goes-up ${_pilot}
             --connect-wait 120 --after-ready "${_ready}"
             --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
