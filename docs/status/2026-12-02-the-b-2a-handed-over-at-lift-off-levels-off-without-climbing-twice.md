@@ -78,8 +78,11 @@ attack is her pitch less her path.
 the C172P, 737-300 and F-15C, each started at her speed in still air and in
 a steady 3 m/s updraft (591 ft/min over the ground) and asked to hold her
 height, are seeded at 0.34, 2.50 and 2.10 degrees, their level pitch in
-still air to the hundredth, in all three builds. Seen red on the seed as
-first written: the C172P seeded at -2.86 degrees against 0.34.
+still air to the hundredth, in all three builds; the test allows a tenth
+(3 m/s is 590.6 ft/min; JSBSim reads 591). Seen red on the seed as first
+written, all three: the C172P seeded at -2.86 degrees against 0.34, the
+737-300 at 1.34 against 2.50, the F-15C at 1.06 against 2.10 - at the
+first review's one degree only the C172P was caught.
 
 **The test** (`every_landplane_handed_over_at_lift_off_climbs_away_through_500_ft_and_never_touches_the_runway`)
 now gives every landplane it flies a ceiling, at the worst of linux-debug,
@@ -127,7 +130,10 @@ circuits, approaches and separation (`ctest -R`, the gust sweep left out)
 were run in linux-release on the old seed and on the inertial one, printed
 figures compared: 83 tests printed a different line (15 of them
 multi-process tests, where lines move run to run). On the air seed, 614
-(the same and the new updraft test) passed, and the gust sweep, 589 tests,
+passed: the 611, and three that the pattern, widened by `updraft`, also
+picked up - the new updraft test and two thermal tests,
+`allens_updrafts_have_the_size_and_speed_his_paper_gives` and
+`each_thermal_in_its_prime_is_allens_updraft_and_between_them_the_air_sinks`; and the gust sweep, 589 tests,
 passed once. The figures that moved toward a bound, the worst of
 linux-release, linux-debug and x86-64-v2 (which agree to the hundredth but
 for the Learjet's and Mosquito's reversals):
