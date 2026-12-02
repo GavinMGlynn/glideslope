@@ -2131,15 +2131,16 @@ RoughSpeedHold hold_speed_in_moderate_turbulence(const std::string& id) {
 // measure, because they run out of throttle - at full 19 and 79 s of the 180
 // - and a throttle at its stop cannot hold the mean (the 172P's +0.37 before
 // was her integral, frozen high, not a better hold).
-// **Re-measured with the climb loop's integral seeded at the pitch the climb
-// asked wants** (2026-12-02, autopilot.cpp's `seed_climb_`): engaged on the
-// step after `initialize`, every one of them reads 834 ft/min of climb
-// against none asked, and so takes that seed (the 172P -4.45 degrees, was
-// +3.34); the minute before the measuring settles it, but the gusts then
-// meet another flight. Worst of the same three builds, which agree: the
-// A380's RMS 3.84 -> 3.96 and the 172P's mean -0.98 -> -1.07, each bound
-// reset from it by the same rule; the rest moved less (747-400 3.83,
-// Learjet 3.71, Mosquito 4.56 and -1.21) and keep theirs.
+// **The climb loop's seed moves these a little, inside their bounds**
+// (2026-12-02, autopilot.cpp's `seed_climb_`): engaged on the step after
+// `initialize`, every one of them is in a gust that lifts her 834 ft/min,
+// against no climb asked, and so is seeded from her angle of attack (where
+// the old seed gave the 172P +3.34 degrees); the gusts then meet a
+// slightly different flight. Worst of the same three builds: the A380's RMS
+// 3.88, the 172P's mean -0.99, the 747-400's RMS 3.84, the Learjet's 3.72,
+// the Mosquito's 4.58 and -1.23; reversals 198, 198, 190, 181, 217. The
+// bounds stand. (Seeded from her inertial climb instead, the gust taken
+// for a climb, it was -4.45 degrees, and the A380 3.96 and the 172P -1.07.)
 GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread) {
     struct Measured {
         const char* id;
@@ -2149,10 +2150,10 @@ GLIDESLOPE_TEST(the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_t
         double mean_off_kts;
     };
     const Measured measured[] = {{"747-400", 3.77, 208, 1.0},
-                                 {"a380", 3.96, 192, 1.0},
+                                 {"a380", 3.84, 192, 1.0},
                                  {"learjet35a", 3.69, 198, 1.0},
                                  {"mosquito-fb6", 4.59, 191, 1.1 * 1.22},
-                                 {"c172p", 3.23, 219, 1.1 * 1.07}};
+                                 {"c172p", 3.23, 219, 1.1 * 0.98}};
     std::size_t flown = 0;
     for (const Measured& m : measured) {
         const RoughSpeedHold h = hold_speed_in_moderate_turbulence(m.id);
@@ -2488,4 +2489,73 @@ GLIDESLOPE_TEST(an_autopilot_handed_a_fighter_climbing_past_its_pitch_envelope_b
         ++flown;
     }
     check(flown == 2, std::to_string(flown) + " of 2 flown");
+}
+
+// **Handed over level in a steady updraft and asked to hold her height, the
+// climb loop is seeded at her level pitch**, not her pitch less the updraft's
+// angle: her climb over the ground is the air's, and the pitch that holds
+// her height through the air is the one that holds it in still air. Seeded
+// from her pitch less the path of her inertial climb (#483 as first
+// written), the speed-hold test's C172P, in a gust reading 834 ft/min up,
+// was seeded at -4.45 degrees. A light aeroplane, an airliner and a fighter,
+// each started at her speed in still air and in a steady 3 m/s (590 ft/min)
+// updraft, three counted: the seed within a degree of her pitch in still air.
+GLIDESLOPE_TEST(an_autopilot_handed_over_level_in_an_updraft_is_seeded_at_her_level_pitch) {
+    struct Type {
+        const char* id;
+        double altitude_ft;
+        double kts;
+    };
+    int flown = 0;
+    for (const Type t : {Type{"c172p", 3000.0, 100.0}, Type{"737-300", 10000.0, 250.0},
+                         Type{"f15c", 5000.0, 300.0}}) {
+        // Her pitch, her climb and the seed, started in air rising at
+        // `up_mps` and handed over on the step after.
+        struct Seeded {
+            double pitch_deg;
+            double climb_fpm;
+            double seed_deg;
+        };
+        const auto seeded = [&](double up_mps) {
+            Aircraft aircraft(GLIDESLOPE_TEST_DATA_DIR, t.id);
+            glideslope::sim::Conditions air;
+            air.wind_down_mps = -up_mps;
+            aircraft.set_weather(std::make_shared<glideslope::sim::SteadyWeather>(air));
+            glideslope::sim::InitialConditions ic;
+            ic.latitude_deg = -33.9;
+            ic.longitude_deg = 151.2;
+            ic.altitude_ft = t.altitude_ft;
+            ic.heading_deg = 0.0;
+            ic.airspeed_kts = t.kts;
+            ic.engine_running = true;
+            ic.gear = 0.0;
+            ic.trim = true;
+            aircraft.initialize(ic);
+            const glideslope::sim::Controls controls = glideslope::sim::trimmed_controls(aircraft);
+            Autopilot autopilot(aircraft, controls);
+            AutopilotModes modes = autopilot.modes();
+            modes.heading_deg = 0.0;
+            modes.altitude_ft = aircraft.state().altitude_ft;
+            modes.airspeed_kts = t.kts;
+            autopilot.set(modes);
+            const Seeded s{aircraft.state().pitch_deg,
+                           aircraft.property("velocities/h-dot-fps") * 60.0, 0.0};
+            aircraft.set_controls(autopilot.fly());
+            return Seeded{s.pitch_deg, s.climb_fpm, autopilot.pitch_integral_deg()};
+        };
+        const Seeded still = seeded(0.0);
+        const Seeded rising = seeded(3.0);
+        std::printf("  %-8s level pitch %.2f deg in still air; in a 590 ft/min updraft pitch %.2f, "
+                    "climbing %.0f ft/min over the ground, seeded %.2f\n",
+                    t.id, still.pitch_deg, rising.pitch_deg, rising.climb_fpm, rising.seed_deg);
+        check(rising.climb_fpm > 400.0, std::string(t.id) + " climbed only " +
+                                            std::to_string(rising.climb_fpm) +
+                                            " ft/min over the ground in the updraft");
+        check(std::abs(rising.seed_deg - still.pitch_deg) <= 1.0,
+              std::string(t.id) + " handed over level in an updraft was seeded at " +
+                  std::to_string(rising.seed_deg) + " degrees, her level pitch " +
+                  std::to_string(still.pitch_deg));
+        ++flown;
+    }
+    check(flown == 3, std::to_string(flown) + " of 3 flown");
 }
