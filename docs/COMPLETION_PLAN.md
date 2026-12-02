@@ -2254,9 +2254,9 @@ What the client with the window does that the command-line client does, and what
 - [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
       are unmeasured and each counts 60 s. That held a night's shards at
       33.7 of their 33.75 minutes until they went from nine to ten.
-      The table is measured again (nine runs, all seven sweep days) and a
-      test checks every test is measured or named with its reason; three
-      tests newer than those runs are still listed as awaiting measurement, to be
+      The table is measured again (twelve runs, all seven sweep days) and a
+      test checks every test is measured or named with its reason; two
+      tests newer than those runs are listed as awaiting measurement, to be
       measured by the next full run (`tests/ci_costs/macos-debug.known`).
       *Verification: the table is measured again from a night's run, and
       none of macOS debug's tests are unmeasured.*

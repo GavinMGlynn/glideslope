@@ -35,3 +35,14 @@ measured, 56 never run, 4 awaiting measurement.
 listed as awaiting and the check passes. All reverted.
 
 **Not changed.** No simulation code; the selftest hash is untouched.
+
+**Re-measured, 2026-12-02.** Nightly 46848519764 (a dispatch) has no macOS
+debug jobs, so the table was measured again from main's full runs that do:
+46806641994 (d7020ad8, one shard red), 46768295507 and 46727274571, the
+longest figure kept beside the earlier nine runs'. That measured the three
+tests of #451 and #452. `macos-debug.known` was made again from the rebased
+build. Of 2,339 tests: 2,280 measured, 57 never run on macOS debug, 2
+awaiting measurement (this check itself, and
+`a_cli_landing_her_vertically_with_a_gear_stated_is_refused`, newer than those
+runs). macOS debug's ten shards deal at about 37.6 minutes of work each on this
+build's list. The plan item stays open for those two.
