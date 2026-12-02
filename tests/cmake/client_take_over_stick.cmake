@@ -16,9 +16,12 @@
 # she is retracting it). The client rides along in her, and once a second
 # has passed and her levers have been told down and then up
 # (`--take-over-as-her-gear-goes-up`: events, not a clock) it takes her
-# over: at the first retraction to begin, up to 10 s of her cycle later,
-# before the test pilot's sine waves have flown the client's own Learjet
-# into the ground (a wreck cannot hand over, and the take-over is refused). The server says her gear lever and where her gear is at the
+# over: as the first retraction to begin after her lever is seen down
+# begins, up to one 10 s cycle of hers later - before the test pilot's sine
+# waves have flown the client's own Learjet into the ground, when the
+# take-over would be refused (a wreck cannot hand over). Within that margin
+# 10 runs of both tests passed, linux-release; it is measured, not bounded.
+# The server says her gear lever and where her gear is at the
 # take-over: up, and between up and down - she is retracting it.
 #
 # **What must hold** (`PILOT=stick`): the client says its stick as it was,
