@@ -3236,8 +3236,13 @@ static int run_program(int argc, char** argv) {
                     // **And its inputs sent again**: none is sent while a
                     // take-over is asked (Online::fly), so an answer never
                     // coming - a refusal the server could not queue - would
-                    // otherwise stall it for good. Five seconds of flight,
-                    // counted in steps: simulated time.
+                    // otherwise stall it for good. Five seconds counted in
+                    // this client's own steps, which keep to its wall clock:
+                    // a held-up server does not slow them. About 1.7 times
+                    // the worst wait on record (a join unheard for 3 s on a
+                    // loaded runner, tests/cmake/server_behind.cmake), and
+                    // under the 10 s after which the server drops a client
+                    // it has not heard from (default_timeout_s).
                     std::printf("glideslope: no answer to the take-over of aircraft %u in 5 s "
                                 "of flight: given up, its inputs sent again\n",
                                 static_cast<unsigned>(*asked));

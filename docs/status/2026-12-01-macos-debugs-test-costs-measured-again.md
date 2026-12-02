@@ -1,11 +1,11 @@
 ### macOS debug's test costs measured again, 2026-12-01
 
-**Not finished.** The table now measures 2,245 of the 2,305 tests of the
-build and names the rest; three tests newer than every run the table was
-measured from (`an_aircraft_written_with_more_tanks_...`,
-`every_refusal_the_document_names_...`,
-`every_aircraft_started_again_after_a_flight_...`, #451 and #452) are
-listed as awaiting measurement (see below), to be measured by the next night. The plan item stays open for them.
+**Not finished.** The table now measures 2,280 of the 2,339 tests of the
+build; 57 are named as never run on macOS debug, and 2 newer than every run
+the table was measured from (this check itself, and
+`a_cli_landing_her_vertically_with_a_gear_stated_is_refused`) await
+measurement (see below), to be measured by the next full macOS debug run. The
+plan item stays open for them.
 
 **What was wrong.** 110 of macOS debug's tests were in no table and each
 counted 60 s.
@@ -27,8 +27,10 @@ tests, Linux-only server tests, the five `timing` tests debug runs leave
 out) ; a test not in `macos-debug.known` (the build's tests when the table was
 measured) is new, passes, and is printed by name as awaiting measurement, so a
 test-adding PR stays green; a known test that is unmeasured fails. A `never`
-line that matches nothing fails. It states the space: 2,305 tests, 2,245
-measured, 56 never run, 4 awaiting measurement.
+line that matches nothing fails. It states the space (when first written: 2,305 tests, 2,245 measured, 56
+never run, 4 awaiting; now 2,339, 2,280, 57 and 2, below). **A known gap,
+accepted:** a test missing from `macos-debug.known` passes as awaiting, said
+only in the check's output, until `known` is made again.
 
 **Seen red.** With one entry removed from a copy of the table it failed
 ("1 tests are unmeasured"); with the entry removed from `macos-debug.known` as well the test is only
