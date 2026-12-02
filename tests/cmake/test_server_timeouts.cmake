@@ -56,9 +56,10 @@ endforeach()
 # one; 83 and 71 since 2026-12-01: cli_swaps_every_aircrafts_flaps.cmake's
 # and client_swaps_flaps_moving.cmake's servers, a long one each; 84 and 72
 # since 2026-12-02: client_swaps_flaps_moving.cmake's server joining again,
-# a long one).
-set(_expect_uses 84)
-set(_expect_long 72)
+# a long one; 85 and 73 since 2026-12-02 too: client_take_over_stick.cmake's
+# server, a long one).
+set(_expect_uses 85)
+set(_expect_long 73)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 

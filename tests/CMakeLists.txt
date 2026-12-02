@@ -3269,6 +3269,29 @@ add_test(NAME the_client_with_the_window_joining_again_in_a_c172p_whose_flaps_it
 set_tests_properties(the_client_with_the_window_joining_again_in_a_c172p_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_again_c172p_flaps_moving)
+# **And taken over, the client with the window's stick starts at her
+# levers**: an AI's Learjet 35A taken over as she retracts her gear, the
+# first input sent is her every lever, not its own stick's - and with
+# --test-pilot, her gear. See cmake/client_take_over_stick.cmake.
+foreach(_pilot stick test_pilot)
+    if(_pilot STREQUAL "stick")
+        set(_name the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_sends_her_every_lever_first_not_its_own_sticks)
+        set(_port 25033)
+    else()
+        set(_name the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_flies_its_test_pilot_on_her_gear_lever_not_its_own)
+        set(_port 25035)
+    endif()
+    add_test(NAME ${_name}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_take_over_stick_${_pilot} -DPORT=${_port}
+            -DPILOT=${_pilot}
+            -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_over_stick.cmake)
+    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_stick_${_pilot})
+endforeach()
 # **And a predicting F-22A untouched agrees with the server**, her held trim
 # told her client (WATCH) and put on her prediction. See
 # cmake/server_first_input.cmake.
