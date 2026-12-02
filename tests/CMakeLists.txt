@@ -2077,7 +2077,7 @@ set_tests_properties(every_set_of_controls_a_test_makes_from_nothing_states_its_
 add_test(NAME every_client_a_multi_process_test_flies_states_her_gear_or_flies_the_one_she_started_with
     COMMAND ${CMAKE_COMMAND} "-DPYTHON=${Python3_EXECUTABLE}"
         -DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tools/clients_gear_stated.py
-        "-DARGS=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-DARGS=${PROJECT_SOURCE_DIR}"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/python_test.cmake)
 set_tests_properties(every_client_a_multi_process_test_flies_states_her_gear_or_flies_the_one_she_started_with
     PROPERTIES SKIP_RETURN_CODE 77)
@@ -5906,6 +5906,27 @@ add_test(NAME a_lesson_flown_from_the_command_line_is_demonstrated_handed_over_a
         -DPROGRAM=$<TARGET_FILE:glideslope_cli> "-DARGS=lesson light-aircraft-turns" -DEXIT=0
         "-DSTDOUT_MATCHES=the instructor demonstrates.*stage 1 of 3: .*stage 3 of 3: .*handed over: you have control.*debrief: 3 of 3 stages flown.*flown to the book"
         -P ${GLIDESLOPE_EXPECT_RUN})
+
+# **A client that flies her with its own pilot states her gear**, and one
+# flying the server's levers or landing her on her own does not: each refused
+# before it connects (glideslope_cli's `connect_gear`;
+# tests/tools/clients_gear_stated.py audits the tests that fly one).
+foreach(_case
+        "flying_her_with_its_stick_and_no_gear_stated:--fly:a client that flies her states her gear"
+        "predicting_her_with_no_gear_stated:--predict:a client that flies her states her gear"
+        "flying_the_servers_levers_with_a_gear_stated:--predict --from-held --gear up:--gear is for its own pilot"
+        "landing_her_vertically_with_a_gear_stated:--predict --stovl-land --gear down:--gear is for its own pilot")
+    string(REPLACE ":" ";" _case "${_case}")
+    list(GET _case 0 _what)
+    list(GET _case 1 _flags)
+    list(GET _case 2 _said)
+    add_test(NAME a_cli_${_what}_is_refused
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope_cli>
+            "-DARGS=connect 127.0.0.1:1 00 5 ${_flags}" -DEXIT=2
+            "-DSTDERR_MATCHES=${_said}"
+            -P ${GLIDESLOPE_EXPECT_RUN})
+endforeach()
 
 add_test(NAME the_cli_refuses_an_argument_it_does_not_know
     COMMAND ${CMAKE_COMMAND}
