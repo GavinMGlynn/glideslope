@@ -742,3 +742,64 @@ GLIDESLOPE_TEST(
     check(compared == space,
           std::to_string(compared) + " set-downs compared, of " + std::to_string(space));
 }
+
+GLIDESLOPE_TEST(on_level_terrain_a_start_at_rest_is_tilted_not_at_all) {
+    // **Level ground is as it was before a start was tilted with the
+    // ground** (2026-12-02): on terrain of one height everywhere the ground's
+    // tilt is exactly nought - not a rounding of it - so a start at rest
+    // takes the very path it took before, bit for bit (initialize runs her
+    // initial conditions again only for a tilt or a tail wheel): a nose-wheel
+    // aeroplane level, a tail-wheel one at her standing pitch, neither
+    // rolled. Every flight model, facing every eighth of a turn, north and
+    // south of the equator, at sea level and at a high airfield.
+    std::map<std::string, int> count;
+    const std::filesystem::path jsbsim = damping_scaled(
+        std::filesystem::temp_directory_path() /
+            ("glideslope_level_" + std::to_string(std::random_device{}())),
+        1.0, count);
+    std::size_t walked = 0;
+    std::string tilted;
+    for (const auto& [model, contacts] : count) {
+        for (const double latitude : {45.39772, -33.9461}) {
+            for (const double metres : {0.0, 2000.0}) {
+                for (int eighth = 0; eighth < 8; ++eighth) {
+                    const double heading = 45.0 * eighth;
+                    Aircraft a(jsbsim, model);
+                    a.set_terrain(std::make_shared<FunctionTerrain>(
+                        [metres](double, double) { return metres; }));
+                    InitialConditions ic;
+                    ic.latitude_deg = latitude;
+                    ic.longitude_deg = 6.63538;
+                    ic.heading_deg = heading;
+                    ic.terrain_elevation_ft = metres * feet_per_metre;
+                    ic.altitude_ft = metres * feet_per_metre;
+                    a.initialize(ic);
+                    const auto tilt = a.ground_tilt(latitude, ic.longitude_deg, heading);
+                    const auto s = a.stance();
+                    const double standing =
+                        s.found && s.tail_wheel ? s.standing_pitch_deg : 0.0;
+                    const double pitch = a.property("attitude/theta-deg");
+                    const double roll = a.property("attitude/phi-deg");
+                    char line[220];
+                    std::snprintf(line, sizeof line,
+                                  "%s at %.2f, %.0f m, facing %.0f: tilt %.3g, %.3g; pitch "
+                                  "%.17g against %.17g, roll %.3g",
+                                  model.c_str(), latitude, metres, heading, tilt.pitch_deg,
+                                  tilt.roll_deg, pitch, standing, roll);
+                    if (tilt.pitch_deg != 0.0 || tilt.roll_deg != 0.0 ||
+                        std::abs(pitch - standing) > 1e-9 || std::abs(roll) > 1e-9) {
+                        tilted += std::string("\n    ") + line;
+                    }
+                    ++walked;
+                }
+            }
+        }
+    }
+    std::filesystem::remove_all(jsbsim);
+    check(tilted.empty(), "tilted on level ground:" + tilted);
+    // **Coverage, asserted.**
+    const std::size_t space = count.size() * 2 * 2 * 8;
+    check(count.size() == 16, std::to_string(count.size()) + " flight models, not sixteen");
+    check(walked == space,
+          std::to_string(walked) + " starts walked, of " + std::to_string(space));
+}
