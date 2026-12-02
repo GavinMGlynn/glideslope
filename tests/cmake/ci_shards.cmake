@@ -57,10 +57,19 @@ string(REGEX MATCHALL "- { preset: [a-z-]+, shard: [0-9]+, of: [0-9]+(, minutes:
 string(REGEX MATCHALL "include:\n( *- { preset: [a-z-]+, shard: [0-9]+, of: [0-9]+(, minutes: [0-9]+)? }\n)+" _blocks "${_yml}")
 set(_presets "")
 set(_job 0)
+# Where the search for the next block begins: after the one before it. Two
+# jobs' blocks can be the same text - Ubuntu's and Rocky's linux-release -
+# and found from the start, the second was taken for the first, and sized
+# against its limit, not its own (review of #480).
+set(_from 0)
 foreach(_block IN LISTS _blocks)
     math(EXPR _job "${_job} + 1")
     # The job's limit: the last timeout-minutes before its rows.
-    string(FIND "${_yml}" "${_block}" _at)
+    string(SUBSTRING "${_yml}" ${_from} -1 _rest)
+    string(FIND "${_rest}" "${_block}" _found)
+    math(EXPR _at "${_from} + ${_found}")
+    string(LENGTH "${_block}" _block_length)
+    math(EXPR _from "${_at} + ${_block_length}")
     string(SUBSTRING "${_yml}" 0 ${_at} _head)
     string(REGEX MATCHALL "timeout-minutes: [^\n]+" _limits "${_head}")
     list(GET _limits -1 _limit)
