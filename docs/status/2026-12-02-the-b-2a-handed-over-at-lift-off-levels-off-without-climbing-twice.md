@@ -118,15 +118,31 @@ digits; release by a hundredth here and there):
 
 | test | figure | old seed | this seed | bound |
 |---|---|---|---|---|
-| the autopilot holds five classes' speeds in turbulence | C172P mean off | -0.98 kt | -1.07 kt | 1.078 (0.008 to spare) |
-| | A380 RMS | 3.84 kt | 3.96 kt | 4.03 (0.07 to spare) |
+| the autopilot holds five classes' speeds in turbulence | C172P mean off | -0.98 kt | -1.07 kt | 1.078, reset to 1.177 (below) |
+| | A380 RMS | 3.84 kt | 3.96 kt | 4.03, reset to 4.16 (below) |
 | | 747-400 RMS | 3.77 kt | 3.83 kt | 3.96 |
 | | Mosquito mean off | -1.18 kt | -1.21 kt | 1.34 |
 | engaged in a descent, levels off within half a g | 737-300 g off 1 | 0.294 | 0.318 | 0.5 |
 | the trim is never held for a stall | 737-300 pitch off on average | 3.80 deg | 3.60 (3.63 debug, v2) | 4 |
 
-The C172P's mean off the speed asked in turbulence is 0.008 kt from its
-bound on every Linux build, and is the one to watch on Windows and macOS.
+**Why the seed moves the speed-hold figures, and their bounds reset**
+(the second review of #483). That test engages each aircraft on the step
+after `initialize`, where every one reads 834 ft/min of climb against none
+asked: climbing faster than asked, so the path seed - the C172P's integral
+-4.45 degrees where the old seed gave +3.34. The minute before the
+measuring settles that out, but the seeded gusts then meet another flight,
+and every figure moves a little. The two that moved near their bounds are
+reset by the test's own rule from the worst of linux-debug, linux-release
+and x86-64-v2, which agree: the 172P's mean -0.98 -> -1.07 kt (-1.0663 in
+release), bound 1.1 x 0.98 = 1.078 -> 1.1 x 1.07 = 1.177; the A380's RMS
+3.84 -> 3.96, bound 1.05 x 3.84 = 4.03 -> 1.05 x 3.96 = 4.16. The rest
+moved less and keep theirs. This supersedes the figures for those two in
+2026-12-02-the-heavy-jets-autothrottle-holds-speed-in-rough-air-clean.md;
+the test's comment has the new ones. Each new bound seen red, then put
+back: the A380's figure set to 3.76 ("RMS of 3.957016 kt (at most
+3.948000)"), the 172P's bound to 1.0 ("-1.066349 kt off ... at most
+1.000000").
+
 Everything else that moved moved by little or away from its bound: the
 F-15C climbing past her envelope 1,040 -> 987 ft over (1,200), the circuit
 lessons' hand-overs by seconds, the touch-and-go climb-outs a few feet
