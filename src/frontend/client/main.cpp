@@ -3227,8 +3227,8 @@ static int run_program(int argc, char** argv) {
                     std::printf("glideslope: the server refused to take over aircraft %u\n",
                                 static_cast<unsigned>(refused));
                 }
-                // **No answer in five seconds of flight** - more than any
-                // round trip this project expects - and the take-over is
+                // **No answer in five seconds** - more than any round trip
+                // this project expects - and the take-over is
                 // given up: held for ever, A would do nothing again.
                 if (const auto asked = online->taking_over();
                     asked && ticks - take_over_asked_at > 5 * glideslope::sim::steps_per_second) {
@@ -3238,13 +3238,14 @@ static int run_program(int argc, char** argv) {
                     // coming - a refusal the server could not queue - would
                     // otherwise stall it for good. Five seconds counted in
                     // this client's own steps, which keep to its wall clock:
-                    // a held-up server does not slow them. About 1.7 times
-                    // the worst wait on record (a join unheard for 3 s on a
-                    // loaded runner, tests/cmake/server_behind.cmake), and
-                    // under the 10 s after which the server drops a client
-                    // it has not heard from (default_timeout_s).
-                    std::printf("glideslope: no answer to the take-over of aircraft %u in 5 s "
-                                "of flight: given up, its inputs sent again\n",
+                    // a held-up server does not slow them. Longer than the
+                    // 3 s a test server once gave a join before dropping it
+                    // on a loaded runner (tests/cmake/server_behind.cmake;
+                    // the join's real wait, cut off there, is not known),
+                    // and under the 10 s after which the server drops a
+                    // client it has not heard from (default_timeout_s).
+                    std::printf("glideslope: no answer to the take-over of aircraft %u in 5 s: "
+                                "given up, its inputs sent again\n",
                                 static_cast<unsigned>(*asked));
                 }
                 // **A held for the answer**, which has come: for whichever
