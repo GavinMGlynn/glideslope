@@ -6,8 +6,10 @@
 # warns of it. 110 such tests held a night's macOS debug shards at 33.7 of
 # their 33.75 minutes until they went from nine to ten. So here, of every
 # test of BUILD: it is in tests/ci_costs/macos-debug.txt (measured), or
-# tests/ci_costs/macos-debug.exempt names it as one macOS debug never runs or
-# one awaiting measurement, with the reason. Anything else fails. The file
+# tests/ci_costs/macos-debug.exempt names it as one macOS debug never runs,
+# with the reason, or it is not in tests/ci_costs/macos-debug.known (the
+# build's tests when the table was measured): new, awaiting measurement, and
+# named in the output. Anything else fails. The file
 # is held to the build as well: a line that names no test, or one the table
 # measures, fails, so an exemption does not outlive its reason.
 #

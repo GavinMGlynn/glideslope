@@ -30,9 +30,12 @@ from the aircraft's levers", named by the review of #480.
   until the frame loop has taken her up (`Online::taken_over`), her levers
   said; the aircraft left flies on its last input until the server gives it
   to the AI, as through a lost datagram. **The wait is bounded**: a
-  take-over unanswered for five seconds of flight, counted in steps, is
+  take-over unanswered for five seconds, counted in the client's own steps
+  (which keep to its wall clock, so a held-up server does not slow them), is
   given up as before, and now says its inputs are sent again - a refusal
-  the server could not queue never comes. Taken up, the stick is put at her
+  the server could not queue never comes. Five seconds is about 1.7 times the
+  worst wait on record (a join unheard for 3 s on a loaded runner) and stays
+  under the server's 10 s drop of a silent client. Taken up, the stick is put at her
   levers (frontend::keep_held), so the person's input moves on from them and
   `--test-pilot` flies her gear there. It says the stick as it was, her
   levers told, and the first input sent after (frontend::levers_said).
@@ -100,7 +103,11 @@ of #484, each on the stick's test:
 
 Green again with both restored.
 
-**Limits, named.** Her prediction is flown on from the word that gave her
+**Limits, named.** Given up early (an answer later than five seconds), the
+old behaviour returns: the client sends the stick it had, the server, already
+switched, flies her on it (her gear goes down), and the late answer then puts
+the stick at her levers, a jump. This item's test would go red on it.
+Her prediction is flown on from the word that gave her
 (sim::Prediction::adopt) on the inputs this client last sent - the aircraft
 left's - for the steps between that word and now, where the server flew her
 levers: a one-way latency's worth of steps, put right by the next

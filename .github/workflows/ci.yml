@@ -149,6 +149,10 @@ env:
 #     46776420945); 36.2 at 5. Rocky's, the same tests in 45 minutes, went to
 #     6 the same day, 30.1 each: its shards had been sized against Ubuntu's
 #     60, the two jobs' rows being the same text (tests/cmake/ci_shards.cmake).
+#     macOS debug went to 9 on 2026-11-26: at 8 the shards test on macOS
+#     found each at 33.9 minutes of work, over 33.75 (#411's full run); and
+#     to 10 on 2026-11-30: all nine held 33.7 a night (run 46287359017),
+#     110 tests unmeasured at 60 s each.
 #     macOS debug went from 10 to 13 on 2026-12-02: its table measured again
 #     (110 tests had counted 60 s each), the dealing at 10 holds 38.2 minutes
 #     of work a shard on a Linux listing, over 33.75; Metal's 50 tests, which
