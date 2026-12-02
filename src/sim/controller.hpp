@@ -125,6 +125,12 @@ public:
         return catching_up_;
     }
 
+    // **Her gear lever put from outside, for a test** (glideslope_server's
+    // `--test-ai-gear-cycles`): what this controller last applied says it,
+    // as the model does, so that a take-over catches up from where it is.
+    void gear_put(double gear) {
+        applied_.gear = gear;
+    }
     // The pilot's controls this step, whoever is flying.
     void set_pilot(const Controls& controls) {
         pilot_ = controls;

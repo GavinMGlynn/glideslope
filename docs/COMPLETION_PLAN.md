@@ -2415,10 +2415,21 @@ What the client with the window does that the command-line client does, and what
       level-off**: up to 838 ft against 500 asked since 2026-12-02 (758
       before), and only a floor bounds it. *Verification: her overshoot
       bounded, the bound named in the test, green on every platform.*
-- [ ] **After a take-over, the window client's stick is not set from the
+- [x] **After a take-over, the window client's stick is not set from the
       aircraft's levers**: the person's and `--test-pilot`'s, gear included.
       *Verification: taking over an aircraft retracting her gear, the stick
-      starts at her levers, not at its own.*
+      starts at her levers, not at its own.* Done 2026-12-02: the stick is
+      put at her levers, nothing is sent until then, and the server holds
+      her on them, not on the player's stick; all twelve levers checked.
+- [ ] **Taken over, her prediction flies on from the server's word on the
+      stick last sent** (found 2026-12-02): the aircraft left's, for a
+      latency's worth of steps, where the server flies her levers.
+      *Verification: a take-over's first correction no larger with her
+      levers differing from the stick's than with them alike.*
+- [ ] **Joining again, the window client's stick is not set from the new
+      aircraft's levers** (found 2026-12-02), as it is joining and at a
+      take-over. *Verification: joined again in a retracting-gear aircraft
+      started gear down, the first input sends her levers.*
 
 ---
 
