@@ -23,15 +23,48 @@ again. #481 (the autothrottle's integral winding while the throttle chases)
 only moved the first overshoot by a few feet, which is why it showed there:
 758 before it, 838 after.
 
-**What changed.** `src/sim/autopilot.cpp`: handed over climbing faster than
-the climb asked, the integral is seeded at the pitch that climb wants - her
-pitch with her flight path (asin of climb over true airspeed) taken off and
-the asked climb's path put on, the attitude at the angle of attack she has.
-Everything else is seeded as before, so a dive, a level hand-over and an
-eased climb (the climb asked equal to hers) start as they did. The command
-still walks from her pitch at the pitch rate; nothing steps. It is general,
-not the B-2A's: every hand-over to the autopilot climbing faster than asked
-- every take-off's level-off at its lead included - starts from it.
+**What changed.** `src/sim/autopilot.cpp`: asked for less climb than she
+has (`climb_fpm > climb_wanted`), the integral is seeded at the pitch that
+climb wants - her pitch with her flight path (asin of climb over true
+airspeed) taken off and the asked climb's path put on, the attitude at the
+angle of attack she has. That is not only a climb faster than asked: it is
+also a level hand-over above the height held, and a level one with a descent
+asked, and every take-off's level-off at its lead. Asked for more (a dive
+asked to climb, a level hand-over below its height) or for the climb she has
+(level and asked to hold; an eased climb), the seed is as before. The
+command still walks from her pitch at the pitch rate; nothing steps.
+
+**Why not the other side too** (the review of #483 asked for it, on the
+grounds that the old seed has the wrong sign there and would pitch a dive
+deeper to the -10 degree clamp). The sign is wrong there, but measured it
+never asks the nose the wrong way: clamped at -10, the integral is where the
+pitch wanted is above a dive's nose, and it winds up at 0.002 deg/s for each
+ft/min short, 5 deg/s at a 2,700 ft/min shortfall. A test of it was written
+and flown both ways - the C172P, 737-300 and F-15C handed over at 3,000,
+10,000 and 5,000 ft, each level and asked 1,000 ft below, level and asked to
+descend at 1,000 ft/min, and pushed into a dive and asked to hold her
+height - and the old seed never asked the nose more than 0.00 degrees the
+wrong way in ten seconds, nor in dives of 6,000 ft/min. A test that cannot
+be seen red on the old seed proves nothing, so it is not kept, and the dive
+side is left as it was. Pitch asked, degrees past her pitch at the
+hand-over over ten seconds, the wrong way at most / the right way at most
+(linux-release):
+
+| hand-over | seed | C172P | 737-300 | F-15C |
+|---|---|---|---|---|
+| level, a height 1,000 ft below | old | 0.00 / 3.35 | 0.00 / 2.21 | 0.00 / 1.24 |
+| | path (this change) | 0.00 / 5.15 | 1.04 / 3.83 | 0.29 / 3.35 |
+| level, a 1,000 ft/min descent asked | old | 0.00 / 4.80 | 0.00 / 3.12 | 0.00 / 1.77 |
+| | path (this change) | 0.00 / 6.88 | 0.92 / 5.02 | 0.22 / 4.30 |
+| diving 2,000 ft/min, her height asked | old (kept) | 0.00 / 13.41 | 0.00 / 10.69 | 0.00 / 9.39 |
+| | path (not taken) | 0.00 / 13.80 | 0.00 / 12.45 | 0.00 / 11.26 |
+| diving 6,000 ft/min, her height asked | old (kept) | 0.00 / 28.97 | 0.00 / 20.52 | 0.00 / 18.15 |
+
+The path seed pushes a level hand-over over harder at first, and the
+737-300's and F-15C's noses come back up to 1.04 and 0.29 degrees above
+where they were handed over within the ten seconds - after the first three,
+for the 737-300 - as the descent settles. **The B-2A**: 838 ft on the old
+seed, 751 on the path seed.
 
 **The test** (`every_landplane_handed_over_at_lift_off_climbs_away_through_500_ft_and_never_touches_the_runway`)
 now gives every landplane it flies a ceiling, at the worst of linux-debug,
@@ -66,11 +99,36 @@ is set only for `to_ai_take_off`). Giving it one would change where every
 airliner ends its take-off, and is not this item's.
 
 **Verification.** The test green in linux-debug, linux-release and the
-x86-64-v2 build, with the figures above. The B-2A's ceiling lowered to 740
-ft, the test went red ("b2 handed over at lift-off climbed to 750.981958 ft,
-over her ceiling of 740.000000"), and was put back. The tests named for
-hand-overs, level-offs, the autopilot, take-offs, lift-offs, climbs, stalls,
-dives, spirals and captures (336, `ctest -R`) passed in linux-release but for
-19 that need the server or the client, not built here, which CI runs. The
-selftest hash is unchanged, `a94a3d8df2f6923b` in linux-release, before and
-after.
+x86-64-v2 build, with the figures above. Seen red twice, each put back: the
+B-2A's ceiling lowered to 740 ft ("b2 handed over at lift-off climbed to
+750.981958 ft, over her ceiling of 740.000000"); and the seed itself put
+back to the old one, which failed it three ways - the B-2A at 838.4 ft over
+777, the F-22A at 1,103.5 over 1,087, the F-35B at 835.7 over 804.
+
+**What else moved, and how near its bound** (the review of #483). 611 tests
+named for hand-overs, level-offs, the autopilot, take-offs, lift-offs,
+climbs, stalls, dives, spirals, captures, holds, orbits, turns, gusts,
+circuits, approaches and separation (`ctest -R`, the gust sweep left out)
+were run in linux-release on the old seed and on this one, printed figures
+compared: 83 tests printed a different line (15 of them multi-process tests, where lines move run to run), all 611 passed on this seed
+(on the old, all but the lift-off test). The gust sweep, 589 tests, passed
+once in linux-release on this seed. The figures that moved toward a bound,
+in linux-release, linux-debug and x86-64-v2 alike (debug and v2 to the same
+digits; release by a hundredth here and there):
+
+| test | figure | old seed | this seed | bound |
+|---|---|---|---|---|
+| the autopilot holds five classes' speeds in turbulence | C172P mean off | -0.98 kt | -1.07 kt | 1.078 (0.008 to spare) |
+| | A380 RMS | 3.84 kt | 3.96 kt | 4.03 (0.07 to spare) |
+| | 747-400 RMS | 3.77 kt | 3.83 kt | 3.96 |
+| | Mosquito mean off | -1.18 kt | -1.21 kt | 1.34 |
+| engaged in a descent, levels off within half a g | 737-300 g off 1 | 0.294 | 0.318 | 0.5 |
+| the trim is never held for a stall | 737-300 pitch off on average | 3.80 deg | 3.60 (3.63 debug, v2) | 4 |
+
+The C172P's mean off the speed asked in turbulence is 0.008 kt from its
+bound on every Linux build, and is the one to watch on Windows and macOS.
+Everything else that moved moved by little or away from its bound: the
+F-15C climbing past her envelope 1,040 -> 987 ft over (1,200), the circuit
+lessons' hand-overs by seconds, the touch-and-go climb-outs a few feet
+lower. The selftest hash is unchanged, `a94a3d8df2f6923b` in linux-release,
+before and after.
