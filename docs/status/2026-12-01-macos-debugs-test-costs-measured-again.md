@@ -32,7 +32,10 @@ test-adding PR stays green; a known test that is unmeasured fails. A `never`
 line that matches nothing fails. It states the space (when first written: 2,305 tests, 2,245 measured, 56
 never run, 4 awaiting; now 2,339, 2,280, 57 and 2, below). **A known gap,
 accepted:** a test missing from `macos-debug.known` passes as awaiting, said
-only in the check's output, until `known` is made again.
+only in the check's output, until `known` is made again. **Registered on
+Linux alone**: `known` and the exempt file are written against a Linux
+build's list, and on Windows and macOS two tests the exempt file names are
+not registered, so there it failed (the train's full run, #485).
 
 **Seen red.** With one entry removed from a copy of the table it failed
 ("1 tests are unmeasured"); with the entry removed from `macos-debug.known` as well the test is only
