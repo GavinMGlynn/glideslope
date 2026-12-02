@@ -20,22 +20,27 @@ flies is, in the statement or `COMMAND` that starts it, one of:
     lands an F-35B vertically, gear down;
   - **as her levers put it**: the window client's `--test-pilot`, whose gear
     is the stick's, kept from the levers the server held her on as she
-    joined - or `--test-pilot-gear up|down`, as the test says.
+    joined - or `--test-pilot-gear up|down`, as the test says. **Not after
+    a take-over**: the stick is not put where the aircraft taken over has
+    her levers, so a test pilot flying one she took over flies the gear of
+    the one she joined in; and it is flown today only in a C172P, whose gear
+    does not retract.
 
 glideslope_cli refuses `--fly` or `--predict` without `--gear` (and `--gear`
 with `--from-held` or `--stovl-land`), so a client this check cannot see -
 its flags made somewhere it does not read - fails as it runs.
 
 **The space** is every statement or `COMMAND` in tests/cmake/*.cmake and
-tests/CMakeLists.txt holding `--fly`, `--predict` or `--test-pilot`, outside
-comments. **Left out, each named**: the server's own `--fly ID@LAT,LON` (an
+tests/CMakeLists.txt, and every command line in tools/*.sh (the scripts run
+by hand, four_machines.sh among them), holding `--fly`, `--predict` or
+`--test-pilot`, outside comments. **Left out, each named**: the server's own `--fly ID@LAT,LON` (an
 aircraft it flies itself, no client's) - a `--fly` followed by a word with
 `@`, or in a statement naming the server program - and those in NOT_CLIENTS
 below, with why. Each of the rest is in exactly one class; one in none
 fails, as does `--gear` beside `--from-held` or `--stovl-land`, and an entry
 in either list that matches nothing. The counts are printed.
 
-    python3 clients_gear_stated.py <tests directory>
+    python3 clients_gear_stated.py <the project's root>
 """
 import os
 import re
@@ -45,11 +50,11 @@ import sys
 MEANT_DOWN = {}
 
 # Statements holding a flying flag that start no client that flies: (file,
-# the flag) -> why.
+# a word the statement holds) -> why.
 NOT_CLIENTS = {
-    ('cmake/server_flags.cmake', '--fly'):
+    ('tests/cmake/server_flags.cmake', '_expected'):
         "the server's flags, listed for its help to be checked against",
-    ('CMakeLists.txt', '--fly'):
+    ('tests/CMakeLists.txt', 'the_cli_refuses_an_argument_it_does_not_know'):
         "glideslope_cli given `--fly` with no command, refused as an argument it does not know",
 }
 
@@ -99,9 +104,15 @@ def tokens(text):
 
 
 def segments(toks):
-    """Each top-level statement's words, split at its `COMMAND`s: one client
-    or server started, or one variable set."""
-    out, depth, current = [], 0, []
+    """Each top-level statement's words, split at its `COMMAND`s - one client
+    or server started, or one variable set - each with its whole statement's
+    words (a test's NAME is in the part before its COMMAND)."""
+    out, depth, current, statement = [], 0, [], []
+
+    def end(part):
+        if part:
+            out.append((part, statement))
+
     for word, line in toks:
         if word == '(':
             depth += 1
@@ -109,25 +120,25 @@ def segments(toks):
         if word == ')':
             depth -= 1
             if depth == 0:
-                out.append(current)
+                end(current)
                 current = []
             continue
         if depth == 0:
-            if current:
-                out.append(current)
+            end(current)
+            statement = [word]
             current = [(word, line)]
             continue
+        statement.append(word)
         if word == 'COMMAND':
-            out.append(current)
+            end(current)
             current = []
             continue
         current.append((word, line))
-    if current:
-        out.append(current)
+    end(current)
     return out
 
 
-def classify(rel, seg):
+def classify(rel, seg, statement):
     """The class of a segment holding a flying flag, or None where it is
     unstated, with what was found."""
     words = [w for w, _ in seg]
@@ -144,9 +155,9 @@ def classify(rel, seg):
         at = flat.index('--fly')
         if at + 1 < len(flat) and '@' in flat[at + 1]:
             return 'left out: the server'
-    for f in flags:
-        if (rel, f) in NOT_CLIENTS:
-            return 'left out: ' + f
+    for (file, word) in NOT_CLIENTS:
+        if file == rel and word in statement:
+            return 'left out: named ' + word
     gear = None
     if '--gear' in flat:
         at = flat.index('--gear')
@@ -170,15 +181,39 @@ def classify(rel, seg):
     return 'unstated'
 
 
-def survey(root):
+def shell_segments(text):
+    """Each command line of a shell script - its continued lines joined,
+    its comments left out - as its words, each with the line it begins on."""
+    out, current, start = [], [], 0
+    for n, raw in enumerate(text.split('\n'), 1):
+        line = re.sub(r'(^|\s)#.*$', '', raw)
+        if not current:
+            start = n
+        cont = line.rstrip().endswith('\\')
+        current.extend(line.rstrip().rstrip('\\').split())
+        if not cont:
+            if current:
+                words = [(w.strip('"\''), start) for w in current]
+                out.append((words, [w for w, _ in words]))
+            current = []
+    return out
+
+
+def survey(source):
+    """`source` is the project's root: its tests/ and tools/ are read."""
     found = []
-    files = [os.path.join(root, 'CMakeLists.txt')]
-    cmake = os.path.join(root, 'cmake')
+    tests = os.path.join(source, 'tests')
+    cmake = os.path.join(tests, 'cmake')
+    files = [os.path.join(tests, 'CMakeLists.txt')]
     files += [os.path.join(cmake, f) for f in sorted(os.listdir(cmake)) if f.endswith('.cmake')]
-    for path in files:
-        rel = os.path.relpath(path, root).replace(os.sep, '/')
-        for seg in segments(tokens(open(path, encoding='utf-8').read())):
-            c = classify(rel, seg)
+    tools = os.path.join(source, 'tools')
+    scripts = [os.path.join(tools, f) for f in sorted(os.listdir(tools)) if f.endswith('.sh')]
+    for path in files + scripts:
+        rel = os.path.relpath(path, source).replace(os.sep, '/')
+        text = open(path, encoding='utf-8').read()
+        segs = shell_segments(text) if path.endswith('.sh') else segments(tokens(text))
+        for seg, statement in segs:
+            c = classify(rel, seg, statement)
             if c is not None:
                 found.append((rel, seg[0][1] if seg else 0, c))
     return found
@@ -203,18 +238,20 @@ def main():
     for f in sorted(set(MEANT_DOWN) - {r for r, _ in classes.get('down', [])}):
         print(f'MEANT_DOWN names {f}, which flies no client gear down')
         failed = True
-    seen = {(r, c.split(': ', 1)[1]) for r, _, c in found if c.startswith('left out: --')}
+    seen = {(r, c.split('named ', 1)[1]) for r, _, c in found if c.startswith('left out: named ')}
     for f in sorted(set(NOT_CLIENTS) - seen):
         print(f'NOT_CLIENTS names {f}, which is not there')
         failed = True
     total = len(found)
     counted = sum(len(v) for v in classes.values())
     order = ('up', 'down', "the server's levers", 'landing her', 'as her levers put it',
-             'left out: the server', 'left out: --fly')
+             'left out: the server')
     print(f'{total} statements in the multi-process tests hold a flying flag: '
           + ', '.join(f'{len(classes.get(c, []))} {c}' for c in order)
           + f', {total - counted} failing')
-    left = sorted(set(classes) - set(order))
+    named = sum(len(v) for c, v in classes.items() if c.startswith('left out: named '))
+    print(f'and {named} left out, named in NOT_CLIENTS')
+    left = sorted(c for c in set(classes) - set(order) if not c.startswith('left out: named '))
     if left:
         print('and classes this check does not count: ' + ', '.join(left))
         failed = True

@@ -66,13 +66,13 @@ rm -f "$win/$ready"
     --shot four-windows.bmp --shot-at 3600 --view behind --server 127.0.0.1 $port \
     --server-key "$key" > "$work/win-window.txt" 2>&1) &
 (cd "$win" && timeout 600 ./glideslope_cli.exe connect 127.0.0.1:$port "$key" 40 --after 2 \
-    --predict --heard four-win-cli.txt > /dev/null 2>&1) &
+    --predict --gear up --heard four-win-cli.txt > /dev/null 2>&1) &
 (cd "$lin" && LSAN_OPTIONS=exitcode=0 GLIDESLOPE_CACHE="$lin/downloads" timeout 600 \
     ./glideslope --headless --gpu-driver vulkan --size 640x400 --shot "$work/four-linux.bmp" \
     --shot-at 3600 --view behind --server "$host" $port --server-key "$key" \
     > "$work/lin-window.txt" 2>&1) &
 (cd "$lin" && timeout 600 ./glideslope_cli connect "$host:$port" "$key" 40 --after 4 \
-    --predict --heard "$work/lin-cli.txt" > /dev/null 2>&1) &
+    --predict --gear up --heard "$work/lin-cli.txt" > /dev/null 2>&1) &
 (cd "$lin" && timeout 600 ./glideslope_cli connect "$host:$port" "$key" 5 --after 25 \
     --heard "$work/fifth.txt" > /dev/null 2>&1) &
 wait
