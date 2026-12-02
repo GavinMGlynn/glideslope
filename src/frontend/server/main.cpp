@@ -271,6 +271,12 @@ struct Options {
     // takes her over. Below nought, never.
     double test_ai_flap_lever_s = -1.0;
     double test_ai_flap_lever = 0.0;
+    // For a test: **an AI's gear cycled** (`--test-ai-gear-cycles`) - every
+    // aircraft of the server's own AI (never a player's) whose gear retracts
+    // has her gear lever put down when her gear is up, and up when it is
+    // down, so that it is always moving: her lever up says she is
+    // retracting it, for a client to take her over then.
+    bool test_ai_gear_cycles = false;
     // For a test: how fast the simulation's clock runs against real time,
     // set - a server behind real time by a fixed factor, the same on every
     // machine fast enough to keep up with it, where one put behind by
@@ -479,6 +485,9 @@ void print_usage(std::FILE* out) {
         "  --test-ai-flap-lever S LEVER  from S simulated seconds, fly every AI\n"
         "                     aircraft of the server's own (never a player's)\n"
         "                     with its flap lever at LEVER, 0 to 1, for tests\n"
+        "  --test-ai-gear-cycles  fly every AI aircraft of the server's own\n"
+        "                     (never a player's) with her gear lever down when\n"
+        "                     her gear is up and up when it is down, for tests\n"
         "  --dry-run          print the settings and exit without binding\n"
         "  --version          print the version\n"
         "  --help             print this\n"
@@ -716,6 +725,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             }
             o.test_ai_flap_lever_s = *from;
             o.test_ai_flap_lever = *lever;
+        } else if (a == "--test-ai-gear-cycles") {
+            o.test_ai_gear_cycles = true;
         } else if (a == "--test-slip") {
             if (!next(value)) return std::nullopt;
             const auto every = number(value);
@@ -1155,6 +1166,9 @@ void print_settings(const Options& o, std::FILE* out) {
         std::fprintf(out, "test      the AI's own aircraft fly with their flap lever at %.2f "
                           "from %.1f s\n",
                      o.test_ai_flap_lever, o.test_ai_flap_lever_s);
+    }
+    if (o.test_ai_gear_cycles) {
+        std::fprintf(out, "test      the AI's own aircraft cycle their gear\n");
     }
     if (o.steps > 0) {
         std::fprintf(out, "steps     %lld, as fast as they go\n", o.steps);
@@ -4169,6 +4183,15 @@ public:
                     a.flown_on->flaps = ai_flap_lever_;
                     a.aircraft->set_controls(*a.flown_on);
                 }
+                // **And her gear cycled** (`--test-ai-gear-cycles`): down
+                // once up, up once down, and held between.
+                if (a.slot < 0 && ai_flying(a) && ai_gear_cycles_ && a.flown_on &&
+                    a.aircraft->gear_retracts()) {
+                    const double at = a.aircraft->property("gear/gear-pos-norm");
+                    const double lever = a.aircraft->property("gear/gear-cmd-norm");
+                    a.flown_on->gear = at <= 0.01 ? 1.0 : at >= 0.99 ? 0.0 : lever;
+                    a.aircraft->set_controls(*a.flown_on);
+                }
                 // **Her STOVL law made**, and what it was seeded with, for a
                 // test to hold her client's prediction's against.
                 if (const glideslope::sim::Transition* law = a.controller->transition();
@@ -4420,6 +4443,8 @@ public:
         ai_flap_lever_s_ = from_s;
         ai_flap_lever_ = lever;
     }
+    // `--test-ai-gear-cycles`.
+    void ai_gear_cycles(bool cycles) { ai_gear_cycles_ = cycles; }
     // `--test-wreck-waits-for-joins`.
     void wrecks_wait_for_joins(int n) {
         wrecks_wait_for_joins_ = n;
@@ -4487,7 +4512,28 @@ public:
         // the AI's, and go with it.
         taken->copilot_route.clear();
         retire(std::move(taken->hand_over_copilot));
-        taken->held = player->held;
+        // **Held on her own levers until her person's next input**, as a
+        // player is held on her start's until her first (held_until_moved),
+        // and as her client is told them (`WATCH`, frontend::levers_of),
+        // each a 16-bit fraction as an input is: her client puts its stick
+        // at them and sends nothing until it has. The rest - brakes, STOVL
+        // selector and the like, which her levers do not say - the
+        // player's, as before. Held on the player's whole stick, as until
+        // 2026-12-02, she was flown on the levers of the aircraft left: her
+        // gear lowered as she retracted it.
+        if (taken->aircraft->gear_retracts()) {
+            std::printf("aircraft %u taken over with her gear lever at %.4f and her gear at "
+                        "%.4f\n",
+                        static_cast<unsigned>(taken->index),
+                        taken->aircraft->property("gear/gear-cmd-norm"),
+                        taken->aircraft->property("gear/gear-pos-norm"));
+        }
+        glideslope::sim::Controls hers = player->held;
+        glideslope::frontend::keep_held(glideslope::frontend::levers_of(*taken->aircraft,
+                                                                        taken->index),
+                                        hers);
+        taken->held = glideslope::sim::Controls::from_list(
+            glideslope::net::as_sent(hers.as_list()));
         taken->controller->set_pilot(taken->held);
         taken->controller->to_pilot();
         given_back(*taken, "taken over");
@@ -5702,6 +5748,7 @@ private:
     double move_taken_back_m_ = 0.0;
     double ai_flap_lever_s_ = -1.0;
     double ai_flap_lever_ = 0.0;
+    bool ai_gear_cycles_ = false;
     // Players given aircraft so far, and how many a wreck waits for
     // (`--test-wreck-waits-for-joins`; nought, none).
     int joins_ = 0;
@@ -6884,6 +6931,7 @@ int run(const Options& o) {
         fleet->fail_engines_at(o.fail_engine_at_s);
         fleet->move_taken_back(o.test_move_taken_back_s, o.test_move_taken_back_m);
         fleet->ai_flap_lever(o.test_ai_flap_lever_s, o.test_ai_flap_lever);
+        fleet->ai_gear_cycles(o.test_ai_gear_cycles);
         fleet->wrecks_wait_for_joins(o.test_wreck_waits_for_joins);
         fleet->put_back_fails_for_a_test(o.test_put_back_fails);
         if (!o.ai_on_final.empty()) {

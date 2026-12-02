@@ -14,6 +14,10 @@
 #include "net/state.hpp"
 #include "sim/aircraft.hpp"
 
+#include <cstdio>
+#include <optional>
+#include <string>
+
 namespace glideslope::frontend {
 
 // **Her controls put where the levers say**: the stick and pedals, the
@@ -98,6 +102,47 @@ inline sim::Controls held_as_told(const net::Watched& levers) {
     sim::Controls c;
     keep_held(levers, c);
     return c;
+}
+
+// **Every lever `keep_held` puts, said by name**, twelve: the stick and
+// pedals, the three trims, the throttle, flaps, mixture and propeller, the
+// gear and the speedbrake - "none" for a gear or speedbrake her levers do
+// not say. What a test reads to hold a stick to the levers it was put at.
+inline std::string levers_said(double aileron, double elevator, double rudder,
+                               double pitch_trim, double roll_trim, double yaw_trim,
+                               double throttle, double flaps, double mixture, double propeller,
+                               std::optional<double> gear, std::optional<double> speedbrake) {
+    std::string out;
+    const auto say = [&](const char* name, std::optional<double> v) {
+        char text[48];
+        if (v) {
+            std::snprintf(text, sizeof text, "%s%s %.4f", out.empty() ? "" : " ", name, *v);
+        } else {
+            std::snprintf(text, sizeof text, "%s%s none", out.empty() ? "" : " ", name);
+        }
+        out += text;
+    };
+    say("aileron", aileron);
+    say("elevator", elevator);
+    say("rudder", rudder);
+    say("pitch_trim", pitch_trim);
+    say("roll_trim", roll_trim);
+    say("yaw_trim", yaw_trim);
+    say("throttle", throttle);
+    say("flaps", flaps);
+    say("mixture", mixture);
+    say("propeller", propeller);
+    say("gear", gear);
+    say("speedbrake", speedbrake);
+    return out;
+}
+inline std::string levers_said(const net::Watched& w) {
+    return levers_said(w.aileron, w.elevator, w.rudder, w.pitch_trim, w.roll_trim, w.yaw_trim,
+                       w.throttle, w.flaps, w.mixture, w.propeller, w.gear, w.speedbrake);
+}
+inline std::string levers_said(const sim::Controls& c) {
+    return levers_said(c.aileron, c.elevator, c.rudder, c.pitch_trim, c.roll_trim, c.yaw_trim,
+                       c.throttle, c.flaps, c.mixture, c.propeller, c.gear, c.speedbrake);
 }
 
 } // namespace glideslope::frontend

@@ -227,6 +227,10 @@ struct Options {
     // first sends this many WATCH requests, past the server's rate for them.
     bool take_over_own = false;
     int watches_before_take_over = 0;
+    // For a test: --take-over-after waits too until the aircraft ridden in
+    // has her gear lever down and then up - she is retracting her gear -
+    // as her levers are told (`--take-over-as-her-gear-goes-up`).
+    bool take_over_as_gear_goes_up = false;
     // On a server, hand its own aircraft to the AI this many seconds of
     // flight in, and take it back this many in, as A does; below nought, never.
     double hand_over_after_s = -1.0;
@@ -429,6 +433,9 @@ void usage(std::FILE* out) {
         "  --take-over-after S  riding along, take it over S seconds after\n"
         "                joining; given again, once more at each, once\n"
         "                the take-over before it is answered\n"
+        "  --take-over-as-her-gear-goes-up  for a test: --take-over-after waits\n"
+        "                too for the aircraft ridden in to put her gear lever\n"
+        "                up, having had it down\n"
         "  --late-update-after-take-over  for a test: hear the last update from\n"
         "                before a take-over again just after it, as a network\n"
         "                reordering them would\n"
@@ -841,6 +848,8 @@ static int run_program(int argc, char** argv) {
             o.press_a_with_take_over = true;
         } else if (a == "--take-over-own") {
             o.take_over_own = true;
+        } else if (a == "--take-over-as-her-gear-goes-up") {
+            o.take_over_as_gear_goes_up = true;
         } else if (a == "--watches-before-take-over" && has_value) {
             o.watches_before_take_over =
                 std::clamp(std::atoi(std::string(args[++i]).c_str()), 0, 100);
@@ -1858,6 +1867,7 @@ static int run_program(int argc, char** argv) {
         }
         bool rode_along = false;
         std::size_t take_overs_asked = 0;
+        bool seen_her_gear_down = false;
         bool asked_to_hand_over = false;
         bool asked_for_learnt = false;
         // **The lessons screen**, made once joined, for her aeroplane's
@@ -2696,7 +2706,21 @@ static int run_program(int argc, char** argv) {
             // one before**, and for something ridden along in: the time is
             // only the earliest it may be asked.
             if (online && joined && flight) {
-                if (take_overs_asked < o.take_over_after_s.size() &&
+                // **Her gear going up, as her levers are told**, riding along
+                // (`--take-over-as-her-gear-goes-up`): down seen, then up.
+                bool her_gear_going_up = !o.take_over_as_gear_goes_up;
+                if (o.take_over_as_gear_goes_up &&
+                    online->watching() != glideslope::net::no_aircraft) {
+                    if (const auto her = online->watched_controls(seconds_since_start());
+                        her && her->gear) {
+                        if (*her->gear >= 0.5) {
+                            seen_her_gear_down = true;
+                        } else if (seen_her_gear_down) {
+                            her_gear_going_up = true;
+                        }
+                    }
+                }
+                if (take_overs_asked < o.take_over_after_s.size() && her_gear_going_up &&
                     static_cast<double>(ticks) >=
                         o.take_over_after_s[take_overs_asked] *
                             glideslope::sim::steps_per_second &&
@@ -3159,6 +3183,23 @@ static int run_program(int argc, char** argv) {
                     // one's place says nothing of: nothing is blended.
                     if (!taken->again) {
                         own_shown.taken_over(taken->number);
+                    }
+                    // **Taken over, the stick is put where her levers are**,
+                    // as at joining (frontend::keep_held): her stick and
+                    // pedals, trims, throttle, flaps, mixture and propeller,
+                    // gear and speedbrake - the person's input moves on from
+                    // them, and `--test-pilot` flies her gear there. Kept at
+                    // its own, the first input sent lowered the gear of an
+                    // aircraft taken over as she retracted it, and put her
+                    // flaps and throttle where the aircraft left had them.
+                    // Nothing is sent until now (Online::fly).
+                    if (!taken->again && taken->levers) {
+                        std::printf("glideslope: taken over, the stick was: %s\n",
+                                    glideslope::frontend::levers_said(controls).c_str());
+                        glideslope::frontend::keep_held(*taken->levers, controls);
+                        std::printf("glideslope: taken over, her levers told: %s\n",
+                                    glideslope::frontend::levers_said(*taken->levers).c_str());
+                        std::fflush(stdout);
                     }
                     // **Given when she was first given**: a take-over or a
                     // joining again keeps the step the presses count from.

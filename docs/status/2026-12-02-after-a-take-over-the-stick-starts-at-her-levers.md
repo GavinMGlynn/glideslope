@@ -1,0 +1,83 @@
+### After a take-over, the window client's stick starts at her levers - not yet done, 2026-12-02
+
+The Phase 12c item "After a take-over, the window client's stick is not set
+from the aircraft's levers", named by the review of #480.
+
+**What was wrong.** Two things, one on each side.
+
+- **The window client** put its stick at her levers only as it joined
+  (frontend::keep_held). Taking an aircraft over, it kept the stick of the
+  aircraft left - her gear, flaps, throttle, trims - and its first input
+  sent them; `--test-pilot`, which flies her gear where the stick has it,
+  likewise. And it went on sending that stick from the asking until her
+  levers were said.
+- **The server** held the aircraft taken on the player's last input - the
+  stick of the aircraft left - from the step of the take-over
+  (`Fleet::take_over`, `taken->held = player->held`). So the levers a client
+  asked for after a take-over were mostly its own again, and an AI
+  retracting her gear had it lowered at once.
+
+**What changed.**
+
+- `glideslope_server`: the aircraft taken is held on her own levers, as her
+  client is told them (frontend::levers_of, each a 16-bit fraction as an
+  input is), until her person's next input; the controls levers do not say -
+  brakes, supercharger, throttle offsets, cooling flaps, reverse, STOVL
+  selector - are the player's, as before. It says her gear lever and where
+  her gear is at a take-over, for a retracting gear.
+- The window client (`Online::fly`) sends nothing from asking a take-over
+  until the frame loop has taken her up (`Online::taken_over`), her levers
+  said; the aircraft left flies on its last input until the server gives it
+  to the AI, as through a lost datagram. Taken up, the stick is put at her
+  levers (frontend::keep_held), so the person's input moves on from them and
+  `--test-pilot` flies her gear there. It says the stick as it was, her
+  levers told, and the first input sent after (frontend::levers_said).
+- Test hooks: `glideslope_server --test-ai-gear-cycles` (every AI's
+  retracting gear lever down when up, up when down: always moving, her lever
+  up saying she retracts it), and `glideslope --take-over-as-her-gear-goes-up`
+  (`--take-over-after` waits too for the aircraft ridden in to put her gear
+  lever up, having had it down - an event, as her levers are told).
+
+Nothing on the wire changes; the protocol number does not move.
+
+**Verification, networked: two tests**, `client_take_over_stick.cmake`,
+the window client joined on final in a Learjet 35A (stick gear down, landing
+flap) taking over the server's AI Learjet 35A at 3,000 ft as she retracts
+her gear, through a relay holding every datagram 100 ms:
+
+- `the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_sends_her_every_lever_first_not_its_own_sticks`:
+  the space is the twelve levers keep_held puts - aileron, elevator, rudder,
+  pitch, roll and yaw trim, throttle, flaps, mixture, propeller, gear,
+  speedbrake - all twelve compared and counted, each sent as told to a
+  ten-thousandth. Left out, named: the controls levers do not say.
+- `the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_flies_its_test_pilot_on_her_gear_lever_not_its_own`:
+  `--test-pilot`, her gear compared; the other eleven are its own sine
+  waves (frontend::test_pilot), named left out.
+
+Both assert the situation built: the server says her lever up and her gear
+between up and down at the take-over, and the stick's own gear was down.
+
+**Where it stands: both tests red, on the test's own hook, not the fix.**
+linux-debug, both runs: the server took her over with her gear lever at 0
+and her gear at 0.9883 (retracting); the stick was gear 1, flaps 1, throttle
+0.4991, pitch trim 0.2103; her levers told aileron -0.0014, elevator
+-0.0406, throttle 0.5833, flaps 0, gear **0.9750**; and the first input sent
+was every one of the twelve as told (stick), and the gear as told
+(test pilot). The seeding works; the situation check fails, her gear told
+0.975, not 0. Cause: `--test-ai-gear-cycles` puts her gear lever on the
+model after her controller has flown (as `--test-ai-flap-lever` does her
+flaps), so her controller's own output still has the gear down; taken over,
+sim::Controller::to_pilot catches every control up from that output to the
+pilot's (`catching_up_`, `towards`), and the first word after says the gear
+part way. Needed: the hook to move the controller's own lever, or
+to_pilot to catch up from her model's controls. Not seen red yet with the
+seeding taken out, so the item is not ticked.
+
+**Limits, named.** Her prediction is flown on from the word that gave her
+(sim::Prediction::adopt) on the inputs this client last sent - the aircraft
+left's - for the steps between that word and now, where the server flew her
+levers: a one-way latency's worth of steps, put right by the next
+correction. Joining again, the stick is not put at the new aircraft's
+levers either (the take-over only, here). Both are 12c tails.
+
+**The selftest hash is unmoved**: nothing in `src/sim/` changed.

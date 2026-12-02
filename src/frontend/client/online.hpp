@@ -488,6 +488,8 @@ private:
     sim::Controls sent_;
     std::uint8_t mine_ = net::no_aircraft;
     std::optional<Joined> taken_;
+    // A take-over taken up by the caller, its first input not yet sent.
+    bool say_first_after_take_over_ = false;
     // **How many `LAW_STATE`s were heard when one was last begun on**: a
     // law told is begun on once, and a newer one waited for after that.
     int laws_used_ = 0;

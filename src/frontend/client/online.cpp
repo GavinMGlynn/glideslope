@@ -1,5 +1,6 @@
 #include "online.hpp"
 
+#include "frontend/held_levers.hpp"
 #include "frontend/own_words.hpp"
 #include "frontend/same_air.hpp"
 #include "frontend/test_pilot.hpp"
@@ -181,9 +182,18 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
     if (clock_.known()) {
         session_now_s_ = clock_.now(local_s);
     }
+    // **Nothing sent across a take-over**, from its asking until the caller
+    // has taken her up (`taken_over`), her levers said and its stick put at
+    // them: the server flies the aircraft taken on her own levers until this
+    // client's next input (glideslope_server, `Fleet::take_over`), and an
+    // input sent meanwhile would be the stick of the aircraft left - her gear
+    // lowered as she retracted it. The aircraft left flies on the last input
+    // sent, as it would through a lost datagram, until the server gives it
+    // to the AI.
+    const bool across_take_over = taking_over_ || (taken_ && !taken_->again);
     // **What is sent is what is flown**: rounded as the wire rounds it, so
     // that this client and the server fly the same numbers.
-    if (local_s - sent_at_s_ >= inputs_every_s) {
+    if (!across_take_over && local_s - sent_at_s_ >= inputs_every_s) {
         sent_at_s_ = local_s;
         ++sequence_;
         const net::ControlList sent = net::as_sent(
@@ -200,6 +210,15 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
         session_.send_inputs(std::span<const std::uint8_t>(packet.data(), packet.size()));
         if (sequence_ == 1) {
             flown(flight);
+        }
+        // **The first input sent after a take-over, said** beside the
+        // levers she was taken over on, which the caller said: a test holds
+        // each lever the stick carries to hers.
+        if (say_first_after_take_over_) {
+            say_first_after_take_over_ = false;
+            std::printf("glideslope: the first input after the take-over: %s\n",
+                        frontend::levers_said(sent_).c_str());
+            std::fflush(stdout);
         }
     }
     return flying_;
@@ -1054,6 +1073,9 @@ std::optional<Joined> Online::taken_over() {
     }
     std::optional<Joined> out;
     out.swap(taken_);
+    if (out && !out->again) {
+        say_first_after_take_over_ = true;
+    }
     return out;
 }
 
