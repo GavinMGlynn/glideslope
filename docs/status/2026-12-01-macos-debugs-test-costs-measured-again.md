@@ -73,4 +73,5 @@ debug shard 10/15 was cut off at 60 on the same take-over tests, so Linux
 debug's table was measured the same way (44 new, 537 raised): 42.3 minutes a
 shard at most at 15, a night's way, inside 45; and nightly.yml's repeat job,
 those figures five times over, held 96.0 a shard at 10, over 90: it goes to
-12, about 80. The shard checks pass on Linux; Windows's own run says for 14.
+12, about 80. Train #485's full run 46998374353 passed with them: on Windows,
+its shard check held the 14 to three quarters of 45.

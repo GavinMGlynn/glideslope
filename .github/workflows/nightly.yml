@@ -38,7 +38,7 @@ jobs:
   # eight (about 79 each) - nine later, and ten since 2026-11-29, when her own
   # flying of every lesson put nine past 90 minutes each; twelve since
   # 2026-12-02, when Linux debug's table was measured again on train #485
-  # (537 tests' figures raised) and ten held 96.0 each, 80 at twelve) - and
+  # (537 tests' figures raised) and ten held 96.0 each, 80 at twelve - and
   # tests/cmake/ci_shards.cmake deals them on every pull request and fails
   # one that would put a shard past that - so a job that grows fails a pull
   # request before it fails a night. Four at a time, the test preset's jobs,
