@@ -308,11 +308,11 @@ struct Options {
     std::string shot_waiting;
     // **How long the handshake is tried for**, seconds, before "cannot
     // reach" (`--connect-wait`): five by default, which a starved CI runner
-    // under a server flying ahead of real time has outlasted. Unset, five,
-    // or with `--after-ready` the same five minutes the ready file is waited
-    // for: a server that has written it is there, and answers once it has
-    // built the aeroplane asked for, which under ASan on a loaded CI runner
-    // took longer than five seconds (nightly run 46900189473, "cannot
+    // under a server flying ahead of real time has outlasted. Unset: five
+    // seconds, or 300 with `--after-ready` - a server that has written its
+    // ready file is there, and answers once it has built the aeroplane asked
+    // for, which under ASan on a loaded CI runner most likely took longer
+    // than five seconds (nightly run 46900189473, "cannot
     // reach"; docs/status/2026-12-03-the-window-client-after-ready-waits-
     // for-its-handshake.md).
     std::optional<double> connect_wait_s;
@@ -1343,8 +1343,9 @@ static int run_program(int argc, char** argv) {
             // (run 36860567602; PROJECT_STATUS.md, 2026-10-02). And once it
             // exists, the handshake is tried as long as the file was waited
             // for: the server builds the aeroplane asked for before it
-            // answers, and a debug server beside three other tests took
-            // longer than five seconds to (nightly run 46900189473).
+            // answers, and a debug server beside three other tests, most
+            // likely in the build of her F-35B, did not answer within five
+            // seconds (nightly run 46900189473).
             if (!o.after_ready.empty()) {
                 const auto asked = std::chrono::steady_clock::now();
                 while (!std::filesystem::exists(o.after_ready)) {
