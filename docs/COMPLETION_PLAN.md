@@ -1998,6 +1998,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       runner's steal time, and fixed or named. Done: 200 macOS breakdowns,
       and the checks' 500 ms slow write fails before the fix and passes
       after.*
+- [ ] **The window client kept while away was counted no goodbye** (nightly
+      46900189473): its shot's terrain wait took 285 s on a loaded runner, and
+      the test's server stopped at its 300 s bound before the goodbye. The
+      bound is now 900 s a case, and a stop at it is named as that.
+      *Verification: a 20 s bound turns it red with that message; it passes
+      every run of a dispatched nightly.*
 
 ---
 
