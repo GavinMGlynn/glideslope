@@ -19,12 +19,13 @@ server's `--seconds 300` bound (the whole test ended at 225 s, and the bound
 counts from the ready file), and not PR #490's pattern of a server stopping while
 its client waited for terrain: here it was the client that stopped first.
 
-Three tests had met it already and were given `--connect-wait 120` one by one
-(`client_swaps_flaps_moving.cmake`, `client_take_over_stick.cmake`, and
-`client_every_lesson.cmake`); about two dozen scripts run the window
+Five tests had met it already and were given `--connect-wait 120` one by one
+(`client_swaps_flaps_moving.cmake`, `client_take_over_stick.cmake`,
+`client_every_lesson.cmake`, `client_lesson_screen.cmake` and
+`client_lesson_put_back_fails.cmake`, the last two dropped on its train); about two dozen scripts run the window
 client with `--after-ready`. (`glideslope_cli connect` has an `--after-ready`
 of its own, with a 60 s handshake, and is untouched.) The fix is the
-client's, once, for all of them, and the three drop their `--connect-wait
+client's, once, for all of them, and the five drop their `--connect-wait
 120`: **with `--after-ready` and no `--connect-wait`, the handshake is tried
 for 300 s**, the bound the ready file is waited for. A server that has
 written its ready file is there; an answer later than five seconds is a slow

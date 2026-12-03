@@ -60,7 +60,7 @@ file(REMOVE "${_said}")
 execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 640x480 --aircraft c172p
             --lesson light-aircraft-turns --shot-lesson "${_prefix}" --test-lesson-pilot well
-            --test-lesson-states fighter-turns --stdout "${_said}" --connect-wait 120
+            --test-lesson-states fighter-turns --stdout "${_said}"
             --after-ready "${_ready}" --server 127.0.0.1 ${PORT} --server-key ${_key}
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --players 1
             --headless --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
