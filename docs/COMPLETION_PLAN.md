@@ -1998,10 +1998,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       runner's steal time, and fixed or named. Done: 200 macOS breakdowns,
       and the checks' 500 ms slow write fails before the fix and passes
       after.*
-- [ ] **The window client kept while away was counted no goodbye** (nightly
+- [x] **The window client kept while away was counted no goodbye** (nightly
       46900189473): its test's server stopped at 300 s, before it. Now 600 s,
       and a stop there is named. *Verification: a 20 s bound turns it red;
-      every run of a dispatched nightly passes.*
+      every run of a dispatched nightly passes.* Done 2026-12-04:
+      nightly 47175116817 passed all five of its runs.
 - [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
       A shot now says where its wait went. The 133 s here is placed: the DEM's
       whole files (99 of 130 s), then building tiles one at a time. CI's
@@ -2014,12 +2015,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **Terrain tiles are built from the DEM one at a time**: 37 to 53 s of
       a debug shot's wait with four at once. *Verification: the wait's
       build time, four debug clients at once, at least halved.*
-- [ ] **A window client told its server was ready gave up its handshake
+- [x] **A window client told its server was ready gave up its handshake
       after five seconds** (nightly 46900189473, "cannot reach"): the server
       builds the F-35B asked for before it answers. It now tries for up to
       five minutes. *Verification: the loading test's server stops 8 s
       before answering; red with a five-second handshake, green with the
-      fix; every run of a dispatched nightly passes.*
+      fix; every run of a dispatched nightly passes.* Done 2026-12-04: nightly
+      47175116817 passed all five of its runs.
 
 ---
 

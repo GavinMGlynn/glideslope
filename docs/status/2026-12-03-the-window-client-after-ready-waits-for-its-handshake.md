@@ -57,3 +57,7 @@ whatever `--after-ready` says, it fails after 63 s with "glideslope: cannot
 reach 127.0.0.1:24973", the nightly's message; the deliberate bug was then
 reverted. Still to see: every run of a dispatched nightly passes, since
 the slow step on CI was inferred, not seen.
+
+**Seen on the nightly (2026-12-04).** Nightly 47175116817, the first with
+this fix on main (d403ff5e), ran the test five times in Linux debug and
+passed all five; the item is ticked on it.

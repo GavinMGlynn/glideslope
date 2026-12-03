@@ -70,3 +70,7 @@ window clients at once.
   it.
 - Still to see: every run of a dispatched nightly passes it; the item is
   ticked on that.
+
+**Seen on the nightly (2026-12-04).** Nightly 47175116817, the first with
+this fix on main (d403ff5e), ran the test five times in Linux debug and
+passed all five; the item is ticked on it.
