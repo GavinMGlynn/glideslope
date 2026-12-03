@@ -3306,7 +3306,7 @@ add_test(NAME the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_ho
         -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_over_selector.cmake)
 set_tests_properties(the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 2400 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_selector)
 # **And a predicting F-22A untouched agrees with the server**, her held trim
 # told her client (WATCH) and put on her prediction. See

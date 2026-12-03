@@ -3246,16 +3246,16 @@ static int run_program(int argc, char** argv) {
                         glideslope::frontend::keep_held(*taken->levers, controls);
                         std::printf("glideslope: taken over, her levers told: %s\n",
                                     glideslope::frontend::levers_said(*taken->levers).c_str());
-                        // **And her STOVL selector where her law says it**
-                        // (frontend::selector_of): on while the law told
-                        // her asks a hover, off while none flies her. Her
+                        // **And her STOVL selector where the server holds
+                        // it** (frontend::selector_told): the law told
+                        // says it, off while none flies her. Her
                         // levers do not say it, and kept at its own, a
                         // stick from an F-35B hovering converted a
                         // wing-borne one taken over. Her brakes are left
                         // the person's: held, not latched, they are where
                         // the person's feet and keys have them.
                         const double was = controls.stovl;
-                        controls.stovl = glideslope::frontend::selector_of(taken->law);
+                        controls.stovl = glideslope::frontend::selector_told(taken->law);
                         std::printf("glideslope: taken over, the stick's STOVL selector was "
                                     "%.0f, hers as her law is told %.0f\n",
                                     was, controls.stovl);
@@ -3394,12 +3394,13 @@ static int run_program(int argc, char** argv) {
                 // **Asked to, the shot waits for ten seconds of flight after
                 // a take-over asked when she hovers**
                 // (`--take-over-when-hovering`): the hover is waited for, so
-                // five minutes of the flight past its tick bound it.
+                // fifteen minutes of the flight past its tick bound it -
+                // more than twice the slowest machine's wait for it.
                 if (shot_now && o.take_over_when_hovering &&
                     (taken_over_at_tick < 0 ||
                      ticks <
                          taken_over_at_tick + 10 * glideslope::sim::steps_per_second) &&
-                    ticks < o.shot_at + 300 * glideslope::sim::steps_per_second) {
+                    ticks < o.shot_at + 900 * glideslope::sim::steps_per_second) {
                     shot_now = false;
                 }
                 // **Asked to, the shot waits for a large correction to have
