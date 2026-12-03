@@ -13,6 +13,7 @@
 #include "frontend/briefs.hpp"
 #include "frontend/held_levers.hpp"
 #include "frontend/law_told.hpp"
+#include "frontend/taken_over.hpp"
 #include "frontend/players_copilot.hpp"
 #include "frontend/route_file.hpp"
 #include "frontend/same_air.hpp"
@@ -2161,6 +2162,7 @@ public:
                 continue;
             }
             end_lesson(*it, "her person has gone");
+            said_mode_since_take_over(*it);
             const std::optional<std::uint8_t> number = free_number();
             if (!hand_to_ai || plan_.waypoints.empty() || !number) {
                 // Said as it goes, as the end of the run says it of the rest:
@@ -2200,6 +2202,13 @@ public:
                 // a test holds both to her lever (client_take_over_stick.cmake).
                 if (a.taken_over_unflown) {
                     a.taken_over_unflown = false;
+                    // And her STOVL selector and brakes, held and sent
+                    // (client_take_over_selector.cmake).
+                    std::printf("aircraft %u's first input since the take-over: her STOVL "
+                                "selector %.0f until it, %.0f in it; her brakes %.4f %.4f "
+                                "until it\n",
+                                static_cast<unsigned>(a.index), a.held.stovl, controls.stovl,
+                                a.held.left_brake, a.held.right_brake);
                     if (a.aircraft->gear_retracts()) {
                         std::printf("aircraft %u's first input since the take-over: her gear "
                                     "command %.4f until it, %.4f in it\n",
@@ -2209,10 +2218,39 @@ public:
                     }
                 }
                 a.held = controls;
+                if (a.mode_at_take_over && !a.mode_left_s &&
+                    glideslope::frontend::selector_of(a.controller->law_state()) !=
+                        *a.mode_at_take_over) {
+                    a.mode_left_s = a.aircraft->state().sim_time_s - a.taken_over_at_s;
+                }
                 return true;
             }
         }
         return false;
+    }
+
+    // **Whether she stayed in the STOVL mode she was taken over in**, said
+    // as her person goes: in it (1) while a law flies her lift system and
+    // asks a hover, out of it (0) while it converts her back or none flies
+    // her (frontend::selector_of), at the take-over, and whether every input
+    // of her person's since found her so, or when one first did not. What
+    // client_take_over_selector.cmake reads.
+    void said_mode_since_take_over(const Aircraft& a) const {
+        if (!a.mode_at_take_over || !a.aircraft->has_lift_system()) {
+            return;
+        }
+        const double since_s = a.aircraft->state().sim_time_s - a.taken_over_at_s;
+        if (a.mode_left_s) {
+            std::printf("aircraft %u, taken over in STOVL mode %.0f, left that mode %.1f s "
+                        "after, of %.1f s\n",
+                        static_cast<unsigned>(a.index), *a.mode_at_take_over, *a.mode_left_s,
+                        since_s);
+        } else {
+            std::printf("aircraft %u, taken over in STOVL mode %.0f, stayed in that mode "
+                        "%.1f s, to her person's going\n",
+                        static_cast<unsigned>(a.index), *a.mode_at_take_over, since_s);
+        }
+        std::fflush(stdout);
     }
 
     // **A lesson asked for a player's own aircraft** (`ASK_LESSON`): the
@@ -4321,6 +4359,12 @@ public:
         double most_roll_deg = 0.0;
         // Taken over, and no input of her person's applied since.
         bool taken_over_unflown = false;
+        // **Her STOVL mode at the take-over** - her selector as her law
+        // says it (frontend::selector_of) - and when, on her clock; and how
+        // long after it an input of her person's first found her out of it.
+        std::optional<double> mode_at_take_over = std::nullopt;
+        double taken_over_at_s = 0.0;
+        std::optional<double> mode_left_s = std::nullopt;
         // **Where it started, and what it crashes by**: flown again from
         // `start` after a wreck; judged against the ground by `judge`, and
         // against other aircraft by its wingspan.
@@ -4533,11 +4577,14 @@ public:
         // player is held on her start's until her first (held_until_moved),
         // and as her client is told them (`WATCH`, frontend::levers_of),
         // each a 16-bit fraction as an input is: her client puts its stick
-        // at them and sends nothing until it has. The rest - brakes, STOVL
-        // selector and the like, which her levers do not say - the
-        // player's, as before. Held on the player's whole stick, as until
-        // 2026-12-02, she was flown on the levers of the aircraft left: her
-        // gear lowered as she retracted it.
+        // at them and sends nothing until it has. Held on the player's whole
+        // stick, as until 2026-12-02, she was flown on the levers of the
+        // aircraft left: her gear lowered as she retracted it. **And on her
+        // own brakes and STOVL selector**, which her levers do not say
+        // (frontend::held_at_take_over): on the player's, as until
+        // 2026-12-03, a wing-borne F-35B taken over from one hovering was
+        // converted. Her client puts its selector where her law says it
+        // (frontend::selector_of), as told.
         if (taken->aircraft->gear_retracts()) {
             std::printf("aircraft %u taken over with her gear lever at %.4f and her gear at "
                         "%.4f\n",
@@ -4545,15 +4592,20 @@ public:
                         taken->aircraft->property("gear/gear-cmd-norm"),
                         taken->aircraft->property("gear/gear-pos-norm"));
         }
-        glideslope::sim::Controls hers = player->held;
-        glideslope::frontend::keep_held(glideslope::frontend::levers_of(*taken->aircraft,
-                                                                        taken->index),
-                                        hers);
-        taken->held = glideslope::sim::Controls::from_list(
-            glideslope::net::as_sent(hers.as_list()));
+        taken->held = glideslope::frontend::held_at_take_over(
+            player->held, glideslope::frontend::levers_of(*taken->aircraft, taken->index),
+            taken->controller->applied(), taken->controller->law_state());
+        std::printf("aircraft %u taken over held on her STOVL selector %.0f and brakes %.4f "
+                    "%.4f; the player's were %.0f and %.4f %.4f\n",
+                    static_cast<unsigned>(taken->index), taken->held.stovl,
+                    taken->held.left_brake, taken->held.right_brake, player->held.stovl,
+                    player->held.left_brake, player->held.right_brake);
         taken->controller->set_pilot(taken->held);
         taken->controller->to_pilot();
         taken->taken_over_unflown = true;
+        taken->mode_at_take_over = taken->held.stovl;
+        taken->taken_over_at_s = taken->aircraft->state().sim_time_s;
+        taken->mode_left_s.reset();
         given_back(*taken, "taken over");
         // The one left: the AI's now, holding what it is doing, and numbered as
         // the AI's are.
