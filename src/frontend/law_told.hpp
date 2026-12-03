@@ -52,6 +52,7 @@ inline net::LawState law_said(const sim::Controller::LawState& s, std::uint8_t a
     out.pitch_integral_deg = t.pitch_integral_deg;
     out.lever_at_selection = s.lever_at_selection;
     out.selector_at_take_back = s.selector_at_take_back;
+    out.selected_at_take_back = s.selector_at_take_back && s.selected_at_take_back;
     sim::Controls controls = t.last.controls;
     const auto c = told_controls(controls);
     for (std::size_t i = 0; i < c.size(); ++i) out.controls[i] = *c[i];
@@ -98,6 +99,7 @@ inline sim::Controller::LawState law_heard(const net::LawState& m) {
     t.pitch_integral_deg = m.pitch_integral_deg;
     s.lever_at_selection = m.lever_at_selection;
     s.selector_at_take_back = m.selector_at_take_back;
+    s.selected_at_take_back = m.selected_at_take_back;
     const auto c = told_controls(t.last.controls);
     for (std::size_t i = 0; i < c.size(); ++i) *c[i] = m.controls[i];
     const auto l = told_lift(t.last.lift);

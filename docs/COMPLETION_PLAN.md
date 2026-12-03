@@ -2463,10 +2463,10 @@ What the client with the window does that the command-line client does, and what
       from another aircraft, she stays in her mode.* Done 2026-12-03: held
       on her own brakes and selector, the client's selector put at hers;
       every aircraft, and the F-35B in both modes, checked.
-- [ ] **Taken over converting back, an F-35B is put back in the hover**
-      (found 2026-12-03): the controller holds her selected until the
-      selector moves from where it was, so her law asks the hover again,
-      and her client, told that, holds her there.
+- [x] **Taken over converting back, an F-35B goes on converting**
+      (found 2026-12-03): held at a take-over or take-back until her
+      selector moves, she is now held as her law was last asked - converting
+      back, not selected - and her client is told so (protocol 27).
       *Verification: taking over an F-35B the AI is converting back, she
       goes on converting.*
 - [x] **Joining again, the window client's stick is set from the new

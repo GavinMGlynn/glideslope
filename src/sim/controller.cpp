@@ -269,13 +269,16 @@ bool Controller::vertical_landing_due() const {
 std::optional<Controls> Controller::fly_lift_system() {
     const bool on_ground = a_.property("gear/wow") > 0.5;
     const double least_ft = a_.property("fcs/stovl-convert-least-ft");
-    // Taken back in STOVL mode: held there until the selector moves.
+    // **Taken back in STOVL mode, held as her law was asked until the
+    // selector moves**: selected while it was asked a hover, and not while
+    // it was converting her back - held selected whatever it was asked, she
+    // was put back in the hover, taken over converting back (2026-12-03).
     bool selected = pilot_.stovl >= 0.5;
     if (flying_ == Flying::pilot && selector_at_take_back_) {
         if (pilot_.stovl != *selector_at_take_back_) {
             selector_at_take_back_.reset();
         } else {
-            selected = true;
+            selected = selected_at_take_back_;
         }
     }
     // **The lever is latched at every selection**: on each rising edge of
@@ -446,6 +449,7 @@ Controller::PilotsLaws Controller::pilots_laws() const {
     out.stovl_height_ft = stovl_height_ft_;
     out.hovering_since_s = hovering_since_s_;
     out.selector_at_take_back = selector_at_take_back_;
+    out.selected_at_take_back = selected_at_take_back_;
     out.lever_at_selection = lever_at_selection_;
     out.selector_was = selector_was_;
     return out;
@@ -470,6 +474,7 @@ void Controller::restore(const PilotsLaws& laws) {
     stovl_height_ft_ = laws.stovl_height_ft;
     hovering_since_s_ = laws.hovering_since_s;
     selector_at_take_back_ = laws.selector_at_take_back;
+    selected_at_take_back_ = laws.selected_at_take_back;
     lever_at_selection_ = laws.lever_at_selection;
     selector_was_ = laws.selector_was;
 }
@@ -485,6 +490,7 @@ std::optional<Controller::LawState> Controller::law_state() const {
     out.positions = a_.lift_positions();
     out.lever_at_selection = lever_at_selection_;
     out.selector_at_take_back = selector_at_take_back_;
+    out.selected_at_take_back = selected_at_take_back_;
     return out;
 }
 
@@ -499,6 +505,7 @@ void Controller::take_law(const LawState& told) {
     catching_up_ = false;
     lever_at_selection_ = told.lever_at_selection;
     selector_at_take_back_ = told.selector_at_take_back;
+    selected_at_take_back_ = told.selected_at_take_back;
     selector_was_ = true;
     hovering_since_s_.reset();
 }
@@ -751,6 +758,7 @@ void Controller::to_pilot() {
     selector_at_take_back_.reset();
     if (stovl_) {
         selector_at_take_back_ = pilot_.stovl;
+        selected_at_take_back_ = stovl_->state().last_asked_hover.value_or(true);
         lever_at_selection_ = pilot_.throttle;
         // Held in STOVL mode by the take-back: not a selection to latch at.
         selector_was_ = true;

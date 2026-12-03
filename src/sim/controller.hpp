@@ -584,6 +584,7 @@ public:
         double stovl_height_ft = 0.0;
         std::optional<double> hovering_since_s;
         std::optional<double> selector_at_take_back;
+        bool selected_at_take_back = false;
         std::optional<double> lever_at_selection;
         bool selector_was = false;
     };
@@ -601,8 +602,9 @@ public:
         Aircraft::LiftPositions positions;
         std::optional<double> lever_at_selection;
         // Taken back or over in STOVL mode, the selector then, held until
-        // it moves.
+        // it moves; and whether she is selected while it is.
         std::optional<double> selector_at_take_back;
+        bool selected_at_take_back = false;
     };
     std::optional<LawState> law_state() const;
     // **Flown on from a law told**, as her pilot's: the law made again from
@@ -662,8 +664,12 @@ private:
     LiftSystem held_lift_;
     double stovl_height_ft_ = 0.0;
     std::optional<double> hovering_since_s_;
-    // Taken back in STOVL mode, the selector then, held until it moves.
+    // Taken back in STOVL mode, the selector then, held until it moves;
+    // and while it is, whether she is selected - as her law was last asked
+    // at the take-back: hovering, or converting forward, selected; converting
+    // back, not, so that she goes on converting (2026-12-03).
     std::optional<double> selector_at_take_back_;
+    bool selected_at_take_back_ = false;
     // Selected or taken back in STOVL mode, the throttle lever then, held
     // until it moves: an unmoved lever is not the pilot's speed.
     std::optional<double> lever_at_selection_;
