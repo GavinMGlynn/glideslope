@@ -2440,8 +2440,9 @@ What the client with the window does that the command-line client does, and what
       on her own brakes and selector, the client's selector put at hers;
       every aircraft, and the F-35B in both modes, checked.
 - [ ] **Taken over converting back, an F-35B is put back in the hover**
-      (found 2026-12-03): the controller holds her in STOVL mode until the
-      selector moves from where it was, and off it does not move.
+      (found 2026-12-03): the controller holds her selected until the
+      selector moves from where it was, so her law asks the hover again,
+      and her client, told that, holds her there.
       *Verification: taking over an F-35B the AI is converting back, she
       goes on converting.*
 - [ ] **Joining again, the window client's stick is not set from the new

@@ -78,11 +78,11 @@ file(REMOVE "${_ready}")
 execute_process(
     # The server's standard output goes to the relay, which passes it to
     # standard error and stops when it ends; the client's is what is read.
-    COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 1800 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
             --players-on-final YSSY/16R@10 --plan "${_plan}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
-            --seed 1 --until-input-ends --seconds 1500
+            --seed 1 --until-input-ends --seconds 2100
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft learjet35a --shot "${_shot}" --shot-at 2400 --view cockpit
             --ride-along --take-over-after 1 --take-over-when-hovering
