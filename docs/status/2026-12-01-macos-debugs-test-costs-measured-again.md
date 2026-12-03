@@ -75,3 +75,6 @@ shard at most at 15, a night's way, inside 45; and nightly.yml's repeat job,
 those figures five times over, held 96.0 a shard at 10, over 90: it goes to
 12, about 80. Train #485's full run 46998374353 passed with them: on Windows,
 its shard check held the 14 to three quarters of 45.
+Train #487's full run 47008659778 found windows-clang's 6 shards each holding
+33.8 minutes of work a night's way, over 33.75, with this train's new tests at
+60 s each unmeasured: windows-clang goes to 7, about 29 each.
