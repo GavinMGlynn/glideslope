@@ -5371,7 +5371,10 @@ set_tests_properties(the_client_with_the_window_refused_by_a_forger_while_its_se
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/window_forged_refusal)
 # **Away from its session past the server's timeout - building its flight,
 # or in a long pass - it is kept in it, not let go.** Both cases in one
-# test, on one pair of ports. See cmake/client_kept_while_away.cmake.
+# test, on one pair of ports. Its time is the slow machine's: each case's
+# server stops when its client has gone, bounded at 900 s for a hang, so the
+# test's own bound is two of those and its warm-up. See
+# cmake/client_kept_while_away.cmake.
 add_test(NAME the_client_with_the_window_away_past_the_servers_timeout_building_its_flight_or_in_a_frame_is_not_let_go
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
@@ -5380,7 +5383,7 @@ add_test(NAME the_client_with_the_window_away_past_the_servers_timeout_building_
         -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_kept_while_away.cmake)
 set_tests_properties(the_client_with_the_window_away_past_the_servers_timeout_building_its_flight_or_in_a_frame_is_not_let_go
-    PROPERTIES SKIP_RETURN_CODE 77)
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 2400)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/window_away)
 # **In the server's weather it says it flies it, and predicts within
 # 0.1 m** - tighter than the headless client's 0.25 (cmake/server_weather.cmake),

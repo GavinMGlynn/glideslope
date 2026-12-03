@@ -32,6 +32,16 @@
 # seconds of flight, however long the machine takes to reach it. Both cases
 # must have run.
 #
+# **The server waits for its client, however long a slow machine takes.**
+# It stops once the client has gone (`--until-empty`); its `--seconds` and
+# the relay's are a bound on a hang, not on a slow machine. At 300 s, a
+# loaded nightly runner under ASan took 285 s over the shot's wait for its
+# terrain, kept in the session throughout: the server stopped at 300 s,
+# and the goodbye said after it was counted by nobody (nightly 46900189473,
+# "0 sessions go for a goodbye"). Passing runs there took 280 to 440 s for
+# both cases; the bound is 900 s a case, and the server must say it stopped
+# because its client had gone - a stop at the bound is named as that.
+#
 # It needs a GPU driver, and the DEM's tiles for the server; without either
 # it reports itself skipped (exit 77), never passed.
 
@@ -90,10 +100,10 @@ foreach(AWAY IN LISTS _cases)
     set(_ready "${WORK}/flying-${AWAY}")
     file(REMOVE "${_ready}")
     execute_process(
-        COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
+        COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout ${_timeout} --store "${_store}" --ready-file "${_ready}"
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0
-                --seed 1 --until-input-ends --seconds 290
+                --seed 1 --until-input-ends --seconds 890
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
                 --shot "${_shot}" --view cockpit --shot-at 1200 ${_away} --after-ready "${_ready}"
                 --server 127.0.0.1 ${_relay} --server-key ${_key}
@@ -150,6 +160,17 @@ foreach(AWAY IN LISTS _cases)
     list(LENGTH _admitted _admissions)
     if(NOT _admissions EQUAL 1)
         message(FATAL_ERROR "the server admitted ${_admissions} sessions, not one:\n${_err}")
+    endif()
+    # **The server stopped because its client had gone**, not at its bound
+    # with the client still in it: a goodbye said after that is heard by
+    # nobody, and would be counted as none below for a reason of its own.
+    if(NOT _err MATCHES "everybody who joined has gone")
+        set(_end "")
+        if(_out MATCHES "glideslope: the session was kept for the frame loop [0-9]+ times; away ([0-9.]+) s at the longest")
+            set(_end ", the client away ${CMAKE_MATCH_1} s at the longest by its end")
+        endif()
+        message(FATAL_ERROR "the server stopped at its bound with its client still in it "
+                            "(${AWAY})${_end}:\n${_err}\nthe client said:\n${_out}")
     endif()
     string(REGEX MATCHALL "let go [0-9.:]+ after it said it was leaving" _goodbyes "${_err}")
     list(LENGTH _goodbyes _goodbye_count)
