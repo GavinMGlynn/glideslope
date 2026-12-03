@@ -2005,12 +2005,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
       *Verification: measured cold and warm, release and debug, the time
       placed in fetch, decode or upload, and fixed or named.*
-- [x] **A window client told its server was ready gave up its handshake
+- [ ] **A window client told its server was ready gave up its handshake
       after five seconds** (nightly 46900189473, "cannot reach"): the server
-      builds the F-35B asked for before it answers. It now tries as long as
-      it waited for the ready file. *Verification: the loading test's server
-      stops 8 s before answering; red with a five-second handshake, green
-      with the fix.*
+      builds the F-35B asked for before it answers. It now tries for up to
+      five minutes. *Verification: the loading test's server stops 8 s
+      before answering; red with a five-second handshake, green with the
+      fix; every run of a dispatched nightly passes.*
 
 ---
 

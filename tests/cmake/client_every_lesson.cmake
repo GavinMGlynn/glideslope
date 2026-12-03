@@ -170,7 +170,7 @@ foreach(_row IN LISTS _rows)
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
                 --aircraft ${_aircraft} --lesson ${_lesson} --quit-once-lesson-over
                 --test-lesson-pilot ${_hand}
-                --shot-lesson "${_prefix}" --stdout "${_said}" --connect-wait 120
+                --shot-lesson "${_prefix}" --stdout "${_said}"
                 --after-ready "${_ready}" --server 127.0.0.1 ${PORT} --server-key ${_key}
         COMMAND "${SERVER}" --port ${PORT} --seconds 3600 --until-empty --ai 1 --players 1
                 --headless --data "${DATA}" --timeout 30 --store "${_store}"
