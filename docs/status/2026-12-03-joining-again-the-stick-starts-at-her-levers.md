@@ -85,5 +85,14 @@ over were run green with it: 24 of the window client's and the command-line
 client's tests of joining again, taking over, stalling, being dropped and
 swapping, linux-debug.
 
+**Costed for CI's shards, estimated**: each test at the figure of
+`the_client_with_the_window_joins_its_server_started_again_and_flies_the_aircraft_it_gives`,
+the same two servers and client, in every `tests/ci_costs` table. Counted
+at the unmeasured default of 60 s, the draft run's windows-clang dealing for
+a night (`every_windows_clang_ci_test_shard_is_dealt_...`, run 47022211429)
+put 34.0 min in each shard, over 75% of 45; at windows-clang's 42 s, about
+33.6. Close to the limit: the next tests added there will need its shards
+dealt again.
+
 **The selftest hash**: nothing in `src/sim/` changes: `5b8493497b1073e2`,
 linux-debug, as on main.

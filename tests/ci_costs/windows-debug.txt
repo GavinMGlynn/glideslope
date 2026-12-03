@@ -1,6 +1,7 @@
 # Seconds each test took on CI, the longest of runs 45995633461, 45951547919, 45919304743, 46106569461 (45995633461, 46106569461 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 596 tests these runs did not run keep their earlier figures; the seven every-lesson pieces estimated from the six that were: their total over seven, and a fifth more; 8 tests estimated, not measured: every_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once split 8 ways, 175 s each of its 1400; since 2026-11-29 the every-lesson pieces (renamed: her own flying too) estimated 180 s more in a debug build and 150 in a release, the lessons screen 60 s more, and the instructor test of her own flying estimated; the put-back failure test and the squat-switch test estimated (2026-11-29)
 # 2026-12-02, from train #485's runs 46928273374 and 46891719116 (--finished): each test the longer of its figure here and theirs, 45 tests new to the table and 444 raised; a test they did not run keeps its figure. Run 46948186269's shard 3/13 ran past its 45 minutes three times with two tests new to the table at 60 s that took 270 s
 # 2026-12-03: the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode estimated, not measured: 213 s on a local linux-debug, scaled as the take-over stick tests' CI figures are to theirs
+# 2026-12-03: the two tests of the window client's stick joining again (client_rejoin_stick.cmake) estimated, not measured: each at the figure of the window client joining its server started again, the same two servers and client
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 598 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1757,6 +1758,8 @@
 120 the_client_with_the_window_hands_its_aircraft_over_and_the_model_chosen_plans_it
 470 the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode
 81 the_client_with_the_window_joining_again_in_a_c172p_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
+110 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_flies_its_test_pilot_on_her_gear_lever_not_its_own
+110 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_sends_her_every_lever_first_not_its_own_sticks
 87 the_client_with_the_window_joining_again_in_a_short_s23_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
 110 the_client_with_the_window_joins_its_server_started_again_and_flies_the_aircraft_it_gives
 191 the_client_with_the_window_joins_the_server_server_txt_names
