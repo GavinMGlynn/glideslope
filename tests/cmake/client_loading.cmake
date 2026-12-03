@@ -160,9 +160,22 @@ endif()
 
 # **The client connects once the server is flying** (its --ready-file), as
 # client_rides_along.cmake's does.
+#
+# **And is answered late, on purpose** (SERVER): the server stops 8 s at the
+# first pass after its ready file (`--test-stopped-once 0 8000`), before it
+# reads the handshake, as a debug server beside three other tests was slow
+# to build the F-35B asked for before answering. A client that tried the
+# handshake its default five seconds said "cannot reach 127.0.0.1:24973"
+# (nightly run 46900189473); with `--after-ready` it tries as long as the
+# file was waited for. docs/status/2026-12-03-the-window-client-after-ready-
+# waits-for-its-handshake.md.
+set(_stopped)
+if(CASE STREQUAL "SERVER")
+    set(_stopped --test-stopped-once 0 8000)
+endif()
 execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
-            --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}" ${_plan}
+            --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}" ${_plan} ${_stopped}
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --shot "${_shot}" --shot-at ${_shot_at} --aircraft f35b --loading vertical_landing
             ${_take_over} --after-ready "${_ready}" --server 127.0.0.1 ${PORT}
