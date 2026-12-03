@@ -139,6 +139,12 @@ public:
     const Controls& pilot() const {
         return pilot_;
     }
+    // **The controls it last applied**, whoever flew them: what the server
+    // holds an aircraft taken over on for the controls her levers do not say
+    // - her brakes (frontend::held_at_take_over).
+    const Controls& applied() const {
+        return applied_;
+    }
 
     // Hands the aircraft to the AI, holding what it is doing, or flying `plan`
     // - or, on the landing roll of an approach it was given, landing her to

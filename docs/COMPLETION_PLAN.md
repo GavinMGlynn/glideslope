@@ -2432,11 +2432,18 @@ What the client with the window does that the command-line client does, and what
       client's stick is not put at them. *Verification: a take-over's first
       correction no larger with her levers differing from the stick's than
       with them alike.*
-- [ ] **Taken over, she is held on the player's brakes and STOVL
+- [x] **Taken over, she is held on the player's brakes and STOVL
       selector** (found 2026-12-02): her levers do not say them, so a
       player in a Learjet taking over a hovering F-35B gives her a
       conventional selector. *Verification: taking over a hovering F-35B
-      from another aircraft, she stays in her mode.*
+      from another aircraft, she stays in her mode.* Done 2026-12-03: held
+      on her own brakes and selector, the client's selector put at hers;
+      every aircraft, and the F-35B in both modes, checked.
+- [ ] **Taken over converting back, an F-35B is put back in the hover**
+      (found 2026-12-03): the controller holds her in STOVL mode until the
+      selector moves from where it was, and off it does not move.
+      *Verification: taking over an F-35B the AI is converting back, she
+      goes on converting.*
 - [ ] **Joining again, the window client's stick is not set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over. *Verification: joined again in a retracting-gear aircraft

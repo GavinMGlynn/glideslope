@@ -1437,6 +1437,7 @@ set(GLIDESLOPE_UNIT_TESTS
     every_aircraft_at_every_loading_at_three_speeds_at_10000_ft_is_trimmed_as_a_players_is
     the_s23_trimmed_at_every_loading_height_and_speed_flies_on_as_trimmed_her_boost_settled
     every_aircraft_a_players_first_input_sends_is_what_the_server_held_her_on
+    every_aircraft_taken_over_is_held_on_her_own_brakes_and_stovl_selector_and_stays_in_her_mode
     every_aircraft_held_on_her_roll_and_yaw_trim_flies_as_on_the_aileron_and_rudder_her_trim_found
     every_aircraft_trimmed_in_a_calm_metar_away_from_the_standard_atmosphere_holds_her_heading_and_track_as_in_no_weather
     an_aircraft_given_her_weather_after_she_is_started_in_the_air_is_refused_her_next_step
@@ -3294,6 +3295,19 @@ foreach(_pilot stick test_pilot)
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_stick_${_pilot})
 endforeach()
+# **Taken over hovering from a Learjet, an F-35B stays in STOVL mode**: held
+# on her own selector, the client's put there. See
+# cmake/client_take_over_selector.cmake.
+add_test(NAME the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_take_over_selector -DPORT=25051
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_over_selector.cmake)
+set_tests_properties(the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_selector)
 # **And a predicting F-22A untouched agrees with the server**, her held trim
 # told her client (WATCH) and put on her prediction. See
 # cmake/server_first_input.cmake.
