@@ -39,8 +39,13 @@
 # terrain, kept in the session throughout: the server stopped at 300 s,
 # and the goodbye said after it was counted by nobody (nightly 46900189473,
 # "0 sessions go for a goodbye"). Passing runs there took 280 to 440 s for
-# both cases; the bound is 900 s a case, and the server must say it stopped
-# because its client had gone - a stop at the bound is named as that.
+# both cases; the bound is 600 s a case - twice the case that failed, and
+# what a shard of the nightly can hold for a hang - and the server must say
+# it stopped because its client had gone: a stop at the bound is named as
+# that. **The relay outlasts the server** (610 s), so that the server's
+# bound is the one hit and its last words reach the test: with the relay's
+# the shorter, a relay stopped first lost the server's "everybody who
+# joined has gone", and the test would blame the server.
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either
 # it reports itself skipped (exit 77), never passed.
@@ -100,10 +105,10 @@ foreach(AWAY IN LISTS _cases)
     set(_ready "${WORK}/flying-${AWAY}")
     file(REMOVE "${_ready}")
     execute_process(
-        COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
+        COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout ${_timeout} --store "${_store}" --ready-file "${_ready}"
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0
-                --seed 1 --until-input-ends --seconds 890
+                --seed 1 --until-input-ends --seconds 610
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
                 --shot "${_shot}" --view cockpit --shot-at 1200 ${_away} --after-ready "${_ready}"
                 --server 127.0.0.1 ${_relay} --server-key ${_key}

@@ -1999,11 +1999,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       and the checks' 500 ms slow write fails before the fix and passes
       after.*
 - [ ] **The window client kept while away was counted no goodbye** (nightly
-      46900189473): its shot's terrain wait took 285 s on a loaded runner, and
-      the test's server stopped at its 300 s bound before the goodbye. The
-      bound is now 900 s a case, and a stop at it is named as that.
-      *Verification: a 20 s bound turns it red with that message; it passes
-      every run of a dispatched nightly.*
+      46900189473): its test's server stopped at 300 s, before it. Now 600 s,
+      and a stop there is named. *Verification: a 20 s bound turns it red;
+      every run of a dispatched nightly passes.*
+- [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
+      *Verification: measured cold and warm, release and debug, the time
+      placed in fetch, decode or upload, and fixed or named.*
 
 ---
 
