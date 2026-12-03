@@ -4,7 +4,7 @@
 #
 #   cmake -DSERVER=<glideslope_server> -DPORT=<its port> -DDATA=<data>
 #         -DSTORE=<its store> -DREADY=<ready file> -DMODE=restart|lost
-#         -P server_started_again.cmake
+#         [-DON_FINAL=AIRPORT/RUNWAY] -P server_started_again.cmake
 #
 # **restart**: a server, and then the same server started again on its port
 # with its key, under the client flying on it. The first stops, telling
@@ -13,7 +13,10 @@
 # again from nought, is behind where the first's was; the
 # second is started only when the first has gone - they run one after the
 # other here - and stops once everybody who joined it has gone
-# (`--until-empty`). Events, not times.
+# (`--until-empty`). Events, not times. **With ON_FINAL** the second
+# starts its players on final there (`--players-on-final`), gear down and
+# landing flap, where the first started them in the air, gear up
+# (client_rejoin_stick.cmake).
 #
 # **lost**: one server that drops the first player it has flown, sending no
 # goodbye (`--drop-once-flown --lose-goodbyes`), and stops once everybody who
@@ -30,6 +33,10 @@ cmake_minimum_required(VERSION 3.28)
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 if(MODE STREQUAL "restart")
+    set(_on_final)
+    if(DEFINED ON_FINAL)
+        set(_on_final --players-on-final ${ON_FINAL})
+    endif()
     execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --ai 1 --headless --data "${DATA}"
                 --timeout 30 --store "${STORE}" --ready-file "${READY}" --stop-once-flown 20
@@ -38,7 +45,7 @@ if(MODE STREQUAL "restart")
     message(NOTICE "${_said}")
     execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
-                --data "${DATA}" --timeout 30 --store "${STORE}"
+                --data "${DATA}" --timeout 30 --store "${STORE}" ${_on_final}
         RESULT_VARIABLE _second OUTPUT_VARIABLE _said ERROR_VARIABLE _said)
     port_listened("${_said}")
     message(NOTICE "${_said}")
