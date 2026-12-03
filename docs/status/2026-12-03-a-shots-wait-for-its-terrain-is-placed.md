@@ -90,4 +90,11 @@ the line, and holds its built, meshed and uploaded tiles to at least the
 tiles the frame drew. With imagery the uploads count its textures as well,
 so only the shot without imagery guards uncounted terrain-tile uploads. Seen red: with the terrain tiles' uploads left uncounted it
 failed "the shot drew 26 tiles, but said its wait built 82 and uploaded 0";
-reverted, green.
+reverted, green. With its meshed tiles left uncounted it failed "the shot drew 26
+tiles, but said its wait built 80, meshed 0 and uploaded" (linux-release,
+2026-12-03); reverted, green.
+
+**CI's 285 s is still not placed.** On the full run 47101778700 the two
+shots took 20.7 s and 55.9 s in Linux debug, and a passing test's output is
+not in CI's log, so the line has not yet been read for the client that
+waited 285 s; the item stays open until a slow CI run shows it.
