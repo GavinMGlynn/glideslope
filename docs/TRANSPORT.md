@@ -1225,8 +1225,8 @@ puts her lift system where it stands, and the actuators move on at their
 rates from there. Nor is it repeated: a client that has begun on one is put
 right from then on by the state updates, as any prediction is.
 
-A reader refuses a stage past `03`, a flag outside those seven, `04` without
-`02`, `20` without `10`, the hover law present when the stage is not `03`
+A reader refuses a stage past `03`, `04` without `02`, `20` without `10`,
+`80` without `40`, the hover law present when the stage is not `03`
 or missing when it is, a value after an unset `08` or `40` flag that is not
 `0`, every bit of it, an own motion the state update would refuse or whose
 height asked is -1, and a NaN or infinity anywhere.

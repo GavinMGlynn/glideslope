@@ -2469,6 +2469,12 @@ What the client with the window does that the command-line client does, and what
       back, not selected - and her client is told so (protocol 27).
       *Verification: taking over an F-35B the AI is converting back, she
       goes on converting.*
+- [ ] **Taken back converting back with her selector on, an F-35B waits
+      for the selector to move** (found 2026-12-04): a person taking back an
+      F-35B the AI is converting back is held converting until her selector
+      moves off and on. *Verification: over the network, taking back an
+      F-35B converting back with the selector on, she converts or hovers as
+      the person's selector says, and the test covers both.*
 - [x] **Joining again, the window client's stick is set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over, and the old session's inputs are not sent. *Verification:
