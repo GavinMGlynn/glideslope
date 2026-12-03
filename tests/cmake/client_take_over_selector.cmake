@@ -86,7 +86,7 @@ execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft learjet35a --shot "${_shot}" --shot-at 2400 --view cockpit
             --ride-along --take-over-after 1 --take-over-when-hovering
-            --connect-wait 120 --after-ready "${_ready}"
+            --after-ready "${_ready}"
             --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")

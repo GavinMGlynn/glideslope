@@ -36,6 +36,17 @@ inline double selector_of(const std::optional<bool>& last_asked_hover,
 inline double selector_of(const std::optional<sim::Controller::LawState>& law) {
     return law ? selector_of(law->law.last_asked_hover, true) : 0.0;
 }
+// **Her selector as the server holds her now**: the one held since a
+// take-over in STOVL mode while it is (`selector_at_take_back`), the one her
+// client is told (selector_told); else her law's (selector_of). A law too
+// heavy to hover asks none, but she is held selected until her selector
+// moves, and is in her mode until then.
+inline double selector_held(const std::optional<sim::Controller::LawState>& law) {
+    if (law && law->selector_at_take_back) {
+        return *law->selector_at_take_back;
+    }
+    return selector_of(law);
+}
 // **Her selector as her client is told it**: the selector the server holds
 // her on in STOVL mode since the take-over (`LAW_STATE`'s
 // `selector_at_take_back`, sim::Controller::to_pilot's, held until it

@@ -123,3 +123,12 @@ out of the unit test's space, named there.
   AI or taken back.
 
 **The selftest hash**: `src/sim/` gains only `Controller::applied`, an accessor nothing the selftest flies calls: linux-debug `5b8493497b1073e2`, linux-release `a94a3d8df2f6923b`, as on main.
+
+**On its train**: the server's own word on whether she left her mode was
+still worked out from her law (`selector_of`), the rule the client gave up:
+a heavy F-35B held selected would have been said out of her mode while held
+in it. It now reads the selector held since the take-over while it is
+(`frontend::selector_held`), as her client is told it. And the test's client
+drops its `--connect-wait 120`: with `--after-ready` it tries its handshake
+for 300 s since the train's other member (2026-12-03, the window client
+after `--after-ready` waits for its handshake).

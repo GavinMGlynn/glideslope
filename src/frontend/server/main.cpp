@@ -2219,7 +2219,7 @@ public:
                 }
                 a.held = controls;
                 if (a.mode_at_take_over && !a.mode_left_s &&
-                    glideslope::frontend::selector_of(a.controller->law_state()) !=
+                    glideslope::frontend::selector_held(a.controller->law_state()) !=
                         *a.mode_at_take_over) {
                     a.mode_left_s = a.aircraft->state().sim_time_s - a.taken_over_at_s;
                 }
@@ -2232,7 +2232,8 @@ public:
     // **Whether she stayed in the STOVL mode she was taken over in**, said
     // as her person goes: in it (1) while a law flies her lift system and
     // asks a hover, out of it (0) while it converts her back or none flies
-    // her (frontend::selector_of), at the take-over, and whether every input
+    // her, held selected since the take-over counted in it
+    // (frontend::selector_held), at the take-over, and whether every input
     // of her person's since found her so, or when one first did not. What
     // client_take_over_selector.cmake reads.
     void said_mode_since_take_over(const Aircraft& a) const {
