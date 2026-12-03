@@ -151,20 +151,22 @@ if(NOT EXISTS "${_shot}")
 endif()
 glideslope_judge_leaks("${_err}")
 # **The shot says where its wait for its terrain went**: every tile it drew
-# was built from the DEM and put on the GPU, so a shot that said none of
-# either has not counted them (docs/status/2026-12-03-a-shots-wait-for-its-
-# terrain-is-placed.md).
-if(NOT _out MATCHES "the shot's wait for its terrain took [0-9.]+ s in [0-9]+ passes, [^\n]*; ([0-9]+) tiles built from the DEM in [0-9.]+ s[^\n]*; ([0-9]+) uploads in [0-9.]+ s on the main thread[^\n]*, after [0-9]+ frames drawn")
+# was built from the DEM, meshed and put on the GPU, so a shot that said
+# fewer of any has not counted them (docs/status/2026-12-03-a-shots-wait-for-
+# its-terrain-is-placed.md). With IMAGERY the uploads count its textures too,
+# so only the shot without guards the terrain tiles' own uploads.
+if(NOT _out MATCHES "the shot's wait for its terrain took [0-9.]+ s in [0-9]+ passes, [^\n]*; ([0-9]+) tiles built from the DEM in [0-9.]+ s[^\n]*; ([0-9]+) tiles meshed in [0-9.]+ s[^\n]*; ([0-9]+) uploads in [0-9.]+ s on the main thread[^\n]*, after [0-9]+ frames drawn")
     message(FATAL_ERROR "the shot did not say where its wait for its terrain went:\n${_out}")
 endif()
 set(_built "${CMAKE_MATCH_1}")
-set(_uploads "${CMAKE_MATCH_2}")
+set(_meshed "${CMAKE_MATCH_2}")
+set(_uploads "${CMAKE_MATCH_3}")
 if(NOT _out MATCHES "terrain of ([0-9]+) tiles")
     message(FATAL_ERROR "the client did not say how many tiles it drew:\n${_out}")
 endif()
-if(_built LESS CMAKE_MATCH_1 OR _uploads LESS CMAKE_MATCH_1)
+if(_built LESS CMAKE_MATCH_1 OR _meshed LESS CMAKE_MATCH_1 OR _uploads LESS CMAKE_MATCH_1)
     message(FATAL_ERROR "the shot drew ${CMAKE_MATCH_1} tiles, but said its wait built "
-                        "${_built} and uploaded ${_uploads}:\n${_out}")
+                        "${_built}, meshed ${_meshed} and uploaded ${_uploads}:\n${_out}")
 endif()
 if(REFUSE_IMAGERY)
     if(NOT _out MATCHES "terrain of ([0-9]+) tiles")

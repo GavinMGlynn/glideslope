@@ -178,6 +178,32 @@ struct WaitTimes {
     }
 };
 
+// WaitTimes' figures at one moment, to be taken from those at another.
+struct WaitFigures {
+    long long asked = 0, asked_ns = 0, network = 0, network_ns = 0;
+    long long built = 0, built_ns = 0, built_queued_ns = 0;
+    long long meshed = 0, meshed_ns = 0, pixels = 0, pixels_ns = 0;
+    long long uploaded = 0, uploaded_ns = 0, workers_ns = 0;
+
+    static WaitFigures of(const WaitTimes& t) {
+        return {t.asked.load(),     t.asked_ns.load(),   t.network.load(),
+                t.network_ns.load(), t.built.load(),      t.built_ns.load(),
+                t.built_queued_ns.load(), t.meshed.load(), t.meshed_ns.load(),
+                t.pixels.load(),    t.pixels_ns.load(),  t.uploaded.load(),
+                t.uploaded_ns.load(), t.workers_ns.load()};
+    }
+    WaitFigures since(const WaitFigures& b) const {
+        return {asked - b.asked,       asked_ns - b.asked_ns,
+                network - b.network,   network_ns - b.network_ns,
+                built - b.built,       built_ns - b.built_ns,
+                built_queued_ns - b.built_queued_ns,
+                meshed - b.meshed,     meshed_ns - b.meshed_ns,
+                pixels - b.pixels,     pixels_ns - b.pixels_ns,
+                uploaded - b.uploaded, uploaded_ns - b.uploaded_ns,
+                workers_ns - b.workers_ns};
+    }
+};
+
 // A fetch's URL as it may be said: without its query - which for some
 // providers carries a key or a session - and only the last parts of its path.
 std::string fetch_named(const std::string& url) {
@@ -1865,7 +1891,7 @@ struct TerrainTiles::Impl {
     std::function<double()> dem_fetched_s;
     std::string wait_said;
     // The figures as the last shot's wait began (WaitFigures), and when.
-    std::vector<long long> wait_from;
+    WaitFigures wait_from;
     WaitTimes::clock::time_point wait_began;
     double dem_fetched_from_s = 0.0;
     std::shared_ptr<WorkerPool> workers;
@@ -2844,15 +2870,6 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
 
 namespace {
 
-// WaitTimes' figures, in one order, to be taken from one another.
-std::vector<long long> figures_of(const WaitTimes& t) {
-    return {t.asked.load(),     t.asked_ns.load(),     t.network.load(),
-            t.network_ns.load(), t.built.load(),        t.built_ns.load(),
-            t.built_queued_ns.load(), t.meshed.load(), t.meshed_ns.load(),
-            t.pixels.load(),    t.pixels_ns.load(),    t.uploaded.load(),
-            t.uploaded_ns.load(), t.workers_ns.load()};
-}
-
 double seconds(long long ns) {
     return static_cast<double>(ns) / 1e9;
 }
@@ -2860,7 +2877,7 @@ double seconds(long long ns) {
 } // namespace
 
 void TerrainTiles::begin_the_wait() {
-    impl_->wait_from = figures_of(*impl_->times);
+    impl_->wait_from = WaitFigures::of(*impl_->times);
     impl_->wait_began = WaitTimes::clock::now();
     impl_->dem_fetched_from_s = impl_->dem_fetched_s ? impl_->dem_fetched_s() : 0.0;
     impl_->times->longest_network_ns = 0;
@@ -2869,10 +2886,7 @@ void TerrainTiles::begin_the_wait() {
 void TerrainTiles::say_the_wait(long long passes) {
     WaitTimes& t = *impl_->times;
     const auto ended = WaitTimes::clock::now();
-    std::vector<long long> d = figures_of(t);
-    for (std::size_t i = 0; i < d.size() && i < impl_->wait_from.size(); ++i) {
-        d[i] -= impl_->wait_from[i];
-    }
+    const WaitFigures d = WaitFigures::of(t).since(impl_->wait_from);
     const auto ns_between = [](WaitTimes::clock::time_point a, WaitTimes::clock::time_point b) {
         return std::chrono::duration_cast<std::chrono::nanoseconds>(b - a).count();
     };
@@ -2889,10 +2903,11 @@ void TerrainTiles::say_the_wait(long long passes) {
         "RGBA in %.1f s; workers busy %.1f s summed; %lld uploads in %.1f s on the main "
         "thread",
         seconds(ns_between(impl_->wait_began, ended)), passes,
-        seconds(ns_between(impl_->made, impl_->wait_began)), d[0], seconds(d[1]), d[2],
-        seconds(d[3]), seconds(t.longest_network_ns.load()), dem_fetched_s, d[4],
-        seconds(d[5]), seconds(d[6]), d[7], seconds(d[8]), d[9], seconds(d[10]),
-        seconds(d[13]), d[11], seconds(d[12]));
+        seconds(ns_between(impl_->made, impl_->wait_began)), d.asked, seconds(d.asked_ns),
+        d.network, seconds(d.network_ns), seconds(t.longest_network_ns.load()),
+        dem_fetched_s, d.built, seconds(d.built_ns), seconds(d.built_queued_ns), d.meshed,
+        seconds(d.meshed_ns), d.pixels, seconds(d.pixels_ns), seconds(d.workers_ns),
+        d.uploaded, seconds(d.uploaded_ns));
     std::string said = line;
     {
         const std::lock_guard lock(t.mutex);
