@@ -91,13 +91,13 @@ the figure of
 the same two servers and client, in every `tests/ci_costs` table; and,
 like that test, not RUN_SERIAL (first written so, from the take-over test,
 whose relay times its datagrams; here there is none, and both passed run
-four at a time beside it). Unmeasured and run alone, the draft run's
-windows-clang dealing for a night (`every_windows_clang_ci_test_shard_is_dealt_...`,
-runs 47022211429 and 47033811379) put 34.0, then 33.9 min in each shard,
-over 75% of 45. Not run alone, the dealing here on Linux's test list falls
-0.2 min more. **windows-clang's night dealing is within seconds of its
-limit on main already** (about 33.7 of 33.75): the next test added there
-will need its shards dealt again.
+four at a time beside it). The draft runs' windows-clang dealing for a
+night (`every_windows_clang_ci_test_shard_is_dealt_...`) put 34.0 min in
+each shard with them unmeasured and run alone (run 47022211429), 33.9
+costed (47033811379) and 33.7 not run alone (47055240380), each over 75% of
+45: main
+itself was within seconds of the limit, and has since dealt windows-clang
+in seven shards (70e1f8f7), which this branch is rebased onto.
 
 **The selftest hash**: nothing in `src/sim/` changes: `5b8493497b1073e2`,
 linux-debug, as on main.
