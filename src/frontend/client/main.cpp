@@ -3193,20 +3193,22 @@ static int run_program(int argc, char** argv) {
                     if (!taken->again) {
                         own_shown.taken_over(taken->number);
                     }
-                    // **Taken over, the stick is put where her levers are**,
-                    // as at joining (frontend::keep_held): her stick and
-                    // pedals, trims, throttle, flaps, mixture and propeller,
-                    // gear and speedbrake - the person's input moves on from
-                    // them, and `--test-pilot` flies her gear there. Kept at
-                    // its own, the first input sent lowered the gear of an
-                    // aircraft taken over as she retracted it, and put her
-                    // flaps and throttle where the aircraft left had them.
-                    // Nothing is sent until now (Online::fly).
-                    if (!taken->again && taken->levers) {
-                        std::printf("glideslope: taken over, the stick was: %s\n",
+                    // **Taken over or joined again, the stick is put where
+                    // her levers are**, as at joining (frontend::keep_held):
+                    // her stick and pedals, trims, throttle, flaps, mixture
+                    // and propeller, gear and speedbrake - the person's input
+                    // moves on from them, and `--test-pilot` flies her gear
+                    // there. Kept at its own, the first input sent lowered
+                    // the gear of an aircraft taken over as she retracted
+                    // it, raised it on one given on final joining again, and
+                    // put her flaps and throttle where the aircraft left had
+                    // them. Nothing is sent until now (Online::fly).
+                    if (taken->levers) {
+                        const char* const how = taken->again ? "joined again" : "taken over";
+                        std::printf("glideslope: %s, the stick was: %s\n", how,
                                     glideslope::frontend::levers_said(controls).c_str());
                         glideslope::frontend::keep_held(*taken->levers, controls);
-                        std::printf("glideslope: taken over, her levers told: %s\n",
+                        std::printf("glideslope: %s, her levers told: %s\n", how,
                                     glideslope::frontend::levers_said(*taken->levers).c_str());
                         std::fflush(stdout);
                     }

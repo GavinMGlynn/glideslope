@@ -2437,10 +2437,11 @@ What the client with the window does that the command-line client does, and what
       player in a Learjet taking over a hovering F-35B gives her a
       conventional selector. *Verification: taking over a hovering F-35B
       from another aircraft, she stays in her mode.*
-- [ ] **Joining again, the window client's stick is not set from the new
+- [x] **Joining again, the window client's stick is set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
-      take-over. *Verification: joined again in a retracting-gear aircraft
-      started gear down, the first input sends her levers.*
+      take-over, and the old session's inputs are not sent. *Verification:
+      joined again in a retracting-gear aircraft started gear down, the
+      first input sends her levers.*
 
 ---
 

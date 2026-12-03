@@ -3294,6 +3294,28 @@ foreach(_pilot stick test_pilot)
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_stick_${_pilot})
 endforeach()
+# **And joining again, its stick starts at her levers**: given a Learjet
+# 35A on final, gear down, by its server started again, where it had one in
+# the air, gear up, the first input sent is her every lever - and with
+# --test-pilot, her gear. See cmake/client_rejoin_stick.cmake.
+foreach(_pilot stick test_pilot)
+    if(_pilot STREQUAL "stick")
+        set(_name the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_sends_her_every_lever_first_not_its_own_sticks)
+        set(_port 25037)
+    else()
+        set(_name the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_flies_its_test_pilot_on_her_gear_lever_not_its_own)
+        set(_port 25038)
+    endif()
+    add_test(NAME ${_name}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_rejoin_stick_${_pilot} -DPORT=${_port}
+            -DPILOT=${_pilot} -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_rejoin_stick.cmake)
+    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_rejoin_stick_${_pilot})
+endforeach()
 # **And a predicting F-22A untouched agrees with the server**, her held trim
 # told her client (WATCH) and put on her prediction. See
 # cmake/server_first_input.cmake.

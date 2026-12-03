@@ -2123,6 +2123,7 @@ public:
                           std::move(aircraft), nullptr, index, static_cast<int>(slot),
                           idling});
         remember_start(flown_.back(), ic, seaplane);
+        flown_.back().given_unflown = true;
         flown_.back().catalogue_id = id;
         flown_.back().model = model;
         if (loading) {
@@ -2202,6 +2203,19 @@ public:
                     a.taken_over_unflown = false;
                     if (a.aircraft->gear_retracts()) {
                         std::printf("aircraft %u's first input since the take-over: her gear "
+                                    "command %.4f until it, %.4f in it\n",
+                                    static_cast<unsigned>(a.index),
+                                    a.aircraft->property("gear/gear-cmd-norm"), controls.gear);
+                        std::fflush(stdout);
+                    }
+                }
+                // **And her first since she was given**, joining or joining
+                // again: a test holds the gear she was started with to the
+                // input that first reaches her (client_rejoin_stick.cmake).
+                if (a.given_unflown) {
+                    a.given_unflown = false;
+                    if (a.aircraft->gear_retracts()) {
+                        std::printf("aircraft %u's first input since she was given: her gear "
                                     "command %.4f until it, %.4f in it\n",
                                     static_cast<unsigned>(a.index),
                                     a.aircraft->property("gear/gear-cmd-norm"), controls.gear);
@@ -4321,6 +4335,8 @@ public:
         double most_roll_deg = 0.0;
         // Taken over, and no input of her person's applied since.
         bool taken_over_unflown = false;
+        // Given a player, and no input of hers applied since.
+        bool given_unflown = false;
         // **Where it started, and what it crashes by**: flown again from
         // `start` after a wreck; judged against the ground by `judge`, and
         // against other aircraft by its wingspan.
