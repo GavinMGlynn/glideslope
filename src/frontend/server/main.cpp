@@ -2685,6 +2685,9 @@ public:
             if (a.index != index || a.slot < 0 || a.wrecked_at_s >= 0.0) {
                 continue;
             }
+            // Her mode since a take-over is no longer what is asked of her
+            // once she is handed over or taken back (said_mode_since_take_over).
+            a.mode_at_take_over.reset();
             // **A lesson ended by it**: handed to the AI, the AI holds what
             // she is doing (to_ai), not what the instructor last asked - a
             // stall's entry flown on to the stall. Its controller is the AI's

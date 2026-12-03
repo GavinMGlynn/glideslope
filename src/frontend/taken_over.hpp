@@ -1,8 +1,10 @@
 #pragma once
 
 // **What an aircraft taken over is held on, and her STOVL selector as her
-// client works it out**, shared by the server and the window client so that
-// the two cannot put her selector differently.
+// client works it out**, shared by the server and the window client: the
+// server holds her on her selector as her law says it, and tells her client
+// that selector itself (`LAW_STATE`'s selector at the take-back), which the
+// client puts its stick at.
 //
 // Her levers (`WATCH`, frontend::levers_of) do not say her brakes or her STOVL
 // mode selector. Until 2026-12-03 the server held her on the player's - the
@@ -25,9 +27,8 @@ namespace glideslope::frontend {
 // **Her selector, as her law says it**: on (1) while a law flies her lift
 // system and was last asked to hover - or has not yet been asked, as
 // sim::Controller::take_law begins one - and off (0) while it converts her
-// back or no law flies her. From the server's law, and from the law as told
-// (`LAW_STATE`, which the server sends the client taking her over whenever a
-// law flies her): the same answer, said from the same field.
+// back or no law flies her. What the server holds her on at a take-over,
+// from the AI's law.
 inline double selector_of(const std::optional<bool>& last_asked_hover,
                           bool law_flies_her) {
     return law_flies_her && last_asked_hover.value_or(true) ? 1.0 : 0.0;
@@ -35,8 +36,22 @@ inline double selector_of(const std::optional<bool>& last_asked_hover,
 inline double selector_of(const std::optional<sim::Controller::LawState>& law) {
     return law ? selector_of(law->law.last_asked_hover, true) : 0.0;
 }
-inline double selector_of(const std::optional<net::LawState>& told) {
-    return told ? selector_of(told->last_asked_hover, true) : 0.0;
+// **Her selector as her client is told it**: the selector the server holds
+// her on in STOVL mode since the take-over (`LAW_STATE`'s
+// `selector_at_take_back`, sim::Controller::to_pilot's, held until it
+// moves) - not worked out again from her law, which the server has flown a
+// step or more on the pilot's side by then: a law too heavy to hover asks
+// no hover there, and a selector worked out from it, off, was a move that
+// ended the hold and converted her back. Where it is not said, her law's
+// (selector_of); and off where no law flies her.
+inline double selector_told(const std::optional<net::LawState>& told) {
+    if (!told) {
+        return 0.0;
+    }
+    if (told->selector_at_take_back) {
+        return *told->selector_at_take_back;
+    }
+    return selector_of(told->last_asked_hover, true);
 }
 
 // **What the server holds her on from a take-over to her person's first

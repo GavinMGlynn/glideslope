@@ -24,10 +24,12 @@ both ends already have.
 - `frontend::selector_of` (src/frontend/taken_over.hpp): her selector as her
   law says it - on while a law flies her lift system and was last asked to
   hover (or not yet asked, as sim::Controller::take_law begins one), off while
-  it converts her back or none flies her. Said from the server's law
-  (sim::Controller::law_state) and from the law as told (`LAW_STATE`, which
-  the server sends the client taking her over whenever a law flies her,
-  ahead of the update that gives her): the same field, `last_asked_hover`.
+  it converts her back or none flies her: what the server holds her on,
+  from the AI's law (sim::Controller::law_state). `frontend::selector_told`:
+  her selector as her client is told it, the selector the server holds her
+  on (`LAW_STATE`'s `selector_at_take_back`, sent the client taking her over
+  whenever a law flies her, ahead of the update that gives her), or her
+  law's where that is not said.
 - `frontend::held_at_take_over`: what glideslope_server holds her on from the
   take-over to her person's first input - her levers (keep_held, as #484),
   her brakes as the controller flying her last applied them
@@ -37,7 +39,7 @@ both ends already have.
   state they change that her levers do not show, and nothing found says
   otherwise.
 - The window client, taken over, puts its stick's selector at
-  `selector_of(taken->law)` beside its levers. **Its brakes are left the
+  `selector_told(taken->law)` beside its levers. **Its brakes are left the
   person's**: held, not latched, they are where the person's feet and keys
   have them (B held, or the toe-brake axes), and her first input carries
   those.
@@ -54,13 +56,13 @@ both ends already have.
 
 - `every_aircraft_taken_over_is_held_on_her_own_brakes_and_stovl_selector_and_stays_in_her_mode`
   (test_catalogue.cpp): each of the catalogue's 16 aircraft started at
-  3,000 ft trimmed and flown by the AI a second - the F-35B twice, wing-borne
-  and in STOVL mode - is taken over from a player whose selector is the other
+  3,000 ft trimmed and flown by the AI a second - the F-35B three times: wing-borne,
+  and in STOVL mode too heavy to hover and light enough - is taken over from a player whose selector is the other
   and whose brakes are full on, held a second on held_at_take_over, then
   flown five seconds on her client's first input (stick at her levers,
-  selector from her law told through law_said, brakes off). Held on her
-  brakes and selector, and in her mode at every step: 17 cases, counted, the
-  F-35B's two among them.
+  selector as her law told says it, selector_told, brakes off). Held on her
+  brakes and selector, and in her mode at every step: 18 cases, counted, the
+  F-35B's three among them.
 - `the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode`
   (client_take_over_selector.cmake): the window client in a Learjet 35A on
   final ten miles out rides along in the server's AI F-35B, hovering over a
@@ -72,7 +74,7 @@ both ends already have.
   told; her first input brought it on; every input of her person's since
   found her in STOVL mode - her law asking a hover - ten seconds and more.
 
-**Figures, linux-debug.** The unit test: 17 cases of 16 aircraft, every one
+**Figures, linux-debug.** The unit test: 18 cases of 16 aircraft (17 before the review), every one
 held on her own brakes and selector and in her mode throughout. The
 networked test: taken over at 172 s of the session, hovering (stage 3);
 held on selector 1 and brakes 1, the player's 0 and 0; the stick's selector
@@ -92,13 +94,32 @@ person's going (149 s on the first run: the shot's other holds). 213 s; costed i
 - The networked test, the server holding her on the player's selector: red,
   "the server held her on selector 0, the player's, not hers".
 
-**Limits, named.** Her selector is worked out as her law last asked: an
-F-35B too heavy to hover that a person flies in STOVL mode is flown
-wing-borne by her law, which asks no hover, so a law told from her says the
-selector off; a take-over is always from the AI, whose law asks the hover
-whatever her weight, so this is not met here. And a law converting her
-back, taken over, gives the selector off, while sim::Controller holds her
-in STOVL mode until the selector moves from where it was at the take-over -
-as before this item; nothing here changes the controller. A 12c tail.
+**Limits, named.** A law converting her back, taken over, gives the
+selector off; sim::Controller holds her selected until the selector moves
+from where it was at the take-over, so her law asks the hover again - as
+before this item; nothing here changes the controller. A 12c tail, and left
+out of the unit test's space, named there.
+
+**From the review (#488)**, one fix round:
+
+- **Her client puts its selector where the server holds it**, not where
+  her law says it. The law told (`LAW_STATE`) is written after the server
+  has stepped her on the pilot's side, and an F-35B too heavy to hover
+  flown so asks no hover: the client worked out off, its first input moved
+  the selector from the on she was held at, and the hold ended - she
+  converted back. The client now reads `selector_at_take_back`, which the
+  wire already carries (sim::Controller::to_pilot's, the selector held),
+  and works it out from her law only where that is not said
+  (frontend::selector_told). The unit test now tells her law after the held
+  second, as the server does, and has a third F-35B case, in STOVL mode too
+  heavy to hover; her mode there is her controller's selection, not her
+  law's ask. **Seen red** with selector_told working it out from her law:
+  "F-35B in STOVL mode, too heavy to hover: her client's selector 0, held
+  on 1" and out of STOVL mode the first step after. Green restored.
+- The networked test's bound on its wait for the hover is fifteen minutes
+  past the shot's tick, not five: more than twice a Windows debug run's
+  whole estimated time.
+- The server forgets her mode since a take-over when she is handed to the
+  AI or taken back.
 
 **The selftest hash**: `src/sim/` gains only `Controller::applied`, an accessor nothing the selftest flies calls: linux-debug `5b8493497b1073e2`, linux-release `a94a3d8df2f6923b`, as on main.
