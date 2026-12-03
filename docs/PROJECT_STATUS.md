@@ -163,7 +163,8 @@ client with its prediction let go of and on joining again (2026-12-02) - and
 taking her over, the window client's stick starts at her levers and the
 server holds her on them, not on the player's stick (2026-12-02), and on her
 own brakes and STOVL selector, the stick's selector put at hers, so that an
-F-35B taken over stays in her mode (2026-12-03) - in every
+F-35B taken over stays in her mode (2026-12-03), and joining again starts the
+stick at her levers too (2026-12-03) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

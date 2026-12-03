@@ -189,8 +189,12 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
     // input sent meanwhile would be the stick of the aircraft left - her gear
     // lowered as she retracted it. The aircraft left flies on the last input
     // sent, as it would through a lost datagram, until the server gives it
-    // to the AI.
-    const bool across_take_over = taking_over_ || (taken_ && !taken_->again);
+    // to the AI. **Nor across joining again**, from the let-go until the
+    // caller has taken the new aircraft up likewise: the server holds her on
+    // her start until her first input, and an input sent meanwhile would be
+    // the old aircraft's stick - an aircraft started on final with her gear
+    // down would have it raised.
+    const bool across_take_over = taking_over_ || taken_ || rejoining_;
     // **What is sent is what is flown**: rounded as the wire rounds it, so
     // that this client and the server fly the same numbers.
     if (!across_take_over && local_s - sent_at_s_ >= inputs_every_s) {
@@ -211,13 +215,13 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
         if (sequence_ == 1) {
             flown(flight);
         }
-        // **The first input sent after a take-over, said** beside the
-        // levers she was taken over on, which the caller said: a test holds
-        // each lever the stick carries to hers.
-        if (say_first_after_take_over_) {
-            say_first_after_take_over_ = false;
-            std::printf("glideslope: the first input after the take-over: %s\n",
+        // **The first input sent after a take-over or joining again, said**
+        // beside the levers she was given on, which the caller said: a test
+        // holds each lever the stick carries to hers.
+        if (say_first_after_) {
+            std::printf("glideslope: the first input after %s: %s\n", say_first_after_,
                         frontend::levers_said(sent_).c_str());
+            say_first_after_ = nullptr;
             std::fflush(stdout);
         }
     }
@@ -491,6 +495,12 @@ void Online::noticed() {
     }
     joined_again_seen_ = session_.joined_again();
     rejoining_ = true;
+    // **The old session's inputs are not sent into the new one**: each
+    // packet carries the last few frames, oldest first, and the new
+    // server, given them with the first input after joining again, flew
+    // the old aircraft's stick first - her gear, started down on final,
+    // raised.
+    sending_ = net::InputSender{};
     mine_ = net::no_aircraft;
     taken_.reset();
     // A take-over asked of the old session is lost with it, and the levers
@@ -1074,8 +1084,8 @@ std::optional<Joined> Online::taken_over() {
     }
     std::optional<Joined> out;
     out.swap(taken_);
-    if (out && !out->again) {
-        say_first_after_take_over_ = true;
+    if (out) {
+        say_first_after_ = out->again ? "joining again" : "the take-over";
     }
     return out;
 }
