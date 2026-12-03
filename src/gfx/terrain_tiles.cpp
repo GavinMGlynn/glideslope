@@ -122,10 +122,137 @@ using CesiumGeospatial::GlobeRectangle;
 constexpr double metres_per_degree_of_latitude = 111320.0;
 constexpr int deepest_possible_level = 24;
 
+// **Where a shot's wait for its terrain goes** (TerrainTiles::wait_said):
+// every step a tile takes between being asked for and being drawable,
+// counted and timed as it happens, on whichever thread does it. Summed
+// times on worker threads overlap; the wait's own is wall-clock.
+struct WaitTimes {
+    using clock = std::chrono::steady_clock;
+    // Every fetch Cesium Native made, from its asking to its answer, the
+    // cache's included; and of them, those the network answered.
+    std::atomic<long long> asked{0};
+    std::atomic<long long> asked_ns{0};
+    std::atomic<long long> network{0};
+    std::atomic<long long> network_ns{0};
+    std::atomic<long long> longest_network_ns{0};
+    // Tiles made from the DEM, on a worker - its files read, inflated and
+    // meshed - and the time each waited for the one before it to finish.
+    std::atomic<long long> built{0};
+    std::atomic<long long> built_ns{0};
+    std::atomic<long long> built_queued_ns{0};
+    // A tile's glTF taken to the renderer's meshes, on a worker.
+    std::atomic<long long> meshed{0};
+    std::atomic<long long> meshed_ns{0};
+    // An imagery tile, decoded by Cesium Native, taken to RGBA on a worker.
+    std::atomic<long long> pixels{0};
+    std::atomic<long long> pixels_ns{0};
+    // Meshes and textures put on the GPU, on the main thread.
+    std::atomic<long long> uploaded{0};
+    std::atomic<long long> uploaded_ns{0};
+    // The worker pool's threads busy at anything: the above, and Cesium
+    // Native's own decoding.
+    std::atomic<long long> workers_ns{0};
+
+    // The last few things to arrive, and when.
+    std::mutex mutex;
+    std::deque<std::pair<clock::time_point, std::string>> last;
+    static constexpr std::size_t kept = 4;
+
+    void arrived(std::string what) {
+        const auto now = clock::now();
+        const std::lock_guard lock(mutex);
+        last.emplace_back(now, std::move(what));
+        while (last.size() > kept) {
+            last.pop_front();
+        }
+    }
+
+    static long long since_ns(clock::time_point from) {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(clock::now() - from)
+            .count();
+    }
+    static void most(std::atomic<long long>& to, long long value) {
+        long long was = to.load();
+        while (value > was && !to.compare_exchange_weak(was, value)) {
+        }
+    }
+};
+
+// A fetch's URL as it may be said: without its query - which for some
+// providers carries a key or a session - and only the last parts of its path.
+std::string fetch_named(const std::string& url) {
+    const std::string path = url.substr(0, url.find('?'));
+    std::size_t from = path.size();
+    for (int parts = 0; parts < 4 && from != std::string::npos && from > 0; ++parts) {
+        from = path.rfind('/', from - 1);
+    }
+    return from == std::string::npos || from == 0 ? path : "..." + path.substr(from);
+}
+
+// Another accessor's fetches, timed from their asking to their answer into
+// `times`: as `network`, the platform's own, beneath the cache.
+class TimingAccessor final : public CesiumAsync::IAssetAccessor {
+public:
+    TimingAccessor(std::shared_ptr<CesiumAsync::IAssetAccessor> inner,
+                   std::shared_ptr<WaitTimes> times, bool network)
+        : inner_(std::move(inner)), times_(std::move(times)), network_(network) {}
+
+    CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>>
+    get(const CesiumAsync::AsyncSystem& async, const std::string& url,
+        const std::vector<THeader>& headers) override {
+        return timed(url, inner_->get(async, url, headers));
+    }
+
+    CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>>
+    request(const CesiumAsync::AsyncSystem& async, const std::string& verb,
+            const std::string& url, const std::vector<THeader>& headers,
+            const std::span<const std::byte>& body) override {
+        return timed(url, inner_->request(async, verb, url, headers, body));
+    }
+
+    void tick() noexcept override {
+        inner_->tick();
+    }
+
+private:
+    CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>>
+    timed(const std::string& url,
+          CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>>&& answer) {
+        const auto asked = WaitTimes::clock::now();
+        const auto done = [times = times_, network = network_, asked, url]() {
+            const long long ns = WaitTimes::since_ns(asked);
+            if (network) {
+                ++times->network;
+                times->network_ns += ns;
+                WaitTimes::most(times->longest_network_ns, ns);
+                times->arrived("fetched " + fetch_named(url));
+            } else {
+                ++times->asked;
+                times->asked_ns += ns;
+            }
+        };
+        return std::move(answer)
+            .thenImmediately(
+                [done](std::shared_ptr<CesiumAsync::IAssetRequest>&& request) {
+                    done();
+                    return std::move(request);
+                })
+            .catchImmediately([done](std::exception&& e)
+                                  -> std::shared_ptr<CesiumAsync::IAssetRequest> {
+                done();
+                throw std::runtime_error(e.what());
+            });
+    }
+
+    std::shared_ptr<CesiumAsync::IAssetAccessor> inner_;
+    std::shared_ptr<WaitTimes> times_;
+    bool network_ = false;
+};
+
 // Cesium Native's tasks, on a fixed set of threads.
 class WorkerPool final : public CesiumAsync::ITaskProcessor {
 public:
-    explicit WorkerPool(int threads) {
+    WorkerPool(int threads, std::shared_ptr<WaitTimes> times) : times_(std::move(times)) {
         for (int i = 0; i < std::max(1, threads); ++i) {
             threads_.emplace_back([this] { run(); });
         }
@@ -181,7 +308,9 @@ private:
                 tasks_.pop_front();
                 ++running_;
             }
+            const auto began = WaitTimes::clock::now();
             task();
+            times_->workers_ns += WaitTimes::since_ns(began);
             // Whatever the task queued for the main thread is queued by now.
             const std::lock_guard lock(mutex_);
             --running_;
@@ -194,6 +323,7 @@ private:
     std::vector<std::thread> threads_;
     int running_ = 0;
     bool stopping_ = false;
+    std::shared_ptr<WaitTimes> times_;
 };
 
 // Another accessor's requests, counted from their asking to their answer -
@@ -931,9 +1061,10 @@ CesiumGltf::Model terrain_model(const world::TerrainMesh& mesh, bool imagery) {
 class DemLoader final : public Cesium3DTilesSelection::TilesetContentLoader {
 public:
     DemLoader(const world::GeoRectangle& region, world::HeightSource heights,
-              bool imagery, std::atomic<std::size_t>& failures)
+              bool imagery, std::atomic<std::size_t>& failures,
+              std::shared_ptr<WaitTimes> times)
         : region_(region), heights_(std::move(heights)), imagery_(imagery),
-          failures_(failures) {
+          failures_(failures), times_(std::move(times)) {
         const double span = region.north_deg - region.south_deg;
         while (leaf_level_ < deepest_possible_level &&
                span / std::ldexp(1.0, static_cast<int>(leaf_level_)) /
@@ -975,15 +1106,25 @@ public:
                               metres_per_degree_of_latitude;
         // Deep enough to cover what a tile a level coarser can differ by.
         const double skirt_m = std::max(20.0, 2.0 * cell_m);
-        return input.asyncSystem.runInWorkerThread([this, r, skirt_m,
+        const std::string named = "built tile " + std::to_string(id->level) + "/" +
+                                  std::to_string(id->x) + "/" + std::to_string(id->y);
+        return input.asyncSystem.runInWorkerThread([this, r, skirt_m, named,
                                                     accessor = input.pAssetAccessor]() {
             try {
                 world::TerrainMesh mesh;
                 {
+                    const auto queued = WaitTimes::clock::now();
                     const std::lock_guard lock(mutex_);
+                    const auto began = WaitTimes::clock::now();
+                    times_->built_queued_ns +=
+                        std::chrono::duration_cast<std::chrono::nanoseconds>(began - queued)
+                            .count();
                     mesh = world::make_terrain_mesh(r, terrain_tile_cells, skirt_m,
                                                     heights_);
+                    ++times_->built;
+                    times_->built_ns += WaitTimes::since_ns(began);
                 }
+                times_->arrived(named);
                 TileLoadResult result{terrain_model(mesh, imagery_),
                                       CesiumGeometry::Axis::Z,
                                       BoundingRegion(globe(r), mesh.minimum_height_m,
@@ -1062,6 +1203,7 @@ private:
     world::HeightSource heights_;
     bool imagery_ = false;
     std::atomic<std::size_t>& failures_;
+    std::shared_ptr<WaitTimes> times_;
     std::mutex mutex_;
     uint32_t leaf_level_ = 0;
 };
@@ -1494,8 +1636,9 @@ std::size_t imagery_in_flight(const Tile& tile) {
 class RendererResources final
     : public Cesium3DTilesSelection::IPrepareRendererResources {
 public:
-    RendererResources(Renderer& renderer, std::atomic<std::size_t>& skipped)
-        : renderer_(renderer), skipped_(skipped) {}
+    RendererResources(Renderer& renderer, std::atomic<std::size_t>& skipped,
+                      std::shared_ptr<WaitTimes> times)
+        : renderer_(renderer), skipped_(skipped), times_(std::move(times)) {}
 
     CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
     prepareInLoadThread(const CesiumAsync::AsyncSystem& async, TileLoadResult&& result,
@@ -1503,20 +1646,25 @@ public:
                         const std::any& /*rendererOptions*/) override {
         auto loaded = std::make_unique<LoadedTile>();
         if (auto* model = std::get_if<CesiumGltf::Model>(&result.contentKind)) {
+            const auto began = WaitTimes::clock::now();
             std::size_t skipped = 0;
             meshes_from_model(*model, transform, *loaded, skipped);
             skipped_ += skipped;
+            ++times_->meshed;
+            times_->meshed_ns += WaitTimes::since_ns(began);
         }
         return async.createResolvedFuture(
             Cesium3DTilesSelection::TileLoadResultAndRenderResources{std::move(result),
                                                                      loaded.release()});
     }
 
-    void* prepareInMainThread(Tile& /*tile*/, void* load_result) override {
+    void* prepareInMainThread(Tile& tile, void* load_result) override {
         const std::unique_ptr<LoadedTile> loaded(static_cast<LoadedTile*>(load_result));
         if (!loaded) {
             return nullptr;
         }
+        const auto began = WaitTimes::clock::now();
+        const Uploaded uploaded(*times_, began, tile);
         auto drawn = std::make_unique<DrawnTile>();
         for (const RasterPixels& pixels : loaded->images) {
             drawn->textures.push_back(renderer_.add_texture(
@@ -1560,8 +1708,12 @@ public:
     // the scale and offset that take a tile's coordinates into its part of it.
     void* prepareRasterInLoadThread(CesiumImage::ImageAsset& image,
                                     const std::any& /*rendererOptions*/) override {
+        const auto began = WaitTimes::clock::now();
         auto pixels = std::make_unique<RasterPixels>();
-        if (!rgba_from_image(image, *pixels)) {
+        const bool made = rgba_from_image(image, *pixels);
+        ++times_->pixels;
+        times_->pixels_ns += WaitTimes::since_ns(began);
+        if (!made) {
             ++skipped_;
             return nullptr;
         }
@@ -1574,9 +1726,13 @@ public:
         if (!pixels) {
             return nullptr;
         }
+        const auto began = WaitTimes::clock::now();
         auto texture = std::make_unique<RasterTexture>();
         texture->texture =
             renderer_.add_texture(pixels->width, pixels->height, pixels->rgba.data());
+        ++times_->uploaded;
+        times_->uploaded_ns += WaitTimes::since_ns(began);
+        times_->arrived("uploaded imagery");
         return texture.release();
     }
     void freeRaster(const CesiumRasterOverlays::RasterOverlayTile& /*tile*/,
@@ -1633,8 +1789,30 @@ public:
     }
 
 private:
+    // A terrain tile's upload, timed and said when it is done, however it ends.
+    struct Uploaded {
+        WaitTimes& times;
+        WaitTimes::clock::time_point began;
+        const Tile& tile;
+        Uploaded(WaitTimes& t, WaitTimes::clock::time_point b, const Tile& of)
+            : times(t), began(b), tile(of) {}
+        Uploaded(const Uploaded&) = delete;
+        Uploaded& operator=(const Uploaded&) = delete;
+        ~Uploaded() {
+            ++times.uploaded;
+            times.uploaded_ns += WaitTimes::since_ns(began);
+            std::string named = "uploaded tile";
+            if (const auto* id = std::get_if<QuadtreeTileID>(&tile.getTileID())) {
+                named += " " + std::to_string(id->level) + "/" + std::to_string(id->x) +
+                         "/" + std::to_string(id->y);
+            }
+            times.arrived(std::move(named));
+        }
+    };
+
     Renderer& renderer_;
     std::atomic<std::size_t>& skipped_;
+    std::shared_ptr<WaitTimes> times_;
 };
 
 } // namespace
@@ -1679,13 +1857,24 @@ struct TerrainTiles::Impl {
     std::shared_ptr<CesiumUtility::CreditSystem> credit_system;
     // What the provider itself said must be shown, before a tile has loaded.
     std::vector<std::string> from_provider;
+    // Where the time goes (WaitTimes), from the terrain's making; what the
+    // DEM's files took to fetch, from TerrainOptions::dem_fetched_s; and what
+    // the last shot's wait was said to have been made of (wait_said).
+    std::shared_ptr<WaitTimes> times = std::make_shared<WaitTimes>();
+    WaitTimes::clock::time_point made = WaitTimes::clock::now();
+    std::function<double()> dem_fetched_s;
+    std::string wait_said;
+    // The figures as the last shot's wait began (WaitFigures), and when.
+    std::vector<long long> wait_from;
+    WaitTimes::clock::time_point wait_began;
+    double dem_fetched_from_s = 0.0;
     std::shared_ptr<WorkerPool> workers;
     CesiumAsync::AsyncSystem async;
     std::unique_ptr<Cesium3DTilesSelection::Tileset> tileset;
     Counts counts;
 
     explicit Impl(int threads)
-        : workers(std::make_shared<WorkerPool>(threads)), async(workers) {}
+        : workers(std::make_shared<WorkerPool>(threads, times)), async(workers) {}
 };
 
 namespace {
@@ -1879,13 +2068,16 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
     // SQLite cache for as long as its caching headers allow (gfx/fetches.hpp:
     // every transfer given up once `closing` is raised, see ~TerrainTiles).
     std::shared_ptr<CesiumAsync::IAssetAccessor> accessor =
-        platform_fetches(impl_->closing);
+        std::make_shared<TimingAccessor>(platform_fetches(impl_->closing), impl_->times,
+                                         true);
     if (!options.cache_file.empty()) {
         std::error_code error;
         std::filesystem::create_directories(options.cache_file.parent_path(), error);
         accessor = cached_fetches(accessor, open_cesium_cache(options.cache_file));
     }
+    accessor = std::make_shared<TimingAccessor>(accessor, impl_->times, false);
     accessor = std::make_shared<CountingAccessor>(accessor, impl_->requests);
+    impl_->dem_fetched_s = options.dem_fetched_s;
     // The two holds release on different events; one hold cannot be both.
     if (options.test_imagery_coarsest_first && options.test_imagery_late) {
         throw std::runtime_error(
@@ -1931,7 +2123,7 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         accessor = std::make_shared<AuthorisingAccessor>(accessor, prefix, token);
     };
     Cesium3DTilesSelection::TilesetExternals externals{
-        accessor, std::make_shared<RendererResources>(renderer, impl_->skipped),
+        accessor, std::make_shared<RendererResources>(renderer, impl_->skipped, impl_->times),
         impl_->async, std::make_shared<CesiumUtility::CreditSystem>()};
     // Not whatever spdlog's default is: the log that withholds credentials.
     externals.pLogger = cesium_log();
@@ -1992,7 +2184,7 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         // The Copernicus DEM, built into tiles here: Cesium Native streams
         // quantized-mesh and 3D Tiles, and nothing serves the DEM as either.
         auto loader = std::make_unique<DemLoader>(options.region, std::move(heights),
-                                                  impl_->imagery, impl_->failures);
+                                                  impl_->imagery, impl_->failures, impl_->times);
         auto root = std::make_unique<Tile>(
             loader->make_tile(QuadtreeTileID(0, 0, 0), -1000.0, 9000.0));
         impl_->tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(
@@ -2424,6 +2616,11 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
 
     auto& tileset = *impl_->tileset;
     auto& group = tileset.getDefaultViewGroup();
+    // The passes a shot's wait took, and where it began.
+    long long passes = 0;
+    if (complete) {
+        begin_the_wait();
+    }
 
     // **"Every tile this view needs" is a finite thing only for the open
     // provider.** Its terrain is built here, over a region, and stops at the
@@ -2453,6 +2650,7 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
         // A program told to stop does not wait for its terrain to settle.
         for (int round = 0; round < rounds && !platform::stop_requested() && !impl_->refused;
              ++round) {
+            ++passes;
             const auto& loading = tileset.updateViewGroup(group, {view}, 0.0f);
             tileset.loadTiles();
             // What the workers finished has to be taken up here: the offline
@@ -2543,6 +2741,7 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
         constexpr std::chrono::seconds longest_in_flight{120};
         std::optional<std::chrono::steady_clock::time_point> waiting_since;
         for (;;) {
+            ++passes;
             let_held_imagery_go();
             // Nor on one with a tile seen wedged and not yet seen again, nor
             // while a test's imagery is held.
@@ -2637,7 +2836,86 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
     impl_->counts.loaded = static_cast<std::size_t>(tileset.getNumberOfTilesLoaded());
     impl_->counts.failed = impl_->failures.load();
     impl_->counts.skipped = impl_->skipped.load();
+    if (complete) {
+        say_the_wait(passes);
+    }
     return draws;
+}
+
+namespace {
+
+// WaitTimes' figures, in one order, to be taken from one another.
+std::vector<long long> figures_of(const WaitTimes& t) {
+    return {t.asked.load(),     t.asked_ns.load(),     t.network.load(),
+            t.network_ns.load(), t.built.load(),        t.built_ns.load(),
+            t.built_queued_ns.load(), t.meshed.load(), t.meshed_ns.load(),
+            t.pixels.load(),    t.pixels_ns.load(),    t.uploaded.load(),
+            t.uploaded_ns.load(), t.workers_ns.load()};
+}
+
+double seconds(long long ns) {
+    return static_cast<double>(ns) / 1e9;
+}
+
+} // namespace
+
+void TerrainTiles::begin_the_wait() {
+    impl_->wait_from = figures_of(*impl_->times);
+    impl_->wait_began = WaitTimes::clock::now();
+    impl_->dem_fetched_from_s = impl_->dem_fetched_s ? impl_->dem_fetched_s() : 0.0;
+    impl_->times->longest_network_ns = 0;
+}
+
+void TerrainTiles::say_the_wait(long long passes) {
+    WaitTimes& t = *impl_->times;
+    const auto ended = WaitTimes::clock::now();
+    std::vector<long long> d = figures_of(t);
+    for (std::size_t i = 0; i < d.size() && i < impl_->wait_from.size(); ++i) {
+        d[i] -= impl_->wait_from[i];
+    }
+    const auto ns_between = [](WaitTimes::clock::time_point a, WaitTimes::clock::time_point b) {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(b - a).count();
+    };
+    const double dem_fetched_s =
+        (impl_->dem_fetched_s ? impl_->dem_fetched_s() : 0.0) - impl_->dem_fetched_from_s;
+    char line[1024];
+    std::snprintf(
+        line, sizeof line,
+        "glideslope: the shot's wait for its terrain took %.1f s in %lld passes, "
+        "%.1f s after the terrain was made: %lld fetches answered in %.1f s summed, "
+        "%lld of them by the network in %.1f s summed (the longest %.1f s), the DEM's "
+        "files fetched in %.1f s; %lld tiles built from the DEM in %.1f s, waiting %.1f s "
+        "summed for their turns; %lld tiles meshed in %.1f s; %lld imagery tiles to "
+        "RGBA in %.1f s; workers busy %.1f s summed; %lld uploads in %.1f s on the main "
+        "thread",
+        seconds(ns_between(impl_->wait_began, ended)), passes,
+        seconds(ns_between(impl_->made, impl_->wait_began)), d[0], seconds(d[1]), d[2],
+        seconds(d[3]), seconds(t.longest_network_ns.load()), dem_fetched_s, d[4],
+        seconds(d[5]), seconds(d[6]), d[7], seconds(d[8]), d[9], seconds(d[10]),
+        seconds(d[13]), d[11], seconds(d[12]));
+    std::string said = line;
+    {
+        const std::lock_guard lock(t.mutex);
+        bool first = true;
+        for (auto it = t.last.rbegin(); it != t.last.rend(); ++it) {
+            if (it->first < impl_->wait_began) {
+                break;
+            }
+            char when[64];
+            std::snprintf(when, sizeof when, " %.1f s before its end",
+                          seconds(ns_between(it->first, ended)));
+            said += (first ? "; the last to arrive: " : ", ") + it->second + when;
+            first = false;
+        }
+        if (first) {
+            said += "; nothing arrived during it";
+        }
+    }
+    impl_->wait_said = said;
+}
+
+std::string TerrainTiles::wait_said() const {
+    return impl_->wait_said;
 }
 
 TerrainTiles::Counts TerrainTiles::counts() const {

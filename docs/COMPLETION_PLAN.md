@@ -2002,9 +2002,17 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       46900189473): its test's server stopped at 300 s, before it. Now 600 s,
       and a stop there is named. *Verification: a 20 s bound turns it red;
       every run of a dispatched nightly passes.*
-- [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
-      *Verification: measured cold and warm, release and debug, the time
-      placed in fetch, decode or upload, and fixed or named.*
+- [x] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
+      A shot now says where its wait went. Cold, it is the DEM's whole files
+      (96 of 112 s); kept, building tiles one at a time. *Verification:
+      measured cold and warm, release and debug, the time placed in fetch,
+      decode or upload, and fixed or named. Done: named, two items below.*
+- [ ] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
+      cold shot; only the blocks under the view are needed. *Verification:
+      a cold shot's DEM fetch, said by its wait, at least halved.*
+- [ ] **Terrain tiles are built from the DEM one at a time**: 37 to 53 s of
+      a debug shot's wait with four at once. *Verification: the wait's
+      build time, four debug clients at once, at least halved.*
 - [ ] **A window client told its server was ready gave up its handshake
       after five seconds** (nightly 46900189473, "cannot reach"): the server
       builds the F-35B asked for before it answers. It now tries for up to

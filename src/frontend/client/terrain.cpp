@@ -8,9 +8,12 @@
 #include "world/runway_ground.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -28,15 +31,17 @@ world::GeoRectangle cells_around(double latitude_deg, double longitude_deg,
 
 namespace {
 
-// A DEM and geoid of its own.
+// A DEM and geoid of its own, and the time its files took to fetch over the
+// network, for a shot's wait to say (gfx::TerrainOptions::dem_fetched_s).
 struct Ground {
+    std::shared_ptr<std::atomic<long long>> fetched_ns;
     world::DemCoverage coverage;
     world::DownloadedTiles tiles;
     world::Geoid geoid;
     world::Dem dem;
     Ground(std::string coverage_text, const std::filesystem::path& cache,
-           const world::Fetch& fetch)
-        : coverage(coverage_text), tiles(cache, fetch),
+           const world::Fetch& fetch, std::shared_ptr<std::atomic<long long>> fetched)
+        : fetched_ns(std::move(fetched)), coverage(coverage_text), tiles(cache, fetch),
           geoid(world::egm2008_geoid(cache, fetch)), dem(coverage, tiles, &geoid) {}
 };
 
@@ -47,9 +52,18 @@ std::shared_ptr<Ground> open_ground(const std::filesystem::path& data,
     if (!coverage_file) {
         throw std::runtime_error("cannot read " + coverage_path.string());
     }
+    auto fetched = std::make_shared<std::atomic<long long>>(0);
+    world::Fetch timed = [fetch = world::http_fetch(), fetched](const std::string& url) {
+        const auto began = std::chrono::steady_clock::now();
+        platform::HttpResponse answer = fetch(url);
+        *fetched += std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now() - began)
+                        .count();
+        return answer;
+    };
     return std::make_shared<Ground>(
-        std::string(std::istreambuf_iterator<char>(coverage_file), {}), cache,
-        world::http_fetch());
+        std::string(std::istreambuf_iterator<char>(coverage_file), {}), cache, timed,
+        fetched);
 }
 
 } // namespace
@@ -104,6 +118,9 @@ open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
     // Named apart from the downloads, so that two programs sharing this
     // directory do not share one SQLite file. See platform/paths.hpp.
     options.cache_file = platform::cesium_cache_file();
+    options.dem_fetched_s = [fetched = ground->fetched_ns] {
+        return static_cast<double>(fetched->load()) / 1e9;
+    };
     options.worker_threads =
         static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 2u, 8u));
     return std::make_unique<gfx::TerrainTiles>(

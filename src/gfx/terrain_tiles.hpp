@@ -24,6 +24,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -88,6 +89,10 @@ struct TerrainOptions {
     double maximum_screen_space_error = 4.0;
     // Cesium Native's worker threads.
     int worker_threads = 4;
+    // The seconds spent so far fetching the DEM's files over the network,
+    // which the heights are read from; for a shot's wait to say (wait_said).
+    // Empty for none known.
+    std::function<double()> dem_fetched_s;
     // **For a test: Cesium Native's wedge built every run.** The imagery's
     // fetches deeper than the shallowest asked for are held until the root
     // tile's imagery has failed and been settled on, so that a finer tile's
@@ -147,6 +152,14 @@ public:
     };
     Counts counts() const;
 
+    // **Where the last shot's wait for its terrain went** (an update with
+    // `complete`), in one line to be printed: how long it took and in how
+    // many passes; the fetches answered, and by the network; the DEM's files
+    // fetched; tiles built from the DEM, meshed and put on the GPU; imagery
+    // taken to pixels; the workers' time; and the last few things to arrive.
+    // Empty before the first such wait.
+    std::string wait_said() const;
+
     // What must be on screen wherever this terrain is drawn: the provider's
     // attribution, in plain text. Cesium Native collects it as each tile
     // loads - Cesium ion's and Google's terms are met by showing it - and the
@@ -183,6 +196,10 @@ private:
     // wedged it - a tile's imagery failed beneath an ancestor's that failed
     // first, so that it can never be drawn - and says so. Whether it did.
     bool give_up_wedged_imagery();
+
+    // A shot's wait for its terrain begun, and said (wait_said).
+    void begin_the_wait();
+    void say_the_wait(long long passes);
 
     struct Impl;
     std::unique_ptr<Impl> impl_;
