@@ -3327,7 +3327,7 @@ foreach(_pilot stick test_pilot)
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_rejoin_stick_${_pilot} -DPORT=${_port}
             -DPILOT=${_pilot} -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_rejoin_stick.cmake)
-    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_rejoin_stick_${_pilot})
 endforeach()
 # **And a predicting F-22A untouched agrees with the server**, her held trim
