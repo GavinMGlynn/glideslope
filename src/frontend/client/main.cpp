@@ -28,6 +28,7 @@
 #include "frontend/lesson_test_pilot.hpp"
 #include "frontend/lessons_screen.hpp"
 #include "frontend/held_levers.hpp"
+#include "frontend/taken_over.hpp"
 #include "frontend/players_copilot.hpp"
 #include "frontend/same_air.hpp"
 #include "online.hpp"
@@ -231,6 +232,12 @@ struct Options {
     // has her gear lever down and then up - she is retracting her gear -
     // as her levers are told (`--take-over-as-her-gear-goes-up`).
     bool take_over_as_gear_goes_up = false;
+    // For a test: --take-over-after waits too until the aircraft ridden in
+    // has flown under half a metre a second over the ground for three
+    // seconds of the session's clock - an F-35B hovering
+    // (`--take-over-when-hovering`) - and the shot waits for ten seconds of
+    // flight after the take-over.
+    bool take_over_when_hovering = false;
     // On a server, hand its own aircraft to the AI this many seconds of
     // flight in, and take it back this many in, as A does; below nought, never.
     double hand_over_after_s = -1.0;
@@ -436,6 +443,9 @@ void usage(std::FILE* out) {
         "  --take-over-as-her-gear-goes-up  for a test: --take-over-after waits\n"
         "                too for the aircraft ridden in to put her gear lever\n"
         "                up, having had it down\n"
+        "  --take-over-when-hovering  for a test: --take-over-after waits too\n"
+        "                for the aircraft ridden in to hover three seconds, and\n"
+        "                the shot for ten seconds of flight after the take-over\n"
         "  --late-update-after-take-over  for a test: hear the last update from\n"
         "                before a take-over again just after it, as a network\n"
         "                reordering them would\n"
@@ -850,6 +860,8 @@ static int run_program(int argc, char** argv) {
             o.take_over_own = true;
         } else if (a == "--take-over-as-her-gear-goes-up") {
             o.take_over_as_gear_goes_up = true;
+        } else if (a == "--take-over-when-hovering") {
+            o.take_over_when_hovering = true;
         } else if (a == "--watches-before-take-over" && has_value) {
             o.watches_before_take_over =
                 std::clamp(std::atoi(std::string(args[++i]).c_str()), 0, 100);
@@ -1868,6 +1880,10 @@ static int run_program(int argc, char** argv) {
         bool rode_along = false;
         std::size_t take_overs_asked = 0;
         bool seen_her_gear_down = false;
+        // `--take-over-when-hovering`: since when, on the session's clock,
+        // the aircraft ridden in has hovered; and the tick of the take-over.
+        double her_hovering_from_s = -1.0;
+        std::int64_t taken_over_at_tick = -1;
         bool asked_to_hand_over = false;
         bool asked_for_learnt = false;
         // **The lessons screen**, made once joined, for her aeroplane's
@@ -2729,7 +2745,29 @@ static int run_program(int argc, char** argv) {
                         }
                     }
                 }
+                // **Her hovering**, riding along (`--take-over-when-hovering`):
+                // under half a metre a second over the ground, as the last
+                // frame drew her, for three seconds of the session's clock -
+                // an event, as glideslope_cli's `--when-hovering`.
+                bool her_hovering = !o.take_over_when_hovering;
+                if (o.take_over_when_hovering) {
+                    const auto her = std::find_if(
+                        others_now.begin(), others_now.end(),
+                        [&](const glideslope::client::Other& other) {
+                            return other.number == online->watching();
+                        });
+                    const auto heard_s = online->newest_heard_s();
+                    if (her == others_now.end() || !heard_s || her->wrecked ||
+                        std::hypot(her->north_mps, her->east_mps, her->down_mps) >= 0.5) {
+                        her_hovering_from_s = -1.0;
+                    } else if (her_hovering_from_s < 0.0) {
+                        her_hovering_from_s = *heard_s;
+                    }
+                    her_hovering = her_hovering_from_s >= 0.0 && heard_s &&
+                                   *heard_s - her_hovering_from_s >= 3.0;
+                }
                 if (take_overs_asked < o.take_over_after_s.size() && her_gear_going_up &&
+                    her_hovering &&
                     static_cast<double>(ticks) >=
                         o.take_over_after_s[take_overs_asked] *
                             glideslope::sim::steps_per_second &&
@@ -3208,7 +3246,21 @@ static int run_program(int argc, char** argv) {
                         glideslope::frontend::keep_held(*taken->levers, controls);
                         std::printf("glideslope: taken over, her levers told: %s\n",
                                     glideslope::frontend::levers_said(*taken->levers).c_str());
+                        // **And her STOVL selector where her law says it**
+                        // (frontend::selector_of): on while the law told
+                        // her asks a hover, off while none flies her. Her
+                        // levers do not say it, and kept at its own, a
+                        // stick from an F-35B hovering converted a
+                        // wing-borne one taken over. Her brakes are left
+                        // the person's: held, not latched, they are where
+                        // the person's feet and keys have them.
+                        const double was = controls.stovl;
+                        controls.stovl = glideslope::frontend::selector_of(taken->law);
+                        std::printf("glideslope: taken over, the stick's STOVL selector was "
+                                    "%.0f, hers as her law is told %.0f\n",
+                                    was, controls.stovl);
                         std::fflush(stdout);
+                        taken_over_at_tick = ticks;
                     }
                     // **Given when she was first given**: a take-over or a
                     // joining again keeps the step the presses count from.
@@ -3337,6 +3389,17 @@ static int run_program(int argc, char** argv) {
                 // bounding it.
                 if (shot_now && !waited_long &&
                     (online->taking_over() || online->asking_levers())) {
+                    shot_now = false;
+                }
+                // **Asked to, the shot waits for ten seconds of flight after
+                // a take-over asked when she hovers**
+                // (`--take-over-when-hovering`): the hover is waited for, so
+                // five minutes of the flight past its tick bound it.
+                if (shot_now && o.take_over_when_hovering &&
+                    (taken_over_at_tick < 0 ||
+                     ticks <
+                         taken_over_at_tick + 10 * glideslope::sim::steps_per_second) &&
+                    ticks < o.shot_at + 300 * glideslope::sim::steps_per_second) {
                     shot_now = false;
                 }
                 // **Asked to, the shot waits for a large correction to have

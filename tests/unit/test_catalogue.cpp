@@ -2,11 +2,14 @@
 #include "harness.hpp"
 
 #include "frontend/held_levers.hpp"
+#include "frontend/law_told.hpp"
+#include "frontend/taken_over.hpp"
 #include "net/inputs.hpp"
 #include "net/state.hpp"
 #include "sim/aircraft.hpp"
 #include "sim/autopilot.hpp"
 #include "sim/catalogue.hpp"
+#include "sim/controller.hpp"
 #include "sim/figures.hpp"
 #include "sim/learnt.hpp"
 #include "sim/orbit_trial.hpp"
@@ -880,6 +883,167 @@ GLIDESLOPE_TEST(every_aircraft_a_players_first_input_sends_is_what_the_server_he
     // nought shows a sign put wrong.
     check(with_roll_trim > 0,
           "and some were held on a roll trim: " + std::to_string(with_roll_trim));
+}
+
+// **Every aircraft taken over is held on her own brakes and STOVL selector,
+// and stays in her mode.** Her levers (frontend::levers_of) do not say
+// either, and until 2026-12-03 the server held her on the player's - the
+// aircraft left's - and the window client sent its own: a stick from an
+// F-35B hovering converted a wing-borne F-35B taken over. Each of the
+// catalogue's aircraft is started at 3,000 ft, trimmed, and flown by the AI
+// (sim::Controller) for a second - the F-35B twice, wing-borne and in STOVL
+// mode, her selector on for a second before the AI had her. The player's
+// controls are the other selector and full brakes. Taken over
+// (frontend::held_at_take_over, as glideslope_server does), she is held a
+// second on what it gives, which must be her own brakes and her selector as
+// her law says it (frontend::selector_of); her client's first input then
+// puts its stick at her levers and its selector where her law, told at the
+// take-over as the wire carries it (frontend::law_said), says it (as the
+// window client does), and is flown five seconds. Her mode - whether a law
+// flies her lift system - must be the same at every step. **The space**: every aircraft, and the
+// F-35B's two modes; each counted. Every aircraft has brakes; only the
+// F-35B a selector.
+GLIDESLOPE_TEST(every_aircraft_taken_over_is_held_on_her_own_brakes_and_stovl_selector_and_stays_in_her_mode) {
+    using glideslope::sim::Controller;
+    using glideslope::sim::Controls;
+    const std::vector<CatalogueEntry> catalogue = glideslope::sim::read_catalogue(data());
+    std::size_t aircraft_walked = 0;
+    std::size_t cases = 0;
+    std::size_t stovl_cases = 0;
+    std::size_t in_stovl_mode = 0;
+    std::string failed;
+    for (const CatalogueEntry& e : catalogue) {
+        bool walked = true;
+        for (const bool selected : {false, true}) {
+            glideslope::sim::Aircraft aircraft(data() / "jsbsim", e.model);
+            if (selected && !aircraft.has_lift_system()) {
+                continue;
+            }
+            glideslope::sim::InitialConditions ic;
+            ic.latitude_deg = -33.9;
+            ic.longitude_deg = 151.2;
+            ic.altitude_ft = 3000.0;
+            ic.airspeed_kts = e.start_airspeed_kts;
+            ic.engine_running = true;
+            ic.gear = 0.0;
+            ic.trim = true;
+            ic.trim_lateral = true;
+            aircraft.initialize(ic);
+            const Controls trimmed = Controls::from_list(glideslope::net::as_sent(
+                glideslope::sim::held_until_moved(aircraft).as_list()));
+            Controller controller(aircraft, trimmed);
+            const auto fly = [&](int steps, const std::optional<Controls>& pilot,
+                                 std::optional<double> mode, std::string& off) {
+                for (int i = 0; i < steps; ++i) {
+                    if (pilot) {
+                        controller.set_pilot(*pilot);
+                    }
+                    glideslope::sim::apply(aircraft, controller);
+                    aircraft.step();
+                    const double now = controller.transition() != nullptr ? 1.0 : 0.0;
+                    if (mode && now != *mode && off.empty()) {
+                        off = "in STOVL mode " + std::to_string(now) + " at step " +
+                              std::to_string(i) + ", taken over in " + std::to_string(*mode);
+                    }
+                }
+            };
+            std::string unused;
+            if (selected) {
+                Controls on = trimmed;
+                on.stovl = 1.0;
+                fly(120, on, std::nullopt, unused);
+            }
+            controller.to_ai();
+            fly(120, std::nullopt, std::nullopt, unused);
+            const std::string name = e.id + (selected ? " in STOVL mode" : "");
+            const auto law = controller.law_state();
+            const double mode = law ? 1.0 : 0.0;
+            if (selected != (mode == 1.0) || glideslope::frontend::selector_of(law) != mode) {
+                failed += " " + name + " (not in the mode built: selector " +
+                          std::to_string(mode) + ")";
+                walked = false;
+                continue;
+            }
+            const Controls her_applied = controller.applied();
+            Controls players = trimmed;
+            players.stovl = 1.0 - mode;
+            players.left_brake = players.right_brake = 1.0;
+            if (her_applied.left_brake == 1.0 || her_applied.right_brake == 1.0) {
+                failed += " " + name + " (the AI had her brakes full on: the player's are not "
+                                       "told from hers)";
+                walked = false;
+                continue;
+            }
+            const glideslope::net::Watched levers = glideslope::frontend::levers_of(aircraft, 3);
+            const Controls held =
+                glideslope::frontend::held_at_take_over(players, levers, her_applied, law);
+            std::string apart;
+            // Her law as her client is told it at the take-over.
+            std::optional<glideslope::net::LawState> told;
+            if (law) {
+                told = glideslope::frontend::law_said(*law, 3, aircraft.state().sim_time_s, 0,
+                                                      {});
+            }
+            if (held.stovl != mode) {
+                apart += " held on selector " + std::to_string(held.stovl);
+            }
+            if (held.left_brake != her_applied.left_brake ||
+                held.right_brake != her_applied.right_brake) {
+                apart += " held on brakes " + std::to_string(held.left_brake) + " " +
+                         std::to_string(held.right_brake) + " for hers " +
+                         std::to_string(her_applied.left_brake) + " " +
+                         std::to_string(her_applied.right_brake);
+            }
+            // The server's take-over, held a second.
+            controller.set_pilot(held);
+            controller.to_pilot();
+            std::string off;
+            fly(120, held, mode, off);
+            // Her client's first input: its stick at her levers, its
+            // selector where her law as told says it, its brakes the
+            // person's - off.
+            Controls stick = players;
+            stick.left_brake = stick.right_brake = 0.0;
+            glideslope::frontend::keep_held(levers, stick);
+            stick.stovl = glideslope::frontend::selector_of(told);
+            if (stick.stovl != mode) {
+                apart += " her client's selector " + std::to_string(stick.stovl);
+            }
+            fly(600, Controls::from_list(glideslope::net::as_sent(stick.as_list())), mode, off);
+            if (!off.empty()) {
+                apart += " " + off;
+            }
+            std::printf("  %-26s selector %.0f, brakes %.2f %.2f held: %s\n", name.c_str(), mode,
+                        held.left_brake, held.right_brake,
+                        apart.empty() ? "hers, and in her mode throughout" : apart.c_str());
+            if (!apart.empty()) {
+                failed += " " + name + ":" + apart;
+                walked = false;
+            }
+            ++cases;
+            if (aircraft.has_lift_system()) {
+                ++stovl_cases;
+            }
+            if (mode == 1.0) {
+                ++in_stovl_mode;
+            }
+        }
+        if (walked) {
+            ++aircraft_walked;
+        }
+    }
+    check(failed.empty(), "every aircraft taken over is held on her own brakes and selector, "
+                          "and stays in her mode; these were not:" + failed);
+    check(!catalogue.empty() && aircraft_walked == catalogue.size(),
+          "every aircraft in the catalogue was walked: " + std::to_string(aircraft_walked) +
+              " of " + std::to_string(catalogue.size()));
+    // The F-35B, the one aircraft with a selector, in both her modes.
+    check(stovl_cases == 2 && in_stovl_mode == 1,
+          "the F-35B taken over wing-borne and in STOVL mode: " + std::to_string(stovl_cases) +
+              " cases with a lift system, " + std::to_string(in_stovl_mode) + " in STOVL mode");
+    check(cases == catalogue.size() + 1,
+          std::to_string(cases) + " cases, not the catalogue's " +
+              std::to_string(catalogue.size()) + " and the F-35B's second mode");
 }
 
 // **Every aircraft's roll and yaw trim is her aileron and rudder, or named.**
