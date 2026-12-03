@@ -57,9 +57,10 @@
 # **Seen red** let go of and joined again, with the fix out: see
 # docs/status/2026-12-02-the-window-client-begins-her-flaps-where-they-are-after-a-let-go-and-on-joining-again.md.
 #
-# **Its handshake tries for two minutes** (`--connect-wait 120`): the server
-# builds her S.23 before it admits the client, and on CI's Ubuntu debug runner
-# it admitted it after the default five seconds had gone ("cannot reach").
+# **Its handshake tries for up to five minutes**, as every window client's
+# with `--after-ready` does: the server builds her S.23 before it admits the
+# client, and on CI's Ubuntu debug runner it admitted it after the default
+# five seconds had gone ("cannot reach").
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either
 # it reports itself skipped (exit 77), never passed.
@@ -174,7 +175,7 @@ set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
 set(_client_args --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft ${AIRCRAFT} --shot "${_shot}" --shot-at 1440 --view cockpit
-            ${_swap} --connect-wait 120 --after-ready "${_ready}")
+            ${_swap} --after-ready "${_ready}")
 if(SWAP STREQUAL "again")
     # **Joining again, a command-line client keeps the server running** across
     # the gap between the window client's two sessions, until its shot exists.

@@ -19,10 +19,13 @@ server's `--seconds 300` bound (the whole test ended at 225 s, and the bound
 counts from the ready file), and not PR #490's pattern of a server stopping while
 its client waited for terrain: here it was the client that stopped first.
 
-Two tests had met it already and were given `--connect-wait 120` one by one
-(`client_swaps_flaps_moving.cmake`, `client_take_over_stick.cmake`); 49
-test scripts use `--after-ready`. The fix is the client's, once, for all of
-them: **with `--after-ready` and no `--connect-wait`, the handshake is tried
+Three tests had met it already and were given `--connect-wait 120` one by one
+(`client_swaps_flaps_moving.cmake`, `client_take_over_stick.cmake`, and
+`client_every_lesson.cmake`); about two dozen scripts run the window
+client with `--after-ready`. (`glideslope_cli connect` has an `--after-ready`
+of its own, with a 60 s handshake, and is untouched.) The fix is the
+client's, once, for all of them, and the three drop their `--connect-wait
+120`: **with `--after-ready` and no `--connect-wait`, the handshake is tried
 for 300 s**, the bound the ready file is waited for. A server that has
 written its ready file is there; an answer later than five seconds is a slow
 machine, and nothing gives up sooner than a slow machine needs. Without
@@ -51,4 +54,5 @@ late on every run, not only on a loaded runner.
 passes (191 s). Seen red: with the client's default put back to five seconds
 whatever `--after-ready` says, it fails after 63 s with "glideslope: cannot
 reach 127.0.0.1:24973", the nightly's message; the deliberate bug was then
-reverted.
+reverted. Still to see: every run of a dispatched nightly passes, since
+the slow step on CI was inferred, not seen.
