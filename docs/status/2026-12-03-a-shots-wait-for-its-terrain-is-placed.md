@@ -16,7 +16,15 @@ output, after "terrain of N tiles":
 > summed; U uploads in .. s on the main thread; the last to arrive: ..., after
 > N frames drawn
 
-Every figure is the wait's own (taken from the counters as it began). The
+Every figure is the wait's own (taken from the counters as it began).
+**The DEM's figure times the terrain's own fetch only** - the `Ground`
+`client/terrain.cpp` opens for the tiles. The flight opens a DEM of its own
+(`client/flight.cpp`, its `http_fetch` untimed) for the ground it flies
+over, and may take a file into the cache first, after which the terrain's
+finds it there: the figure can understate the DEM's fetching. The same
+fetch also brings the geoid's zip when it is cold, but at the terrain's
+opening, before the wait begins, so outside the wait's difference (and in
+these runs the zip was kept). The
 fetches are timed at two places (`TimingAccessor`): above Cesium Native's
 SQLite cache, every fetch; beneath it, the network's. The DEM's files are
 timed in the client's fetch (`client/terrain.cpp`, given to the terrain as
@@ -65,6 +73,12 @@ asked of a cell); the rest of a build is its decoding and meshing.
   imagery's network fetches overlap each other and the builds (a level at a
   time, about 2 s each from here to EOX).
 
+**CI's 285 s is not placed yet.** These figures are this machine's at CI's
+cache state (nightly.yml keeps the downloads but never `cesium-*.sqlite`:
+"DEM kept"), 43 to 59 s with four at once - not 285 s. The item stays open
+until the line is read from a CI runner's log (frame_terrain's Linux debug
+shot) and places that time, or names why it cannot.
+
 **Named, not fixed here.** Two causes, each its own plan item now: the DEM's
 whole-file downloads (its files are Cloud-Optimised GeoTIFFs, and only the
 blocks under the view need fetching), and the serial build of tiles (the DEM
@@ -72,7 +86,8 @@ reader made safe to share, or one per worker). Neither is a one-hour change;
 both are measured by this line.
 
 **The test.** `frame_terrain.cmake` (both Mount Taranaki shots) now requires
-the line, and holds its built and uploaded tiles to at least the tiles the
-frame drew. Seen red: with the terrain tiles' uploads left uncounted it
+the line, and holds its built, meshed and uploaded tiles to at least the
+tiles the frame drew. With imagery the uploads count its textures as well,
+so only the shot without imagery guards uncounted terrain-tile uploads. Seen red: with the terrain tiles' uploads left uncounted it
 failed "the shot drew 26 tiles, but said its wait built 82 and uploaded 0";
 reverted, green.
