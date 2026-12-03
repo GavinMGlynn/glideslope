@@ -4184,6 +4184,10 @@ static int run_program(int argc, char** argv) {
                     std::printf("glideslope: terrain of %zu tiles, %zu loaded, the "
                                 "deepest at level %zu\n",
                                 counts.drawn, counts.loaded, counts.deepest);
+                    // **Where its wait for them went**, for a slow shot's
+                    // time to be placed (fetch, build, decode or upload).
+                    std::printf("%s, after %ld frames drawn\n",
+                                terrain->wait_said().c_str(), frames);
                     // **Imagery that could not be fetched does not cost the
                     // frame**: those tiles are drawn on the DEM's colours, and
                     // this says so. A host resetting its connections took a
