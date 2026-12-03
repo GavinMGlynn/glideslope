@@ -133,15 +133,22 @@ function(_lever line name out)
 endfunction()
 
 # **The server held her gear down and was sent it down**: her gear command
-# from her start to her first input, and in it. The first server's
-# aircraft, given the same number or not, is said first (its words are
-# heard once it has gone): the last said of this number is the second's.
-string(REGEX MATCHALL "aircraft ${_again}'s first input since she was given: her gear command [0-9.]+ until it, [0-9.]+ in it\n" _firsts "${_err}")
-if(_firsts STREQUAL "")
-    message(FATAL_ERROR "the server started again did not say aircraft ${_again}'s first "
-                        "input:\n${_err}")
+# from her start to her first input, and in it. Each server gives its one
+# player one aircraft and says her first input once: two said, the first
+# server's first (its words are heard once it has gone), whatever number
+# hers had - and the second's is this aircraft's. Fewer is a server that
+# never said it, and not read as the other's.
+string(REGEX MATCHALL "aircraft [0-9]+'s first input since she was given: her gear command [0-9.]+ until it, [0-9.]+ in it\n" _firsts "${_err}")
+list(LENGTH _firsts _said_firsts)
+if(NOT _said_firsts EQUAL 2)
+    message(FATAL_ERROR "the two servers said ${_said_firsts} first inputs since an aircraft "
+                        "was given, not one each:\n${_err}")
 endif()
 list(GET _firsts -1 _second_first)
+if(NOT _second_first MATCHES "^aircraft ${_again}'s ")
+    message(FATAL_ERROR "the server started again said a first input for '${_second_first}', "
+                        "not aircraft ${_again}:\n${_err}")
+endif()
 string(REGEX MATCH "her gear command ([0-9.]+) until it, ([0-9.]+) in it" _m "${_second_first}")
 _tenths_of_thousandths("${CMAKE_MATCH_1}" _held_gear)
 _tenths_of_thousandths("${CMAKE_MATCH_2}" _first_gear)

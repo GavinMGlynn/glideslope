@@ -101,3 +101,10 @@ in seven shards (70e1f8f7), which this branch is rebased onto.
 
 **The selftest hash**: nothing in `src/sim/` changes: `5b8493497b1073e2`,
 linux-debug, as on main.
+
+**On its train**: the test read the last "first input since she was given"
+of this aircraft's number, and would have read the first server's had the
+second said none, blaming the wrong one. It now asks for one said by each
+server, two, and the second's of this aircraft. Seen red: with the server's
+line taken out, "the two servers said 0 first inputs since an aircraft was
+given, not one each".
