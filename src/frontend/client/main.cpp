@@ -308,8 +308,14 @@ struct Options {
     std::string shot_waiting;
     // **How long the handshake is tried for**, seconds, before "cannot
     // reach" (`--connect-wait`): five by default, which a starved CI runner
-    // under a server flying ahead of real time has outlasted.
-    double connect_wait_s = 5.0;
+    // under a server flying ahead of real time has outlasted. Unset, five,
+    // or with `--after-ready` the same five minutes the ready file is waited
+    // for: a server that has written it is there, and answers once it has
+    // built the aeroplane asked for, which under ASan on a loaded CI runner
+    // took longer than five seconds (nightly run 46900189473, "cannot
+    // reach"; docs/status/2026-12-03-the-window-client-after-ready-waits-
+    // for-its-handshake.md).
+    std::optional<double> connect_wait_s;
     // **A lesson chosen by flag** (`--lesson ID`): on a server, the lessons
     // screen shown with it chosen once joined, and asked for, as F2 and
     // Return would.
@@ -512,7 +518,8 @@ void usage(std::FILE* out) {
         "                handed to the AI as it is; quit once that has ended it\n"
         "                (for tests)\n"
         "  --connect-wait S  on a server, try the handshake for S seconds before\n"
-        "                saying it cannot reach it (default 5)\n"
+        "                saying it cannot reach it (default 5; with\n"
+        "                --after-ready, 300)\n"
         "  --shot-waiting FILE  on a server, write the frame the window shows while\n"
         "                it waits for an aircraft, once the server has said why\n"
         "                (for tests)\n"
@@ -934,7 +941,7 @@ static int run_program(int argc, char** argv) {
             o.shot_once_back = true;
         } else if (a == "--connect-wait" && has_value) {
             o.connect_wait_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
-            if (!(o.connect_wait_s > 0.0)) {
+            if (!(*o.connect_wait_s > 0.0)) {
                 std::fputs("glideslope: --connect-wait wants seconds, more than 0\n", stderr);
                 return 2;
             }
@@ -1333,7 +1340,11 @@ static int run_program(int argc, char** argv) {
             // after it begins. Started beside a debug server on a loaded CI
             // runner, the client gave up first, and the server admitted it
             // a moment later - "cannot reach" written before "listening"
-            // (run 36860567602; PROJECT_STATUS.md, 2026-10-02).
+            // (run 36860567602; PROJECT_STATUS.md, 2026-10-02). And once it
+            // exists, the handshake is tried as long as the file was waited
+            // for: the server builds the aeroplane asked for before it
+            // answers, and a debug server beside three other tests took
+            // longer than five seconds to (nightly run 46900189473).
             if (!o.after_ready.empty()) {
                 const auto asked = std::chrono::steady_clock::now();
                 while (!std::filesystem::exists(o.after_ready)) {
@@ -1350,7 +1361,8 @@ static int run_program(int argc, char** argv) {
             }
             std::optional<glideslope::net::Refusal> refused_by;
             if (auto made = glideslope::net::ClientSession::connect(
-                    where, key, glideslope::sim::control_layout, o.connect_wait_s, 0.25,
+                    where, key, glideslope::sim::control_layout,
+                    o.connect_wait_s.value_or(o.after_ready.empty() ? 5.0 : 300.0), 0.25,
                     o.aircraft_given ? o.aircraft : std::string(),
                     o.aircraft_given ? o.loading : std::string(), o.player_key, &refused_by)) {
                 session.emplace(std::move(*made));
