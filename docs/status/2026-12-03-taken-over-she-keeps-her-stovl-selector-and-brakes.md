@@ -132,3 +132,7 @@ in it. It now reads the selector held since the take-over while it is
 drops its `--connect-wait 120`: with `--after-ready` it tries its handshake
 for 300 s since the train's other member (2026-12-03, the window client
 after `--after-ready` waits for its handshake).
+The train's full run 47057288504 found the test's server timeout uncounted:
+`every_test_servers_silence_timeout_is_thirty_seconds_or_more_unless_the_test_is_about_the_silence`
+stated 85 uses and 73 long ones, and the selector test's server, at 30 s,
+is the 86th and 74th; the totals are raised with it.
