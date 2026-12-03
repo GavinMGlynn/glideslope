@@ -103,7 +103,11 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // a client cannot put a kinematic's flaps at, and which the 737's normaliser
 // bends (20 degrees of her 40 is 0.6875 of it), so that a client taking her
 // over or back begins every aeroplane's flaps where the server's are.
-inline constexpr std::uint8_t protocol_version = 26;
+// Version 27 (`1B`): the same ground, and `LAW_STATE`'s flag `80`, whether
+// she is held in STOVL mode while her selector is held at a take-back or
+// over - not, where her law was converting her back - so that her client
+// goes on converting her back with the server (2026-12-03).
+inline constexpr std::uint8_t protocol_version = 27;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

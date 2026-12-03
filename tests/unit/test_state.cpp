@@ -798,11 +798,11 @@ glideslope::net::LawState law_example(bool hovering) {
 
 // **A `LAW_STATE` is read exactly as written, or refused** (docs/TRANSPORT.md,
 // `LAW_STATE`): jet-borne and hovering, each read back equal, at 371 and 427
-// bytes. Then every refusal the document names, each built: a stage past
-// `03`; each flag bit outside the seven; `04` without `02`; `20` without
-// `10`; a hover law where she is jet-borne and none where she hovers; a
-// value after an unset lever or selector flag that is not nought, and -0;
-// a height asked of -1; and a NaN and an infinity in every one of its 42
+// bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
+// `03`; `80` without `40` (every bit of the flags is a flag); `04`
+// without `02`; `20` without `10`; a hover law where she is jet-borne and
+// none where she hovers; a value after an unset lever or selector flag
+// that is not nought, and -0; a height asked of -1; and a NaN and an infinity in every one of its 42
 // `f64` numbers past the clock (35 of the law, 7 of the hover law) and the
 // clock itself, and in each of the own motion's 12 floats - counted, every
 // one refused, and the space walked stated.
@@ -837,10 +837,23 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         b[stage_at] = 4;
         refuse(b, "a stage past 03");
     }
-    for (const std::uint8_t bit : {std::uint8_t{0x80}}) {
-        auto b = jet;
-        b[flags_at] = static_cast<std::uint8_t>(b[flags_at] | bit);
-        refuse(b, "an unknown flag");
+    // Held selected (`80`), as the selector is held: read back equal.
+    {
+        LawState m = law_example(false);
+        m.selector_at_take_back = 0.0;
+        m.selected_at_take_back = true;
+        const std::vector<std::uint8_t> b = bytes(m);
+        LawState got;
+        check((b[flags_at] & 0x80) != 0 && glideslope::net::read(b, got) && got == m &&
+                  got.selected_at_take_back,
+              "held selected reads back as written");
+    }
+    {
+        LawState m = law_example(false);
+        m.selector_at_take_back.reset();
+        auto b = bytes(m);
+        b[flags_at] = static_cast<std::uint8_t>(b[flags_at] | 0x80);
+        refuse(b, "80 without 40");
     }
     {
         auto b = jet;

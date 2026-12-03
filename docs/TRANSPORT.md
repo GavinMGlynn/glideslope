@@ -137,6 +137,10 @@ Said first, because a transport's limits matter more than its features.
   a kinematic moves them, its own position from its first setting to its
   last - and not as her model's normalised flap position, which a client
   cannot put such flaps back at ("State update", below).
+  Version `1B` is on the same ground, and is the first whose `LAW_STATE`
+  says, with its flag `80`, whether she is held in STOVL mode while her
+  selector is held at a take-back or take-over (below), so that her client
+  goes on converting her back where the server does.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -147,7 +151,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `1A` |
+| 4 | 1 | version | `1B` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -194,7 +198,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `1A`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `1B`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1183,7 +1187,7 @@ arrives**, and draws her from the updates meanwhile.
 | `u32` | the newest input sequence from this client the server has applied |
 | | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the pitch integral: 75 bytes |
 | `u8` | the law's stage: `00` wing-borne, `01` converting, `02` jet-borne, `03` hovering |
-| `u8` | flags: `01` a wing-borne autopilot flies her; `02` the law has been asked which way to go; `04` it was last asked for a hover (only with `02`); `08` the lever is latched at the selection; `10` the hover law follows (exactly when the stage is `03`); `20` that hover law is flying a ground speed asked (only with `10`); `40` the selector is held as it was when she was taken back or over |
+| `u8` | flags: `01` a wing-borne autopilot flies her; `02` the law has been asked which way to go; `04` it was last asked for a hover (only with `02`); `08` the lever is latched at the selection; `10` the hover law follows (exactly when the stage is `03`); `20` that hover law is flying a ground speed asked (only with `10`); `40` the selector is held as it was when she was taken back or over; `80` while it is, she is held in STOVL mode - her law was last asked for a hover, or not yet asked, at the take-back - and not, converting back (only with `40`) |
 | `f64` | the height above the ground the law is asked to hold, feet |
 | `f64` | the heading it holds, degrees |
 | `f64` | the bank her pilot's stick left held, degrees, right positive |

@@ -339,9 +339,11 @@ struct LawState {
     double post_integral = 0.0;
     double pitch_integral_deg = 0.0;
     // The lever latched at the selection, until it moves; and taken back or
-    // over in STOVL mode, the selector then, held until it moves.
+    // over in STOVL mode, the selector then, held until it moves, and
+    // whether she is selected while it is (false where none is held).
     std::optional<double> lever_at_selection;
     std::optional<double> selector_at_take_back;
+    bool selected_at_take_back = false;
     // **The controls the law last gave her**: the elevator, aileron, rudder,
     // throttle, flaps, gear, and pitch, roll and yaw trim.
     std::array<double, 9> controls{};

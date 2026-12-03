@@ -235,7 +235,8 @@ constexpr std::uint8_t flag_lever = 0x08;
 constexpr std::uint8_t flag_hover = 0x10;
 constexpr std::uint8_t flag_translating = 0x20;
 constexpr std::uint8_t flag_selector = 0x40;
-constexpr std::uint8_t flags_known = 0x7F;
+constexpr std::uint8_t flag_selected = 0x80;
+constexpr std::uint8_t flags_known = 0xFF;
 
 // The law's numbers, in the document's order.
 std::vector<double*> law_numbers(LawState& m) {
@@ -293,6 +294,7 @@ std::optional<std::vector<std::uint8_t>> write_law_state(const LawState& m) {
     if (copy.hover) flags |= flag_hover;
     if (copy.hover && copy.hover->translating) flags |= flag_translating;
     if (copy.selector_at_take_back) flags |= flag_selector;
+    if (copy.selector_at_take_back && copy.selected_at_take_back) flags |= flag_selected;
     w.u8(flags);
     for (double* v : law_numbers(copy)) w.f64(*v);
     w.f64(copy.lever_at_selection.value_or(0.0));
@@ -319,7 +321,8 @@ bool read(std::span<const std::uint8_t> body, LawState& out) {
     const std::uint8_t flags = r.u8();
     if (!r.ok() || (flags & ~flags_known) != 0 ||
         ((flags & flag_asked) == 0 && (flags & flag_asked_hover) != 0) ||
-        ((flags & flag_hover) == 0 && (flags & flag_translating) != 0)) {
+        ((flags & flag_hover) == 0 && (flags & flag_translating) != 0) ||
+        ((flags & flag_selector) == 0 && (flags & flag_selected) != 0)) {
         return false;
     }
     got.autopilot = (flags & flag_autopilot) != 0;
@@ -337,6 +340,7 @@ bool read(std::span<const std::uint8_t> body, LawState& out) {
     const double selector = r.f64();
     if ((flags & flag_selector) != 0) {
         got.selector_at_take_back = selector;
+        got.selected_at_take_back = (flags & flag_selected) != 0;
     } else if (std::signbit(selector) || selector != 0.0) {
         return false;
     }
