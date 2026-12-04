@@ -357,6 +357,183 @@ bool read(std::span<const std::uint8_t> body, LawState& out) {
     return true;
 }
 
+namespace {
+
+constexpr std::uint8_t engine_n1 = 0x01;
+constexpr std::uint8_t engine_n2 = 0x02;
+constexpr std::uint8_t engine_manifold = 0x04;
+constexpr std::uint8_t engine_phase = 0x08;
+constexpr std::uint8_t engine_flags_known = 0x0F;
+
+// The bytes of a part's header (kind, aircraft, step, part, parts, the
+// values' count, the run's first and its length), and of the first part's
+// own block for `engines` and `tanks`.
+constexpr std::size_t given_header_bytes = 1 + 1 + 8 + 1 + 1 + 2 + 2 + 2;
+std::size_t first_block_bytes(std::size_t engines, std::size_t tanks) {
+    // The last input, the own motion (three f64, ten f32, a u16, an f32, a
+    // u8 and an f32), the engines' count and each engine's, the tanks'.
+    return 4 + (24 + 40 + 2 + 4 + 1 + 4) + 1 + engines * (1 + 1 + 4 * 8) + 1 + tanks * 8;
+}
+
+bool given_is_one(const GivenState& m) {
+    if (!a_number(m.simulation_time_s) || !own_motion_is_one(m.motion) ||
+        m.engines.size() > most_given_engines || m.controls.size() > most_given_controls ||
+        m.tank_lbs.size() > most_tanks) {
+        return false;
+    }
+    for (const GivenState::Engine& e : m.engines) {
+        if (!a_number(e.rpm) || (e.n1 && !a_number(*e.n1)) || (e.n2 && !a_number(*e.n2)) ||
+            (e.manifold_pa && !a_number(*e.manifold_pa))) {
+            return false;
+        }
+    }
+    for (const double v : m.controls) {
+        if (!a_number(v)) return false;
+    }
+    for (const double v : m.tank_lbs) {
+        if (!a_number(v) || v < 0.0) return false;
+    }
+    return true;
+}
+
+// A value none is written as: nought, every bit of it.
+bool none_written(double v) {
+    return !std::signbit(v) && v == 0.0;
+}
+
+} // namespace
+
+std::optional<std::vector<std::vector<std::uint8_t>>> write_given_state(const GivenState& m) {
+    if (!given_is_one(m)) {
+        return std::nullopt;
+    }
+    const std::size_t first_room =
+        (most_given_part_bytes - given_header_bytes -
+         first_block_bytes(m.engines.size(), m.tank_lbs.size())) /
+        8;
+    const std::size_t room = (most_given_part_bytes - given_header_bytes) / 8;
+    std::vector<std::pair<std::size_t, std::size_t>> runs{
+        {0, std::min(first_room, m.controls.size())}};
+    while (runs.back().first + runs.back().second < m.controls.size()) {
+        const std::size_t first = runs.back().first + runs.back().second;
+        runs.emplace_back(first, std::min(room, m.controls.size() - first));
+    }
+    if (runs.size() > most_given_parts) {
+        return std::nullopt;
+    }
+    std::vector<std::vector<std::uint8_t>> out;
+    for (std::size_t part = 0; part < runs.size(); ++part) {
+        Writer w;
+        w.u8(static_cast<std::uint8_t>(Message::given_state));
+        w.u8(m.aircraft);
+        w.f64(m.simulation_time_s);
+        w.u8(static_cast<std::uint8_t>(part));
+        w.u8(static_cast<std::uint8_t>(runs.size()));
+        w.u16(static_cast<std::uint16_t>(m.controls.size()));
+        w.u16(static_cast<std::uint16_t>(runs[part].first));
+        w.u16(static_cast<std::uint16_t>(runs[part].second));
+        if (part == 0) {
+            w.u32(m.last_input_applied);
+            write_own_motion(w, m.motion);
+            w.u8(static_cast<std::uint8_t>(m.engines.size()));
+            for (const GivenState::Engine& e : m.engines) {
+                std::uint8_t flags = 0;
+                if (e.n1) flags |= engine_n1;
+                if (e.n2) flags |= engine_n2;
+                if (e.manifold_pa) flags |= engine_manifold;
+                if (e.phase) flags |= engine_phase;
+                w.u8(flags);
+                w.u8(e.phase.value_or(0));
+                w.f64(e.rpm);
+                w.f64(e.n1.value_or(0.0));
+                w.f64(e.n2.value_or(0.0));
+                w.f64(e.manifold_pa.value_or(0.0));
+            }
+            w.u8(static_cast<std::uint8_t>(m.tank_lbs.size()));
+            for (const double v : m.tank_lbs) w.f64(v);
+        }
+        for (std::size_t i = 0; i < runs[part].second; ++i) {
+            w.f64(m.controls[runs[part].first + i]);
+        }
+        out.push_back(w.take());
+    }
+    return out;
+}
+
+bool read(std::span<const std::uint8_t> body, GivenPart& out) {
+    Reader r(body);
+    if (r.u8() != static_cast<std::uint8_t>(Message::given_state)) {
+        return false;
+    }
+    GivenPart got;
+    got.state.aircraft = r.u8();
+    got.state.simulation_time_s = r.f64();
+    got.part = r.u8();
+    got.parts = r.u8();
+    got.controls = r.u16();
+    got.first = r.u16();
+    const std::uint16_t count = r.u16();
+    if (!r.ok() || got.parts == 0 || got.parts > most_given_parts || got.part >= got.parts ||
+        got.controls > most_given_controls ||
+        static_cast<std::size_t>(got.first) + count > got.controls ||
+        (got.part == 0) != (got.first == 0)) {
+        return false;
+    }
+    if (got.part == 0) {
+        got.state.last_input_applied = r.u32();
+        if (!r.ok() || !read_own_motion(r, got.state.motion)) {
+            return false;
+        }
+        const std::uint8_t engines = r.u8();
+        if (!r.ok() || engines > most_given_engines) {
+            return false;
+        }
+        for (std::uint8_t i = 0; i < engines; ++i) {
+            const std::uint8_t flags = r.u8();
+            const std::uint8_t phase = r.u8();
+            GivenState::Engine e;
+            e.rpm = r.f64();
+            const double n1 = r.f64();
+            const double n2 = r.f64();
+            const double manifold = r.f64();
+            if (!r.ok() || (flags & ~engine_flags_known) != 0 ||
+                ((flags & engine_phase) == 0 && phase != 0)) {
+                return false;
+            }
+            const auto take = [&](std::uint8_t flag, double v, std::optional<double>& into) {
+                if ((flags & flag) != 0) {
+                    into = v;
+                    return true;
+                }
+                return none_written(v);
+            };
+            if (!take(engine_n1, n1, e.n1) || !take(engine_n2, n2, e.n2) ||
+                !take(engine_manifold, manifold, e.manifold_pa)) {
+                return false;
+            }
+            if ((flags & engine_phase) != 0) {
+                e.phase = phase;
+            }
+            got.state.engines.push_back(e);
+        }
+        const std::uint8_t tanks = r.u8();
+        if (!r.ok() || tanks > most_tanks) {
+            return false;
+        }
+        for (std::uint8_t i = 0; i < tanks; ++i) {
+            got.state.tank_lbs.push_back(r.f64());
+        }
+    }
+    for (std::uint16_t i = 0; i < count; ++i) {
+        got.state.controls.push_back(r.f64());
+    }
+    if (!r.done() || !given_is_one(got.state)) {
+        return false;
+    }
+    out = std::move(got);
+    return true;
+}
+
 std::optional<StatePacket> read_state(std::span<const std::uint8_t> body) {
     Reader r(body);
     if (r.u8() != static_cast<std::uint8_t>(Inside::state)) {

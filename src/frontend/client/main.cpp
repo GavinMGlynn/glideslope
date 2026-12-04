@@ -47,6 +47,7 @@
 #include "gfx/terrain_tiles.hpp"
 #include "platform/input.hpp"
 #include "platform/memory.hpp"
+#include "net/inputs.hpp"
 #include "net/session.hpp"
 #include "platform/paths.hpp"
 #include "scenes.hpp"
@@ -3216,19 +3217,46 @@ static int run_program(int argc, char** argv) {
                     // the aircraft left behind's, which a client that kept
                     // them would begin her at.
                     const std::optional<double> flaps_had = flight->flaps_at();
+                    // **What the server holds her on until this client's
+                    // next input** (glideslope_server, `Fleet::take_over`):
+                    // her levers as told, on the input sent last for the
+                    // rest, each as the wire rounds it. Her prediction flies
+                    // it from her word on, and on every step flown on an
+                    // input sent before the take-over - the aircraft left's
+                    // stick, which flown there put her right at the first
+                    // word after by a latency's worth of steps' difference.
+                    std::optional<glideslope::sim::Prediction::HeldUntil> held;
+                    if (!taken->again && taken->levers) {
+                        glideslope::sim::Controls hers = online->last_sent();
+                        glideslope::frontend::keep_held(*taken->levers, hers);
+                        held = glideslope::sim::Prediction::HeldUntil{
+                            online->sequence(), glideslope::sim::Controls::from_list(
+                                                    glideslope::net::as_sent(hers.as_list()))};
+                    }
+                    // **Her engines and flight controls as the server had
+                    // them** at the motion's step (`GIVEN_STATE`): put on
+                    // her in place of the aircraft left's, however she is
+                    // begun (Flight::adopt).
                     std::size_t flown_on = 0;
                     if (taken->law) {
                         if (flaps_at) {
                             flight->begin_flaps_at(*flaps_at);
                         }
-                        flight->adopt(taken->motion, taken->law);
+                        flight->adopt(taken->motion, taken->law, taken->given);
+                        if (held) {
+                            flight->held_until_after(*held);
+                        }
                     } else if (predicted_before && !taken->again) {
-                        flown_on = flight->adopt(taken->motion, taken->server_steps, flaps_at);
+                        flown_on = flight->adopt(taken->motion, taken->server_steps, flaps_at,
+                                                 held, taken->given);
                     } else {
                         if (flaps_at) {
                             flight->begin_flaps_at(*flaps_at);
                         }
-                        flight->adopt(taken->motion);
+                        flight->adopt(taken->motion, std::nullopt, taken->given);
+                        if (held) {
+                            flight->held_until_after(*held);
+                        }
                     }
                     if (flaps_at && flight->flaps_at()) {
                         std::printf("glideslope: %s, her flaps told %.4f where they "

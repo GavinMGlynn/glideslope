@@ -92,11 +92,13 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // end with where her flaps are, and on 2026-12-01 to 1A, when where her
 // flaps are came to be said over their travel - which this client does not
 // read - and on 2026-12-03 to 1B, when `LAW_STATE` came to say whether she
-// is held selected, which this client does not read either: the document
-// gives the envelope's version as `1B`. A test
+// is held selected, which this client does not read either, and on
+// 2026-12-05 to 1C, when a client given an aircraft came to be told her
+// engines and flight controls (`GIVEN_STATE`) - a kind this client ignores:
+// the document gives the envelope's version as `1C`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x1B;
+constexpr std::uint8_t kVersion = 0x1C;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.

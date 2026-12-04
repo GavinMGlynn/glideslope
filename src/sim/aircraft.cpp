@@ -61,6 +61,19 @@ namespace glideslope::sim {
 
 namespace {
 
+// **A piston's manifold pressure before its boost** (FGPiston's `TMAP`),
+// which JSBSim lags behind the throttle - a second, the C172P's - and keeps
+// in a private member with no setter: ReplayState carries it, and this
+// reaches it. An explicit instantiation may name a private member
+// ([temp.spec.general]: the usual access checking rules do not apply to
+// the names in it), and the friend it defines hands that member out.
+double JSBSim::FGPiston::*piston_manifold();
+template <double JSBSim::FGPiston::*Member>
+struct PistonManifold {
+    friend double JSBSim::FGPiston::*piston_manifold() { return Member; }
+};
+template struct PistonManifold<&JSBSim::FGPiston::TMAP>;
+
 // The lift system's commands (Aircraft::set_lift_system), in LiftSystem's
 // order: STOVL mode, the nozzle, the fan's vane box, the fan's share, the
 // roll posts, the nozzle's swivel and the thrust's split.
@@ -2629,6 +2642,20 @@ void Aircraft::set_motion(const Motion& m) {
     }
 }
 
+int Aircraft::settle_accelerations(int most_runs) {
+    const Motion m = motion();
+    double before = value("aero/alphadot-rad_sec");
+    for (int run = 1; run <= most_runs; ++run) {
+        set_motion(m);
+        const double now = value("aero/alphadot-rad_sec");
+        if (std::abs(now - before) < 1e-9) {
+            return run;
+        }
+        before = now;
+    }
+    return most_runs;
+}
+
 void Aircraft::find_replay_nodes() {
     if (!replay_nodes_.empty()) {
         return;
@@ -2682,6 +2709,11 @@ ReplayState Aircraft::replay_state() const {
         const std::string n = "propulsion/engine[" + std::to_string(i) + "]/";
         out.n1.push_back(has_property(n + "n1") ? value(n + "n1") : std::nan(""));
         out.n2.push_back(has_property(n + "n2") ? value(n + "n2") : std::nan(""));
+        if (const auto piston = std::dynamic_pointer_cast<JSBSim::FGPiston>(e)) {
+            out.manifold_pa.push_back((*piston).*piston_manifold());
+        } else {
+            out.manifold_pa.push_back(std::nan(""));
+        }
         if (const auto turbine = std::dynamic_pointer_cast<JSBSim::FGTurbine>(e)) {
             out.phase.push_back(static_cast<int>(turbine->GetPhase()));
         } else if (const auto turboprop = std::dynamic_pointer_cast<JSBSim::FGTurboProp>(e)) {
@@ -2706,7 +2738,7 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     const std::size_t engines = propulsion->GetNumEngines();
     if (state.thruster_rpm.size() != engines || state.n1.size() != engines ||
         state.n2.size() != engines || state.phase.size() != engines ||
-        state.controls.size() != replay_nodes_.size() ||
+        state.manifold_pa.size() != engines || state.controls.size() != replay_nodes_.size() ||
         state.tank_lbs.size() != propulsion->GetNumTanks()) {
         throw std::invalid_argument("the replay state is of another model");
     }
@@ -2719,6 +2751,10 @@ void Aircraft::set_replay_state(const ReplayState& state) {
         }
         if (!std::isnan(state.n2[i])) {
             set(n + "n2", state.n2[i]);
+        }
+        if (const auto piston = std::dynamic_pointer_cast<JSBSim::FGPiston>(e);
+            piston && !std::isnan(state.manifold_pa[i])) {
+            (*piston).*piston_manifold() = state.manifold_pa[i];
         }
         if (const auto turbine = std::dynamic_pointer_cast<JSBSim::FGTurbine>(e)) {
             turbine->SetPhase(static_cast<JSBSim::FGTurbine::phaseType>(state.phase[i]));

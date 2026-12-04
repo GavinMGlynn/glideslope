@@ -66,6 +66,7 @@ enum class Message : std::uint8_t {
     traffic_instruction = 14,
     ask_lesson = 15,
     lesson = 16,
+    given_state = 17,
 };
 
 // Whether `kind` is one this version knows.

@@ -192,7 +192,11 @@ public:
     void adopt(const sim::Motion& motion);
     // **And with her STOVL law's whole state** (`LAW_STATE`), where a law
     // flies her as she is given: the prediction begun on it, at its step.
-    void adopt(const sim::Motion& motion, const std::optional<net::LawState>& law);
+    // **And with her engines and flight controls as given** (`GIVEN_STATE`),
+    // where said: put on her before the law's state is, and her
+    // accelerations settled on her motion (`put_given`).
+    void adopt(const sim::Motion& motion, const std::optional<net::LawState>& law,
+               const std::optional<net::GivenState>& given = std::nullopt);
     // **Another aircraft taken over while this one was predicted**, as the
     // server had it at `server_steps`: flown on to now through the inputs
     // since, by the prediction's clocks' difference, which is kept
@@ -202,8 +206,26 @@ public:
     // aircraft left behind's were hers, an S.23's motor winding them.
     // Returns how many steps it flew on (sim::Prediction::adopt), none
     // where it only put her there.
+    // **And held, where given, on what the server holds her on until this
+    // client's next input** (sim::Prediction::HeldUntil): the steps flown
+    // on from her word, and those flown after on an input sent before the
+    // take-over, are flown on it, as the server flies them.
     std::size_t adopt(const sim::Motion& motion, std::uint64_t server_steps,
-                      std::optional<double> flaps_at = std::nullopt);
+                      std::optional<double> flaps_at = std::nullopt,
+                      const std::optional<sim::Prediction::HeldUntil>& held = std::nullopt,
+                      const std::optional<net::GivenState>& given = std::nullopt);
+    // **Her engines and flight controls put where the server said**
+    // (`GIVEN_STATE`, sim::Aircraft::set_replay_state) and her accelerations
+    // settled on her motion: false, said, for a state of another model.
+    bool put_given(const net::GivenState& given);
+    // **The same for a prediction begun afresh at a take-over** (the other
+    // `adopt`s): what it flies on an input sent before it, until a later
+    // one (sim::Prediction::held_until_after). Nothing while not predicting.
+    void held_until_after(const sim::Prediction::HeldUntil& held) {
+        if (prediction_) {
+            prediction_->held_until_after(held);
+        }
+    }
     // **Her flaps put where the server says they are** (sim::Aircraft::
     // put_flaps_at), before a prediction is begun from its word (`adopt`):
     // taken back from the AI, she had the flaps she was handed over with,

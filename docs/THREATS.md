@@ -440,6 +440,7 @@ that is handed one has been handed something with no meaning.
 | `TRAFFIC_INSTRUCTION` | server | no |
 | `ASK_LESSON` | a client | **yes** |
 | `LESSON` | server | no |
+| `GIVEN_STATE` | server | no |
 
 **`LAW_STATE` (protocol `10`) is the server's alone**, and the server drops
 one a client sends, as it drops the other server-only kinds. Its threat is
@@ -451,6 +452,14 @@ misleads that client's own prediction of its own aircraft, which the next
 state updates put right; it reaches no other client and no file. It is read
 in `src/net/state.cpp`, not `messages.cpp`, because it carries a client's
 own motion as a state update does.
+
+**`GIVEN_STATE` (protocol `1C`) is the server's alone** too, and dropped
+from a client as `LAW_STATE` is. A hostile or broken server could tell a
+client nonsense - a NaN, a run past its count, more parts than allowed -
+and the reader refuses each (docs/TRANSPORT.md); one well-formed but wrong,
+or of another model, misleads only that client's prediction of its own
+aircraft, which refuses a state of another model and is put right by the
+next state updates.
 
 **`TRAFFIC_INSTRUCTION` (protocol `11`) is the server's alone** too. A
 hostile server could tell a person to leave the circuit for traffic that is

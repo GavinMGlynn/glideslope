@@ -1,6 +1,7 @@
 #include "flight.hpp"
 
 #include "frontend/own_words.hpp"
+#include "frontend/given_told.hpp"
 #include "frontend/law_told.hpp"
 #include "frontend/sent_stamp.hpp"
 
@@ -320,8 +321,26 @@ std::uint32_t Flight::sent(std::uint32_t sequence, std::uint64_t steps_owed) {
     return net::step_not_said;
 }
 
-void Flight::adopt(const sim::Motion& motion, const std::optional<net::LawState>& law) {
+bool Flight::put_given(const net::GivenState& given) {
+    try {
+        aircraft_->set_replay_state(frontend::given_heard(given));
+    } catch (const std::invalid_argument& e) {
+        std::printf("glideslope: her engines and flight controls as given were not put on "
+                    "her: %s\n",
+                    e.what());
+        std::fflush(stdout);
+        return false;
+    }
+    (void)aircraft_->settle_accelerations();
+    return true;
+}
+
+void Flight::adopt(const sim::Motion& motion, const std::optional<net::LawState>& law,
+                   const std::optional<net::GivenState>& given) {
     adopt(motion);
+    if (given) {
+        (void)put_given(*given);
+    }
     if (law) {
         (void)prediction_->reconcile(
             motion, law->last_input_applied, law->motion.steps_into_input,
@@ -341,15 +360,22 @@ void Flight::pace_by_clocks(double local_s, std::optional<double> rate) {
 }
 
 std::size_t Flight::adopt(const sim::Motion& motion, std::uint64_t server_steps,
-                          std::optional<double> flaps_at) {
+                          std::optional<double> flaps_at,
+                          const std::optional<sim::Prediction::HeldUntil>& held,
+                          const std::optional<net::GivenState>& given) {
     if (!prediction_) {
         if (flaps_at) {
             begin_flaps_at(*flaps_at);
         }
-        adopt(motion);
+        adopt(motion, std::nullopt, given);
+        if (held) {
+            held_until_after(*held);
+        }
         return 0;
     }
-    const std::size_t flown = prediction_->adopt(motion, server_steps, flaps_at);
+    const std::size_t flown = prediction_->adopt(
+        motion, server_steps, flaps_at, held,
+        given ? std::optional<sim::ReplayState>(frontend::given_heard(*given)) : std::nullopt);
     // Where the aircraft left behind was flown is not this one's error.
     predicted_at_.clear();
     (void)let_go_if_lost(motion);

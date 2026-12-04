@@ -228,6 +228,37 @@ glideslope::net::LawState a_law_state(bool hovering) {
     return m;
 }
 
+// **Her engines and flight controls as given** (`GIVEN_STATE`), every field
+// set to something that is not its default: a piston engine and a turbine,
+// each saying what it has; few enough values to go in one part.
+glideslope::net::GivenState a_given_state(std::size_t controls = 5) {
+    glideslope::net::GivenState m;
+    m.aircraft = 2;
+    m.simulation_time_s = 125.25;
+    m.last_input_applied = 4000;
+    m.motion.x_m = -4646000.5;
+    m.motion.y_m = 2553000.25;
+    m.motion.z_m = -3534000.75;
+    m.motion.attitude = {0.5F, 0.5F, -0.5F, 0.5F};
+    m.motion.uvw_mps = {30.0F, 1.0F, -0.5F};
+    m.motion.pqr_radps = {0.01F, -0.02F, 0.03F};
+    m.motion.steps_into_input = 3;
+    glideslope::net::GivenState::Engine piston;
+    piston.rpm = 2314.125;
+    piston.manifold_pa = 60604.5;
+    glideslope::net::GivenState::Engine turbine;
+    turbine.rpm = 1500.5;
+    turbine.n1 = 85.25;
+    turbine.n2 = 95.75;
+    turbine.phase = 2;
+    m.engines = {piston, turbine};
+    for (std::size_t i = 0; i < controls; ++i) {
+        m.controls.push_back(0.125 * static_cast<double>(i) - 0.3);
+    }
+    m.tank_lbs = {99.5, 98.25};
+    return m;
+}
+
 std::vector<Kind> every_kind() {
     std::vector<Kind> out;
 
@@ -470,6 +501,19 @@ std::vector<Kind> every_kind() {
                        return glideslope::net::read(b, got);
                    }});
 
+    const glideslope::net::GivenState given = a_given_state();
+    out.push_back({Message::given_state, "given_state",
+                   glideslope::net::write_given_state(given)->front(),
+                   [given](std::span<const std::uint8_t> b) {
+                       glideslope::net::GivenPart got;
+                       return glideslope::net::read(b, got) && got.part == 0 &&
+                              got.parts == 1 && got.state == given;
+                   },
+                   [](std::span<const std::uint8_t> b) {
+                       glideslope::net::GivenPart got;
+                       return glideslope::net::read(b, got);
+                   }});
+
     glideslope::net::AskLesson ask;
     ask.aircraft = 3;
     ask.lesson = "light-aircraft-turns";
@@ -539,9 +583,9 @@ GLIDESLOPE_TEST(every_message_writes_and_reads_back_what_went_into_it) {
     // **The space this walked, stated**: the six kinds the item names, the
     // forecast, which aircraft a client watches, a copilot's route, a
     // take-over refused, a learnt landing refused, the runways' conditions
-    // a STOVL law's state, an instruction to a person, and a lesson asked
-    // for and told.
-    check(walked == 16, "sixteen kinds were walked, not " + std::to_string(walked));
+    // a STOVL law's state, an instruction to a person, a lesson asked
+    // for and told, and her engines and flight controls as given.
+    check(walked == 17, "seventeen kinds were walked, not " + std::to_string(walked));
 }
 
 // **A body of one kind is never read as another.** All 256 pairs are
@@ -563,8 +607,8 @@ GLIDESLOPE_TEST(no_message_reads_as_a_kind_it_is_not) {
             ++pairs;
         }
     }
-    check(pairs == 256, "all two hundred and fifty-six pairs were tried, not " + std::to_string(pairs));
-    check(refused == 240, "two hundred and forty of them are refused, not " + std::to_string(refused));
+    check(pairs == 289, "all two hundred and eighty-nine pairs were tried, not " + std::to_string(pairs));
+    check(refused == 272, "two hundred and seventy-two of them are refused, not " + std::to_string(refused));
 }
 
 // **Every truncation of every message is refused.** A datagram can arrive
@@ -594,7 +638,7 @@ GLIDESLOPE_TEST(every_message_with_anything_trailing_is_refused) {
         check(!k.reads(longer), k.name + " with a byte after it must be refused");
         ++walked;
     }
-    check(walked == 16, "every kind was tried");
+    check(walked == 17, "every kind was tried");
 }
 
 // **Every single-byte change to every message either reads or is refused,
@@ -646,7 +690,7 @@ GLIDESLOPE_TEST(the_message_kinds_and_controllers_are_the_ones_the_document_name
             ++kinds;
         }
     }
-    check(kinds == 16, "sixteen kinds are known, not " + std::to_string(kinds));
+    check(kinds == 17, "seventeen kinds are known, not " + std::to_string(kinds));
 
     std::size_t controllers = 0;
     for (int v = 0; v < 256; ++v) {
@@ -679,7 +723,7 @@ GLIDESLOPE_TEST(the_message_kinds_and_controllers_are_the_ones_the_document_name
             ++not_a_kind;
         }
     }
-    check(not_a_kind == 240, "two hundred and forty first bytes are no kind, not " +
+    check(not_a_kind == 239, "two hundred and thirty-nine first bytes are no kind, not " +
                                  std::to_string(not_a_kind));
     check(!glideslope::net::kind_of({}).has_value(), "and an empty body is none");
 }
@@ -696,9 +740,9 @@ GLIDESLOPE_TEST(the_message_kinds_and_controllers_are_the_ones_the_document_name
 // exchange finishes and the test can say what came out.
 GLIDESLOPE_TEST(every_reliable_message_arrives_exactly_once_and_in_order_under_loss) {
     const std::vector<Kind> kinds = every_kind();
-    check(kinds.size() == 16, "the six the item names, the forecast, a watch, a route, two "
+    check(kinds.size() == 17, "the six the item names, the forecast, a watch, a route, two "
                               "refusals, the runways' conditions, a STOVL law's state, an "
-                              "instruction, and a lesson asked for and told");
+                              "instruction, a lesson asked for and told, and a given state");
 
     constexpr int mask_width = 15;
     constexpr std::uint32_t patterns = 1u << mask_width;
@@ -821,7 +865,8 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
         {Message::law_state, "LAW_STATE"},
         {Message::traffic_instruction, "TRAFFIC_INSTRUCTION"},
         {Message::ask_lesson, "ASK_LESSON"},
-        {Message::lesson, "LESSON"}};
+        {Message::lesson, "LESSON"},
+        {Message::given_state, "GIVEN_STATE"}};
     std::size_t walked = 0;
     for (const auto& [kind, name] : kinds) {
         char buf[8];
@@ -832,7 +877,7 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
               name + " is a kind the code knows");
         ++walked;
     }
-    check(walked == 16, "every kind was walked");
+    check(walked == 17, "every kind was walked");
 
     // Every controller, by value and by name.
     const std::vector<std::pair<Controller, std::string>> controllers{
@@ -865,7 +910,11 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
         {glideslope::net::most_route_waypoints, "at most 12"},
         {glideslope::net::most_waypoint_name_bytes, "at most 32 bytes"},
         {glideslope::net::most_reason_bytes, "cuts a longer one at 160 bytes"},
-        {glideslope::net::most_tanks, "at most 32 tanks"}};
+        {glideslope::net::most_tanks, "at most 32 tanks"},
+        {glideslope::net::most_given_engines, "at most 8 engines"},
+        {glideslope::net::most_given_controls, "at most 1024 values"},
+        {glideslope::net::most_given_parts, "at most 16 parts"},
+        {glideslope::net::most_given_part_bytes, "each at most 1024 bytes"}};
     std::size_t held = 0;
     for (const auto& [value, phrase] : limits) {
         check(phrase.find(std::to_string(value)) != std::string::npos,
@@ -873,8 +922,8 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
         check(says(phrase), "the document says \"" + phrase + "\"");
         ++held;
     }
-    check(held == 12, "every limit was walked");
-    std::printf("  the document holds 16 kinds, 4 controllers and 12 limits\n");
+    check(held == 16, "every limit was walked");
+    std::printf("  the document holds 17 kinds, 4 controllers and 16 limits\n");
 }
 
 // **Every message, filled to its limits, fits in one datagram.** Nothing
@@ -996,10 +1045,23 @@ GLIDESLOPE_TEST(every_message_filled_to_its_limits_fits_in_one_datagram) {
                       std::string(glideslope::net::most_reason_bytes, 'D'));
     hold("lesson", glideslope::net::write(told));
 
+    // Her engines and flight controls at every limit: each part of them.
+    glideslope::net::GivenState given = a_given_state(glideslope::net::most_given_controls);
+    given.engines.assign(glideslope::net::most_given_engines, given.engines[1]);
+    given.engines.back().manifold_pa = 1.0;
+    given.tank_lbs.assign(glideslope::net::most_tanks, 1.0);
+    const auto parts = glideslope::net::write_given_state(given);
+    check(parts.has_value(), "a given state at every limit is written");
+    for (const std::vector<std::uint8_t>& part : *parts) {
+        hold("given_state", part);
+        --walked;
+    }
+    ++walked;
+
     // **The space this walked, stated**: every kind there is but `WATCH` and
     // `TAKE_OVER_REFUSED`, a byte each with nothing to fill, and each one
     // filled rather than sampled.
-    check(walked == 14, "every kind was filled to its limits, not " +
+    check(walked == 15, "every kind was filled to its limits, not " +
                            std::to_string(walked));
     // And the forecast this project really fetches fits, which is the case
     // that matters: nineteen pressure levels and four near-ground winds.
@@ -1056,7 +1118,8 @@ GLIDESLOPE_TEST(every_message_the_server_accepts_is_named_in_the_threats_documen
         {Message::law_state, "LAW_STATE"},
         {Message::traffic_instruction, "TRAFFIC_INSTRUCTION"},
         {Message::ask_lesson, "ASK_LESSON"},
-        {Message::lesson, "LESSON"}};
+        {Message::lesson, "LESSON"},
+        {Message::given_state, "GIVEN_STATE"}};
     std::size_t named = 0;
     for (const auto& [kind, name] : kinds) {
         check(glideslope::net::known_message(static_cast<std::uint8_t>(kind)),
@@ -1074,7 +1137,7 @@ GLIDESLOPE_TEST(every_message_the_server_accepts_is_named_in_the_threats_documen
     }
     check(named == known, "every kind the code knows was looked for: " +
                               std::to_string(named) + " of " + std::to_string(known));
-    check(named == 16, "sixteen kinds, not " + std::to_string(named));
+    check(named == 17, "seventeen kinds, not " + std::to_string(named));
 
     // **It says what it does not defend.** A threats document that only
     // listed defences would be the more dangerous for it.
@@ -1308,8 +1371,8 @@ std::vector<WithNumbers> every_kind_that_carries_a_number() {
 //
 // **The kinds left out are named**: `LOBBY`, `TERRAIN_DATASET` and `WATCH`
 // carry no floating-point field at all - slot indices, names, a hash and a
-// number - so there is nothing in them for this to walk; `LAW_STATE` is
-// walked in test_state.cpp (below).
+// number - so there is nothing in them for this to walk; `LAW_STATE` and
+// `GIVEN_STATE` are walked in test_state.cpp (below).
 //
 // Each of the forty is overwritten with six bit patterns that are not a
 // number and must be refused, and five that are numbers however extreme and
@@ -1344,7 +1407,9 @@ GLIDESLOPE_TEST(every_floating_point_field_of_every_message_refuses_a_nan_and_an
     const std::vector<WithNumbers> kinds = every_kind_that_carries_a_number();
     // **Left out: `LAW_STATE`**, whose 47 numbers are walked by
     // a_law_states_every_number_is_read_exactly_or_refused (test_state.cpp),
-    // with the own motion's floats, as the state update's are.
+    // with the own motion's floats, as the state update's are; and
+    // `GIVEN_STATE`, whose every number is walked by
+    // a_given_states_every_number_is_read_exactly_or_refused (test_state.cpp).
     check(kinds.size() == 7,
           "seven of the twelve other kinds carry a floating-point field, not " +
               std::to_string(kinds.size()));

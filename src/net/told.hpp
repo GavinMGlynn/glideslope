@@ -44,7 +44,16 @@ struct AirSaid {
 class Told {
 public:
     // What a message changed, if anything a caller acts on.
-    enum class Heard { nothing, session, lobby, dataset, weather, runway_conditions, law_state };
+    enum class Heard {
+        nothing,
+        session,
+        lobby,
+        dataset,
+        weather,
+        runway_conditions,
+        law_state,
+        given_state
+    };
 
     // **Takes one reliable message**, whatever its kind; a kind this does not
     // keep - an aircraft's definition, a swap - is `nothing` here.
@@ -96,6 +105,12 @@ public:
     // heard: for the aircraft it names, at the step it names.
     const std::optional<LawState>& law_state() const { return law_state_; }
     int law_states_heard() const { return law_states_heard_; }
+    // **The newest given state whole** (`GIVEN_STATE`), every part of one
+    // step's heard, and how many have been: for the aircraft it names, at
+    // the step it names. Parts of another aircraft or step than those being
+    // gathered start the gathering again.
+    const std::optional<GivenState>& given_state() const { return given_state_; }
+    int given_states_heard() const { return given_states_heard_; }
 
 private:
     std::optional<Session> session_;
@@ -115,6 +130,10 @@ private:
     int runway_conditions_heard_ = 0;
     std::optional<LawState> law_state_;
     int law_states_heard_ = 0;
+    std::optional<GivenState> given_state_;
+    int given_states_heard_ = 0;
+    // The parts of the one being gathered, by number.
+    std::map<std::uint8_t, GivenPart> given_parts_;
 };
 
 } // namespace glideslope::net

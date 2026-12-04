@@ -130,6 +130,7 @@ bool known_message(std::uint8_t kind) {
     case Message::traffic_instruction:
     case Message::ask_lesson:
     case Message::lesson:
+    case Message::given_state:
         return true;
     }
     return false;
