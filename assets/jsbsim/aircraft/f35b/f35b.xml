@@ -401,6 +401,7 @@
         <property value="0">fcs/nozzle-yaw-cmd-norm</property>
         <property value="0">fcs/thrust-split-cmd-norm</property>
         <property value="90">fcs/fan-cmd-deg</property>
+        <property value="90">fcs/fan-pos-deg</property>
         <property value="0.99">fcs/stovl-throttle-max</property>
         <property value="250">fcs/stovl-limit-kcas</property>
         <property value="200">fcs/stovl-convert-kcas</property>
@@ -451,12 +452,15 @@
                 </function>
                 <output>fcs/nozzle-demand-deg</output>
             </fcs_function>
-            <actuator name="Nozzle">
+            <kinematic name="Nozzle">
                 <input>fcs/nozzle-demand-deg</input>
-                <rate_limit>38.0</rate_limit>
-                <clipto><min>0</min><max>95.0</max></clipto>
+                <noscale/>
+                <traverse>
+                    <setting><position>0</position><time>0</time></setting>
+                    <setting><position>95</position><time>2.5</time></setting>
+                </traverse>
                 <output>fcs/nozzle-pos-deg</output>
-            </actuator>
+            </kinematic>
             <fcs_function name="Nozzle Vector">
                 <function>
                     <product>
@@ -527,12 +531,15 @@
                 </function>
                 <output>propulsion/engine/reverser-angle-rad</output>
             </fcs_function>
-            <actuator name="Fan Vanes">
+            <kinematic name="Fan Vanes">
                 <input>fcs/fan-cmd-deg</input>
-                <rate_limit>40.0</rate_limit>
-                <clipto><min>41.75</min><max>104.0</max></clipto>
+                <noscale/>
+                <traverse>
+                    <setting><position>41.75</position><time>0</time></setting>
+                    <setting><position>104</position><time>1.55625</time></setting>
+                </traverse>
                 <output>fcs/fan-pos-deg</output>
-            </actuator>
+            </kinematic>
             <fcs_function name="Fan X">
                 <function>
                     <product>

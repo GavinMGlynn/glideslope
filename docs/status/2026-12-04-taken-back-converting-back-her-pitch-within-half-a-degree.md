@@ -24,36 +24,48 @@ the client's law step by step (both prints since removed).
 
 **What changed.**
 
-- `Aircraft::set_replay_state`: on an aircraft with a lift system, her
-  actuators are seated where they were put back (`seat_lift_system`, as a
-  take-over seats them), with the commands she had. The one trim run of her
-  flight-control system that seats them also starts her other filters
-  afresh (the F-35B's yaw-rate washout), as a take-over's does. Both clients
-  get this, since both replay through `sim::Prediction`.
+- `tools/make_f35b.py`: her nozzle and her fan's vanes are JSBSim
+  kinematics moving at their rates (`swivel`), where they were rate-limited
+  actuators. The rates and stops are the same: the nozzle covers 0 to 95
+  degrees in 2.5 s (38 degrees a second), and the vanes cover 41.75 to 104
+  degrees in 1.55625 s (40 degrees a second). A kinematic reads its position
+  back from its output at every step, so a replay puts it back exactly.
+  The vanes' output is declared at their first command (90 degrees), where
+  the actuator used to leap to on its first step. The assets were rewritten
+  by the script.
 - glideslope_cli records the step each input began at (`note_began`),
   including while the AI flies her. It keeps these from the newest input
-  the server says it applied. A prediction begun on a word whose input is
-  not among the steps kept is flown from that input's step plus
-  `steps_into` up to now: 24 steps here.
+  the server says it applied. A prediction begun on a **law told** whose
+  input is not among the steps kept is flown from that input's step plus
+  `steps_into` up to now: 24 steps here. This is for a law's start alone.
+  When an AI's c172p was taken over and caught up this way, it stepped
+  22 m on the screen (CI, `a_player_takes_over_an_ai_aircraft_with_no_step_...`).
+- **Tried first and dropped:** seating the actuators with a trim run of her
+  flight-control system at every replay. That run also snapped her gear and
+  reset her filters, and CI went red: test #119 was a step off in stage
+  (also seen in a local `-march=x86-64-v2` build), #124's gear was 0.94
+  apart, and Windows still had 0.745 degree.
 
 **Verification.** server_stovl_take_over.cmake now holds every scene's
 predicted pitch to half a degree (it was 1.5 for selector off).
 
-- **Seen red** before the fix, linux-debug: `..._with_her_selector_off_...`
+- **Seen red** before any fix, linux-debug: `..._with_her_selector_off_...`
   failed, "her predicted pitch was 0.933 degrees off the server's, over 500".
-- **Each fix alone**: the catch-up alone gave 0.964 (still red); the
-  actuators alone gave 0.298 (green, but not by much). Both together:
-  - selector off: 0.033 degree, worst place 0.011 m, median 1 mm, over
-    1,490 updates;
-  - selector on: 0.001 degree.
-- The STOVL prediction unit tests (ctest 100 to 125, among them
-  `a_stovl_prediction_put_back_to_its_own_state_flies_again_to_exactly_where_it_was`)
-  are green.
+- **Each fix alone**: the catch-up alone gave 0.964 degree (red).
+- **Both fixes**: green.
+  - Selector off: 0.030 degree; worst place 0.005 m, median under 1 mm,
+    over 1,487 updates.
+  - Selector on: 0.002 degree.
+- **She flies as before**: the STOVL prediction tests (ctest 100 to 125,
+  #119 and #124 among them) are green on linux-debug and on a local
+  `-march=x86-64-v2` build. So are the F-35B's take-over and take-back
+  scenes, and the take-over-with-no-step test.
 
 **Limits, named.** The windowed client begins its prediction on the law
 told without catching up (`Flight::adopt`), so its law is still a round trip
-behind. That is a new Phase 12c item. Other aircraft's actuators and lag
-filters are still replayed from the newest step's memory, as before.
+behind. That is a new Phase 12c item. Other models' rate-limited actuators
+and lag filters are still replayed from the newest step's memory, as
+before.
 
-**The selftest hash**: linux-debug `5b8493497b1073e2`, unmoved. The c172p
-has no lift system, and the selftest replays nothing.
+**The selftest hash**: linux-debug `5b8493497b1073e2`, unmoved. The
+selftest flies the c172p, whose model is untouched.

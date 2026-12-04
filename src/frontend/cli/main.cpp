@@ -4528,18 +4528,22 @@ private:
         const auto from = began != before_.end()
                               ? static_cast<std::size_t>(began - before_.begin()) + steps_into
                               : before_.size();
-        // **Not among them, but its step known** (note_began) - an input
-        // from before a hand-over, the server's last while the AI flew her:
+        // **Begun on a law told, its input not among them but its step
+        // known** (note_began) - an input from before a hand-over, the
+        // server's last while the AI flew her:
         // as many steps flown as the server's word is behind this client's
         // present, the newest kept as they were, the rest before them on the
         // first kept, or the newest sent. Taken back while her law flew her,
         // the prediction begun on the law told - the steps since the take-back
         // cleared - flew none: her law ran a round trip behind the server's
         // and converted her back that much later, her pitch 0.93 degree off
-        // (2026-12-04).
+        // (2026-12-04). **A law's alone**: a prediction begun on the motion is
+        // put right by the next word, and an AI's aircraft taken over and
+        // caught up this way stepped 22 m on the screen as it was given her
+        // (CI, a_player_takes_over_an_ai_aircraft_with_no_step_...).
         std::vector<std::pair<std::uint32_t, glideslope::sim::Controls>> to_fly;
         const auto known = input_began_.find(last_applied);
-        if (began == before_.end() && known != input_began_.end()) {
+        if (law != nullptr && began == before_.end() && known != input_began_.end()) {
             const long long owed = std::clamp<long long>(
                 stepped_ - (known->second + static_cast<long long>(steps_into)), 0,
                 static_cast<long long>(glideslope::sim::most_unacknowledged));
