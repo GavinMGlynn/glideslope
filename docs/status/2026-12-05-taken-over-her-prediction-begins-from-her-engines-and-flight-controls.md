@@ -143,3 +143,7 @@ Three things of the aircraft left's went on flying her:
 **The figures after the review round**: 0.0003 m with her levers apart, as
 alike; without her given state 0.0240 m (0.0287 m when replays put the
 manifold back too). Selftest hash 5b8493497b1073e2, unmoved.
+
+**Left open**: replays restoring the manifold pressure is a 12c tail in the
+plan ("Every piston replay restores her manifold pressure"), to be closed on
+the S.23 engine-stopped figure explained or within its 63.5 rpm bound.
