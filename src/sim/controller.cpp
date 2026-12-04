@@ -758,7 +758,12 @@ void Controller::to_pilot() {
     selector_at_take_back_.reset();
     if (stovl_) {
         selector_at_take_back_ = pilot_.stovl;
-        selected_at_take_back_ = stovl_->state().last_asked_hover.value_or(true);
+        // **Her pilot's selector on asks the hover**: taken back converting
+        // back with it on, she was held converting until it moved off and
+        // on again (2026-12-04). Off, she is held as her law was asked - a
+        // hover, or not yet asked, selected; converting back, not.
+        selected_at_take_back_ =
+            pilot_.stovl >= 0.5 || stovl_->state().last_asked_hover.value_or(true);
         lever_at_selection_ = pilot_.throttle;
         // Held in STOVL mode by the take-back: not a selection to latch at.
         selector_was_ = true;

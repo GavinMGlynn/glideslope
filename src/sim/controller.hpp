@@ -665,8 +665,9 @@ private:
     double stovl_height_ft_ = 0.0;
     std::optional<double> hovering_since_s_;
     // Taken back in STOVL mode, the selector then, held until it moves;
-    // and while it is, whether she is selected - as her law was last asked
-    // at the take-back: hovering, or converting forward, selected; converting
+    // and while it is, whether she is selected - with the selector on,
+    // selected (2026-12-04); off, as her law was last asked at the
+    // take-back: hovering, or converting forward, selected; converting
     // back, not, so that she goes on converting (2026-12-03).
     std::optional<double> selector_at_take_back_;
     bool selected_at_take_back_ = false;
