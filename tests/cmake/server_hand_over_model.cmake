@@ -49,6 +49,7 @@
 # skipped.
 
 cmake_minimum_required(VERSION 3.28)
+string(TIMESTAMP _began_s "%s")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -89,14 +90,21 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # (run 47295869748). Each program is bounded by its own `--seconds` - 300 and
 # 400 - and a pipeline that outlasts them by this much has a program that did
 # not keep its bound, so it is killed here, below ctest's limit, and what both
-# said so far is printed. (execute_process's TIMEOUT kills the children and
-# returns what was captured - but **it does not kill them**: seen with this
+# said so far is printed. (The documentation says execute_process's TIMEOUT kills the
+# children, and it returns what was captured; **here it does not kill them**: seen with this
 # machine's CMake (3.x on Rocky 10), a timed-out pipeline's programs were left
 # running, and one held the machine's build lock for half an hour. They are
 # bound by their own `--seconds`, which a hung one by definition does not
 # keep, so a failed run may leave them behind: the message says so.)
-if(NOT DEFINED HAND_OVER_TIMEOUT_S)
-    set(HAND_OVER_TIMEOUT_S 600)
+# **One time budget for the whole script**: the pipelines get what is left of
+# HAND_OVER_DEADLINE_S (840, under ctest's 900) since it began, none of them
+# less than the server's legitimate 400 s and a margin - so the refused case's
+# two pipelines and a slow warm-up cannot together outlast ctest.
+if(NOT DEFINED HAND_OVER_DEADLINE_S)
+    set(HAND_OVER_DEADLINE_S 840)
+endif()
+if(NOT DEFINED HAND_OVER_MIN_S)
+    set(HAND_OVER_MIN_S 420)
 endif()
 
 # One hand-over, with the model WHAT[:MODEL]; what each program said, in
@@ -114,6 +122,15 @@ function(hand_over what)
     elseif(DEFINED RECORD)
         list(APPEND _asking --copilot-record "${RECORD}")
     endif()
+    string(TIMESTAMP _now_s "%s")
+    math(EXPR _left_s "${HAND_OVER_DEADLINE_S} - (${_now_s} - ${_began_s})")
+    if(_left_s LESS HAND_OVER_MIN_S)
+        message(FATAL_ERROR "no time left: ${_left_s} s of the ${HAND_OVER_DEADLINE_S} s budget "
+                            "remain, and a hand-over needs ${HAND_OVER_MIN_S} s (the warm-up and "
+                            "earlier hand-overs took the rest)\n--- the last hand-over's client lines ---\n${_said}\n"
+                            "--- its server's output ---\n${_served}\n--- standard error ---\n${_err}")
+    endif()
+    set(HAND_OVER_TIMEOUT_S ${_left_s})
     # The client first and the server last, so that what the server prints
     # is what comes out of the pipeline.
     execute_process(
