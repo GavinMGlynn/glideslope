@@ -1047,7 +1047,10 @@ GLIDESLOPE_TEST(every_message_filled_to_its_limits_fits_in_one_datagram) {
 
     // Her engines and flight controls at every limit: each part of them.
     glideslope::net::GivenState given = a_given_state(glideslope::net::most_given_controls);
-    given.engines.assign(glideslope::net::most_given_engines, given.engines[1]);
+    // A copy: assigned from one of its own elements, the vector reads it
+    // after it has let it go (MSVC's debug build stopped there).
+    const glideslope::net::GivenState::Engine turbine = given.engines[1];
+    given.engines.assign(glideslope::net::most_given_engines, turbine);
     given.engines.back().manifold_pa = 1.0;
     given.tank_lbs.assign(glideslope::net::most_tanks, 1.0);
     const auto parts = glideslope::net::write_given_state(given);
