@@ -161,16 +161,34 @@ std::optional<Joined> Online::joined_by(const net::StatePacket& state) const {
         joined.motion = motion_of(joined.law->motion);
         joined.server_steps = frontend::server_steps_of(joined.law->simulation_time_s);
     }
-    // **And not until her engines and flight controls are said**
-    // (`GIVEN_STATE`), then from their step - the law's, where one flies her,
-    // sent with them.
-    joined.given = fresh_given(state.your_aircraft);
-    if (!joined.given ||
-        (joined.law && joined.law->simulation_time_s != joined.given->simulation_time_s)) {
-        return std::nullopt;
+    // **And, where a person flies her, not until her engines and flight
+    // controls are said** (`GIVEN_STATE`), as the server says them: only
+    // when it gives her to a person - joined on a key whose aircraft the AI
+    // flies, or joined again in her, it says none. Kept with their own step
+    // (net::GivenState): a take-over's prediction is flown on from it
+    // (client main), and a join's begins at this word's motion with them,
+    // their step's. Where the server could not say them, it says so, and she
+    // is begun without (Joined::given_unsaid).
+    bool person = false;
+    for (const net::AircraftState& a : state.aircraft) {
+        if (a.index == state.your_aircraft) {
+            person = a.controller == net::Controller::person;
+        }
     }
-    joined.motion = motion_of(joined.given->motion);
-    joined.server_steps = frontend::server_steps_of(joined.given->simulation_time_s);
+    if (person) {
+        auto given = fresh_given(state.your_aircraft);
+        if (!given) {
+            return std::nullopt;
+        }
+        if (given->none) {
+            joined.given_unsaid = true;
+        } else {
+            if (joined.law && joined.law->simulation_time_s != given->simulation_time_s) {
+                return std::nullopt;
+            }
+            joined.given = std::move(given);
+        }
+    }
     return joined;
 }
 

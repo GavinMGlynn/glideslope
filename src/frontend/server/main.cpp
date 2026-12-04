@@ -6766,16 +6766,9 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                     const auto result = fleet->take_over(c.aircraft, swap.aircraft);
                     if (const auto* now = std::get_if<std::uint8_t>(&result)) {
                         // Every session on the key: they share its aircraft.
-                        // **Each riding along in her**, so that the word
-                        // that gives her says her levers (`WATCH`), which
-                        // her client puts its stick at and holds her
-                        // prediction on until its next input: asked for
-                        // after, they could go unsaid, and the stick and
-                        // prediction were the aircraft left's.
                         for (auto& [address, other] : connections) {
                             if (other.who == c.who) {
                                 other.aircraft = *now;
-                                other.watching = *now;
                             }
                         }
                     } else {
@@ -7896,17 +7889,35 @@ int run(const Options& o) {
                     // client taking her over begins her prediction from
                     // them, not from the aircraft it left's - whose
                     // propeller, manifold and actuators put her right at
-                    // the first word after by 29 mm (docs/status,
+                    // the first word after by 24 mm (docs/status,
                     // 2026-12-05).
+                    // **Or that there is none to say**, where hers cannot be
+                    // written (a number not one, a count past its limit) or
+                    // sent, said here: her client begins her without it,
+                    // and says so, rather than waiting for ever.
                     if (const auto replay = fleet->replay_state_of(c.aircraft)) {
-                        if (const auto parts = glideslope::net::write_given_state(
-                                glideslope::frontend::given_said(
-                                    *replay, c.aircraft, packet.simulation_time_s,
-                                    packet.last_input_applied, *packet.yours))) {
-                            for (const std::vector<std::uint8_t>& part : *parts) {
-                                (void)c.reliable.send(
-                                    std::span<const std::uint8_t>(part.data(), part.size()));
-                            }
+                        const auto parts = glideslope::net::write_given_state(
+                            glideslope::frontend::given_said(*replay, c.aircraft,
+                                                             packet.simulation_time_s,
+                                                             packet.last_input_applied,
+                                                             *packet.yours));
+                        bool sent = parts.has_value();
+                        for (std::size_t p = 0; sent && p < parts->size(); ++p) {
+                            sent = c.reliable.send(std::span<const std::uint8_t>(
+                                (*parts)[p].data(), (*parts)[p].size()));
+                        }
+                        if (!sent) {
+                            const std::vector<std::uint8_t> none =
+                                glideslope::net::write_given_none(c.aircraft,
+                                                                  packet.simulation_time_s);
+                            const bool told = c.reliable.send(
+                                std::span<const std::uint8_t>(none.data(), none.size()));
+                            std::printf("aircraft %u's engines and flight controls could not "
+                                        "be %s to its client at %.3f s; %s\n",
+                                        static_cast<unsigned>(c.aircraft),
+                                        parts ? "sent" : "written", packet.simulation_time_s,
+                                        told ? "said there are none" : "nor that there are none");
+                            std::fflush(stdout);
                         }
                     }
                     const auto law = fleet->law_of(c.aircraft);

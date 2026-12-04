@@ -393,7 +393,7 @@ bool read(std::span<const std::uint8_t> body, LawState& out);
 // controls, in her model's order; and each tank's contents. A client taking
 // her over begins its prediction there, not from the aircraft it left's
 // engines and actuators: through a take-over a C172P's prediction was put
-// right at the first word after by 29 mm with her levers apart from the
+// right at the first word after by 24 mm with her levers apart from the
 // stick left, 0.3 mm with this (docs/status, 2026-12-05).
 //
 // **Said in parts**, each a message of its own: an S.23's 160 flight-control
@@ -419,12 +419,21 @@ struct GivenState {
     std::vector<Engine> engines;
     std::vector<double> controls;
     std::vector<double> tank_lbs;
+    // **None to say**: the server could not write hers (a number not one,
+    // a count past its limit) or send it, and says so, so that her client
+    // begins her without it rather than waiting for ever. Nothing but the
+    // aircraft and the step is said with it.
+    bool none = false;
 
     bool operator==(const GivenState&) const = default;
 };
 inline constexpr std::size_t most_given_engines = 8;
 inline constexpr std::size_t most_given_controls = 1024;
 inline constexpr std::size_t most_given_parts = 16;
+// The highest phase JSBSim numbers an engine's (a turbine's trim, 6); a
+// turboprop's highest is 4, which her client's model judges, as the reader
+// knows no engine's kind (sim::Aircraft::set_replay_state).
+inline constexpr std::uint8_t most_given_phase = 6;
 // **The most a part is**, bytes: well inside what a sealed datagram has room
 // for once its envelope, sealing, inside byte and reliable header are paid
 // (1,193 bytes), where `most_message_bytes` (1,218) counts no sealing - an
@@ -436,6 +445,9 @@ inline constexpr std::size_t most_given_part_bytes = 1024;
 // nothing for a number that is not one, a tank below nought, or more
 // engines, values or tanks than it may carry.
 std::optional<std::vector<std::vector<std::uint8_t>>> write_given_state(const GivenState& m);
+// **That there is none to say**, for `aircraft` at that step: one part of
+// none (its count of parts nought), and nothing after its header.
+std::vector<std::uint8_t> write_given_none(std::uint8_t aircraft, double simulation_time_s);
 // **One part, read**: what it carries of the whole, put in `out` - the
 // header and its run of controls always, the rest where it is the first -
 // and which part it is of how many, and where its run begins. Nothing is

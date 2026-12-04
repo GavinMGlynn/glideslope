@@ -809,7 +809,7 @@ TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool 
 // **And begun from her engines and flight controls as the server had them**
 // (`GIVEN_STATE`), her accelerations settled on her motion: begun from the
 // aircraft left's propeller, manifold, actuators and accelerations, it was
-// put right by 29 mm, where 0.3 mm with them; the bound is the alike's and
+// put right by 24 mm, where 0.3 mm with them; the bound is the alike's and
 // 1 mm (docs/status, 2026-12-05). **The C172P alone flies it**, named: the
 // carrier is walked for every aircraft by
 // every_aircrafts_engines_and_flight_controls_go_over_the_wire_and_onto_her_exactly,
@@ -839,7 +839,7 @@ GLIDESLOPE_TEST(a_take_overs_first_correction_is_no_larger_with_her_levers_diffe
     check(apart.flown_on > 0 && apart.flown_on == alike.flown_on,
           "each was flown on from her word, through the same steps");
     // **And without them it is not**: begun from the aircraft left's
-    // propeller, manifold, actuators and accelerations, 29 mm.
+    // propeller, manifold, actuators and accelerations, 24 mm.
     check(apart_ungiven.first_moved_m > apart.first_moved_m + 0.01,
           "without her engines and flight controls given the first correction was " +
               std::to_string(apart_ungiven.first_moved_m) + " m, not 10 mm more than " +
@@ -857,7 +857,9 @@ GLIDESLOPE_TEST(a_take_overs_first_correction_is_no_larger_with_her_levers_diffe
 // whole by a client's net::Told, and made the simulation's again
 // (frontend::given_heard) is every number she had - each engine's rpm,
 // spools, phase and manifold, every flight-control value and every tank -
-// and goes onto another of her model without refusal. Counted against the
+// and goes onto another of her model without refusal, read back from it the
+// same; and her accelerations, put on another flown otherwise, settle within
+// sixteen runs (sim::Aircraft::settle_accelerations). Counted against the
 // catalogue: none left out.
 GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and_onto_her_exactly) {
     const auto catalogue = glideslope::sim::read_catalogue(data());
@@ -870,6 +872,7 @@ GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and
     };
     std::size_t walked = 0;
     std::size_t most_parts = 0;
+    int most_settled = 0;
     for (const glideslope::sim::CatalogueEntry& e : catalogue) {
         Aircraft a(data() / "jsbsim", e.model);
         InitialConditions ic;
@@ -913,16 +916,49 @@ GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and
         bool put = true;
         try {
             b.set_replay_state(heard);
+            b.put_manifold(heard);
         } catch (const std::invalid_argument&) {
             put = false;
         }
         check(put, e.id + "'s state goes onto another of her model");
-        check(b.replay_state().thruster_rpm == r.thruster_rpm,
-              e.id + "'s propellers or rotors turn as hers did");
+        const glideslope::sim::ReplayState onto = b.replay_state();
+        // Every number exactly, but a flight-control value to within a
+        // rounding (1e-15 rad and relative): the 747-400's rudder
+        // (`fcs[0]/rudder-pos-rad[0]`), set through its unit's conversion,
+        // reads back a bit off what was set.
+        bool controls_alike = onto.controls.size() == r.controls.size();
+        for (std::size_t i = 0; controls_alike && i < r.controls.size(); ++i) {
+            controls_alike = std::abs(onto.controls[i] - r.controls[i]) <=
+                             1e-15 * std::max(1.0, std::abs(r.controls[i]));
+        }
+        check(same(onto.thruster_rpm, r.thruster_rpm) && same(onto.n1, r.n1) &&
+                  same(onto.n2, r.n2) && same(onto.manifold_pa, r.manifold_pa) &&
+                  onto.phase == r.phase && controls_alike && same(onto.tank_lbs, r.tank_lbs),
+              e.id + "'s state read back from her other is hers, every number");
+        // **And her accelerations settle on her motion**, put on the other -
+        // flown otherwise, a second on full power and full back stick -
+        // within the runs allowed.
+        Controls otherwise = c;
+        otherwise.throttle = 1.0;
+        otherwise.elevator = -1.0;
+        for (int i = 0; i < steps_per_second; ++i) {
+            b.set_controls(otherwise);
+            b.step();
+        }
+        b.set_motion(a.motion());
+        b.set_replay_state(r);
+        b.put_manifold(r);
+        constexpr int most_runs = 16;
+        const int runs = b.settle_accelerations(most_runs);
+        most_settled = std::max(most_settled, runs);
+        check(runs <= most_runs,
+              e.id + "'s accelerations settled within " + std::to_string(most_runs) +
+                  " runs: " + std::to_string(runs));
         most_parts = std::max(most_parts, parts->size());
         ++walked;
     }
-    std::printf("  %zu aircraft, the most parts %zu\n", walked, most_parts);
+    std::printf("  %zu aircraft, the most parts %zu, the most runs to settle %d\n", walked,
+                most_parts, most_settled);
     check(walked == catalogue.size() && walked == 16,
           "every aircraft the catalogue holds: " + std::to_string(walked) + " of " +
               std::to_string(catalogue.size()));

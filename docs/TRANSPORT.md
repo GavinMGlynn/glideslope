@@ -1246,7 +1246,7 @@ actuator's and kinematic's position, each filter's and integrator's output
 - and each tank's contents. A client taking her over has another aircraft's
 in its model, and began her prediction from them: a Cessna's propeller,
 manifold and actuators where the aircraft it left had them, which put her
-right at the first word after by 29 mm (2026-12-05). So the server tells it
+right at the first word after by 24 mm (2026-12-05). So the server tells it
 hers, when it gives a client an aircraft - joining, joining again on its
 key, taking her over, or taking her back from the AI - and to no other
 client.
@@ -1259,9 +1259,18 @@ is given; never while she stays its own.
 **Self-contained**, as `LAW_STATE` is: the server's clock, the client's
 newest input applied and her own motion exactly as that state update has
 them, and her engines and flight controls at the same step. **A client
-given her does not take her up until it has the whole of one**, and begins
-her from its step and motion - and where a `LAW_STATE` comes with it, that
-one's, the same step.
+given her to fly does not take her up until it has the whole of one** -
+it is sent only when a person flies her, so a client given her while the AI
+flies her waits for none. Taking her over, it flies her on from its step and
+motion; joining, it begins her at the newest state update's motion with
+them, their step's; and where a `LAW_STATE` comes with it, that one's, the
+same step.
+
+**None to say.** Where the server cannot write hers - a number that is not
+one, a count past its limit - or cannot queue every part, it sends one part
+whose count of parts is `00`, every count after it `0`, and nothing after
+them: her client begins her on its own, and says so, rather than waiting for
+ever.
 
 **In parts.** Her flight controls' values are her model's - forty for a
 Cessna, a hundred and sixty for the S.23 - and more than one message holds,
@@ -1278,7 +1287,7 @@ another.
 | `u8` | her number, as the state update's |
 | `f64` | the simulation's clock at that step, seconds |
 | `u8` | which part this is, from `00` |
-| `u8` | how many parts there are, at most 16 parts |
+| `u8` | how many parts there are, at most 16 parts; `00`, none to say |
 | `u16` | how many flight-control values there are in all, at most 1024 values |
 | `u16` | the place of the first this part carries, from `0` |
 | `u16` | how many this part carries |
@@ -1287,7 +1296,7 @@ another.
 | | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the pitch integral: 75 bytes |
 | `u8` | how many engines, at most 8 engines; and each: |
 | `u8` | flags: `01` it has an N1; `02` an N2; `04` a manifold pressure; `08` a phase |
-| `u8` | its phase as JSBSim numbers a turbine's or turboprop's: `0` off, `1` running, `2` spinning up, `3` starting, and a turbine's `4` stalled, `5` seized, `6` trim, a turboprop's `4` trim; `00` without the flag `08` |
+| `u8` | its phase as JSBSim numbers a turbine's or turboprop's: `0` off, `1` running, `2` spinning up, `3` starting, and a turbine's `4` stalled, `5` seized, `6` trim, a turboprop's `4` trim; `00` without the flag `08`. A client refuses a phase its model's engine has none of: past `04` for a turboprop, any for a piston |
 | `f64` | its propeller's or rotor's rpm |
 | `f64` | its N1, percent; `0` without the flag `01` |
 | `f64` | its N2, percent; `0` without the flag `02` |
@@ -1299,7 +1308,7 @@ another.
 
 The values are in the order her model's flight controls are read by both
 ends from the same model files: a client of another model than the server
-names cannot use them, and says so. A part is 22 bytes and eight for each
+names cannot use them, and says so. A part is 18 bytes and eight for each
 value it carries, and the first 81 more, 34 for each engine and eight for
 each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
 the 1,218 above, counting no sealing, is not.
@@ -1311,13 +1320,24 @@ none of which her power is figured from - nor her accelerations, which a
 client settles on her motion itself. Nor is it repeated: a client that has
 begun on one is put right from then on by the state updates.
 
-A reader refuses a part number not below the count of parts, no parts or
-more than 16, more than 1024 values, a run that goes past the count, a
-first part whose run does not begin at `0` or a later one whose does,
-more than 8 engines or 32 tanks, a flag past `08`, a phase that is not
-`00` without its flag, a value after an unset flag that is not `0`, every
-bit of it, a tank below nought, an own motion the state update would
-refuse, and a NaN or infinity anywhere.
+A reader refuses, besides a part cut short or with anything after it:
+
+- a part number not below the count of parts;
+- more than 16 parts;
+- none to say (`00` parts) with any count after it not `0`, or anything after them;
+- more than 1024 values;
+- a run that goes past the count;
+- a first part whose run does not begin at `0`;
+- a later part whose run begins at `0`;
+- more than 8 engines;
+- more than 32 tanks;
+- a flag past `08`;
+- a phase that is not `00` without its flag;
+- a phase past `06`;
+- a value after an unset flag that is not `0`, every bit of it;
+- a tank below nought;
+- an own motion the state update would refuse;
+- a NaN or infinity anywhere.
 
 ### `TRAFFIC_INSTRUCTION`
 

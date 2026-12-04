@@ -42,8 +42,14 @@ Three things of the aircraft left's went on flying her:
   whole, and begins from its step and motion; Flight puts it on her
   (`put_given`), whichever way she is begun. glideslope_cli ignores it.
 - ReplayState carries a piston's manifold pressure (`manifold_pa`), reached
-  through an explicit instantiation naming the private member - so every
-  replay now begins from it too.
+  through an explicit instantiation naming the private member, and put on
+  an aircraft taken over (sim::Aircraft::put_manifold) - **not in every
+  replay**: put back at every word too, the S.23's engines stopped on the
+  server wound down 70.0 rpm apart from flown once against the test's 63.5
+  bound, where 2.0 without
+  (`an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_right_as_it_does_flown_once_in_every_aircraft`,
+  red, found in the review round); the cause is not found, so replays are
+  as they were.
 - sim::Aircraft::settle_accelerations: the clock-stopped run `set_motion`
   does, repeated until alphadot moves less than 1e-9 rad/s (at most 16),
   done when a given state is put on.
@@ -92,3 +98,48 @@ Three things of the aircraft left's went on flying her:
   joining again was flown at once.
 - `glideslope_cli selftest` hash 5b8493497b1073e2, unmoved: it flies no
   prediction.
+
+**From #489's review** (one round):
+
+1. **Given to fly by a person only.** The server says `GIVEN_STATE` only when
+   it gives her to a person; the client waited for one at every join, so on
+   a key whose aircraft the AI flies - another session of the key having
+   handed her over, or joining again in her - it waited for ever and flew
+   alone. client::Online::joined_by now waits only where the update says a
+   person flies her, as the server sends. New test
+   `the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_flies_is_given_her`
+   (client_joins_ai_flown.cmake): A, the command-line client, hands its
+   aircraft to the AI and leaves without a goodbye; the window client joins
+   on its key. **Seen red** with the wait put back for every join: "the
+   server gave this client no aircraft; flying alone".
+2. **None to say.** Where the server cannot write hers, or cannot queue
+   every part (each send now checked), it sends a part of no parts, says
+   so, and her client begins her on its own and says so. TRANSPORT.md gives
+   it; `a_given_state_of_none_to_say_is_heard_as_none`.
+3. **The first join puts it on her** (it waited for it and did not).
+4. **Joining keeps the newest word's motion**: the given state keeps its
+   own step and motion (Joined::given), and a take-over is flown on to now
+   from them (Prediction::adopt); a join or joining again begins at the
+   newest word's motion with the engines and flight controls of the given
+   step - at most the levers' asking, a second or so, older: the comments
+   saying "the newest word" are true again, and the cost is that age of
+   her engines' and actuators' state, which the next words put right.
+5. **Her flaps are in it**: `flaps_at` is no longer put on over a given
+   state, on any path.
+6. The WIP's ride-along of every session on the key at a take-over is
+   removed: not needed (the client asks her levers, as before).
+7. TRANSPORT.md: a part's header is 18 bytes.
+8. **Phase**: a reader refuses a phase past `06`; a client's model refuses
+   one its engine has none of - past 4 for a turboprop, any for a piston
+   (sim::Aircraft::set_replay_state).
+9. `every_refusal_the_document_lists_for_a_given_state_is_refused`: one
+   crafted part for each of the document's 16 listed refusals, the count
+   read from the document. The 16-aircraft test reads her state back from
+   the other aircraft in full - every number exact but a flight-control
+   value to 1e-15 (the 747-400's `fcs[0]/rudder-pos-rad[0]` reads back one
+   rounding off) - and settles her accelerations on another flown
+   otherwise within 16 runs: 9 at most.
+
+**The figures after the review round**: 0.0003 m with her levers apart, as
+alike; without her given state 0.0240 m (0.0287 m when replays put the
+manifold back too). Selftest hash 5b8493497b1073e2, unmoved.

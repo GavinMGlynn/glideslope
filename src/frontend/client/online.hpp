@@ -74,10 +74,12 @@ struct Joined {
     // it (Flight::adopt). Until it has been told, she is not given.
     std::optional<net::LawState> law;
     // **Her engines and flight controls as the server had them**
-    // (`GIVEN_STATE`): the motion above is its too, and her prediction is
-    // begun from them, not from the aircraft left's (Flight::adopt). Until
-    // they have been told, she is not given.
+    // (`GIVEN_STATE`), with their own step and motion: her prediction is
+    // begun from them, not from the aircraft left's (Flight::adopt). Where a
+    // person flies her she is not given until they have been told - or the
+    // server has said it could not say them (`given_unsaid`).
     std::optional<net::GivenState> given;
+    bool given_unsaid = false;
 };
 
 // Another aircraft, where it is to be drawn now.
@@ -772,6 +774,8 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                                 joined->motion = newer->motion;
                                 joined->server_steps = newer->server_steps;
                                 joined->law = newer->law;
+                                joined->given = newer->given;
+                                joined->given_unsaid = newer->given_unsaid;
                             }
                         }
                         if (!joined->levers && local_s() - asked_s >= 1.0) {

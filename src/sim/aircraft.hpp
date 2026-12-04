@@ -360,7 +360,8 @@ struct Motion {
 //
 // **Kept**: each engine's propeller or rotor rpm; a turbine's N1 and N2, and
 // a turbine's or turboprop's phase (off, starting, running...); a piston's
-// manifold pressure before its boost, which JSBSim lags; and every
+// manifold pressure before its boost, which JSBSim lags (carried, and put
+// back by put_manifold alone); and every
 // readable and writable value of the flight controls (`fcs/`, but for the
 // commands, which the controls set) and the gear's position - which holds
 // each kinematic actuator's position (flaps, speedbrakes, gear), read back by
@@ -389,9 +390,10 @@ struct ReplayState {
     // A turbine's or turboprop's phase as JSBSim numbers it; -1 for another.
     std::vector<int> phase;
     // **A piston's manifold pressure before its boost**, pascals, which
-    // JSBSim lags behind the throttle; NaN for another engine. Left the
-    // newest step's, a replay began a C172P taken over at the manifold
-    // pressure of the aircraft left's throttle (docs/status, 2026-12-05).
+    // JSBSim lags behind the throttle; NaN for another engine. Carried for
+    // a take-over and put on by Aircraft::put_manifold alone, not by
+    // set_replay_state: a C172P taken over began at the manifold pressure
+    // of the aircraft left's throttle (docs/status, 2026-12-05).
     std::vector<double> manifold_pa;
     // The flight controls' values, in Aircraft::replay_properties' order.
     std::vector<double> controls;
@@ -770,6 +772,13 @@ public:
     // a state of another model (a different number of engines or values).
     ReplayState replay_state() const;
     void set_replay_state(const ReplayState& state);
+    // **A piston's manifold pressure put back** (ReplayState::manifold_pa),
+    // which set_replay_state leaves alone: put back at every word, an S.23's
+    // engines stopped on the server wound down 70 rpm apart from flown once,
+    // where 2 rpm without (an_engine_stopped_..._in_every_aircraft), the
+    // cause not found. Put on an aircraft taken over (`GIVEN_STATE`), where
+    // the aircraft left's was a throttle's worth out.
+    void put_manifold(const ReplayState& state);
     // **Her accelerations made her motion's own**: JSBSim reads her rate of
     // change of angle of attack and sideslip (`aero/alphadot-rad_sec`) from
     // the accelerations of the run before, so a motion set (`set_motion`)
@@ -780,7 +789,8 @@ public:
     // 0.0013, and her pitch rate 0.09 rad/s apart a step on (docs/status,
     // 2026-12-05). Run again without advancing the clock, as `set_motion`
     // runs, until alphadot moves by less than 1e-9 rad/s between runs, at
-    // most `most_runs` runs; how many it took.
+    // most `most_runs` runs; how many it took, or `most_runs` + 1 where it
+    // had not settled by then.
     int settle_accelerations(int most_runs = 16);
     // **Where her flaps are, over their travel**: 0 up, 1 fully down.
     // Where a kinematic moves them - every aeroplane with a flap lever but

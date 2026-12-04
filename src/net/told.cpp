@@ -84,6 +84,12 @@ Told::Heard Told::hear(std::span<const std::uint8_t> body) {
         if (!read(body, m)) {
             return Heard::nothing;
         }
+        if (m.state.none) {
+            given_parts_.clear();
+            given_state_ = std::move(m.state);
+            ++given_states_heard_;
+            return Heard::given_state;
+        }
         if (!given_parts_.empty()) {
             const GivenPart& other = given_parts_.begin()->second;
             if (other.state.aircraft != m.state.aircraft ||

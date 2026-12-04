@@ -547,6 +547,7 @@ std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps,
         }
         try {
             aircraft_.set_replay_state(*given);
+            aircraft_.put_manifold(*given);
         } catch (const std::invalid_argument& e) {
             lost_ = Lost{std::string("the server's given state: ") + e.what(), flying_step_};
             return false;
@@ -561,7 +562,8 @@ std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps,
         if (!put_given()) {
             return 0;
         }
-        if (flaps_at) {
+        // Her flaps are in what was given, at its step.
+        if (flaps_at && !given) {
             aircraft_.put_flaps_at(*flaps_at);
         }
         return 0;
@@ -579,7 +581,7 @@ std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps,
     if (!put_given()) {
         return 0;
     }
-    if (flaps_at) {
+    if (flaps_at && !given) {
         aircraft_.put_flaps_at(*flaps_at);
     }
     return fly_held_again();

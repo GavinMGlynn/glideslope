@@ -1260,3 +1260,108 @@ GLIDESLOPE_TEST(her_engines_and_flight_controls_said_in_parts_are_gathered_whole
               "a part of another step among them is not made into hers");
     }
 }
+
+// **Every refusal the document lists for a `GIVEN_STATE`, one crafted part
+// each** (docs/TRANSPORT.md, `GIVEN_STATE`, "A reader refuses"): each part
+// below is one good part with one thing made wrong, and each is refused.
+// The space is the document's list: its count is read from the document
+// and must be the count crafted here, so that a refusal listed and not
+// tried, or tried and not listed, fails.
+GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
+    using glideslope::net::GivenPart;
+    const glideslope::net::GivenState m = given_example(2, 5, 2);
+    const std::vector<std::uint8_t> good = glideslope::net::write_given_state(m)->front();
+    GivenPart read_good;
+    check(glideslope::net::read(all_of(good), read_good), "the good part reads");
+    // Where things are: the header's, then the first block's.
+    constexpr std::size_t part_at = 10, parts_at = 11, controls_at = 12, first_at = 14;
+    constexpr std::size_t motion_at = 22, motion_flag_at = motion_at + 24 + 40 + 2 + 4;
+    const std::size_t piston_rpm = f64_at(good, m.engines[0].rpm)[0];
+    const std::size_t engines_at = piston_rpm - 3;
+    const std::size_t piston_flags = piston_rpm - 2;
+    const std::size_t turbine_rpm = f64_at(good, m.engines[1].rpm)[0];
+    const std::size_t tank_at = f64_at(good, m.tank_lbs[0])[0];
+    const auto put_u16 = [](std::vector<std::uint8_t>& b, std::size_t at, std::uint16_t v) {
+        b[at] = static_cast<std::uint8_t>(v & 0xFF);
+        b[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const auto put_f64 = [](std::vector<std::uint8_t>& b, std::size_t at, double v) {
+        std::uint64_t bits = 0;
+        std::memcpy(&bits, &v, sizeof bits);
+        for (std::size_t i = 0; i < 8; ++i) b[at + i] = static_cast<std::uint8_t>(bits >> (8 * i));
+    };
+    const auto later = glideslope::net::write_given_state(given_example(4, 160, 12));
+    std::vector<std::pair<std::string, std::vector<std::uint8_t>>> crafted;
+    const auto craft = [&](const std::string& what, auto&& change) {
+        std::vector<std::uint8_t> b = good;
+        change(b);
+        crafted.emplace_back(what, std::move(b));
+    };
+    craft("a part number not below the count", [&](auto& b) { b[part_at] = 1; });
+    craft("more than 16 parts", [&](auto& b) { b[parts_at] = 17; });
+    craft("none to say with a count after it", [&](auto& b) { b[parts_at] = 0; });
+    craft("more than 1024 values", [&](auto& b) { put_u16(b, controls_at, 1025); });
+    craft("a run past the count", [&](auto& b) { put_u16(b, controls_at, 4); });
+    craft("a first part whose run does not begin at 0", [&](auto& b) {
+        put_u16(b, controls_at, 6);
+        put_u16(b, first_at, 1);
+    });
+    {
+        std::vector<std::uint8_t> b = (*later)[1];
+        put_u16(b, first_at, 0);
+        crafted.emplace_back("a later part whose run begins at 0", std::move(b));
+    }
+    craft("more than 8 engines", [&](auto& b) { b[engines_at] = 9; });
+    craft("more than 32 tanks", [&](auto& b) { b[tank_at - 1] = 33; });
+    craft("a flag past 08", [&](auto& b) { b[piston_flags] |= 0x10; });
+    craft("a phase without its flag", [&](auto& b) { b[piston_rpm - 1] = 1; });
+    craft("a phase past 06", [&](auto& b) { b[turbine_rpm - 1] = 7; });
+    craft("a value after an unset flag not 0", [&](auto& b) { b[piston_rpm + 8] = 1; });
+    craft("a tank below nought", [&](auto& b) { put_f64(b, tank_at, -0.5); });
+    craft("an own motion the state update refuses", [&](auto& b) { b[motion_flag_at] = 1; });
+    craft("a NaN", [&](auto& b) { put_f64(b, 2, std::numeric_limits<double>::quiet_NaN()); });
+    for (const auto& [what, bytes] : crafted) {
+        GivenPart got;
+        check(!glideslope::net::read(all_of(bytes), got), what + " is refused");
+    }
+    // The document's list, counted.
+    std::ifstream in(std::filesystem::path(GLIDESLOPE_TEST_PROJECT_DIR) / "docs" / "TRANSPORT.md");
+    const std::string text{std::istreambuf_iterator<char>(in), {}};
+    const std::size_t from = text.find("### `GIVEN_STATE`");
+    const std::size_t list = text.find("A reader refuses, besides", from);
+    check(from != std::string::npos && list != std::string::npos, "the document lists them");
+    std::size_t listed = 0;
+    for (std::size_t at = text.find('\n', list); at != std::string::npos && at + 1 < text.size();
+         at = text.find('\n', at + 1)) {
+        if (text.compare(at + 1, 2, "- ") == 0) {
+            ++listed;
+        } else if (listed > 0) {
+            break;
+        }
+    }
+    std::printf("  %zu refusals listed, %zu crafted\n", listed, crafted.size());
+    check(listed == crafted.size() && listed == 16,
+          "every refusal listed was crafted: " + std::to_string(crafted.size()) + " of " +
+              std::to_string(listed));
+}
+
+// **None to say is read, and taken whole** (`GIVEN_STATE` of no parts):
+// read as none for her aircraft and step, heard by net::Told as her given
+// state, once; and a none with anything after its header refused.
+GLIDESLOPE_TEST(a_given_state_of_none_to_say_is_heard_as_none) {
+    const std::vector<std::uint8_t> none = glideslope::net::write_given_none(3, 12.5);
+    glideslope::net::GivenPart got;
+    check(glideslope::net::read(all_of(none), got) && got.state.none &&
+              got.state.aircraft == 3 && got.state.simulation_time_s == 12.5,
+          "none is read as none, for her aircraft and step");
+    glideslope::net::Told told;
+    check(told.hear(all_of(none)) == glideslope::net::Told::Heard::given_state &&
+              told.given_states_heard() == 1 && told.given_state()->none,
+          "heard as her given state, none");
+    std::vector<std::uint8_t> longer = none;
+    longer.push_back(0);
+    check(!glideslope::net::read(all_of(longer), got), "anything after it is refused");
+    glideslope::net::GivenState as_none = given_example(1, 1, 1);
+    as_none.none = true;
+    check(!glideslope::net::write_given_state(as_none), "none is not written as parts");
+}
