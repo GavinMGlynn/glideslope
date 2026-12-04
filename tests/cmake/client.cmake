@@ -214,6 +214,20 @@ function(glideslope_skip_when_imagery_not_fetched err)
     message(FATAL_ERROR "the imagery could not be fetched:\n${err}")
 endfunction()
 
+# **The shot's wait for its terrain, in CI's figures.** A passing test's output
+# is not in CI's log, but its figures.txt is ("The figures said"), so the line
+# the client says at its shot - where the wait went: fetched, built, meshed,
+# uploaded - is appended there under the test's name. A shot that did not say
+# it fails: a figure nobody can read is not a figure
+# (docs/status/2026-12-05-a-shots-wait-line-is-in-cis-figures.md).
+function(glideslope_shot_wait_figure name client_output)
+    if(NOT client_output MATCHES "glideslope: the shot's wait for its terrain took [^\n]*")
+        message(FATAL_ERROR "${name}: the shot did not say where its wait for its terrain "
+                            "went:\n${client_output}")
+    endif()
+    file(APPEND "${WORK}/figures.txt" "${name}: ${CMAKE_MATCH_0}\n")
+endfunction()
+
 function(glideslope_client out)
     # Leaks are judged below rather than by LeakSanitizer's exit code.
     set(ENV{LSAN_OPTIONS} "exitcode=0")
