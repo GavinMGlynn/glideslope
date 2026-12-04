@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
@@ -24,6 +25,7 @@
 #include <iterator>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <thread>
 #include <string>
 #include <vector>
@@ -1898,14 +1900,21 @@ struct RangedBucket {
                 r.status = 412;
                 return r;
             }
-            unsigned long long first = 0;
-            unsigned long long last = 0;
-            if (!ranges || std::sscanf(range.c_str(), "bytes=%llu-%llu", &first, &last) != 2) {
+            std::uint64_t first = 0;
+            std::uint64_t last = 0;
+            const std::size_t dash = range.find('-');
+            const bool parsed =
+                range.starts_with("bytes=") && dash != std::string::npos &&
+                std::from_chars(range.data() + 6, range.data() + dash, first).ec ==
+                    std::errc() &&
+                std::from_chars(range.data() + dash + 1, range.data() + range.size(), last)
+                        .ec == std::errc();
+            if (!ranges || !parsed) {
                 r.status = 200;
                 r.body = file;
                 return r;
             }
-            last = std::min<unsigned long long>(last, file.size() - 1);
+            last = std::min<std::uint64_t>(last, file.size() - 1);
             asked.emplace_back(first, last);
             r.status = 206;
             r.body.assign(file.begin() + static_cast<std::ptrdiff_t>(first),
