@@ -169,7 +169,7 @@ F-35B taken over stays in her mode, converting back included (2026-12-03), and j
 stick at her levers too (2026-12-03), and taken over, her prediction begins
 from her engines and flight controls as the server had them and flies her
 levers until the first input since (protocol 28, `GIVEN_STATE`, 2026-12-05:
-a C172P's first correction 0.3 mm, 29 mm without; where her levers go
+a C172P's first correction 0.3 mm, 24 mm without; where her levers go
 unsaid, the stick and prediction are not yet put at them) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let

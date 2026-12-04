@@ -2642,6 +2642,20 @@ void Aircraft::set_motion(const Motion& m) {
     }
 }
 
+void Aircraft::put_manifold(const ReplayState& state) {
+    const auto propulsion = exec_->GetPropulsion();
+    if (state.manifold_pa.size() != propulsion->GetNumEngines()) {
+        throw std::invalid_argument("the replay state is of another model");
+    }
+    for (unsigned i = 0; i < propulsion->GetNumEngines(); ++i) {
+        if (const auto piston =
+                std::dynamic_pointer_cast<JSBSim::FGPiston>(propulsion->GetEngine(i));
+            piston && !std::isnan(state.manifold_pa[i])) {
+            (*piston).*piston_manifold() = state.manifold_pa[i];
+        }
+    }
+}
+
 int Aircraft::settle_accelerations(int most_runs) {
     const Motion m = motion();
     double before = value("aero/alphadot-rad_sec");
@@ -2653,7 +2667,7 @@ int Aircraft::settle_accelerations(int most_runs) {
         }
         before = now;
     }
-    return most_runs;
+    return most_runs + 1;
 }
 
 void Aircraft::find_replay_nodes() {
@@ -2742,6 +2756,19 @@ void Aircraft::set_replay_state(const ReplayState& state) {
         state.tank_lbs.size() != propulsion->GetNumTanks()) {
         throw std::invalid_argument("the replay state is of another model");
     }
+    // **A phase JSBSim numbers no such engine's** is no state of hers: a
+    // turbine's run off nought to its trim, 6, a turboprop's to its trim, 4.
+    for (unsigned i = 0; i < engines; ++i) {
+        const auto e = propulsion->GetEngine(i);
+        const int most = std::dynamic_pointer_cast<JSBSim::FGTurbine>(e)     ? 6
+                         : std::dynamic_pointer_cast<JSBSim::FGTurboProp>(e) ? 4
+                                                                              : -1;
+        if (state.phase[i] < -1 || state.phase[i] > most || (most >= 0 && state.phase[i] < 0)) {
+            throw std::invalid_argument("engine " + std::to_string(i) + "'s phase " +
+                                        std::to_string(state.phase[i]) +
+                                        " is none JSBSim numbers hers");
+        }
+    }
     for (unsigned i = 0; i < engines; ++i) {
         const auto e = propulsion->GetEngine(i);
         e->GetThruster()->SetRPM(state.thruster_rpm[i]);
@@ -2751,10 +2778,6 @@ void Aircraft::set_replay_state(const ReplayState& state) {
         }
         if (!std::isnan(state.n2[i])) {
             set(n + "n2", state.n2[i]);
-        }
-        if (const auto piston = std::dynamic_pointer_cast<JSBSim::FGPiston>(e);
-            piston && !std::isnan(state.manifold_pa[i])) {
-            (*piston).*piston_manifold() = state.manifold_pa[i];
         }
         if (const auto turbine = std::dynamic_pointer_cast<JSBSim::FGTurbine>(e)) {
             turbine->SetPhase(static_cast<JSBSim::FGTurbine::phaseType>(state.phase[i]));

@@ -505,6 +505,8 @@ set(GLIDESLOPE_UNIT_TESTS
     a_law_states_every_number_is_read_exactly_or_refused
     a_given_states_every_number_is_read_exactly_or_refused
     her_engines_and_flight_controls_said_in_parts_are_gathered_whole_and_only_whole
+    every_refusal_the_document_lists_for_a_given_state_is_refused
+    a_given_state_of_none_to_say_is_heard_as_none
     a_state_packet_carries_the_controls_of_the_aircraft_its_client_watches
     a_state_packet_carries_a_wreck_and_refuses_a_condition_it_does_not_know
     a_state_packet_with_a_controller_that_is_not_one_is_refused
@@ -3715,6 +3717,19 @@ add_test(NAME the_client_with_the_window_given_an_f35b_mid_bank_joins_on_the_ser
 set_tests_properties(the_client_with_the_window_given_an_f35b_mid_bank_joins_on_the_servers_law_state
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join)
+# **The client with the window, joining on a key whose aircraft the AI
+# flies, is given her**: no `GIVEN_STATE` is waited for where none is said.
+# See cmake/client_joins_ai_flown.cmake.
+add_test(NAME the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_flies_is_given_her
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_ai_flown -DPORT=26100 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_ai_flown.cmake)
+set_tests_properties(the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_flies_is_given_her
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_ai_flown)
 # **And taking her over from the AI, or back from it, hovering**: an AI
 # F-35B planned at her vertical-landing loading, and a player's handed to
 # the AI and taken back; and one the AI converted back, taken back with

@@ -308,6 +308,7 @@ public:
     // replay began from the aircraft left's propeller and actuators, and the
     // first word after put her right by what those did (docs/status,
     // 2026-12-05). One of another model is not put on her: said by `lost`.
+    // Her flaps are in it: `flaps_at` is not put on her over it.
     std::size_t adopt(const Motion& motion, std::uint64_t server_steps,
                       std::optional<double> flaps_at = std::nullopt,
                       const std::optional<HeldUntil>& held = std::nullopt,

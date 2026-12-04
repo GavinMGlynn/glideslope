@@ -1566,7 +1566,16 @@ static int run_program(int argc, char** argv) {
                 flight->give_nan_words_at(o.nan_words_at, o.nan_words_for);
             }
             if (joined) {
-                flight->adopt(joined->motion, joined->law);
+                // Her engines and flight controls as given, a person
+                // flying her (`GIVEN_STATE`): their step's, which the
+                // newest word's motion is a little after.
+                flight->adopt(joined->motion, joined->law, joined->given);
+                if (joined->given_unsaid) {
+                    std::printf("glideslope: the server could not say aircraft %u's engines "
+                                "and flight controls; begun on this client's own\n",
+                                static_cast<unsigned>(joined->number));
+                    std::fflush(stdout);
+                }
                 if (joined->law) {
                     std::printf("glideslope: joined aircraft %u with her STOVL law told: stage %u, "
                                 "bank held %.3f degrees\n",
@@ -3237,21 +3246,38 @@ static int run_program(int argc, char** argv) {
                     // them** at the motion's step (`GIVEN_STATE`): put on
                     // her in place of the aircraft left's, however she is
                     // begun (Flight::adopt).
+                    // **Her flaps are in them**, at their step: where her
+                    // levers say them, not put on over them.
+                    if (taken->given_unsaid) {
+                        std::printf("glideslope: the server could not say aircraft %u's "
+                                    "engines and flight controls; begun on this client's own\n",
+                                    static_cast<unsigned>(taken->number));
+                        std::fflush(stdout);
+                    }
+                    const std::optional<double> flaps_put =
+                        taken->given ? std::nullopt : flaps_at;
                     std::size_t flown_on = 0;
                     if (taken->law) {
-                        if (flaps_at) {
-                            flight->begin_flaps_at(*flaps_at);
+                        if (flaps_put) {
+                            flight->begin_flaps_at(*flaps_put);
                         }
                         flight->adopt(taken->motion, taken->law, taken->given);
                         if (held) {
                             flight->held_until_after(*held);
                         }
                     } else if (predicted_before && !taken->again) {
-                        flown_on = flight->adopt(taken->motion, taken->server_steps, flaps_at,
-                                                 held, taken->given);
+                        // **Flown on to now from their step**, with their
+                        // motion: the take-over's word, self-contained.
+                        flown_on = flight->adopt(
+                            taken->given ? glideslope::client::motion_of(taken->given->motion)
+                                         : taken->motion,
+                            taken->given ? glideslope::frontend::server_steps_of(
+                                               taken->given->simulation_time_s)
+                                         : taken->server_steps,
+                            flaps_put, held, taken->given);
                     } else {
-                        if (flaps_at) {
-                            flight->begin_flaps_at(*flaps_at);
+                        if (flaps_put) {
+                            flight->begin_flaps_at(*flaps_put);
                         }
                         flight->adopt(taken->motion, std::nullopt, taken->given);
                         if (held) {
