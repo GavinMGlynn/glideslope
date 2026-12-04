@@ -265,6 +265,14 @@ NOT_FLOWN = {
      'stick'):
         'holders, filled from flying(), which states its gear',
     ('unit/test_prediction.cpp',
+     'take_over_flown_with',
+     'controls'):
+        'holders for an input sent, filled from the stick or her levers, which state theirs',
+    ('unit/test_prediction.cpp',
+     'take_over_flown_with',
+     'applied_controls'):
+        'a holder for the input the server applies, filled from one sent',
+    ('unit/test_prediction.cpp',
      'fly_paced',
      'controls'):
         'a holder for an input sent, filled from flying()',
