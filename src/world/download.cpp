@@ -5,6 +5,7 @@
 #include "world/json.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <mutex>
 #include <cstdio>
 #include <tuple>
@@ -19,6 +20,7 @@
 #include <random>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <system_error>
 #include <thread>
 
@@ -668,25 +670,43 @@ struct ContentRange {
     std::uint64_t size = 0;
 };
 
+// A whole number at the start of `text`, and the text after it.
+std::optional<std::uint64_t> leading_number(std::string_view& text) {
+    std::uint64_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc() || end == text.data()) {
+        return std::nullopt;
+    }
+    text.remove_prefix(static_cast<std::size_t>(end - text.data()));
+    return value;
+}
+
 std::optional<ContentRange> content_range(const platform::HttpResponse& r) {
     const auto found = r.headers.find("content-range");
     if (found == r.headers.end()) {
         return std::nullopt;
     }
-    ContentRange range;
-    unsigned long long first = 0;
-    unsigned long long last = 0;
-    unsigned long long size = 0;
-    char end = 0;
-    if (std::sscanf(found->second.c_str(), "bytes %llu-%llu/%llu%c", &first, &last, &size,
-                    &end) != 3 ||
-        last < first || last >= size) {
+    std::string_view text = found->second;
+    constexpr std::string_view unit = "bytes ";
+    if (!text.starts_with(unit)) {
         return std::nullopt;
     }
-    range.first = first;
-    range.last = last;
-    range.size = size;
-    return range;
+    text.remove_prefix(unit.size());
+    const auto first = leading_number(text);
+    if (!first || !text.starts_with('-')) {
+        return std::nullopt;
+    }
+    text.remove_prefix(1);
+    const auto last = leading_number(text);
+    if (!last || !text.starts_with('/')) {
+        return std::nullopt;
+    }
+    text.remove_prefix(1);
+    const auto size = leading_number(text);
+    if (!size || !text.empty() || *last < *first || *last >= *size) {
+        return std::nullopt;
+    }
+    return ContentRange{*first, *last, *size};
 }
 
 std::string range_header(std::uint64_t first, std::uint64_t last) {
