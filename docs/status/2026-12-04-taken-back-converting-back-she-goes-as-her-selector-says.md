@@ -53,7 +53,14 @@ the take-back; predicted pitch within 0.027 degree, median 7 mm, worst
 (her prediction alike); her place within 0.037 m (median 17 mm) over 1,482
 updates, but her pitch 0.933 degree off the server's 8 s before the
 let-go. The test holds that scene's pitch to 1.5 degrees and the rest to
-half a degree; the 0.93 is a Phase 12c tail.
+half a degree; the 0.93 is a Phase 12c tail. The 1.5 rests on this one linux-debug
+run; the full CI run holds every platform's build to it, and a platform
+over it fails there with its figure.
+
+**From the review**: the selector kept while the AI flies her, and the time
+since her take-back, are now cleared only once hands change (and when a
+lesson's end hands her to the AI), so a hand-over asked again while the AI
+already flies her keeps the selector heard since.
 
 **Seen red**, linux-debug, each reverted and green again:
 

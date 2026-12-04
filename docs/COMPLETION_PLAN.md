@@ -2474,9 +2474,7 @@ What the client with the window does that the command-line client does, and what
       F-35B the AI is converting back is held converting until her selector
       moves off and on. *Verification: over the network, taking back an
       F-35B converting back with the selector on, she converts or hovers as
-      the person's selector says, and the test covers both.* Done
-      2026-12-04: on, she is put in the hover; off, she converts; the
-      server keeps her selector while the AI flies her.
+      the person's selector says, and the test covers both.* Done 2026-12-04.
 - [ ] **Taken back mid-way converting back, her predicted pitch is 0.93
       degree off** (found 2026-12-04): her place within 0.04 m, her pitch
       0.933 degree from the server's 8 s before her law let her go; the
