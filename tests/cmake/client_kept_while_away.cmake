@@ -192,6 +192,7 @@ foreach(AWAY IN LISTS _cases)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "the client exited ${_rc}:\n${_out}\n${_err}")
     endif()
+    glideslope_shot_wait_figure("client kept while away (${AWAY})" "${_out}")
     if(NOT _out MATCHES "glideslope: flying aircraft [0-9]+, the c172p; the server says the pilot has it")
         message(FATAL_ERROR "the server was not flying the client's aircraft by the pilot at "
                             "the shot:\n${_out}")
