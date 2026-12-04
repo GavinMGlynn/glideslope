@@ -3725,7 +3725,7 @@ add_test(NAME the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_
         -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
         -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_ai_flown -DPORT=26100 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_ai_flown -DPORT=24864 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_ai_flown.cmake)
 set_tests_properties(the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_flies_is_given_her
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
