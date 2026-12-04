@@ -69,7 +69,11 @@ file(REMOVE "${_store}")
 
 execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
-    RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 120)
+if(_rc STREQUAL "Process terminated due to timeout")
+    message(FATAL_ERROR "the key-printing server, asked to run 0.05 s, was still running after "
+                        "120 s (ctest's own limit would have said nothing):\n${_out}${_err}")
+endif()
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
     message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")
 endif()
@@ -79,6 +83,21 @@ execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 1 --ai 1 --data "${DATA}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
+
+# **A hung program is a failure that says so.** ctest's limit (900 s) kills a
+# test and keeps nothing it printed: a run on CI sat there with an empty log
+# (run 47295869748). Each program is bounded by its own `--seconds` - 300 and
+# 400 - and a pipeline that outlasts them by this much has a program that did
+# not keep its bound, so it is killed here, below ctest's limit, and what both
+# said so far is printed. (execute_process's TIMEOUT kills the children and
+# returns what was captured - but **it does not kill them**: seen with this
+# machine's CMake (3.x on Rocky 10), a timed-out pipeline's programs were left
+# running, and one held the machine's build lock for half an hour. They are
+# bound by their own `--seconds`, which a hung one by definition does not
+# keep, so a failed run may leave them behind: the message says so.)
+if(NOT DEFINED HAND_OVER_TIMEOUT_S)
+    set(HAND_OVER_TIMEOUT_S 600)
+endif()
 
 # One hand-over, with the model WHAT[:MODEL]; what each program said, in
 # _said (the client's heard lines) and _served (the server's).
@@ -102,7 +121,21 @@ function(hand_over what)
                 --predict --gear up ${_asking} --heard "${_heard}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}"
-        RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err)
+        RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err
+        TIMEOUT ${HAND_OVER_TIMEOUT_S})
+    if(_rcs MATCHES "timeout")
+        set(_said_so_far "(the client wrote no heard file)")
+        if(EXISTS "${_heard}")
+            file(READ "${_heard}" _said_so_far)
+        endif()
+        message(FATAL_ERROR "HUNG (the programs may be left running: execute_process does not "
+                            "kill them - find glideslope_server and glideslope_cli on port "
+                            "${PORT}): the client or the server was still running after "
+                            "${HAND_OVER_TIMEOUT_S} s, though they are bound to 300 s and 400 s "
+                            "(exit states ${_rcs}).\n--- what the client heard ---\n"
+                            "${_said_so_far}\n--- the server's output so far ---\n${_served}\n"
+                            "--- standard error of both ---\n${_err}")
+    endif()
     port_listened("${_served}" "${_err}")
     if(NOT EXISTS "${_heard}")
         message(FATAL_ERROR "the client heard nothing (exit codes ${_rcs}):\n${_served}\n${_err}")
