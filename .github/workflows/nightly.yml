@@ -131,6 +131,11 @@ jobs:
           DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" -R "$MULTIPROCESS" -LE timing --repeat until-fail:5 --output-on-failure || rc=$?
           kill $xvfb
           exit $rc
+      # What the tests measured, as ci.yml says it - a shot's wait for its
+      # terrain among it, a line per repeat (2026-12-05).
+      - name: The figures said
+        if: ${{ !cancelled() }}
+        run: cat build/${{ matrix.preset }}/tests/*/figures.txt 2>/dev/null || echo "no figures said"
       # One shard saves the night's downloads: every shard would save the same key.
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && github.event_name != 'pull_request' && matrix.shard == 1 }}

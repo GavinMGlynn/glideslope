@@ -9,15 +9,16 @@ appends the line to the test's `figures.txt` under the test's name, which CI's
 "The figures said" step prints on every platform. It fails the test when the
 shot did not say the line. Taken by `frame_terrain.cmake` (the DEM, imagery
 and imagery-refused shots) and `client_kept_while_away.cmake` (the nightly's
-window-client shots, both cases). 
+window-client shots, both cases).
 
-**Left out, named.** The other 46 scripts that pass `--shot` with the
-downloads cache (client_hands_over, client_views, client_on_server,
-frame_hud, frame_horizon, window_stations, and the rest of
-`grep -l -- --shot tests/cmake/*.cmake`) do not append the line: each keeps
-the client's output in its own variable, and not every one's shot waits on
-streamed terrain, so a mandatory check in each would have to be told which
-case it is, which was not worked out here. The two taken are the DEM's own
+**Left out, named.** The other 45 scripts that pass `--shot` and use the
+downloads cache (`grep -l -- --shot tests/cmake/*.cmake | xargs grep -l CACHE`,
+less the two taken: client_hands_over, client_views, client_on_server,
+frame_hud, frame_horizon, window_stations and the rest) do not append the
+line. The client says it only when its shot waits on streamed terrain
+(`src/frontend/client/main.cpp`, `if (terrain)`), so a mandatory check in each
+would have to be told which case it is; a helper that appends the line only
+when present would have avoided that, and was not chosen here. The two taken are the DEM's own
 shots and the nightly's 285 s test; the others are a tail if these do not
 place the 285 s.
 
@@ -33,8 +34,8 @@ Again the wait is the DEM fetch then tile building.
 ## CI's figures
 
 Read from draft run 47365922462 of #504 (linux-debug and windows-debug,
-Vulkan on llvmpipe, DEM and imagery warm in CI's cache; the full run, every
-platform, was not started: the draft's gate never went green, see below).
+Vulkan on llvmpipe, the DEM's files in CI's cache - the imagery not all:
+kept-while-away's "build" case fetched 79 tiles of it from the network).
 
 | test | runner | wait | where it went |
 |---|---|---|---|
@@ -50,17 +51,21 @@ runner) the wait is the tiles built from the DEM, one at a time - 99.9 of
 103.4 s and 75.5 of 75.6 s on Ubuntu, "waiting 221 s summed for their
 turns". Imagery fetches overlap it and are not the long pole; meshing and
 uploads are 0.1 s to 0.6 s. This is the "Terrain tiles are built from the DEM
-one at a time" item's cost. **The 285 s was not seen**: these are four tests
-at once without ASan on the nightly's load, 103 s at the most; the nightly's
-own figures (linux-debug ASan, four at once) are the project owner's to read
-when the nightly runs on main with this line in its figures.
+one at a time" item's cost. Not every shot fits it: the same run's
+imagery-refused D3D12 shots waited 28 to 37 s with 2.7 to 5.5 s of building -
+fetches held back by design. **The 285 s was not seen**: CI's linux-debug is
+ASan too, so ASan does not explain 103 s against 285 s; the nightly's load
+(four multi-process tests at once, repeated) may. The nightly now prints its
+figures as ci.yml does (a "The figures said" step, a line per repeat), so its
+next run says it.
 
 **The draft's gate.** Windows debug shard 3/14 failed on
 `the_client_with_the_window_joins_the_server_server_txt_names`: "Installed
 Vulkan doesn't implement the VK_EXT_headless_surface extension" (llvmpipe Mesa
 26.2.0 on the runner), with GLIDESLOPE_REQUIRE_WINDOW set - a runner-image
 matter, not this change's, which touches no window code. It is not fixed
-here, so the draft did not pass and the PR was not marked ready.
+here. The next draft run, 47389093860, passed that shard and went green;
+the PR was marked ready from it.
 
 **Still open.** The 285 s is not placed until a CI or nightly run's line is
 read and its time put in fetch, build, mesh or upload.

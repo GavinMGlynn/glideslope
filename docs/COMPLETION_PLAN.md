@@ -2003,14 +2003,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       and a stop there is named. *Verification: a 20 s bound turns it red;
       every run of a dispatched nightly passes.* Done 2026-12-04:
       nightly 47175116817 passed all five of its runs.
-- [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
-      A shot now says where its wait went. The 133 s here is placed: the DEM's
-      whole files (99 of 130 s), then building tiles one at a time. CI's
-      285 s not yet placed: the line is now in CI's figures (two tests), read
-      on draft runs: warm, the wait is tiles built one at a time (75 of 76 s);
-      the 285 s itself is not yet seen, the nightly's line is next. *Verification:
-      measured cold and warm, release and debug, the time placed in fetch,
-      decode or upload, and fixed or named.*
+- [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here,
+      placed here (DEM files, then tiles built one at a time) and, warm on CI,
+      tiles built (75 of 76 s); the 285 s itself, from the nightly, not yet
+      read. *Verification: measured cold and warm, release and debug, the
+      time placed in fetch, decode or upload, and fixed or named.*
 - [x] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
       cold shot. Its terrain now fetches only the byte ranges it reads, coarse
       tiles from the overviews. *Verification: a cold shot's DEM fetch, said
