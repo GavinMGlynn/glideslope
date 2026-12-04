@@ -2453,6 +2453,10 @@ What the client with the window does that the command-line client does, and what
       state** (protocol 28: 0.3 mm, 24 mm without). Missing: her levers never
       said, the stick and prediction are not put at them. *Verification: a
       take-over with her levers unsaid flies them all the same.*
+- [ ] **Every piston replay restores her manifold pressure** (found
+      2026-12-05): restored at every word, the S.23's engine stopped on the
+      server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
+      *Verification: the S.23 engine-stopped figure explained, or in bound.*
 - [ ] **`most_message_bytes` counts the sealing** (found 2026-12-05): it
       says 1,218 bytes where a sealed reliable body has 1,193, so a message
       the limits test passes may be refused by the socket. *Verification:
