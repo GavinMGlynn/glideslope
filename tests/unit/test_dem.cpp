@@ -481,25 +481,29 @@ GLIDESLOPE_TEST(a_coarse_height_is_read_from_the_overview_at_its_squares_centres
             const double latitude = cell.latitude + 1 - row / n;
             const double longitude = cell.longitude + column / n;
             const double fine = dem.height_above_geoid(latitude, longitude);
-            const double finer = dem.coarse_height_above_geoid(latitude, longitude, 1.9 / n);
+            const double finer =
+                dem.coarse_height_above_geoid(latitude, longitude, 1.9 / n);
             if (finer != fine) {
                 fail("asked finer than the overview at row " + std::to_string(row) +
-                     ", column " + std::to_string(column) + ": " + std::to_string(finer) +
-                     " rather than the full resolution's " + std::to_string(fine));
+                     ", column " + std::to_string(column) + ": " +
+                     std::to_string(finer) + " rather than the full resolution's " +
+                     std::to_string(fine));
             }
             for (const double spacing : {2.0 / n, 9.0 / n}) {
-                const double got = dem.coarse_height_above_geoid(latitude, longitude, spacing);
+                const double got =
+                    dem.coarse_height_above_geoid(latitude, longitude, spacing);
                 if (!near(got, plane(row, column), 1e-3)) {
                     fail("at row " + std::to_string(row) + ", column " +
                          std::to_string(column) + ", spacing " +
-                         std::to_string(spacing * n) + " samples: " + std::to_string(got) +
-                         " rather than " + std::to_string(plane(row, column)));
+                         std::to_string(spacing * n) +
+                         " samples: " + std::to_string(got) + " rather than " +
+                         std::to_string(plane(row, column)));
                 }
             }
             ++checked;
         }
     }
     check(checked == expected && expected == 281 * 281,
-          "every quarter-sample of the overview's interior: " + std::to_string(checked) +
-              " of " + std::to_string(expected));
+          "every quarter-sample of the overview's interior: " +
+              std::to_string(checked) + " of " + std::to_string(expected));
 }

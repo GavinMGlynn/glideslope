@@ -238,7 +238,10 @@ bool Dem::take_away(Tile& t, DemCell cell, const std::string& why) {
         return false;
     }
     const TileKey key{cell.latitude, cell.longitude, t.layer};
-    if (taken_away_.contains(key)) {
+    const std::optional<std::string> version =
+        t.bytes ? t.bytes->version() : std::nullopt;
+    if (const auto before = taken_away_.find(key);
+        before != taken_away_.end() && before->second == version) {
         throw DemError(why + ", and it was had anew as it was");
     }
     // Let go first, so nothing of this Dem's holds the file as it goes.
@@ -253,7 +256,7 @@ bool Dem::take_away(Tile& t, DemCell cell, const std::string& why) {
         throw DemError(why + "; and it cannot be taken away: " + e.what());
     }
     if (taken) {
-        taken_away_.insert(key);
+        taken_away_[key] = version;
     }
     return taken;
 }
@@ -344,7 +347,19 @@ float Dem::stored_sample(const Tile& t, DemCell cell, std::int64_t row,
             if (!take_away(gone, cell, why)) {
                 throw DemError(why);
             }
-            return stored_sample(tile(cell, gone.layer), cell, row, column, level);
+            const Tile& fresh = tile(cell, gone.layer);
+            // An overview's row and column are the old file's: the new one
+            // may have other overviews, or none, and then the height is
+            // worked out afresh (coarse_height_above_geoid).
+            if (level > 0 &&
+                (level >= fresh.tiff.images.size() ||
+                 fresh.tiff.images[level].width != gone.tiff.images[level].width ||
+                 fresh.tiff.images[level].height != gone.tiff.images[level].height ||
+                 fresh.tiff.images[0].width != gone.tiff.images[0].width ||
+                 fresh.tiff.images[0].height != gone.tiff.images[0].height)) {
+                throw OverviewsChanged{};
+            }
+            return stored_sample(fresh, cell, row, column, level);
         }
         if (block_cache_.size() >= max_blocks) {
             block_cache_.erase(block_order_.back());
@@ -459,6 +474,21 @@ double Dem::height_above_geoid(double latitude_deg, double longitude_deg) {
 
 double Dem::coarse_height_above_geoid(double latitude_deg, double longitude_deg,
                                       double spacing_deg) {
+    try {
+        return coarse_height(latitude_deg, longitude_deg, spacing_deg);
+    } catch (const OverviewsChanged&) {
+        // The tile was had anew with other overviews: worked out again on
+        // the new file's - once, since a tile is had anew in one version once.
+    }
+    try {
+        return coarse_height(latitude_deg, longitude_deg, spacing_deg);
+    } catch (const OverviewsChanged&) {
+        throw DemError("a DEM tile's overviews changed twice in one query");
+    }
+}
+
+double Dem::coarse_height(double latitude_deg, double longitude_deg,
+                          double spacing_deg) {
     if (!std::isfinite(latitude_deg) || !std::isfinite(longitude_deg)) {
         throw DemError("no height at a position that is not a number");
     }
