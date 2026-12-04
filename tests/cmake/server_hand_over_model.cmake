@@ -140,6 +140,7 @@ function(hand_over what)
                 --data "${DATA}" --timeout 30 --store "${_store}"
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err
         TIMEOUT ${HAND_OVER_TIMEOUT_S})
+    port_listened("${_served}" "${_err}")
     if(_rcs MATCHES "timeout")
         set(_said_so_far "(the client wrote no heard file)")
         if(EXISTS "${_heard}")
@@ -153,7 +154,6 @@ function(hand_over what)
                             "${_said_so_far}\n--- the server's output so far ---\n${_served}\n"
                             "--- standard error of both ---\n${_err}")
     endif()
-    port_listened("${_served}" "${_err}")
     if(NOT EXISTS "${_heard}")
         message(FATAL_ERROR "the client heard nothing (exit codes ${_rcs}):\n${_served}\n${_err}")
     endif()
