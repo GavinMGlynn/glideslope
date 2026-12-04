@@ -22,6 +22,26 @@ runs:
         # already in apt's cache.
         sudo systemctl stop apt-daily.timer apt-daily-upgrade.timer \
                             unattended-upgrades.service 2>/dev/null || true
+        # **Not Azure's mirror.** On 2026-12-04 it served five test shards
+        # their 49 MB at about 31 kB/s - 26 to 36 minutes of a 60-minute job,
+        # which then ran out (jobs 144703034223, 144762977728, 144807791194,
+        # 144807791180, 144807791232). It trickles rather than stalls, so the
+        # watch below never fires (actions/runner-images#15142, #14823,
+        # #12949). The image points apt at azure.archive.ubuntu.com, in the
+        # deb822 file on 26.04, sources.list before it, or the mirror list a
+        # mirror+file: source reads; archive.ubuntu.com is the same archive.
+        # Whatever still names Azure afterwards fails the step, so a new
+        # image's new place for it is found at once, not by a slow day.
+        apt_sources="/etc/apt/sources.list /etc/apt/sources.list.d /etc/apt/apt-mirrors.txt"
+        for f in $(sudo grep -rls 'azure\.archive\.ubuntu\.com' $apt_sources 2>/dev/null); do
+          sudo sed -i -E 's#(https?)://azure\.archive\.ubuntu\.com/#\1://archive.ubuntu.com/#g' "$f"
+          echo "apt's mirror moved off Azure in $f"
+        done
+        if sudo grep -rqs 'azure\.archive\.ubuntu\.com' $apt_sources; then
+          echo "::error::apt still names azure.archive.ubuntu.com"
+          sudo grep -rns 'azure\.archive\.ubuntu\.com' $apt_sources
+          exit 1
+        fi
         APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
                   -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=60"
         apt_progress() {

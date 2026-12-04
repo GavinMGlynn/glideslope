@@ -2557,6 +2557,11 @@ The pipeline: its length, its caches and what it costs a pull request.
       *Verification: a step failing twice then passing is run three times
       and passes; one always failing is run four times and fails.* Done
       2026-12-01.
+- [ ] **Azure's Ubuntu mirror crawled, and five test shards ran out of
+      time** (2026-12-04): 49 MB at 31 kB/s took 26 to 36 of their 60
+      minutes. Ubuntu jobs now fetch from archive.ubuntu.com. *Verification:
+      every Ubuntu job of a full run says its mirror moved, its set-up under
+      five minutes; the step fails if Azure is still named.*
 - [ ] **vcpkg rebuilds every package when GitHub updates a runner's compiler**
       (26-28 minutes a Windows configure). *Verification: a new runner image
       costs one rebuild, saved, not one per run.* Windows restores from
