@@ -11,7 +11,10 @@
 #include "sim/controller.hpp"
 #include "sim/transition.hpp"
 
+#include <algorithm>
 #include <cstdint>
+#include <limits>
+#include <optional>
 
 namespace glideslope::frontend {
 
@@ -120,6 +123,23 @@ inline sim::Controller::LawState law_heard(const net::LawState& m) {
         t.hover = h;
     }
     return s;
+}
+
+// **The steps a prediction begun on a law told flies to reach its present**
+// (glideslope_cli's `start`): from where the server's last applied input
+// began here, `began_step`, as far into it as the server had flown,
+// `steps_into`, to `now_step` - never fewer than none nor more than `most`,
+// the steps a client keeps. **Nothing when the count is saturated**: the
+// wire carries it in two bytes, and 65,535 says only that it is at least
+// that - counted from an input from before the AI had flown her 546 s, a
+// prediction caught up from it flew up to `most` steps more than the server
+// had (the review of #502).
+inline std::optional<long long> steps_owed_on_law(long long now_step, long long began_step,
+                                                  std::uint16_t steps_into, long long most) {
+    if (steps_into == std::numeric_limits<std::uint16_t>::max()) {
+        return std::nullopt;
+    }
+    return std::clamp(now_step - (began_step + static_cast<long long>(steps_into)), 0LL, most);
 }
 
 } // namespace glideslope::frontend

@@ -2711,11 +2711,16 @@ public:
     // says which input it last applied and how far into it it has flown,
     // and a prediction begun on that word is carried from there to now
     // (start). Kept from the newest input the server says it applied, and
-    // so across a hand-over - the AI flying her, the server applies none of
-    // hers, and says the one before it - where `before_` keeps four seconds.
+    // so across a hand-over, where `before_` keeps four seconds; at most
+    // 65,536 of them, the oldest let go first. A sequence lower than the
+    // newest kept - a session begun again numbers from 1 - lets every one
+    // kept go: they were another session's.
     void note_began(std::uint32_t sequence, const glideslope::sim::Controls& c) {
         newest_sent_ = c;
-        if (sequence == 0 || (!input_began_.empty() && input_began_.rbegin()->first >= sequence)) {
+        if (!input_began_.empty() && sequence < input_began_.rbegin()->first) {
+            input_began_.clear();
+        }
+        if (sequence == 0 || (!input_began_.empty() && input_began_.rbegin()->first == sequence)) {
             return;
         }
         input_began_[sequence] = stepped_;
@@ -4529,24 +4534,32 @@ private:
                               ? static_cast<std::size_t>(began - before_.begin()) + steps_into
                               : before_.size();
         // **Begun on a law told, its input not among them but its step
-        // known** (note_began) - an input from before a hand-over, the
-        // server's last while the AI flew her:
-        // as many steps flown as the server's word is behind this client's
-        // present, the newest kept as they were, the rest before them on the
-        // first kept, or the newest sent. Taken back while her law flew her,
-        // the prediction begun on the law told - the steps since the take-back
-        // cleared - flew none: her law ran a round trip behind the server's
-        // and converted her back that much later, her pitch 0.93 degree off
-        // (2026-12-04). **A law's alone**: a prediction begun on the motion is
-        // put right by the next word, and an AI's aircraft taken over and
-        // caught up this way stepped 22 m on the screen as it was given her
-        // (CI, a_player_takes_over_an_ai_aircraft_with_no_step_...).
+        // known** (note_began) - the input the server counts from at a
+        // take-back: as many steps flown as the server's word is behind this
+        // client's present (frontend::steps_owed_on_law; none counted from a
+        // saturated count), the newest kept as they were, the rest before
+        // them on the first kept, or the newest sent. Taken back while her
+        // law flew her, the prediction begun on the law told - the steps
+        // since the take-back cleared - flew none: her law ran a round trip
+        // behind the server's and converted her back that much later, her
+        // pitch 0.93 degree off (2026-12-04). **A law's alone**: a prediction
+        // begun on the motion is put right by the next word, and an AI's
+        // c172p taken over and caught up this way, 52 steps through a 200 ms
+        // relay, was drawn 20.9 m on from where the window had drawn her
+        // from the updates, as it was given her - the count was fresh there,
+        // the server applying the input the take-over came with (CI and
+        // linux-debug, a_player_takes_over_an_ai_aircraft_with_no_step_at_200_ms...).
         std::vector<std::pair<std::uint32_t, glideslope::sim::Controls>> to_fly;
         const auto known = input_began_.find(last_applied);
-        if (law != nullptr && began == before_.end() && known != input_began_.end()) {
-            const long long owed = std::clamp<long long>(
-                stepped_ - (known->second + static_cast<long long>(steps_into)), 0,
-                static_cast<long long>(glideslope::sim::most_unacknowledged));
+        const std::optional<long long> owing =
+            law != nullptr && began == before_.end() && known != input_began_.end()
+                ? glideslope::frontend::steps_owed_on_law(
+                      stepped_, known->second,
+                      static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
+                      static_cast<long long>(glideslope::sim::most_unacknowledged))
+                : std::nullopt;
+        if (owing) {
+            const long long owed = *owing;
             const auto kept = std::min(static_cast<std::size_t>(owed), before_.size());
             for (long long i = 0; i < owed - static_cast<long long>(kept); ++i) {
                 to_fly.emplace_back(last_applied,
@@ -4562,21 +4575,19 @@ private:
             }
         }
         for (const auto& [sequence, controls] : to_fly) {
-            {
-                const std::uint64_t step = prediction_->steps();
-                prediction_->step(sequence, controls);
-                ++caught_up;
-                // **Kept, as every step flown is**: the first words after
-                // are about these steps, and are held against them
-                // (frontend::OwnWords) - not counted in the error, flown
-                // while joining.
-                const glideslope::sim::Motion flown = aircraft_->motion();
-                predicted_at_.push_back({step, flown.location_ecef_m,
-                                         std::hypot(flown.uvw_mps[0], flown.uvw_mps[1],
-                                                    flown.uvw_mps[2]),
-                                         false, pitch_of(flown), std::nullopt, std::nullopt,
-                                         std::nullopt});
-            }
+            const std::uint64_t step = prediction_->steps();
+            prediction_->step(sequence, controls);
+            ++caught_up;
+            // **Kept, as every step flown is**: the first words after
+            // are about these steps, and are held against them
+            // (frontend::OwnWords) - not counted in the error, flown
+            // while joining.
+            const glideslope::sim::Motion flown = aircraft_->motion();
+            predicted_at_.push_back({step, flown.location_ecef_m,
+                                     std::hypot(flown.uvw_mps[0], flown.uvw_mps[1],
+                                                flown.uvw_mps[2]),
+                                     false, pitch_of(flown), std::nullopt, std::nullopt,
+                                     std::nullopt});
         }
         before_.clear();
         const double ended_s = since_began();

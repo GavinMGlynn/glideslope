@@ -1,5 +1,7 @@
 #include "harness.hpp"
 
+#include "frontend/law_told.hpp"
+
 #include "net/inside.hpp"
 #include "net/protocol.hpp"
 #include "net/sealing.hpp"
@@ -1026,4 +1028,27 @@ GLIDESLOPE_TEST(a_state_update_carries_the_ailerons_elevator_and_rudder_by_their
           "the surfaces were written as " + std::to_string(sent[0]) + " " +
               std::to_string(sent[1]) + " " + std::to_string(sent[2]) + " " +
               std::to_string(sent[3]));
+}
+
+// **A prediction begun on a law told catches up to its present**, from the
+// step its server's last applied input began here and as far into it as the
+// server had flown (frontend::steps_owed_on_law) - and **not from a count
+// the wire has saturated**: two bytes stop at 65,535 steps, 546 s, and the AI
+// flying her that long, a client caught up from it flew up to its four
+// seconds more than the server had (the review of #502). Every case of the
+// count's edge built: below it, at it, and the clamps either side.
+GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count) {
+    using glideslope::frontend::steps_owed_on_law;
+    constexpr long long most = 480;
+    const auto owed = [](std::uint16_t into, long long now) {
+        return steps_owed_on_law(now, 1000, into, most);
+    };
+    check(owed(0, 1024) == 24, "24 steps on from the input's own step");
+    check(owed(10, 1024) == 14, "as far into it as the server had flown, less");
+    check(owed(30, 1024) == 0, "never fewer than none");
+    check(owed(0, 5000) == most, "never more than the steps kept");
+    check(owed(65534, 1000 + 65534 + 24) == 24, "one short of saturated, still counted");
+    check(!owed(65535, 1000 + 65535 + 24).has_value(),
+          "a saturated count says nothing: caught up from it, the steps owed are unknown");
+    check(!owed(65535, 1000 + 200000).has_value(), "nor when the AI flew her far longer");
 }

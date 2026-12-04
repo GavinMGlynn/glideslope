@@ -1261,6 +1261,9 @@ struct Connection {
     // does, and the client places the server's word on its own clock by it
     // (sim::Prediction).
     std::int64_t steps_into_input = 0;
+    // **The newest input heard and let go** - the AI flying her - for a
+    // take-back to count from (`taken_back_from`).
+    std::uint32_t newest_let_go = 0;
     // The controls last flown from one of its inputs, for `--test-say-controls`.
     std::optional<glideslope::net::ControlList> controls_flown;
     // **The inputs heard and not yet applied**, oldest first, each flown
@@ -6274,7 +6277,23 @@ void apply_input(Connection& c, Fleet& fleet) {
     if (newest && fleet.fly(c.aircraft, glideslope::sim::Controls::from_list(newest->controls))) {
         c.last_input_applied = newest->sequence;
         c.steps_into_input = 0;
+    } else if (newest) {
+        c.newest_let_go = std::max(c.newest_let_go, newest->sequence);
     }
+}
+
+// **Taken back, the steps counted from the newest input heard**, though
+// the AI flew her and none was applied: counted from the last applied
+// before the hand-over, the count - two bytes on the wire - stopped at
+// 65,535 steps, 546 s, and a client catching up from it on the law told
+// flew up to its four seconds of steps more than the server had
+// (glideslope_cli's `start`, 2026-12-04). Its client has that input's
+// step, and the server's word is placed from it.
+void taken_back_from(Connection& c) {
+    if (c.newest_let_go > c.last_input_applied) {
+        c.last_input_applied = c.newest_let_go;
+    }
+    c.steps_into_input = 0;
 }
 
 // **The inputs due by step `stepped`**: the newest of them flown from it,
@@ -6283,7 +6302,9 @@ void apply_input(Connection& c, Fleet& fleet) {
 // the step it is flown from (`--test-say-controls`).
 void apply_due(Connection& c, Fleet& fleet, std::int64_t stepped, bool say) {
     const auto due = c.inputs_heard.due_by(stepped);
-    if (due && fleet.fly(c.aircraft, glideslope::sim::Controls::from_list(due->controls))) {
+    if (due && !fleet.fly(c.aircraft, glideslope::sim::Controls::from_list(due->controls))) {
+        c.newest_let_go = std::max(c.newest_let_go, due->sequence);
+    } else if (due) {
         c.last_input_applied = due->sequence;
         c.steps_into_input = 0;
         if (say) {
@@ -6808,7 +6829,10 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                     (swap.to == glideslope::net::Controller::ai ||
                      swap.to == glideslope::net::Controller::person)) {
                     apply_input(c, *fleet);
-                    (void)fleet->hand(c.aircraft, swap.to == glideslope::net::Controller::ai);
+                    if (fleet->hand(c.aircraft, swap.to == glideslope::net::Controller::ai) &&
+                        swap.to == glideslope::net::Controller::person) {
+                        taken_back_from(c);
+                    }
                 } else if (fleet != nullptr && c.aircraft != glideslope::net::no_aircraft &&
                            glideslope::net::read(
                                std::span<const std::uint8_t>(message.data(), message.size()),
