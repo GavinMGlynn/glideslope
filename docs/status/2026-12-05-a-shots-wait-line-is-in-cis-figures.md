@@ -9,7 +9,17 @@ appends the line to the test's `figures.txt` under the test's name, which CI's
 "The figures said" step prints on every platform. It fails the test when the
 shot did not say the line. Taken by `frame_terrain.cmake` (the DEM, imagery
 and imagery-refused shots) and `client_kept_while_away.cmake` (the nightly's
-window-client shots, both cases). Other shot-taking tests do not yet.
+window-client shots, both cases). 
+
+**Left out, named.** The other 46 scripts that pass `--shot` with the
+downloads cache (client_hands_over, client_views, client_on_server,
+frame_hud, frame_horizon, window_stations, and the rest of
+`grep -l -- --shot tests/cmake/*.cmake`) do not append the line: each keeps
+the client's output in its own variable, and not every one's shot waits on
+streamed terrain, so a mandatory check in each would have to be told which
+case it is, which was not worked out here. The two taken are the DEM's own
+shots and the nightly's 285 s test; the others are a tail if these do not
+place the 285 s.
 
 **Verification.** Red: with the helper's pattern made one the line cannot
 match (the line as if suppressed), `a_shot_of_mount_taranaki_matches_the_dem_
