@@ -244,11 +244,12 @@ set(_pitch "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}")
 math(EXPR _pitch_mdeg "${CMAKE_MATCH_1} * 1000 + ${CMAKE_MATCH_2}")
 # **Half a degree, every scene.** Taken back mid-way through the AI's
 # conversion back, her selector off, her predicted pitch was 0.933 degrees off
-# the server's (2026-12-04), held to 1.5 then: every replay swung her nozzle
-# on from where the newest step's rate limit had it (sim::Aircraft's replay
-# state), and her prediction, begun on the law told, flew none of the steps
-# since it, her law a round trip behind (glideslope_cli's `start`). 0.033
-# since.
+# the server's (2026-12-04), held to 1.5 then: her nozzle and fan vanes, rate-
+# limited actuators, were begun at every replay where the newest step had
+# left them - kinematics since (tools/make_f35b.py), which a replay puts back
+# exactly - and her prediction, begun on the law told, flew none of the steps
+# since it, her law a round trip behind (glideslope_cli's `start`). 0.030
+# since, on linux-debug.
 set(_pitch_most_mdeg 500)
 if(_pitch_mdeg GREATER _pitch_most_mdeg)
     message(FATAL_ERROR "her predicted pitch was ${_pitch} degrees off the server's, over "

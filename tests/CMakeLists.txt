@@ -492,6 +492,7 @@ set(GLIDESLOPE_UNIT_TESTS
     every_aircraft_says_which_class_it_is_and_the_requirements_agree
     a_local_velocity_becomes_the_same_velocity_in_the_earths_frame
     a_state_packet_written_and_read_back_is_the_same_packet
+    a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
     a_state_packet_filled_to_its_limits_fits_in_one_datagram
     every_truncation_of_a_state_packet_is_refused
     every_single_byte_change_to_a_state_packet_is_read_or_refused

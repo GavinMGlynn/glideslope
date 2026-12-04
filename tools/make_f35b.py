@@ -710,7 +710,7 @@ def lift_system():
         return (f"{i}<kinematic name=\"{name}\">\n{i}    <input>{command}</input>\n"
                 f"{i}    <noscale/>\n{i}    <traverse>\n"
                 f"{i}        <setting><position>{lo:g}</position><time>0</time></setting>\n"
-                f"{i}        <setting><position>{hi:g}</position><time>{(hi - lo) / rate:g}</time></setting>\n"
+                f"{i}        <setting><position>{hi:g}</position><time>{(hi - lo) / rate!r}</time></setting>\n"
                 f"{i}    </traverse>\n{i}    <output>{output}</output>\n{i}</kinematic>\n")
 
     base = "fcs/lift-system-base-lbf"
