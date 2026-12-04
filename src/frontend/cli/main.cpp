@@ -221,6 +221,11 @@ std::size_t connect_until_compared = 0;
 // prediction has begun on a law the server told it (`LAW_STATE`) - given
 // her by a take-over or a take-back, not as it joined.
 std::size_t connect_until_compared_on_law = 0;
+// **(`--until-law-decided`)**: with `--until-compared-on-law`, and until the
+// law told has asked a hover or let her go converted - the server's too,
+// as its word says no law flies her - as a person taking her back
+// converting back waits to see which (server_stovl_take_over.cmake).
+bool connect_until_law_decided = false;
 // **(`--until-compared-on-ground N`)**: the same, counted only once every
 // tile its air's ground asked for has arrived (`note_ground_had`) - what a
 // test of a client joining with no tiles cached waits for, however long the
@@ -396,6 +401,17 @@ bool connect_when_hovering = false;
 // only; the hand-over waits until its prediction is converted and slowing
 // through 120 knots to a hover (server_stovl_take_over.cmake).
 bool connect_hand_over_when_slowing = false;
+// **(`--when-converting-back`)**: `--take-back-at` names the earliest time
+// only; the take-back waits until its own aircraft, handed to the AI, a law
+// still flying her (her motion's height asked said), is going 10 m/s faster
+// than the least she has gone since the hand-over: slowed, and gathering
+// speed again as the AI converts her back. An event, not a time
+// (server_stovl_take_over.cmake). **(`--selector-off-once-handed-over`)**:
+// with `--stovl-land`, its pilot's STOVL selector is off from the hand-over
+// on, the rest of the stick as it was: a person taking her back on a
+// conventional selector.
+bool connect_when_converting_back = false;
+bool connect_selector_off_once_handed_over = false;
 // **(`--from-held`)**: with `--predict`, it joins as the windowed client does
 // - asking for its own aircraft's levers (`WATCH`), sending nothing until it
 // has them, its prediction begun on them - and every input it sends is what
@@ -736,6 +752,10 @@ void print_usage(std::FILE* out) {
         "                            for a converted prediction slowing below 120 kt\n"
         "                            --when-hovering makes --take-over-at and\n"
         "                            --take-back-at wait until the aircraft is hovering\n"
+        "                            --when-converting-back makes --take-back-at wait\n"
+        "                            until the AI gathers speed converting her back\n"
+        "                            --selector-off-once-handed-over (with\n"
+        "                            --stovl-land) puts its STOVL selector off then\n"
         "                            --hand-over-at S asks, S seconds in, for its own\n"
         "                            aircraft to be handed to the AI pilot, and\n"
         "                            --take-back-at S for it back (or\n"
@@ -780,6 +800,8 @@ void print_usage(std::FILE* out) {
         "                            --until-compared-on-law N the same, counted once\n"
         "                            its prediction begins on a law the server told\n"
         "                            it, taking her over or back\n"
+        "                            --until-law-decided (with it) and until that law\n"
+        "                            asks a hover or lets her go converted\n"
         "                            --stovl-land (with --predict) selects STOVL mode\n"
         "                            five seconds in, with the stick forward and the\n"
         "                            lever still, and\n"
@@ -2306,7 +2328,7 @@ public:
             stovl_selected_at_ = sequence;
         }
         if (stovl_selected_at_) {
-            c.stovl = 1.0;
+            c.stovl = selector_off_ ? 0.0 : 1.0;
             c.throttle = 0.7;
             c.elevator = stovl_level_ ? 0.0 : -1.0;
             const long after = static_cast<long>(sequence) - static_cast<long>(*stovl_selected_at_);
@@ -2325,6 +2347,10 @@ public:
     // inputs wait for the server's word on the levers it holds her on.
     void stovl_at_once() {
         stovl_at_once_ = true;
+    }
+    // `--selector-off-once-handed-over`: its pilot's selector off from now.
+    void selector_off() {
+        selector_off_ = true;
     }
     // **Flown from what the server held her on** (`--from-held`): it joins
     // as the windowed client does, asking for her levers and sending
@@ -2613,6 +2639,16 @@ public:
                 let_go(sequence);
                 break;
             }
+            if (law_since_ && !law_since_->did && prediction_->laws()) {
+                const glideslope::sim::Transition* law = prediction_->laws()->transition();
+                if (!law) {
+                    char did[80];
+                    std::snprintf(did, sizeof did, "let her go, converted, %.1f s after",
+                                  static_cast<double>(prediction_->steps() - law_since_->told_at_step) /
+                                      static_cast<double>(glideslope::sim::steps_per_second));
+                    law_since_->did = did;
+                }
+            }
             if (!law_made_ && prediction_->laws() && prediction_->laws()->transition()) {
                 law_made_ = {sequence, step,
                              prediction_->laws()->transition()->throttle_integral_made_with(),
@@ -2760,6 +2796,9 @@ public:
             }
         }
         if (state.yours && newest && !ai_flying_) {
+            if (law_since_ && !glideslope::net::stovl_height_asked(*state.yours)) {
+                law_since_->server_let_go = true;
+            }
             reconciled_s_ = state.simulation_time_s;
             if (wants_levers() && !levers_ && state.watched &&
                 state.watched->aircraft == state.your_aircraft) {
@@ -3748,6 +3787,16 @@ public:
     std::size_t compared_on_ground() const { return errors_ground_had_m_.size(); }
     // Whether its prediction has begun on a law the server told it.
     bool begun_on_law() const { return !law_begun_lines_.empty(); }
+    // `--until-law-decided`: the law told has asked a hover, or let her
+    // go converted here and on the server alike.
+    bool law_asks_hover() const {
+        const glideslope::sim::Transition* law =
+            prediction_ && prediction_->laws() ? prediction_->laws()->transition() : nullptr;
+        return law && law->state().last_asked_hover.value_or(false);
+    }
+    bool law_decided() const {
+        return law_since_ && (law_asks_hover() || (law_since_->did && law_since_->server_let_go));
+    }
 
     std::vector<std::string> report() const {
         std::vector<std::string> lines;
@@ -3781,6 +3830,17 @@ public:
             lines.emplace_back(line);
         }
         lines.insert(lines.end(), law_begun_lines_.begin(), law_begun_lines_.end());
+        if (law_since_) {
+            const LawSince& l = *law_since_;
+            std::snprintf(line, sizeof line,
+                          "stovl: told her law last asked %s, held on selector %s, %s; since, "
+                          "her prediction's law %s",
+                          !l.asked ? "nothing" : *l.asked ? "a hover" : "wing-borne flight",
+                          !l.selector ? "none" : *l.selector >= 0.5 ? "1" : "0",
+                          l.selected ? "selected" : "not selected",
+                          l.did ? l.did->c_str() : law_asks_hover() ? "asks a hover" : "asks wing-borne flight");
+            lines.emplace_back(line);
+        }
         // **And once joined**: from the first word heard with the clocks'
         // difference known, as the prediction error is compared. Joining,
         // the prediction is flown on from an update a trip old over steps
@@ -4191,6 +4251,8 @@ private:
                       law.simulation_time_s, static_cast<unsigned>(law.stage),
                       law.bank_held_deg);
         law_begun_lines_.emplace_back(line);
+        law_since_ = LawSince{prediction_->steps(), law.last_asked_hover,
+                              law.selector_at_take_back, law.selected_at_take_back, {}};
         // **The errors counted from here**: what was compared before - the
         // aircraft it flew before a take-over - is another aircraft's.
         compared_ = 0;
@@ -4569,6 +4631,22 @@ private:
     }
     bool stovl_land_ = false;
     bool stovl_at_once_ = false;
+    bool selector_off_ = false;
+    // **What her law did first since the law told**, as her prediction
+    // flew it: from the law told asking no hover, a hover asked, or her let
+    // go converted; said with the told law's selector and selection, for
+    // server_stovl_take_over.cmake's converting-back scenes to hold beside
+    // the server's.
+    struct LawSince {
+        std::uint64_t told_at_step = 0;
+        std::optional<bool> asked;
+        std::optional<double> selector;
+        bool selected = false;
+        std::optional<std::string> did;
+        // The server's word since says no law flies her.
+        bool server_let_go = false;
+    };
+    std::optional<LawSince> law_since_;
     bool stovl_level_ = false;
     long stovl_bank_at_ = -1;
     bool from_held_ = false;
@@ -5089,6 +5167,11 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
     double ai_hovering_from_s = -1.0;
     double own_hovering_from_s = -1.0;
     double hover_clock_s = 0.0;
+    // `--when-converting-back`: the least its own has gone since the
+    // hand-over, m/s, and whether she is now going 10 m/s faster than it
+    // with a law still flying her.
+    double own_least_mps = -1.0;
+    bool own_converting_back = false;
     // **Stay until what is waited for is heard** (`--until-flying-again N`):
     // a test waiting for a collision and the flying again after it waits for
     // that, with SECONDS only the most it will wait. Thirty seconds of the
@@ -5232,7 +5315,8 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
             break;
         }
         if (connect_until_compared_on_law > 0 && predicting && predicting->begun_on_law() &&
-            predicting->compared() >= connect_until_compared_on_law) {
+            predicting->compared() >= connect_until_compared_on_law &&
+            (!connect_until_law_decided || predicting->law_decided())) {
             break;
         }
         if (connect_stovl_land && predicting && predicting->stovl_done()) {
@@ -5503,6 +5587,9 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 (!hand_over_model || hc.hand_over_tried)) {
                 asked_to_hand_over = true;
                 ask(glideslope::net::Controller::ai);
+                if (predicting && connect_selector_off_once_handed_over) {
+                    predicting->selector_off();
+                }
                 if (hc.seat && hand_over_model) {
                     hc.seat->handed_over();
                     say_heard("handed over, planned by " + hc.seat->provider());
@@ -5528,7 +5615,8 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
             };
             const bool back_now = (take_back_at_s >= 0.0 && up_s >= take_back_at_s &&
                                    (hand_over_at_s < 0.0 || asked_to_hand_over) &&
-                                   hovered(own_hovering_from_s)) ||
+                                   hovered(own_hovering_from_s) &&
+                                   (!connect_when_converting_back || own_converting_back)) ||
                                   (hc.take_back_while_looking && hc.seat && hc.seat->looking());
             if (back_now && !asked_to_take_back) {
                 asked_to_take_back = true;
@@ -6015,6 +6103,22 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
             }
             if (mine != glideslope::net::no_aircraft) {
                 hovering_since(mine, own_hovering_from_s);
+            }
+            if (connect_when_converting_back && asked_to_hand_over &&
+                mine != glideslope::net::no_aircraft) {
+                for (const glideslope::net::AircraftState& a : state->aircraft) {
+                    if (a.index != mine) {
+                        continue;
+                    }
+                    const double mps = std::hypot(static_cast<double>(a.vx_mps),
+                                                  static_cast<double>(a.vy_mps),
+                                                  static_cast<double>(a.vz_mps));
+                    own_least_mps = own_least_mps < 0.0 ? mps : std::min(own_least_mps, mps);
+                    own_converting_back =
+                        a.controller == glideslope::net::Controller::ai && state->yours &&
+                        glideslope::net::stovl_height_asked(*state->yours) &&
+                        mps >= own_least_mps + 10.0;
+                }
             }
             last_step = std::llround(state->simulation_time_s *
                                      static_cast<double>(glideslope::sim::steps_per_second));
@@ -7145,6 +7249,10 @@ static int run_program(int argc, char** argv) {
                     }
                     continue;
                 }
+                if (args[i] == "--until-law-decided") {
+                    connect_until_law_decided = true;
+                    continue;
+                }
                 if (args[i] == "--until-compared-on-law" && i + 1 < args.size()) {
                     connect_until_compared_on_law =
                         static_cast<std::size_t>(std::stoul(std::string(args[++i])));
@@ -7236,6 +7344,14 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--when-hovering") {
                     connect_when_hovering = true;
+                    continue;
+                }
+                if (args[i] == "--when-converting-back") {
+                    connect_when_converting_back = true;
+                    continue;
+                }
+                if (args[i] == "--selector-off-once-handed-over") {
+                    connect_selector_off_once_handed_over = true;
                     continue;
                 }
                 if (args[i] == "--leave-once-bank-held") {

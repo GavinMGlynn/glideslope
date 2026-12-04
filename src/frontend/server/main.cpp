@@ -2197,6 +2197,18 @@ public:
     // because this is where the answer is known.
     bool fly(std::uint8_t index, const glideslope::sim::Controls& controls) {
         for (Aircraft& a : flown_) {
+            // **Her person's STOVL selector, kept while the AI flies her**,
+            // and nothing else of the input: a switch, it decides at the
+            // take-back whether she is held hovering or let convert
+            // (sim::Controller::to_pilot), where her levers are caught up
+            // from the AI's at a hand's pace to whatever arrives. Kept from
+            // before the hand-over, a selector put off since was taken back
+            // on, asked a hover until her first input since (2026-12-04).
+            if (a.index == index && a.slot >= 0 && ai_flying(a) &&
+                a.aircraft->has_lift_system()) {
+                a.selector_while_ai = controls.stovl;
+                return false;
+            }
             if (a.index == index && !ai_flying(a)) {
                 // **Her first input since a take-over, said** with the gear
                 // command she was held on until it and the one it brings:
@@ -2241,6 +2253,28 @@ public:
             }
         }
         return false;
+    }
+
+    // **What her law did first since she was taken back**, said once: let
+    // her go, converted wing-borne, or asked a hover where it was asked
+    // none at the take-back. Her person's selector says which: off, she
+    // converts; on, she goes to the hover (2026-12-04). What
+    // server_stovl_take_over.cmake's converting-back scenes read.
+    static void said_law_since_take_back(Aircraft& a) {
+        if (!a.law_since_take_back_s) {
+            return;
+        }
+        const glideslope::sim::Transition* law = a.controller->transition();
+        const bool hover = law && law->state().last_asked_hover.value_or(false) &&
+                           !a.law_asked_at_take_back.value_or(false);
+        if (law && !hover) {
+            return;
+        }
+        std::printf("aircraft %u, taken back, %s %.1f s after\n", static_cast<unsigned>(a.index),
+                    law ? "asked a hover by her law" : "let go by her law, converted",
+                    a.aircraft->state().sim_time_s - *a.law_since_take_back_s);
+        std::fflush(stdout);
+        a.law_since_take_back_s.reset();
     }
 
     // **Whether she stayed in the STOVL mode she was taken over in**, said
@@ -2703,6 +2737,9 @@ public:
             // Her mode since a take-over is no longer what is asked of her
             // once she is handed over or taken back (said_mode_since_take_over).
             a.mode_at_take_over.reset();
+            a.law_since_take_back_s.reset();
+            const std::optional<double> selector_while_ai = a.selector_while_ai;
+            a.selector_while_ai.reset();
             // **A lesson ended by it**: handed to the AI, the AI holds what
             // she is doing (to_ai), not what the instructor last asked - a
             // stall's entry flown on to the stall. Its controller is the AI's
@@ -2730,9 +2767,28 @@ public:
             if (to_ai) {
                 a.controller->to_ai();
             } else {
+                if (selector_while_ai) {
+                    a.held.stovl = *selector_while_ai;
+                }
                 a.controller->set_pilot(a.held);
                 a.controller->to_pilot();
                 given_back(a, "taken back from the AI");
+                // **Taken back while her law flies her**: her selector, and
+                // what her law was last asked, said - the situation a test
+                // builds - and what her law does next watched for
+                // (said_law_since_take_back): taken back converting back
+                // with her selector on, she was held converting until it
+                // moved off and on (2026-12-04).
+                if (const glideslope::sim::Transition* law = a.controller->transition()) {
+                    const std::optional<bool> asked = law->state().last_asked_hover;
+                    std::printf("aircraft %u taken back on her STOVL selector %.0f, her law "
+                                "last asked %s\n",
+                                static_cast<unsigned>(index), a.held.stovl,
+                                !asked ? "nothing" : *asked ? "a hover" : "wing-borne flight");
+                    std::fflush(stdout);
+                    a.law_since_take_back_s = a.aircraft->state().sim_time_s;
+                    a.law_asked_at_take_back = asked;
+                }
                 if (move_taken_back_s_ >= 0.0) {
                     a.move_at_steps =
                         steps_ + static_cast<std::int64_t>(std::llround(
@@ -4263,6 +4319,7 @@ public:
                     a.aircraft->set_controls(*a.flown_on);
                     a.controller->gear_put(a.flown_on->gear);
                 }
+                said_law_since_take_back(a);
                 // **Her STOVL law made**, and what it was seeded with, for a
                 // test to hold her client's prediction's against.
                 if (const glideslope::sim::Transition* law = a.controller->transition();
@@ -4383,6 +4440,14 @@ public:
         std::optional<double> mode_at_take_over = std::nullopt;
         double taken_over_at_s = 0.0;
         std::optional<double> mode_left_s = std::nullopt;
+        // **Taken back while a law flew her**: when, on her clock, and what
+        // the law was last asked then, until said_law_since_take_back says
+        // what it did next.
+        std::optional<double> law_since_take_back_s = std::nullopt;
+        std::optional<bool> law_asked_at_take_back = std::nullopt;
+        // Her person's STOVL selector in the newest input heard while the AI
+        // flew her, which nothing flies: hers at the take-back (`hand`).
+        std::optional<double> selector_while_ai = std::nullopt;
         // Given a player, and no input of hers applied since.
         bool given_unflown = false;
         // **Where it started, and what it crashes by**: flown again from

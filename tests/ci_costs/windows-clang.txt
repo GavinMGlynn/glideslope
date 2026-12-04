@@ -1,6 +1,7 @@
 # Seconds each test took on CI, the longest of runs 45995633461, 45951547919, 45919304743, 46106569461 (45995633461, 46106569461 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 596 tests these runs did not run keep their earlier figures; the seven every-lesson pieces estimated from the six that were: their total over seven, and a fifth more; 8 tests estimated, not measured: every_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once split 8 ways, 174 s each of its 1387; since 2026-11-29 the every-lesson pieces (renamed: her own flying too) estimated 180 s more in a debug build and 150 in a release, the lessons screen 60 s more, and the instructor test of her own flying estimated; the put-back failure test and the squat-switch test estimated (2026-11-29)
 # 2026-12-03: the two tests of the window client's stick joining again (client_rejoin_stick.cmake) estimated, not measured: each at the figure of the window client joining its server started again, the same two servers and client
 # 2026-12-04: three renamed tests' old names taken out (their new names were already here): the C182's corner landings in seven of the nine winds, the F-22A's orbit at 225 kt, the AI J-3 Cub on final at her own weight
+# 2026-12-04: the two tests of an F-35B taken back converting back, her selector on and off, estimated, not measured: each at the figure of its twin taken back wing-borne (server_stovl_take_over.cmake), the same hand-over and route
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 112 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -269,6 +270,8 @@
 132 a_client_slower_to_prepare_than_the_servers_timeout_is_not_let_go_and_seeds_its_law_as_the_server_does
 12 a_client_stalled_past_the_timeout_joins_again_by_itself
 7 a_client_started_with_online_reaches_the_server_server_txt_names
+336 a_client_taking_back_its_f35b_converting_back_with_her_selector_off_is_let_go_converted_and_predicts_it
+336 a_client_taking_back_its_f35b_converting_back_with_her_selector_on_is_put_in_the_hover_and_predicts_it
 336 a_client_taking_back_its_f35b_from_the_ai_wing_borne_in_stovl_mode_predicts_the_law_the_server_makes_her
 214 a_client_taking_back_its_f35b_hovering_from_the_ai_predicts_her_from_the_servers_law_state
 207 a_client_taking_over_an_ai_f35b_hovering_predicts_her_from_the_servers_law_state

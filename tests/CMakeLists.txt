@@ -3707,14 +3707,22 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join)
 # **And taking her over from the AI, or back from it, hovering**: an AI
 # F-35B planned at her vertical-landing loading, and a player's handed to
 # the AI and taken back; and one the AI converted back, taken back with
-# STOVL mode still selected. See cmake/server_stovl_take_over.cmake.
-foreach(_scene IN ITEMS take_over take_back take_back_wing_borne)
+# STOVL mode still selected; and one taken back while the AI converts her
+# back, her selector on or off. See cmake/server_stovl_take_over.cmake.
+foreach(_scene IN ITEMS take_over take_back take_back_wing_borne converting_back_selector_on
+                        converting_back_selector_off)
     if(_scene STREQUAL "take_over")
         set(_name a_client_taking_over_an_ai_f35b_hovering_predicts_her_from_the_servers_law_state)
         set(_port 24984)
     elseif(_scene STREQUAL "take_back_wing_borne")
         set(_name a_client_taking_back_its_f35b_from_the_ai_wing_borne_in_stovl_mode_predicts_the_law_the_server_makes_her)
         set(_port 24988)
+    elseif(_scene STREQUAL "converting_back_selector_on")
+        set(_name a_client_taking_back_its_f35b_converting_back_with_her_selector_on_is_put_in_the_hover_and_predicts_it)
+        set(_port 25040)
+    elseif(_scene STREQUAL "converting_back_selector_off")
+        set(_name a_client_taking_back_its_f35b_converting_back_with_her_selector_off_is_let_go_converted_and_predicts_it)
+        set(_port 25044)
     else()
         set(_name a_client_taking_back_its_f35b_hovering_from_the_ai_predicts_her_from_the_servers_law_state)
         set(_port 24976)
