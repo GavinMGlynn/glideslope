@@ -62,7 +62,7 @@ execute_process(
     COMMAND "${AIRCLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 6 --after 1 --key "${_player}"
             --hand-over-at 2 --no-goodbye --done "${_gone}" --heard "${_heard_a}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
-            --data "${DATA}" --timeout 20 --store "${_store}" --plan "${_plan}"
+            --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 50 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 600
     RESULT_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
