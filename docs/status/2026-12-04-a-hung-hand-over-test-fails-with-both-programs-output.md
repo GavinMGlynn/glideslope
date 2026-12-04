@@ -82,3 +82,5 @@ server_started_again, server_stranger_full. The other 77 have some TIMEOUT
 Their list is in this PR's description.
 
 **Hash.** `glideslope_cli selftest` untouched: no simulation code changed.
+
+The plan items were cut to the plan's 2-4 lines before the full run; the eight scripts with no TIMEOUT, and the 77 to check, are named here and not there.
