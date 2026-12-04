@@ -2009,9 +2009,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       285 s not yet placed: the line read on a CI runner. *Verification:
       measured cold and warm, release and debug, the time placed in fetch,
       decode or upload, and fixed or named.*
-- [ ] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
-      cold shot; only the blocks under the view are needed. *Verification:
-      a cold shot's DEM fetch, said by its wait, at least halved.*
+- [x] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
+      cold shot. Its terrain now fetches only the byte ranges it reads, coarse
+      tiles from the overviews. *Verification: a cold shot's DEM fetch, said
+      by its wait, at least halved.* Done 2026-12-05: 93.2 s to 43 s, three runs.
 - [ ] **Terrain tiles are built from the DEM one at a time**: 37 to 53 s of
       a debug shot's wait with four at once. *Verification: the wait's
       build time, four debug clients at once, at least halved.*

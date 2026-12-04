@@ -425,3 +425,81 @@ GLIDESLOPE_TEST(
     check(near(dem.height_above_geoid(-33.5, 152.5), 0.0),
           "the Tasman Sea, where there is no tile");
 }
+
+// A coarse terrain tile reads the tile's overview: its sample the mean of the
+// square of full-resolution samples it stands for, at that square's centre.
+// On a plane every such mean is the plane's height at the centre, so a
+// coarse height read from the overview, interpolated between its samples, is
+// the plane's own wherever the overview's samples surround it - and wrong by
+// a slope's worth if the centres are put anywhere else. Asked finer than the
+// overview, the full resolution's height, exactly. Every quarter-sample of
+// the overview's interior, three spacings: finer than the overview, it, and
+// coarser than any image the tile has.
+GLIDESLOPE_TEST(a_coarse_height_is_read_from_the_overview_at_its_squares_centres) {
+    const DemCell cell{-34, 151};
+    constexpr std::uint32_t n = 72;
+    const auto plane = [](double row, double column) {
+        return 10.0 + 3.0 * row + 5.0 * column;
+    };
+    glideslope::test::tiff::Spec spec;
+    spec.width = n;
+    spec.height = n;
+    spec.block = 16;
+    spec.deflate = true;
+    spec.float_predictor = true;
+    spec.overview = true;
+    spec.latitude_step = 1.0 / n;
+    spec.longitude_step = 1.0 / n;
+    spec.origin_latitude = cell.latitude + 1;
+    spec.origin_longitude = cell.longitude;
+    std::vector<float> full;
+    for (std::uint32_t r = 0; r < n; ++r) {
+        for (std::uint32_t c = 0; c < n; ++c) {
+            full.push_back(static_cast<float>(plane(r, c)));
+        }
+    }
+    std::vector<float> overview;
+    for (std::uint32_t i = 0; i < n / 2; ++i) {
+        for (std::uint32_t j = 0; j < n / 2; ++j) {
+            overview.push_back(static_cast<float>(plane(2.0 * i + 0.5, 2.0 * j + 0.5)));
+        }
+    }
+    MemoryTiles tiles;
+    tiles.tiles[{cell.latitude, cell.longitude}] =
+        glideslope::test::tiff::write_tiff(spec, full, overview);
+    const DemCoverage coverage(coverage_text({{{cell.latitude, cell.longitude}, '2'}}));
+    Dem dem(coverage, tiles, nullptr);
+
+    // The overview's samples are at full-resolution rows 0.5 to 70.5.
+    int checked = 0;
+    int expected = 0;
+    for (int qr = 2; qr <= 282; ++qr) {
+        for (int qc = 2; qc <= 282; ++qc) {
+            ++expected;
+            const double row = qr / 4.0;
+            const double column = qc / 4.0;
+            const double latitude = cell.latitude + 1 - row / n;
+            const double longitude = cell.longitude + column / n;
+            const double fine = dem.height_above_geoid(latitude, longitude);
+            const double finer = dem.coarse_height_above_geoid(latitude, longitude, 1.9 / n);
+            if (finer != fine) {
+                fail("asked finer than the overview at row " + std::to_string(row) +
+                     ", column " + std::to_string(column) + ": " + std::to_string(finer) +
+                     " rather than the full resolution's " + std::to_string(fine));
+            }
+            for (const double spacing : {2.0 / n, 9.0 / n}) {
+                const double got = dem.coarse_height_above_geoid(latitude, longitude, spacing);
+                if (!near(got, plane(row, column), 1e-3)) {
+                    fail("at row " + std::to_string(row) + ", column " +
+                         std::to_string(column) + ", spacing " +
+                         std::to_string(spacing * n) + " samples: " + std::to_string(got) +
+                         " rather than " + std::to_string(plane(row, column)));
+                }
+            }
+            ++checked;
+        }
+    }
+    check(checked == expected && expected == 281 * 281,
+          "every quarter-sample of the overview's interior: " + std::to_string(checked) +
+              " of " + std::to_string(expected));
+}

@@ -39,7 +39,8 @@ the Cessna on that ground. The client flies it from the keyboard, joysticks,
 HOTAS and yokes, with a HUD that tests read back out of the frame, and every
 platform's package draws a frame of it on Vulkan, Direct3D 12 or Metal: sky,
 HUD and the terrain, drawn by Cesium Native from the DEM over the cells around
-where the flight starts, with EOX's Sentinel-2 cloudless imagery on it - and
+where the flight starts - its far tiles from the DEM's overviews, and only
+the byte ranges it reads fetched (2026-12-05) - with EOX's Sentinel-2 cloudless imagery on it - and
 where that imagery cannot be fetched, on the DEM's own colours, the client
 saying so (2026-10-28) - cached imagery gone stale and refused included,
 which crashed it as it closed until 2026-10-30. There

@@ -33,16 +33,23 @@ namespace {
 
 // A DEM and geoid of its own, and the time its files took to fetch over the
 // network, for a shot's wait to say (gfx::TerrainOptions::dem_fetched_s).
+//
+// **Only the blocks read are fetched** (world::RangedTiles): the terrain
+// reads few of each cell's - the overviews' for its coarse tiles, the full
+// resolution's only under the finest - where whole files were 575 MB around
+// Sydney.
 struct Ground {
     std::shared_ptr<std::atomic<long long>> fetched_ns;
     world::DemCoverage coverage;
-    world::DownloadedTiles tiles;
+    world::RangedTiles tiles;
     world::Geoid geoid;
     world::Dem dem;
     Ground(std::string coverage_text, const std::filesystem::path& cache,
-           const world::Fetch& fetch, std::shared_ptr<std::atomic<long long>> fetched)
+           const world::RangeFetch& fetch, std::shared_ptr<std::atomic<long long>> fetched)
         : fetched_ns(std::move(fetched)), coverage(coverage_text), tiles(cache, fetch),
-          geoid(world::egm2008_geoid(cache, fetch)), dem(coverage, tiles, &geoid) {}
+          geoid(world::egm2008_geoid(
+              cache, [fetch](const std::string& url) { return fetch(url, {}); })),
+          dem(coverage, tiles, &geoid) {}
 };
 
 std::shared_ptr<Ground> open_ground(const std::filesystem::path& data,
@@ -53,9 +60,10 @@ std::shared_ptr<Ground> open_ground(const std::filesystem::path& data,
         throw std::runtime_error("cannot read " + coverage_path.string());
     }
     auto fetched = std::make_shared<std::atomic<long long>>(0);
-    world::Fetch timed = [fetch = world::http_fetch(), fetched](const std::string& url) {
+    world::RangeFetch timed = [fetch = world::http_range_fetch(),
+                               fetched](const std::string& url, const world::Headers& headers) {
         const auto began = std::chrono::steady_clock::now();
-        platform::HttpResponse answer = fetch(url);
+        platform::HttpResponse answer = fetch(url, headers);
         *fetched += std::chrono::duration_cast<std::chrono::nanoseconds>(
                         std::chrono::steady_clock::now() - began)
                         .count();
@@ -120,6 +128,13 @@ open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
     options.cache_file = platform::cesium_cache_file();
     options.dem_fetched_s = [fetched = ground->fetched_ns] {
         return static_cast<double>(fetched->load()) / 1e9;
+    };
+    // Called under the same lock as the heights (gfx::TerrainTiles).
+    options.coarse_heights = [ground](double latitude_deg, double longitude_deg,
+                                      double spacing_deg) {
+        return world::GroundHeight{
+            ground->dem.coarse_height_above_geoid(latitude_deg, longitude_deg, spacing_deg),
+            ground->geoid.undulation(latitude_deg, longitude_deg)};
     };
     options.worker_threads =
         static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 2u, 8u));
