@@ -655,7 +655,8 @@ are the risks the phase order is built around:
   so is one taking her over or back in STOVL mode, an AI's F-35B planned
   at her vertical-landing loading (2026-10-22); taken back while the AI
   converts her back, she hovers or converts as her selector says, though
-  her predicted pitch is then up to 0.93 degree off (2026-12-04). She flies
+  with her selector off her predicted pitch is up to 0.93 degree off
+  (2026-12-04). She flies
   30 kt backward in the hover (2026-10-20), her lift and pitching moment
   the same either side of 180 degrees; her lift past 90 degrees either way
   is lopsided and unsourced, chosen so that flight inside 90 degrees is

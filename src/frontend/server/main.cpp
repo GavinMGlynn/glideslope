@@ -2737,15 +2737,14 @@ public:
             // Her mode since a take-over is no longer what is asked of her
             // once she is handed over or taken back (said_mode_since_take_over).
             a.mode_at_take_over.reset();
-            a.law_since_take_back_s.reset();
-            const std::optional<double> selector_while_ai = a.selector_while_ai;
-            a.selector_while_ai.reset();
             // **A lesson ended by it**: handed to the AI, the AI holds what
             // she is doing (to_ai), not what the instructor last asked - a
             // stall's entry flown on to the stall. Its controller is the AI's
             // already, so nothing else changes hands and no swap is said.
             if (instructed(a) && to_ai) {
                 end_lesson(a, "handed to the AI");
+                a.law_since_take_back_s.reset();
+                a.selector_while_ai.reset();
                 a.controller->to_ai();
                 std::printf("aircraft %u handed to the AI\n", static_cast<unsigned>(index));
                 std::fflush(stdout);
@@ -2760,6 +2759,11 @@ public:
             if (to_ai == ai_flying(a)) {
                 return false;
             }
+            // **Cleared only once hands change**: a hand-over asked again
+            // while the AI already flies her keeps the selector heard since.
+            a.law_since_take_back_s.reset();
+            const std::optional<double> selector_while_ai = a.selector_while_ai;
+            a.selector_while_ai.reset();
             if (!a.controller) {
                 a.controller = controller_for(*a.aircraft, a.model, a.held);
             }
