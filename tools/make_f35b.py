@@ -27,6 +27,9 @@ the power the fan's shaft takes from it is the engine's thrust its nozzle no
 longer passes, which JSBSim's thrust reverser (a cosine on the thrust) stands
 for. Converting to STOVL mode opens the fan and posts in CONVERSION_S
 seconds; the nozzle swivels at Rolls-Royce's 95 degrees in 2.5 seconds.
+The nozzle and the fan's vanes are kinematics moving at their rates, not
+rate-limited actuators - the same motion, but one a prediction flown again
+puts back exactly (`swivel`, 2026-12-04).
 Height is the throttle; pitch the fan's inlet vanes, which Lockheed says
 modulate its thrust; roll the share of the fan air between the posts; yaw
 the nozzle swivelled sideways, its thrust along its axis less by the cosine
@@ -690,6 +693,26 @@ def lift_system():
         return (f"{i}<fcs_function name=\"{name}\">\n{i}    <function>\n{body}"
                 f"{i}    </function>\n{i}    <output>{output}</output>\n{i}</fcs_function>\n")
 
+    # **A swivel moved at its rate as a kinematic, not a rate-limited
+    # actuator**: the same constant rate between the same stops - a
+    # traverse from one to the other in their span over the rate - and so
+    # the same flight; but JSBSim's kinematic reads its position back from
+    # its output at every step, where an actuator remembers its last output
+    # in a member no property sets. A prediction put back to an earlier step
+    # and flown again (sim::Prediction) began an actuator where the newest
+    # step had left it: converting back, her nozzle swung aft a round trip
+    # ahead of the server's, and her predicted pitch was 0.93 degree off
+    # (docs/status, 2026-12-04). An actuator leaps to its first command on
+    # its first step, and a kinematic starts from where its output is, so
+    # the vanes' output is declared at their first command (90 degrees,
+    # above); the nozzle's first command is nought, where it starts.
+    def swivel(name, command, lo, hi, rate, output):
+        return (f"{i}<kinematic name=\"{name}\">\n{i}    <input>{command}</input>\n"
+                f"{i}    <noscale/>\n{i}    <traverse>\n"
+                f"{i}        <setting><position>{lo:g}</position><time>0</time></setting>\n"
+                f"{i}        <setting><position>{hi:g}</position><time>{(hi - lo) / rate:g}</time></setting>\n"
+                f"{i}    </traverse>\n{i}    <output>{output}</output>\n{i}</kinematic>\n")
+
     base = "fcs/lift-system-base-lbf"
 
     def share(name, lbf, gain, control, output):
@@ -703,6 +726,9 @@ def lift_system():
                   ("stovl-cmd-norm", "nozzle-cmd-deg", "lift-fan-cmd-norm", "roll-post-cmd-norm",
                    "nozzle-yaw-cmd-norm", "thrust-split-cmd-norm"))
     out += "        <property value=\"90\">fcs/fan-cmd-deg</property>\n"
+    # Where her vanes stand before her first step: at their first command,
+    # as the actuator they were leapt there on its first step (swivel).
+    out += "        <property value=\"90\">fcs/fan-pos-deg</property>\n"
     # What the simulation reads of her lift system: the throttle's top in
     # STOVL mode (sim/hover.cpp), and the fastest she may convert at
     # (Aircraft::set_lift_system).
@@ -741,10 +767,8 @@ def lift_system():
               f"{i}        <product>\n{i}            <property>fcs/nozzle-cmd-deg</property>\n"
               f"{i}            <property>fcs/stovl-pos-norm</property>\n{i}        </product>\n",
               "fcs/nozzle-demand-deg")
-    out += (f"{i}<actuator name=\"Nozzle\">\n{i}    <input>fcs/nozzle-demand-deg</input>\n"
-            f"{i}    <rate_limit>{NOZZLE_RATE_DEG_S:.1f}</rate_limit>\n"
-            f"{i}    <clipto><min>0</min><max>{NOZZLE_MAX_DEG:.1f}</max></clipto>\n"
-            f"{i}    <output>fcs/nozzle-pos-deg</output>\n{i}</actuator>\n")
+    out += swivel("Nozzle", "fcs/nozzle-demand-deg", 0.0, NOZZLE_MAX_DEG, NOZZLE_RATE_DEG_S,
+                  "fcs/nozzle-pos-deg")
     out += fn("Nozzle Vector",
               f"{i}        <product>\n{i}            <property>fcs/nozzle-pos-deg</property>\n"
               f"{i}            <value>{math.pi / 180.0:.12f}</value>\n{i}        </product>\n",
@@ -800,10 +824,8 @@ def lift_system():
               f"{i}            </product>\n{i}        </min></max>\n{i}        </acos>\n",
               "propulsion/engine/reverser-angle-rad")
     # The fan's thrust vectored by its vane box, forward and up.
-    out += (f"{i}<actuator name=\"Fan Vanes\">\n{i}    <input>fcs/fan-cmd-deg</input>\n"
-            f"{i}    <rate_limit>{FAN_RATE_DEG_S:.1f}</rate_limit>\n"
-            f"{i}    <clipto><min>{FAN_MIN_DEG:.2f}</min><max>{FAN_MAX_DEG:.1f}</max></clipto>\n"
-            f"{i}    <output>fcs/fan-pos-deg</output>\n{i}</actuator>\n")
+    out += swivel("Fan Vanes", "fcs/fan-cmd-deg", FAN_MIN_DEG, FAN_MAX_DEG, FAN_RATE_DEG_S,
+                  "fcs/fan-pos-deg")
     for axis, op, sign in (("x", "cos", "<value>1</value>"), ("z", "sin", "<value>-1</value>")):
         out += fn(f"Fan {axis.upper()}",
                   f"{i}        <product>\n{i}            {sign}<{op}><product><property>fcs/fan-pos-deg</property>"

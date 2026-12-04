@@ -655,7 +655,7 @@ are the risks the phase order is built around:
   so is one taking her over or back in STOVL mode, an AI's F-35B planned
   at her vertical-landing loading (2026-10-22); taken back while the AI
   converts her back, she hovers or converts as her selector says, her
-  predicted pitch within 0.033 degree of the server's in glideslope_cli
+  predicted pitch within 0.030 degree of the server's in glideslope_cli
   (2026-12-04); the windowed client does not yet catch up on the law told.
   She flies
   30 kt backward in the hover (2026-10-20), her lift and pitching moment
