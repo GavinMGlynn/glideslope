@@ -2654,19 +2654,13 @@ The pipeline: its length, its caches and what it costs a pull request.
 
 Flaky and fragile tests, downloads that fail once, the build scripts, and the month of clean nightly runs.
 
-- [x] **A hung hand-over test fails with both programs' output.** CI run
-      47295869748 sat 900 s on the taken-back hand-over test with no log. The
-      test now has a time budget under ctest's limit and prints both
-      programs' output; a server no longer waits on its runways' fetch at
-      shutdown. *Verification: a server made to hang turns the test red with
-      both outputs; a server told to stop with its runways' source silent ends
-      within 20 s, and failed with the fix out.* Done 2026-12-04.
-- [ ] **Eight `--until-empty` scripts have no TIMEOUT at all** (client_online_window,
-      copilots_nearest_station_run, impair_last_words, server_flags,
-      server_goodbye, server_layout_refused, server_started_again,
-      server_stranger_full), and 77 more may have none on their pipeline.
-      *Verification: each script's pipeline has a TIMEOUT below ctest's limit,
-      and a hung program turns it red with both outputs.*
+- [x] **A hung hand-over test fails with both programs' output**, inside
+      ctest's limit, and a server no longer waits on its runways' fetch to
+      stop. *Verification: a hung server turns it red with both outputs; a
+      server stopped mid-fetch ends within 20 s.* Done 2026-12-04.
+- [ ] **Multi-process test scripts without a time limit** - eight with none
+      at all, 77 more to check (listed in the 2026-12-04 status file).
+      *Verification: every one fails with both outputs on a hung program.*
 - [ ] **A timed-out `execute_process` leaves its programs running** on this
       CMake, holding their ports and, once, the heavy lock for half an hour.
       *Verification: a test that times out leaves no program of its own
