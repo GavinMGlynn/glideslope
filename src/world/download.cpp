@@ -5,17 +5,15 @@
 #include "world/json.hpp"
 
 #include <algorithm>
-#include <charconv>
-#include <mutex>
-#include <cstdio>
-#include <tuple>
 #include <array>
 #include <atomic>
-#include <cstdint>
 #include <cctype>
+#include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <optional>
 #include <random>
 #include <span>
@@ -23,6 +21,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <tuple>
 
 namespace glideslope::world {
 
@@ -130,8 +129,8 @@ std::string etag_of(const std::string& url, const platform::HttpResponse& r) {
     // **From a stand-in, a plain MD5 or nothing** (dem_source_allowed):
     // the multipart form, unchecked from the bucket, is refused there.
     if (tag.find('-') != std::string::npos && !platform::dem_source().empty()) {
-        throw DemError(url + " arrived from GLIDESLOPE_DEM_SOURCE with the ETag " + tag +
-                       ", not its MD5");
+        throw DemError(url + " arrived from GLIDESLOPE_DEM_SOURCE with the ETag " +
+                       tag + ", not its MD5");
     }
     return tag;
 }
@@ -673,7 +672,8 @@ struct ContentRange {
 // A whole number at the start of `text`, and the text after it.
 std::optional<std::uint64_t> leading_number(std::string_view& text) {
     std::uint64_t value = 0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    const auto [end, error] =
+        std::from_chars(text.data(), text.data() + text.size(), value);
     if (error != std::errc() || end == text.data()) {
         return std::nullopt;
     }
@@ -717,7 +717,8 @@ platform::HttpResponse get_range(const RangeFetch& fetch, const std::string& url
                                  const Headers& headers) {
     try {
         return fetch_with_retries(
-            [&fetch, &headers](const std::string& u) { return fetch(u, headers); }, url);
+            [&fetch, &headers](const std::string& u) { return fetch(u, headers); },
+            url);
     } catch (const platform::HttpError& e) {
         throw DemError(std::string("could not download: ") + e.what());
     }
@@ -738,12 +739,16 @@ public:
     RangedSource(std::filesystem::path directory, std::string url, std::string etag,
                  std::uint64_t size, std::vector<std::uint8_t> header, RangeFetch fetch,
                  std::shared_ptr<RangedTiles::Fetched> fetched)
-        : directory_(std::move(directory)), url_(std::move(url)), etag_(std::move(etag)),
-          size_(size), header_(std::move(header)), fetch_(std::move(fetch)),
-          fetched_(std::move(fetched)) {}
+        : directory_(std::move(directory)), url_(std::move(url)),
+          etag_(std::move(etag)), size_(size), header_(std::move(header)),
+          fetch_(std::move(fetch)), fetched_(std::move(fetched)) {}
 
     std::uint64_t size() const override {
         return size_;
+    }
+
+    std::optional<std::string> version() const override {
+        return etag_;
     }
 
     // A read the bucket cannot answer as it answered the header is a
@@ -760,8 +765,8 @@ public:
             return;
         }
         if (offset + out.size() <= header_.size()) {
-            std::copy_n(header_.begin() + static_cast<std::ptrdiff_t>(offset), out.size(),
-                        out.begin());
+            std::copy_n(header_.begin() + static_cast<std::ptrdiff_t>(offset),
+                        out.size(), out.begin());
             return;
         }
         const std::uint64_t last = offset + out.size() - 1;
@@ -778,17 +783,19 @@ public:
             // Not what was asked for: never written so here; taken away.
             taken_away(path, kept.identity());
         }
-        const platform::HttpResponse r =
-            get_range(fetch_, url_,
-                      {{"Range", range_header(offset, last)}, {"If-Match", "\"" + etag_ + "\""}});
+        const platform::HttpResponse r = get_range(
+            fetch_, url_,
+            {{"Range", range_header(offset, last)}, {"If-Match", "\"" + etag_ + "\""}});
         if (r.status == 412) {
-            throw ByteSourceError(url_ + " is no longer the file its header came from, "
-                                         "whose ETag was " +
+            throw ByteSourceError(url_ +
+                                  " is no longer the file its header came from, "
+                                  "whose ETag was " +
                                   etag_);
         }
         if (r.status != 206) {
-            throw DemError("could not download " + url_ + " " + range_header(offset, last) +
-                           ": status " + std::to_string(r.status));
+            throw DemError("could not download " + url_ + " " +
+                           range_header(offset, last) + ": status " +
+                           std::to_string(r.status));
         }
         const std::optional<ContentRange> range = content_range(r);
         const auto etag = r.headers.find("etag");
@@ -833,12 +840,13 @@ kept_header(const std::filesystem::path& path) {
         line.assign(bytes.begin() + static_cast<std::ptrdiff_t>(at), end);
         at = static_cast<std::size_t>(end - bytes.begin()) + 1;
     }
-    if (lines[0] != ranged_header_magic || lines[1].empty() || lines[2].empty() ||
-        !std::all_of(lines[2].begin(), lines[2].end(),
-                     [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
+    std::string_view size_text = lines[2];
+    const std::optional<std::uint64_t> read_size = leading_number(size_text);
+    if (lines[0] != ranged_header_magic || lines[1].empty() || !read_size ||
+        !size_text.empty()) {
         return std::nullopt;
     }
-    const std::uint64_t size = std::stoull(lines[2]);
+    const std::uint64_t size = *read_size;
     std::vector<std::uint8_t> header(bytes.begin() + static_cast<std::ptrdiff_t>(at),
                                      bytes.end());
     if (header.empty() || header.size() >= size) {
@@ -852,19 +860,21 @@ kept_header(const std::filesystem::path& path) {
 RangedTiles::RangedTiles(std::filesystem::path cache, RangeFetch fetch,
                          std::uint64_t header_bytes)
     : cache_(std::move(cache)), fetch_(std::move(fetch)), header_bytes_(header_bytes),
-      whole_(cache_,
-             [fetch = fetch_](const std::string& url) { return fetch(url, Headers{}); }),
+      whole_(cache_, [fetch = fetch_](
+                         const std::string& url) { return fetch(url, Headers{}); }),
       fetched_(std::make_shared<Fetched>()) {}
 
 std::shared_ptr<const ByteSource> RangedTiles::open(DemDataset dataset, DemCell cell) {
     const std::string name = dem_tile_name(dataset, cell);
-    const std::filesystem::path whole = dem_dataset_dir(cache_, dataset) / (name + ".tif");
+    const std::filesystem::path whole =
+        dem_dataset_dir(cache_, dataset) / (name + ".tif");
     if (there(whole)) {
         return file_source(whole);
     }
     const std::string url = dem_fetched_from(dem_tile_url(dataset, cell));
     const std::filesystem::path directory =
-        cache_ / (dem_dataset_dir(cache_, dataset).filename().string() + "-blocks") / name;
+        cache_ / (dem_dataset_dir(cache_, dataset).filename().string() + "-blocks") /
+        name;
     const std::filesystem::path header_path = directory / "header.bin";
     if (there(header_path)) {
         std::optional<FileIdentity> read;
@@ -873,8 +883,8 @@ std::shared_ptr<const ByteSource> RangedTiles::open(DemDataset dataset, DemCell 
             read = file.identity();
             if (auto kept = kept_header(header_path)) {
                 auto& [etag, size, header] = *kept;
-                return std::make_shared<RangedSource>(directory, url, etag, size,
-                                                      std::move(header), fetch_, fetched_);
+                return std::make_shared<RangedSource>(
+                    directory, url, etag, size, std::move(header), fetch_, fetched_);
             }
         } catch (const ByteSourceError&) {
             // Unreadable: had anew below.
@@ -940,7 +950,8 @@ bool RangedTiles::take_away(DemDataset dataset, DemCell cell,
         return true;
     }
     const std::filesystem::path directory =
-        cache_ / (dem_dataset_dir(cache_, dataset).filename().string() + "-blocks") / name;
+        cache_ / (dem_dataset_dir(cache_, dataset).filename().string() + "-blocks") /
+        name;
     std::error_code error;
     std::vector<std::filesystem::path> kept;
     for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {

@@ -1873,6 +1873,9 @@ struct RangedBucket {
     std::vector<std::uint8_t> file;
     std::string etag;
     bool ranges = true;
+    // How a range past the first is answered wrongly, if it is.
+    enum class Wrong { none, etag, total, short_body, whole };
+    Wrong wrong = Wrong::none;
     // Each range answered, first and last byte.
     std::vector<std::pair<std::uint64_t, std::uint64_t>> asked;
     int refused = 0;
@@ -1907,7 +1910,8 @@ struct RangedBucket {
                 range.starts_with("bytes=") && dash != std::string::npos &&
                 std::from_chars(range.data() + 6, range.data() + dash, first).ec ==
                     std::errc() &&
-                std::from_chars(range.data() + dash + 1, range.data() + range.size(), last)
+                std::from_chars(range.data() + dash + 1, range.data() + range.size(),
+                                last)
                         .ec == std::errc();
             if (!ranges || !parsed) {
                 r.status = 200;
@@ -1922,6 +1926,28 @@ struct RangedBucket {
             r.headers["content-range"] = "bytes " + std::to_string(first) + "-" +
                                          std::to_string(last) + "/" +
                                          std::to_string(file.size());
+            if (first > 0) {
+                switch (wrong) {
+                case Wrong::none:
+                    break;
+                case Wrong::etag:
+                    r.headers["etag"] = "\"" + std::string(32, 'f') + "\"";
+                    break;
+                case Wrong::total:
+                    r.headers["content-range"] = "bytes " + std::to_string(first) + "-" +
+                                                 std::to_string(last) + "/" +
+                                                 std::to_string(file.size() + 1);
+                    break;
+                case Wrong::short_body:
+                    r.body.pop_back();
+                    break;
+                case Wrong::whole:
+                    r.status = 200;
+                    r.body = file;
+                    r.headers.erase("content-range");
+                    break;
+                }
+            }
             return r;
         };
     }
@@ -1932,26 +1958,29 @@ struct WholeTile {
     std::filesystem::path directory;
     glideslope::world::DirectoryTiles tiles;
     glideslope::world::Dem dem;
-    WholeTile(const std::filesystem::path& dir, const glideslope::world::DemCoverage& coverage,
-              DemCell cell, const std::vector<std::uint8_t>& bytes)
+    WholeTile(const std::filesystem::path& dir,
+              const glideslope::world::DemCoverage& coverage, DemCell cell,
+              const std::vector<std::uint8_t>& bytes)
         : directory(dir), tiles(dir), dem(coverage, tiles, nullptr) {
         std::filesystem::create_directories(dir);
-        std::ofstream out(dir / (glideslope::world::dem_tile_name(DemDataset::glo30, cell) +
-                                 ".tif"),
-                          std::ios::binary);
+        std::ofstream out(
+            dir / (glideslope::world::dem_tile_name(DemDataset::glo30, cell) + ".tif"),
+            std::ios::binary);
         out.write(reinterpret_cast<const char*>(bytes.data()),
                   static_cast<std::streamsize>(bytes.size()));
     }
 };
 
 // Every block of every image in `bytes`, by its first and last byte.
-std::set<std::pair<std::uint64_t, std::uint64_t>> blocks_of(
-    const std::vector<std::uint8_t>& bytes) {
+std::set<std::pair<std::uint64_t, std::uint64_t>>
+blocks_of(const std::vector<std::uint8_t>& bytes) {
     std::set<std::pair<std::uint64_t, std::uint64_t>> blocks;
-    const auto tiff = glideslope::world::read_geotiff(glideslope::world::MemorySource(bytes));
+    const auto tiff =
+        glideslope::world::read_geotiff(glideslope::world::MemorySource(bytes));
     for (const auto& image : tiff.images) {
         for (std::size_t i = 0; i < image.offsets.size(); ++i) {
-            blocks.insert({image.offsets[i], image.offsets[i] + image.byte_counts[i] - 1});
+            blocks.insert(
+                {image.offsets[i], image.offsets[i] + image.byte_counts[i] - 1});
         }
     }
     return blocks;
@@ -1959,8 +1988,10 @@ std::set<std::pair<std::uint64_t, std::uint64_t>> blocks_of(
 
 // The first and last byte of the full resolution's block (across, down).
 std::pair<std::uint64_t, std::uint64_t> block_at(const std::vector<std::uint8_t>& bytes,
-                                                 std::uint32_t across, std::uint32_t down) {
-    const auto tiff = glideslope::world::read_geotiff(glideslope::world::MemorySource(bytes));
+                                                 std::uint32_t across,
+                                                 std::uint32_t down) {
+    const auto tiff =
+        glideslope::world::read_geotiff(glideslope::world::MemorySource(bytes));
     const auto& image = tiff.images[0];
     const std::size_t i = std::size_t{down} * image.blocks_across() + across;
     return {image.offsets[i], image.offsets[i] + image.byte_counts[i] - 1};
@@ -1969,7 +2000,8 @@ std::pair<std::uint64_t, std::uint64_t> block_at(const std::vector<std::uint8_t>
 // Of the ranges asked, those that are blocks; and whether every other one
 // was the header or touched no block's bytes.
 std::vector<std::pair<std::uint64_t, std::uint64_t>>
-blocks_asked(const RangedBucket& bucket, std::uint64_t header_bytes, bool* others_clear) {
+blocks_asked(const RangedBucket& bucket, std::uint64_t header_bytes,
+             bool* others_clear) {
     const auto blocks = blocks_of(bucket.file);
     std::vector<std::pair<std::uint64_t, std::uint64_t>> asked;
     *others_clear = true;
@@ -1999,14 +2031,16 @@ constexpr std::uint64_t test_header_bytes = 256;
 // there, from the overview's every block, compared bit for bit with the
 // same file read whole. Then a second Dem over the same cache asks the
 // bucket nothing: what was fetched was kept.
-GLIDESLOPE_TEST(a_tile_read_in_ranges_gives_every_height_the_whole_file_gives_bit_for_bit) {
+GLIDESLOPE_TEST(
+    a_tile_read_in_ranges_gives_every_height_the_whole_file_gives_bit_for_bit) {
     const auto coverage = real_coverage();
     const DemCell cell{-34, 151};
     RangedBucket bucket;
     bucket.hold(blocked_tile(cell, 1.0));
     const auto cache = scratch("ranged-every-height");
     WholeTile whole(cache / "whole", coverage, cell, bucket.file);
-    glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(), test_header_bytes);
+    glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(),
+                                          test_header_bytes);
     glideslope::world::Dem dem(coverage, ranged, nullptr);
 
     int checked = 0;
@@ -2024,18 +2058,18 @@ GLIDESLOPE_TEST(a_tile_read_in_ranges_gives_every_height_the_whole_file_gives_bi
             if (std::memcmp(&want, &got, sizeof want) != 0 ||
                 std::memcmp(&want_coarse, &got_coarse, sizeof want) != 0) {
                 if (++differ <= 5) {
-                    fail("at half-sample " + std::to_string(i) + ", " + std::to_string(j) +
-                         ": ranged " + std::to_string(got) + " and " +
-                         std::to_string(got_coarse) + " coarse, whole " +
+                    fail("at half-sample " + std::to_string(i) + ", " +
+                         std::to_string(j) + ": ranged " + std::to_string(got) +
+                         " and " + std::to_string(got_coarse) + " coarse, whole " +
                          std::to_string(want) + " and " + std::to_string(want_coarse));
                 }
             }
             ++checked;
         }
     }
-    check(checked == 142 * 142, "every half-sample but the last row and column: " +
-                                    std::to_string(checked) + " of " +
-                                    std::to_string(142 * 142));
+    check(checked == 142 * 142,
+          "every half-sample but the last row and column: " + std::to_string(checked) +
+              " of " + std::to_string(142 * 142));
     bool others_clear = false;
     const auto asked = blocks_asked(bucket, test_header_bytes, &others_clear);
     const std::set<std::pair<std::uint64_t, std::uint64_t>> distinct(asked.begin(),
@@ -2047,7 +2081,8 @@ GLIDESLOPE_TEST(a_tile_read_in_ranges_gives_every_height_the_whole_file_gives_bi
     check(others_clear, "nothing else fetched touched a block's bytes");
 
     const std::size_t before = bucket.asked.size();
-    glideslope::world::RangedTiles again(cache / "ranged", bucket.fetch(), test_header_bytes);
+    glideslope::world::RangedTiles again(cache / "ranged", bucket.fetch(),
+                                         test_header_bytes);
     glideslope::world::Dem kept(coverage, again, nullptr);
     const double latitude = cell.latitude + 1 - 30.25 / 72.0;
     const double longitude = cell.longitude + 50.5 / 72.0;
@@ -2107,7 +2142,8 @@ GLIDESLOPE_TEST(a_tile_changed_since_its_header_was_kept_is_had_anew_and_never_m
     }
     bucket.hold(blocked_tile(cell, 2.0));
     WholeTile changed(cache / "whole", coverage, cell, bucket.file);
-    glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(), test_header_bytes);
+    glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(),
+                                          test_header_bytes);
     glideslope::world::Dem dem(coverage, ranged, nullptr);
     const double got = dem.height_above_geoid(latitude, longitude);
     check(bucket.refused >= 1, "a range asked of the old ETag was refused");
@@ -2126,8 +2162,8 @@ GLIDESLOPE_TEST(a_tile_changed_since_its_header_was_kept_is_had_anew_and_never_m
               reference.dem.height_above_geoid(latitude, longitude),
           "a bucket answering ranges whole gives the same height");
     check(in_cache(whole_cache / "cache" / "copernicus-dem-30m" /
-                   (glideslope::world::dem_tile_name(DemDataset::glo30, cell) + ".tif")) ==
-              whole_only.file,
+                   (glideslope::world::dem_tile_name(DemDataset::glo30, cell) +
+                    ".tif")) == whole_only.file,
           "and its file is kept whole");
     whole_only.hold(blocked_tile(cell, 1.0));
     whole_only.etag = "\"" + std::string(32, '0') + "\"";
@@ -2140,4 +2176,137 @@ GLIDESLOPE_TEST(a_tile_changed_since_its_header_was_kept_is_had_anew_and_never_m
         refused = true;
     }
     check(refused, "a whole file not matching its ETag is refused");
+}
+
+// **Every answer a ranged read refuses, and every kept header it will not
+// trust**: a block's 206 with another ETag, with another file size in its
+// Content-Range, or a byte short, and a 200 to a block's range - each fails
+// the query with a DemError and gives no height; a header.bin left garbled
+// in the cache, and a file no longer than its first range, each still give
+// the whole file's height. Six cases, every one.
+GLIDESLOPE_TEST(a_ranged_read_refuses_every_answer_but_the_range_asked_of_its_one_file) {
+    using Wrong = RangedBucket::Wrong;
+    const auto coverage = real_coverage();
+    const DemCell cell{-34, 151};
+    const double latitude = cell.latitude + 1 - 50.5 / 72.0;
+    const double longitude = cell.longitude + 37.25 / 72.0;
+    const std::string name = glideslope::world::dem_tile_name(DemDataset::glo30, cell);
+    int covered = 0;
+
+    const std::pair<Wrong, const char*> refused[] = {
+        {Wrong::etag, "another ETag"},
+        {Wrong::total, "another file size"},
+        {Wrong::short_body, "a byte short"},
+        {Wrong::whole, "a 200 to a block's range"}};
+    for (const auto& [wrong, what] : refused) {
+        RangedBucket bucket;
+        bucket.hold(blocked_tile(cell, 1.0));
+        bucket.wrong = wrong;
+        const auto cache = scratch(std::string("ranged-refused-") +
+                                   std::to_string(static_cast<int>(wrong)));
+        glideslope::world::RangedTiles ranged(cache, bucket.fetch(), test_header_bytes);
+        glideslope::world::Dem dem(coverage, ranged, nullptr);
+        std::string error;
+        try {
+            const double got = dem.height_above_geoid(latitude, longitude);
+            error = "none, and the height " + std::to_string(got);
+        } catch (const DemError& e) {
+            error = e.what();
+        }
+        check(error.find(wrong == Wrong::whole ? "status 200" : "other bytes than asked for") !=
+                  std::string::npos,
+              std::string("a block answered with ") + what + " is refused: " + error);
+        ++covered;
+    }
+
+    RangedBucket bucket;
+    bucket.hold(blocked_tile(cell, 1.0));
+    const auto cache = scratch("ranged-garbled-header");
+    WholeTile whole(cache / "whole", coverage, cell, bucket.file);
+    const double want = whole.dem.height_above_geoid(latitude, longitude);
+    {
+        glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(),
+                                              test_header_bytes);
+        glideslope::world::Dem dem(coverage, ranged, nullptr);
+        (void)dem.height_above_geoid(latitude, longitude);
+    }
+    const auto header = cache / "ranged" / "copernicus-dem-30m-blocks" / name / "header.bin";
+    check(std::filesystem::exists(header), "the header is kept");
+    for (const std::string& garble :
+         {std::string("glideslope DEM header\n\"x\"\n99999999999999999999999\n"),
+          std::string("not a header at all")}) {
+        leave_in_cache(header, std::vector<std::uint8_t>(garble.begin(), garble.end()));
+        glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(),
+                                              test_header_bytes);
+        glideslope::world::Dem dem(coverage, ranged, nullptr);
+        check(dem.height_above_geoid(latitude, longitude) == want,
+              "a garbled header.bin is fetched again, and the height is the file's");
+    }
+    ++covered;
+
+    RangedBucket small;
+    small.hold(blocked_tile(cell, 1.0));
+    const auto small_cache = scratch("ranged-no-longer-than-first");
+    glideslope::world::RangedTiles ranged(small_cache, small.fetch(),
+                                          small.file.size() + 10);
+    glideslope::world::Dem dem(coverage, ranged, nullptr);
+    check(dem.height_above_geoid(latitude, longitude) == want &&
+              in_cache(small_cache / "copernicus-dem-30m" / (name + ".tif")) == small.file,
+          "a file no longer than its first range is kept whole, and read so");
+    ++covered;
+    check(covered == 6, "six cases: " + std::to_string(covered) + " covered");
+}
+
+// **A tile replaced in the bucket twice in one Dem's life** is had anew each
+// time - each replacement is a version not taken away before - and a read
+// of an overview whose file came back without that overview is worked out
+// afresh on the new file's full resolution, not read past its images.
+GLIDESLOPE_TEST(a_tile_replaced_twice_is_had_anew_each_time_and_its_overviews_read_afresh) {
+    const auto coverage = real_coverage();
+    const DemCell cell{-34, 151};
+    const auto cache = scratch("ranged-replaced-twice");
+    RangedBucket bucket;
+    bucket.hold(blocked_tile(cell, 1.0));
+    glideslope::world::RangedTiles ranged(cache / "ranged", bucket.fetch(), test_header_bytes);
+    glideslope::world::Dem dem(coverage, ranged, nullptr);
+    const auto place = [&](int row, int column) {
+        return std::pair{cell.latitude + 1 - (row + 0.5) / 72.0,
+                         cell.longitude + (column + 0.25) / 72.0};
+    };
+    (void)dem.height_above_geoid(place(1, 1).first, place(1, 1).second);
+    int replaced = 0;
+    for (const double scale : {2.0, 3.0}) {
+        bucket.hold(blocked_tile(cell, scale));
+        WholeTile now(cache / ("whole-" + std::to_string(replaced)), coverage, cell,
+                      bucket.file);
+        // A block not read yet, in a row of blocks of its own.
+        const auto [latitude, longitude] = place(20 + 16 * replaced, 40);
+        check(dem.height_above_geoid(latitude, longitude) ==
+                  now.dem.height_above_geoid(latitude, longitude),
+              "replaced " + std::to_string(replaced + 1) + " times, the new file's height");
+        ++replaced;
+    }
+
+    // Without an overview, from a file whose blocks are the same size.
+    glideslope::test::tiff::Spec spec;
+    spec.width = 72;
+    spec.height = 72;
+    spec.block = 16;
+    spec.deflate = true;
+    spec.float_predictor = true;
+    spec.overview = false;
+    spec.latitude_step = 1.0 / 72.0;
+    spec.longitude_step = 1.0 / 72.0;
+    spec.origin_latitude = cell.latitude + 1;
+    spec.origin_longitude = cell.longitude;
+    // The overview's first block read from the old file first.
+    (void)dem.coarse_height_above_geoid(place(1, 1).first, place(1, 1).second, 2.0 / 72.0);
+    bucket.hold(glideslope::test::tiff::write_tiff(
+        spec, glideslope::test::tiff::samples(72, 72, 4.0), {}));
+    WholeTile flat(cache / "whole-no-overview", coverage, cell, bucket.file);
+    const auto [latitude, longitude] = place(60, 60);
+    check(dem.coarse_height_above_geoid(latitude, longitude, 2.0 / 72.0) ==
+              flat.dem.height_above_geoid(latitude, longitude),
+          "an overview gone from the new file: the full resolution's height");
+    check(replaced == 2, "replaced twice: " + std::to_string(replaced));
 }

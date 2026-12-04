@@ -45,7 +45,8 @@ struct Ground {
     world::Geoid geoid;
     world::Dem dem;
     Ground(std::string coverage_text, const std::filesystem::path& cache,
-           const world::RangeFetch& fetch, std::shared_ptr<std::atomic<long long>> fetched)
+           const world::RangeFetch& fetch,
+           std::shared_ptr<std::atomic<long long>> fetched)
         : fetched_ns(std::move(fetched)), coverage(coverage_text), tiles(cache, fetch),
           geoid(world::egm2008_geoid(
               cache, [fetch](const std::string& url) { return fetch(url, {}); })),
@@ -61,7 +62,8 @@ std::shared_ptr<Ground> open_ground(const std::filesystem::path& data,
     }
     auto fetched = std::make_shared<std::atomic<long long>>(0);
     world::RangeFetch timed = [fetch = world::http_range_fetch(),
-                               fetched](const std::string& url, const world::Headers& headers) {
+                               fetched](const std::string& url,
+                                        const world::Headers& headers) {
         const auto began = std::chrono::steady_clock::now();
         platform::HttpResponse answer = fetch(url, headers);
         *fetched += std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -133,7 +135,8 @@ open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
     options.coarse_heights = [ground](double latitude_deg, double longitude_deg,
                                       double spacing_deg) {
         return world::GroundHeight{
-            ground->dem.coarse_height_above_geoid(latitude_deg, longitude_deg, spacing_deg),
+            ground->dem.coarse_height_above_geoid(latitude_deg, longitude_deg,
+                                                  spacing_deg),
             ground->geoid.undulation(latitude_deg, longitude_deg)};
     };
     options.worker_threads =

@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace glideslope::world {
@@ -36,6 +37,12 @@ public:
     virtual void read(std::uint64_t offset, std::span<std::uint8_t> out) const = 0;
     // The file read, if the bytes are a file's.
     virtual std::optional<FileIdentity> identity() const {
+        return std::nullopt;
+    }
+    // **Which version of the file the bytes are**, if they say: the ETag of
+    // the object a ranged read is held to (world::RangedTiles). A Dem that
+    // took a tile away once has it anew again only if this has changed.
+    virtual std::optional<std::string> version() const {
         return std::nullopt;
     }
 };

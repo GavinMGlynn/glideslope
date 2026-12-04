@@ -1152,8 +1152,9 @@ public:
                         (r.north_deg - r.south_deg) / terrain_tile_cells;
                     const world::HeightSource heights =
                         coarse_heights_
-                            ? world::HeightSource([this, spacing_deg](double latitude_deg,
-                                                                      double longitude_deg) {
+                            ? world::HeightSource([this,
+                                                   spacing_deg](double latitude_deg,
+                                                                double longitude_deg) {
                                   return coarse_heights_(latitude_deg, longitude_deg,
                                                          spacing_deg);
                               })
@@ -2223,8 +2224,9 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
     case Provider::open: {
         // The Copernicus DEM, built into tiles here: Cesium Native streams
         // quantized-mesh and 3D Tiles, and nothing serves the DEM as either.
-        auto loader = std::make_unique<DemLoader>(options.region, std::move(heights),
-                                                  options.coarse_heights, impl_->imagery, impl_->failures, impl_->times);
+        auto loader = std::make_unique<DemLoader>(
+            options.region, std::move(heights), options.coarse_heights, impl_->imagery,
+            impl_->failures, impl_->times);
         auto root = std::make_unique<Tile>(
             loader->make_tile(QuadtreeTileID(0, 0, 0), -1000.0, 9000.0));
         impl_->tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(

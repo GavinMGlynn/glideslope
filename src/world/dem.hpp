@@ -198,6 +198,10 @@ private:
     // away before - that throws DemError at once, saying it was had anew as
     // it was. False if the tiles cannot have it anew. Lets go of `t`'s bytes.
     bool take_away(Tile& t, DemCell cell, const std::string& why);
+    double coarse_height(double latitude_deg, double longitude_deg, double spacing_deg);
+    // Thrown by stored_sample when a tile had anew in the middle of a read
+    // of an overview has not that overview as it was.
+    struct OverviewsChanged {};
     // `level` is the image: 0 the full resolution, then the overviews.
     float stored_sample(const Tile& tile, DemCell cell, std::int64_t row,
                         std::int64_t column, std::size_t level = 0);
@@ -226,10 +230,14 @@ private:
     };
     std::map<TileKey, CachedTile> tile_cache_;
     std::list<TileKey> tile_order_;
-    // **Tiles this Dem has taken away and had anew**, for as long as it lives:
-    // one found wanting again - bad where it is fetched from - fails every
-    // query of it at once, rather than being fetched again for each.
-    std::set<TileKey> taken_away_;
+    // **Tiles this Dem has taken away and had anew**, for as long as it lives,
+    // with the version of the bytes taken away (ByteSource::version): one
+    // found wanting again in the same version - bad where it is fetched from
+    // - fails every query of it at once, rather than being fetched again for
+    // each. One whose version has changed since - a tile read in ranges
+    // whose object was replaced in the bucket, again - is had anew again, so
+    // a cell's terrain is not lost for the session to a second replacement.
+    std::map<TileKey, std::optional<std::string>> taken_away_;
 
     struct BlockKey {
         int latitude;

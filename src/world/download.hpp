@@ -73,8 +73,8 @@ Fetch http_fetch();
 using Headers = std::vector<std::pair<std::string, std::string>>;
 
 // A GET with headers of its own - a Range, an If-Match - as Fetch is without.
-using RangeFetch =
-    std::function<platform::HttpResponse(const std::string& url, const Headers& headers)>;
+using RangeFetch = std::function<platform::HttpResponse(const std::string& url,
+                                                        const Headers& headers)>;
 
 // http_fetch's GET, with the headers given.
 RangeFetch http_range_fetch();
