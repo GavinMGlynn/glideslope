@@ -79,6 +79,45 @@ Told::Heard Told::hear(std::span<const std::uint8_t> body) {
         ++law_states_heard_;
         return Heard::law_state;
     }
+    case Message::given_state: {
+        GivenPart m;
+        if (!read(body, m)) {
+            return Heard::nothing;
+        }
+        if (!given_parts_.empty()) {
+            const GivenPart& other = given_parts_.begin()->second;
+            if (other.state.aircraft != m.state.aircraft ||
+                other.state.simulation_time_s != m.state.simulation_time_s ||
+                other.parts != m.parts || other.controls != m.controls) {
+                given_parts_.clear();
+            }
+        }
+        given_parts_[m.part] = std::move(m);
+        const GivenPart& any = given_parts_.begin()->second;
+        if (given_parts_.size() != any.parts) {
+            return Heard::nothing;
+        }
+        // Whole: the first's, and every run in turn, each where the one
+        // before it ended, ending at the count.
+        GivenState whole = given_parts_.at(0).state;
+        whole.controls.clear();
+        for (const auto& [number, part] : given_parts_) {
+            if (part.first != whole.controls.size()) {
+                given_parts_.clear();
+                return Heard::nothing;
+            }
+            whole.controls.insert(whole.controls.end(), part.state.controls.begin(),
+                                  part.state.controls.end());
+        }
+        const bool complete = whole.controls.size() == any.controls;
+        given_parts_.clear();
+        if (!complete) {
+            return Heard::nothing;
+        }
+        given_state_ = std::move(whole);
+        ++given_states_heard_;
+        return Heard::given_state;
+    }
     case Message::aircraft:
     case Message::controller_swap:
     case Message::watch:

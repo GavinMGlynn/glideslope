@@ -160,6 +160,15 @@ if(NOT _held_gear EQUAL 10000 OR NOT _first_gear EQUAL 10000)
                         "down:\n${_err}")
 endif()
 
+# **The first input since joining again flown at once**, as a session's
+# first is: its number carries on from the old session's, and flown after
+# the ticks owed, her prediction flew the old aircraft's stick for them
+# where the server held her on her start (docs/status, 2026-12-05).
+if(NOT _out MATCHES "glideslope: the first input since joining again, [0-9]+, flown at once\n")
+    message(FATAL_ERROR "the client did not fly its first input since joining again at "
+                        "once:\n${_out}")
+endif()
+
 foreach(_what was told first)
     if(_what STREQUAL "was")
         set(_pattern "glideslope: joined again, the stick was: ([^\n]*)\n")

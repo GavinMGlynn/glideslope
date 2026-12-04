@@ -2449,13 +2449,16 @@ What the client with the window does that the command-line client does, and what
       starts at her levers, not at its own.* Done 2026-12-02: the stick is
       put at her levers, nothing is sent until then, and the server holds
       her on them, not on the player's stick; all twelve levers checked.
-- [ ] **Taken over, her prediction flies on from the server's word on the
-      stick last sent** (found 2026-12-02): the aircraft left's, for a
-      latency's worth of steps, where the server flies her levers. And
-      where her levers are never said (given up after a minute), the window
-      client's stick is not put at them. *Verification: a take-over's first
-      correction no larger with her levers differing from the stick's than
-      with them alike.*
+- [ ] **Taken over, her prediction flies her levers until the first input
+      since, from her engines and flight controls as the server had them**
+      (protocol 28, `GIVEN_STATE`, done 2026-12-05: 0.3 mm, 29 mm without).
+      Missing: where her levers are never said (given up after a minute), the
+      window client's stick and prediction are not put at them. *Verification:
+      a take-over with her levers unsaid flies them all the same.*
+- [ ] **`most_message_bytes` counts the sealing** (found 2026-12-05): it
+      says 1,218 bytes where a sealed reliable body has 1,193, so a message
+      the limits test passes may be refused by the socket. *Verification:
+      every message at its limits, sealed, fits 1,232 bytes.*
 - [x] **Taken over, she is held on the player's brakes and STOVL
       selector** (found 2026-12-02): her levers do not say them, so a
       player in a Learjet taking over a hovering F-35B gives her a

@@ -12,6 +12,7 @@
 #include "copilot/copilot.hpp"
 #include "frontend/briefs.hpp"
 #include "frontend/held_levers.hpp"
+#include "frontend/given_told.hpp"
 #include "frontend/law_told.hpp"
 #include "frontend/taken_over.hpp"
 #include "frontend/players_copilot.hpp"
@@ -4761,6 +4762,18 @@ public:
         return std::nullopt;
     }
 
+    // **What a replay of the aircraft numbered `index` begins from besides
+    // her motion** (sim::Aircraft::replay_state): her engines, flight
+    // controls and tanks, as her client is given her (`GIVEN_STATE`).
+    std::optional<glideslope::sim::ReplayState> replay_state_of(std::uint8_t index) const {
+        for (const Aircraft& a : flown_) {
+            if (a.index == index) {
+                return a.aircraft->replay_state();
+            }
+        }
+        return std::nullopt;
+    }
+
     // **Her STOVL law's whole state**, while one flies the aircraft numbered
     // `index` (sim::Controller::law_state); else nothing.
     std::optional<glideslope::sim::Controller::LawState> law_of(std::uint8_t index) const {
@@ -6753,9 +6766,16 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                     const auto result = fleet->take_over(c.aircraft, swap.aircraft);
                     if (const auto* now = std::get_if<std::uint8_t>(&result)) {
                         // Every session on the key: they share its aircraft.
+                        // **Each riding along in her**, so that the word
+                        // that gives her says her levers (`WATCH`), which
+                        // her client puts its stick at and holds her
+                        // prediction on until its next input: asked for
+                        // after, they could go unsaid, and the stick and
+                        // prediction were the aircraft left's.
                         for (auto& [address, other] : connections) {
                             if (other.who == c.who) {
                                 other.aircraft = *now;
+                                other.watching = *now;
                             }
                         }
                     } else {
@@ -7871,6 +7891,24 @@ int run(const Options& o) {
                     // without it - the client could not begin on it either -
                     // leaves the law owed to the next, and not forgotten.
                     c.flying_as_given = c.aircraft;
+                    // **And her engines and flight controls at this step**
+                    // (`GIVEN_STATE`), in as many parts as they take: a
+                    // client taking her over begins her prediction from
+                    // them, not from the aircraft it left's - whose
+                    // propeller, manifold and actuators put her right at
+                    // the first word after by 29 mm (docs/status,
+                    // 2026-12-05).
+                    if (const auto replay = fleet->replay_state_of(c.aircraft)) {
+                        if (const auto parts = glideslope::net::write_given_state(
+                                glideslope::frontend::given_said(
+                                    *replay, c.aircraft, packet.simulation_time_s,
+                                    packet.last_input_applied, *packet.yours))) {
+                            for (const std::vector<std::uint8_t>& part : *parts) {
+                                (void)c.reliable.send(
+                                    std::span<const std::uint8_t>(part.data(), part.size()));
+                            }
+                        }
+                    }
                     const auto law = fleet->law_of(c.aircraft);
                     if (law &&
                         packet.yours->stovl_height_asked_ft != glideslope::net::no_stovl_law) {

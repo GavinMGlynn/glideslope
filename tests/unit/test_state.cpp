@@ -4,8 +4,10 @@
 
 #include "net/inside.hpp"
 #include "net/protocol.hpp"
+#include "net/reliable.hpp"
 #include "net/sealing.hpp"
 #include "net/state.hpp"
+#include "net/told.hpp"
 #include "platform/socket.hpp"
 
 #include <algorithm>
@@ -1051,4 +1053,210 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
     check(!owed(65535, 1000 + 65535 + 24).has_value(),
           "a saturated count says nothing: caught up from it, the steps owed are unknown");
     check(!owed(65535, 1000 + 200000).has_value(), "nor when the AI flew her far longer");
+}
+
+namespace {
+
+// **Her engines and flight controls as given** (`GIVEN_STATE`), every
+// number distinct, so that each is at one place in its bytes: a piston
+// engine and a turbine, each saying what it has, and `controls` values.
+glideslope::net::GivenState given_example(std::size_t engines, std::size_t controls,
+                                          std::size_t tanks) {
+    glideslope::net::GivenState m;
+    m.aircraft = 3;
+    m.simulation_time_s = 131.0625;
+    m.last_input_applied = 777;
+    m.motion.x_m = -4646001.5;
+    m.motion.y_m = 2553001.25;
+    m.motion.z_m = -3534001.75;
+    m.motion.attitude = {0.5F, 0.5F, -0.5F, 0.5F};
+    m.motion.uvw_mps = {31.0F, 1.5F, -0.75F};
+    m.motion.pqr_radps = {0.01F, -0.02F, 0.03F};
+    m.motion.steps_into_input = 2;
+    for (std::size_t i = 0; i < engines; ++i) {
+        glideslope::net::GivenState::Engine e;
+        const double d = static_cast<double>(i);
+        e.rpm = 2001.125 + d;
+        if (i % 2 == 0) {
+            e.manifold_pa = 60001.5 + d;
+        } else {
+            e.n1 = 81.375 + d;
+            e.n2 = 91.625 + d;
+            e.phase = 1;
+        }
+        m.engines.push_back(e);
+    }
+    for (std::size_t i = 0; i < controls; ++i) {
+        m.controls.push_back(0.001953125 * static_cast<double>(i + 1) - 0.7);
+    }
+    for (std::size_t i = 0; i < tanks; ++i) {
+        m.tank_lbs.push_back(50.5 + static_cast<double>(i));
+    }
+    return m;
+}
+
+std::vector<std::size_t> f64_at(const std::vector<std::uint8_t>& bytes, double v) {
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &v, sizeof bits);
+    std::vector<std::size_t> out;
+    for (std::size_t at = 0; at + 8 <= bytes.size(); ++at) {
+        std::uint64_t here = 0;
+        for (std::size_t b = 0; b < 8; ++b) {
+            here |= static_cast<std::uint64_t>(bytes[at + b]) << (8 * b);
+        }
+        if (here == bits) {
+            out.push_back(at);
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+// **A `GIVEN_STATE` is read exactly as written, or refused**
+// (docs/TRANSPORT.md, `GIVEN_STATE`): a piston and a turbine, five values
+// and two tanks in one part, read back equal; and every `f64` of it - the
+// clock, the three of the own motion's position, each engine's four (a
+// value not said is nought, and anything else there refused: the piston's
+// two, the turbine's three), five values and two tanks: 16 - set to a NaN and to an infinity, each refused; a
+// tank below nought refused; and every flag and count past its limit.
+GLIDESLOPE_TEST(a_given_states_every_number_is_read_exactly_or_refused) {
+    using glideslope::net::GivenPart;
+    const glideslope::net::GivenState m = given_example(2, 5, 2);
+    const auto parts = glideslope::net::write_given_state(m);
+    check(parts.has_value() && parts->size() == 1, "five values go in one part");
+    const std::vector<std::uint8_t>& bytes = parts->front();
+    GivenPart got;
+    check(glideslope::net::read(all_of(bytes), got) && got.state == m && got.parts == 1,
+          "it reads back exactly as written");
+    std::vector<double> numbers{m.simulation_time_s, m.motion.x_m, m.motion.y_m, m.motion.z_m};
+    for (const auto& e : m.engines) {
+        numbers.push_back(e.rpm);
+        for (const auto& v : {e.n1, e.n2, e.manifold_pa}) {
+            if (v) numbers.push_back(*v);
+        }
+    }
+    numbers.insert(numbers.end(), m.controls.begin(), m.controls.end());
+    numbers.insert(numbers.end(), m.tank_lbs.begin(), m.tank_lbs.end());
+    std::size_t walked = 0;
+    for (const double v : numbers) {
+        const std::vector<std::size_t> at = f64_at(bytes, v);
+        check(at.size() == 1, std::to_string(v) + " is at one place in its bytes");
+        for (const double bad : {std::numeric_limits<double>::quiet_NaN(),
+                                 std::numeric_limits<double>::infinity()}) {
+            std::vector<std::uint8_t> changed = bytes;
+            std::uint64_t bits = 0;
+            std::memcpy(&bits, &bad, sizeof bits);
+            for (std::size_t b = 0; b < 8; ++b) {
+                changed[at[0] + b] = static_cast<std::uint8_t>(bits >> (8 * b));
+            }
+            GivenPart refused;
+            check(!glideslope::net::read(all_of(changed), refused),
+                  "a " + std::to_string(bad) + " in place of " + std::to_string(v) +
+                      " is refused");
+        }
+        ++walked;
+    }
+    // The clock, three, the piston's two, the turbine's three, five, two.
+    check(walked == 16, "every f64 walked: " + std::to_string(walked) + " of 16");
+    {
+        glideslope::net::GivenState below = m;
+        below.tank_lbs[0] = -0.5;
+        check(!glideslope::net::write_given_state(below), "a tank below nought is not written");
+        const auto at = f64_at(bytes, m.tank_lbs[0]);
+        std::vector<std::uint8_t> changed = bytes;
+        const double v = -0.5;
+        std::uint64_t bits = 0;
+        std::memcpy(&bits, &v, sizeof bits);
+        for (std::size_t b = 0; b < 8; ++b) {
+            changed[at[0] + b] = static_cast<std::uint8_t>(bits >> (8 * b));
+        }
+        GivenPart refused;
+        check(!glideslope::net::read(all_of(changed), refused), "a tank below nought is refused");
+    }
+    {
+        // The piston's N1, not said, written as anything but nought.
+        std::vector<std::uint8_t> changed = bytes;
+        const std::size_t piston_n1 = f64_at(bytes, m.engines[0].rpm)[0] + 8;
+        changed[piston_n1] = 1;
+        GivenPart refused;
+        check(!glideslope::net::read(all_of(changed), refused),
+              "a value not said that is not nought is refused");
+    }
+    {
+        glideslope::net::GivenState over = m;
+        over.engines.assign(glideslope::net::most_given_engines + 1, m.engines[0]);
+        check(!glideslope::net::write_given_state(over), "nine engines are not written");
+        over = m;
+        over.tank_lbs.assign(glideslope::net::most_tanks + 1, 1.0);
+        check(!glideslope::net::write_given_state(over), "33 tanks are not written");
+        over = m;
+        over.controls.assign(glideslope::net::most_given_controls + 1, 0.5);
+        check(!glideslope::net::write_given_state(over), "1025 values are not written");
+    }
+}
+
+// **Her engines and flight controls said in parts are gathered whole, and
+// only whole** (net::Told): an S.23's - four engines, 160 values, twelve
+// tanks - goes in more than one part, each within a message; heard in
+// order, or the other way round, they are her whole state, once; all but
+// one is nothing; a part of another step among them starts the gathering
+// again, so that hers is not made of two steps'.
+GLIDESLOPE_TEST(her_engines_and_flight_controls_said_in_parts_are_gathered_whole_and_only_whole) {
+    const glideslope::net::GivenState m = given_example(4, 160, 12);
+    const auto parts = glideslope::net::write_given_state(m);
+    check(parts.has_value() && parts->size() > 1,
+          "an S.23's goes in more than one part: " +
+              std::to_string(parts ? parts->size() : 0));
+    // Each part, sealed as a reliable message is sent - the envelope, the
+    // sealing, the inside byte and the reliable header before it - fits a
+    // datagram the socket will send.
+    for (const std::vector<std::uint8_t>& part : *parts) {
+        const std::size_t datagram = glideslope::net::envelope_size +
+                                     glideslope::net::sealing_overhead + 1 +
+                                     glideslope::net::reliable_header_size + part.size();
+        check(part.size() <= glideslope::net::most_given_part_bytes &&
+                  datagram <= glideslope::platform::largest_datagram,
+              "each part fits a sealed datagram: " + std::to_string(part.size()) +
+                  " bytes, " + std::to_string(datagram) + " sealed");
+    }
+    {
+        glideslope::net::Told told;
+        for (std::size_t i = 0; i < parts->size(); ++i) {
+            const auto heard = told.hear(all_of((*parts)[i]));
+            check((heard == glideslope::net::Told::Heard::given_state) ==
+                      (i + 1 == parts->size()),
+                  "whole at the last part only");
+        }
+        check(told.given_states_heard() == 1 && told.given_state() == m,
+              "in order, her whole state, once");
+    }
+    {
+        glideslope::net::Told told;
+        for (std::size_t i = parts->size(); i-- > 0;) {
+            (void)told.hear(all_of((*parts)[i]));
+        }
+        check(told.given_states_heard() == 1 && told.given_state() == m,
+              "the other way round, her whole state");
+    }
+    {
+        glideslope::net::Told told;
+        for (std::size_t i = 0; i + 1 < parts->size(); ++i) {
+            (void)told.hear(all_of((*parts)[i]));
+        }
+        check(told.given_states_heard() == 0, "all but one part is nothing");
+    }
+    {
+        glideslope::net::GivenState later = m;
+        later.simulation_time_s += 1.0;
+        const auto others = glideslope::net::write_given_state(later);
+        glideslope::net::Told told;
+        (void)told.hear(all_of((*parts)[0]));
+        (void)told.hear(all_of((*others)[1]));
+        for (std::size_t i = 1; i < parts->size(); ++i) {
+            (void)told.hear(all_of((*parts)[i]));
+        }
+        check(told.given_states_heard() == 0,
+              "a part of another step among them is not made into hers");
+    }
 }

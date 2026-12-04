@@ -6398,6 +6398,9 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     }
                     break;
                 }
+                // Her engines and flight controls as given: this client's
+                // prediction begins from its own (docs/status, 2026-12-05).
+                case glideslope::net::Told::Heard::given_state:
                 case glideslope::net::Told::Heard::nothing:
                     break;
                 }

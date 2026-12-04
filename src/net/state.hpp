@@ -380,6 +380,75 @@ std::optional<std::vector<std::uint8_t>> write_law_state(const LawState& m);
 // Read whole, as the reliable messages are: `out` untouched unless true.
 bool read(std::span<const std::uint8_t> body, LawState& out);
 
+// **Her engines and flight controls as the server flies her, for a client
+// given her** (`GIVEN_STATE`, protocol version 28): sent by the server,
+// reliably, to the client it gives an aircraft to - joining, joining again
+// on its key, taking her over or taking her back - with the state update
+// that first carries her motion, and to no other. **Self-contained**, as
+// `LAW_STATE` is: the server's step, the client's newest input applied and
+// her own motion as that update carries them, and what a replay begins from
+// besides the motion at that step (sim::ReplayState) - each engine's
+// propeller or rotor rpm, a turbine's N1 and N2 and phase, a piston's
+// manifold pressure; every readable and writable value of her flight
+// controls, in her model's order; and each tank's contents. A client taking
+// her over begins its prediction there, not from the aircraft it left's
+// engines and actuators: through a take-over a C172P's prediction was put
+// right at the first word after by 29 mm with her levers apart from the
+// stick left, 0.3 mm with this (docs/status, 2026-12-05).
+//
+// **Said in parts**, each a message of its own: an S.23's 160 flight-control
+// values do not fit one. Every part carries the aircraft, the step, its
+// number and how many there are, and a run of the flight controls; the
+// first carries the rest. A client takes her up once it has every part of
+// one step's (net::Told).
+struct GivenState {
+    std::uint8_t aircraft = 0;
+    double simulation_time_s = 0.0;
+    std::uint32_t last_input_applied = 0;
+    OwnMotion motion;
+    struct Engine {
+        double rpm = 0.0;
+        // Where her engine has one: a spool's N1 and N2, percent; a piston's
+        // manifold pressure, pascals; a turbine's phase as JSBSim numbers it.
+        std::optional<double> n1;
+        std::optional<double> n2;
+        std::optional<double> manifold_pa;
+        std::optional<std::uint8_t> phase;
+        bool operator==(const Engine&) const = default;
+    };
+    std::vector<Engine> engines;
+    std::vector<double> controls;
+    std::vector<double> tank_lbs;
+
+    bool operator==(const GivenState&) const = default;
+};
+inline constexpr std::size_t most_given_engines = 8;
+inline constexpr std::size_t most_given_controls = 1024;
+inline constexpr std::size_t most_given_parts = 16;
+// **The most a part is**, bytes: well inside what a sealed datagram has room
+// for once its envelope, sealing, inside byte and reliable header are paid
+// (1,193 bytes), where `most_message_bytes` (1,218) counts no sealing - an
+// S.23's first part written to that was refused by the socket and sent
+// again for ever, and her client never given her (docs/status, 2026-12-05).
+inline constexpr std::size_t most_given_part_bytes = 1024;
+
+// Its parts' bytes, `GIVEN_STATE` first, each within `most_given_part_bytes`;
+// nothing for a number that is not one, a tank below nought, or more
+// engines, values or tanks than it may carry.
+std::optional<std::vector<std::vector<std::uint8_t>>> write_given_state(const GivenState& m);
+// **One part, read**: what it carries of the whole, put in `out` - the
+// header and its run of controls always, the rest where it is the first -
+// and which part it is of how many, and where its run begins. Nothing is
+// put unless it is read whole.
+struct GivenPart {
+    std::uint8_t part = 0;
+    std::uint8_t parts = 0;
+    std::uint16_t controls = 0;
+    std::uint16_t first = 0;
+    GivenState state;
+};
+bool read(std::span<const std::uint8_t> body, GivenPart& out);
+
 // How many bytes a packet carrying `count` aircraft takes.
 std::size_t state_bytes(std::size_t count, bool with_yours = false,
                         bool with_watched = false);

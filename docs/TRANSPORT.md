@@ -141,6 +141,10 @@ Said first, because a transport's limits matter more than its features.
   says, with its flag `80`, whether she is held in STOVL mode while her
   selector is held at a take-back or take-over (below), so that her client
   goes on converting her back where the server does.
+  Version `1C` is on the same ground, and is the first whose server tells
+  a client given an aircraft her engines and flight controls at the step it
+  gives her (`GIVEN_STATE`, below), so that a client taking her over begins
+  her prediction from the server's and not from the aircraft it left's.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -151,7 +155,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `1B` |
+| 4 | 1 | version | `1C` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -198,7 +202,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `1B`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `1C`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -570,6 +574,7 @@ is that kind's fields in the order given here.
 | `0E` | `TRAFFIC_INSTRUCTION` |
 | `0F` | `ASK_LESSON` |
 | `10` | `LESSON` |
+| `11` | `GIVEN_STATE` |
 
 A kind this version does not know is not a message, and is refused rather
 than skipped.
@@ -1230,6 +1235,89 @@ A reader refuses a stage past `03`, `04` without `02`, `20` without `10`,
 or missing when it is, a value after an unset `08` or `40` flag that is not
 `0`, every bit of it, an own motion the state update would refuse or whose
 height asked is -1, and a NaN or infinity anywhere.
+
+### `GIVEN_STATE`
+
+**Her engines and flight controls, for a client given her** (since `1C`).
+What a prediction flies on from besides her motion: each engine's propeller
+or rotor rpm, a turbine's spools and phase, a piston's manifold pressure
+(which lags its throttle), every value of her flight controls - each
+actuator's and kinematic's position, each filter's and integrator's output
+- and each tank's contents. A client taking her over has another aircraft's
+in its model, and began her prediction from them: a Cessna's propeller,
+manifold and actuators where the aircraft it left had them, which put her
+right at the first word after by 29 mm (2026-12-05). So the server tells it
+hers, when it gives a client an aircraft - joining, joining again on its
+key, taking her over, or taking her back from the AI - and to no other
+client.
+
+**When.** In the pass that sends the first state update in which that
+client flies her as a person (`CONTROLLER` `PERSON` in that update), before
+that update, and before any `LAW_STATE` of the same pass. Once each time she
+is given; never while she stays its own.
+
+**Self-contained**, as `LAW_STATE` is: the server's clock, the client's
+newest input applied and her own motion exactly as that state update has
+them, and her engines and flight controls at the same step. **A client
+given her does not take her up until it has the whole of one**, and begins
+her from its step and motion - and where a `LAW_STATE` comes with it, that
+one's, the same step.
+
+**In parts.** Her flight controls' values are her model's - forty for a
+Cessna, a hundred and sixty for the S.23 - and more than one message holds,
+so the server sends as many parts as they need, in order, each a message of
+its own. Every part says the aircraft, the step, which part it is and of
+how many, how many values there are in all, and which run of them it
+carries; the first carries the rest. A client keeps the parts of one
+aircraft's one step until it has every one, and starts again at a part of
+another.
+
+| written as | field |
+| --- | --- |
+| `u8` | `11`, the kind |
+| `u8` | her number, as the state update's |
+| `f64` | the simulation's clock at that step, seconds |
+| `u8` | which part this is, from `00` |
+| `u8` | how many parts there are, at most 16 parts |
+| `u16` | how many flight-control values there are in all, at most 1024 values |
+| `u16` | the place of the first this part carries, from `0` |
+| `u16` | how many this part carries |
+| | in the first part alone: |
+| `u32` | the newest input sequence from this client the server has applied |
+| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the pitch integral: 75 bytes |
+| `u8` | how many engines, at most 8 engines; and each: |
+| `u8` | flags: `01` it has an N1; `02` an N2; `04` a manifold pressure; `08` a phase |
+| `u8` | its phase as JSBSim numbers a turbine's or turboprop's: `0` off, `1` running, `2` spinning up, `3` starting, and a turbine's `4` stalled, `5` seized, `6` trim, a turboprop's `4` trim; `00` without the flag `08` |
+| `f64` | its propeller's or rotor's rpm |
+| `f64` | its N1, percent; `0` without the flag `01` |
+| `f64` | its N2, percent; `0` without the flag `02` |
+| `f64` | its manifold pressure before any boost, pascals; `0` without the flag `04` |
+| `u8` | how many tanks, at most 32 tanks; and each: |
+| `f64` | what it holds, pounds |
+| | and in every part: |
+| `f64` x the count | the run of her flight controls' values it carries, in her model's order |
+
+The values are in the order her model's flight controls are read by both
+ends from the same model files: a client of another model than the server
+names cannot use them, and says so. A part is 22 bytes and eight for each
+value it carries, and the first 81 more, 34 for each engine and eight for
+each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
+the 1,218 above, counting no sealing, is not.
+
+**It does not say** what JSBSim keeps in members it gives no way to set: an
+actuator's own lag, rate limit and hysteresis history, a filter's past
+inputs, a turbine's fuel flow and temperatures, a piston's temperatures -
+none of which her power is figured from - nor her accelerations, which a
+client settles on her motion itself. Nor is it repeated: a client that has
+begun on one is put right from then on by the state updates.
+
+A reader refuses a part number not below the count of parts, no parts or
+more than 16, more than 1024 values, a run that goes past the count, a
+first part whose run does not begin at `0` or a later one whose does,
+more than 8 engines or 32 tanks, a flag past `08`, a phase that is not
+`00` without its flag, a value after an unset flag that is not `0`, every
+bit of it, a tank below nought, an own motion the state update would
+refuse, and a NaN or infinity anywhere.
 
 ### `TRAFFIC_INSTRUCTION`
 

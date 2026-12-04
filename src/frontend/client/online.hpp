@@ -73,6 +73,11 @@ struct Joined {
     // (`LAW_STATE`): the motion above is its, and her prediction is begun on
     // it (Flight::adopt). Until it has been told, she is not given.
     std::optional<net::LawState> law;
+    // **Her engines and flight controls as the server had them**
+    // (`GIVEN_STATE`): the motion above is its too, and her prediction is
+    // begun from them, not from the aircraft left's (Flight::adopt). Until
+    // they have been told, she is not given.
+    std::optional<net::GivenState> given;
 };
 
 // Another aircraft, where it is to be drawn now.
@@ -371,6 +376,9 @@ public:
     bool own_ai_flying() const { return own_ai_flying_; }
     // The last input sent.
     std::uint32_t sequence() const { return sequence_; }
+    // **The input sent last**, as sent: what the server flies the controls
+    // her levers do not say on, an aircraft taken over (`Fleet::take_over`).
+    const sim::Controls& last_sent() const { return sent_; }
     // Whether it was last had by taking it back from the AI (rather than
     // taking another over): what `flown_since_taken_over` counts from.
     bool taken_back() const { return taken_back_; }
@@ -491,11 +499,19 @@ private:
     // A take-over or a joining again taken up by the caller, its first
     // input not yet sent: which, as said, or none.
     const char* say_first_after_ = nullptr;
+    // Whether the next input sent is the first since joining again, taken
+    // up by the caller (`taken_over`): flown at once, as a session's first.
+    bool first_since_rejoined_ = false;
     // **How many `LAW_STATE`s were heard when one was last begun on**: a
     // law told is begun on once, and a newer one waited for after that.
     int laws_used_ = 0;
     // A `LAW_STATE` heard since the last begun on, for aircraft `number`.
     std::optional<net::LawState> fresh_law(std::uint8_t number) const;
+    // **How many `GIVEN_STATE`s were heard when one was last taken up**, by
+    // the caller (`taken_over`, joining) or by a take-back's word; and one
+    // heard since, for aircraft `number`.
+    int givens_used_ = 0;
+    std::optional<net::GivenState> fresh_given(std::uint8_t number) const;
     std::optional<std::uint8_t> taking_over_;
     std::vector<std::uint8_t> refused_;
     std::vector<std::string> learnt_refused_;
@@ -767,6 +783,7 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                         }
                     }
                     send_watch(net::no_aircraft);
+                    givens_used_ = session_.told().given_states_heard();
                     return joined;
                 }
             }

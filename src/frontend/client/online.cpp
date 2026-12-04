@@ -161,7 +161,26 @@ std::optional<Joined> Online::joined_by(const net::StatePacket& state) const {
         joined.motion = motion_of(joined.law->motion);
         joined.server_steps = frontend::server_steps_of(joined.law->simulation_time_s);
     }
+    // **And not until her engines and flight controls are said**
+    // (`GIVEN_STATE`), then from their step - the law's, where one flies her,
+    // sent with them.
+    joined.given = fresh_given(state.your_aircraft);
+    if (!joined.given ||
+        (joined.law && joined.law->simulation_time_s != joined.given->simulation_time_s)) {
+        return std::nullopt;
+    }
+    joined.motion = motion_of(joined.given->motion);
+    joined.server_steps = frontend::server_steps_of(joined.given->simulation_time_s);
     return joined;
+}
+
+std::optional<net::GivenState> Online::fresh_given(std::uint8_t number) const {
+    const net::Told& told = session_.told();
+    if (told.given_states_heard() > givens_used_ && told.given_state() &&
+        told.given_state()->aircraft == number) {
+        return told.given_state();
+    }
+    return std::nullopt;
 }
 
 std::optional<net::LawState> Online::fresh_law(std::uint8_t number) const {
@@ -208,12 +227,26 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
         // The first, with nothing flown before it, is flown at once, from
         // the step its prediction is at; any other from after the ticks owed.
         // The step it leaves at goes with it (net::InputFrame::step).
-        const std::uint32_t step = flight.sent(sequence_, sequence_ == 1 ? 0 : steps_owed);
+        // **And the first since joining again**, the session's first: its
+        // prediction begun afresh on the new aircraft has nothing flown
+        // before it either. Flown after the ticks owed, as the number it
+        // carries on from the old session's said, her prediction flew the
+        // old aircraft's stick for them where the server held her on her
+        // start (docs/status, 2026-12-05).
+        const bool at_once = sequence_ == 1 || first_since_rejoined_;
+        first_since_rejoined_ = false;
+        const std::uint32_t step = flight.sent(sequence_, at_once ? 0 : steps_owed);
         sending_.add(sequence_, sent, step);
         const std::vector<std::uint8_t> packet = sending_.packet();
         session_.send_inputs(std::span<const std::uint8_t>(packet.data(), packet.size()));
-        if (sequence_ == 1) {
+        if (at_once) {
             flown(flight);
+            if (sequence_ != 1) {
+                std::printf("glideslope: the first input since joining again, %u, flown at "
+                            "once\n",
+                            static_cast<unsigned>(sequence_));
+                std::fflush(stdout);
+            }
         }
         // **The first input sent after a take-over or joining again, said**
         // beside the levers she was given on, which the caller said: a test
@@ -495,6 +528,12 @@ void Online::noticed() {
     }
     joined_again_seen_ = session_.joined_again();
     rejoining_ = true;
+    // **What the new session has told, counted from nought**: it is told
+    // afresh (net::Told), and a count kept from the old one waited for
+    // more `GIVEN_STATE`s than the new had said - the client never took
+    // the new aircraft up.
+    laws_used_ = 0;
+    givens_used_ = 0;
     // **The old session's inputs are not sent into the new one**: each
     // packet carries the last few frames, oldest first, and the new
     // server, given them with the first input after joining again, flew
@@ -784,6 +823,9 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             }
             resuming_ = false;
             let_go_resuming_ = false;
+            // A take-back's `GIVEN_STATE` is not begun from here (its word
+            // is the motion), and not left to begin a later take-over of her.
+            givens_used_ = session_.told().given_states_heard();
             word.motion = motion_of(*state.yours);
             let_go_own_word();
             if (net::stovl_height_asked(*state.yours)) {
@@ -1085,6 +1127,8 @@ std::optional<Joined> Online::taken_over() {
     std::optional<Joined> out;
     out.swap(taken_);
     if (out) {
+        givens_used_ = session_.told().given_states_heard();
+        first_since_rejoined_ = out->again;
         say_first_after_ = out->again ? "joining again" : "the take-over";
     }
     return out;

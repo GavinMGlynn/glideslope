@@ -291,8 +291,36 @@ public:
     // server's word on them (net::Watched::flaps_at), which the motion does
     // not carry: put on her at that step, before the steps since are flown,
     // where they were the aircraft left behind's.
+    // **And with `held`, what the server holds her on until this client's
+    // next input** (`held_until_after`), put in place of every step held
+    // before that is flown again from her word: the inputs this client sent
+    // before the take-over were the aircraft left's, and the server flew her
+    // on her own levers from it (glideslope_server, `Fleet::take_over`).
+    struct HeldUntil {
+        // The newest input sent before the take-over: this, and every one
+        // before it, is flown as `controls`.
+        std::uint32_t through = 0;
+        Controls controls;
+    };
+    // **And with `given`, her engines and flight controls as the server had
+    // them at that step** (net::GivenState): put on her in place of the
+    // aircraft left's, before the steps since are flown. Without them her
+    // replay began from the aircraft left's propeller and actuators, and the
+    // first word after put her right by what those did (docs/status,
+    // 2026-12-05). One of another model is not put on her: said by `lost`.
     std::size_t adopt(const Motion& motion, std::uint64_t server_steps,
-                      std::optional<double> flaps_at = std::nullopt);
+                      std::optional<double> flaps_at = std::nullopt,
+                      const std::optional<HeldUntil>& held = std::nullopt,
+                      const std::optional<ReplayState>& given = std::nullopt);
+    // **Held on `held.controls` until an input after `held.through`**: each
+    // step flown on such an input, now or again, is flown on them instead -
+    // as the server flies an aircraft taken over on her levers until her
+    // person's next input. Kept a latency's worth of steps on the aircraft
+    // left's stick, her prediction was put right at the first word after by
+    // what those steps did. Forgotten at the first step of a later input.
+    void held_until_after(const HeldUntil& held);
+    // What she is held on, while she is.
+    const std::optional<HeldUntil>& held_until() const { return held_until_; }
 
     std::size_t unacknowledged() const { return held_.size(); }
     // Whether the clocks' difference has been heard enough times to be known.
@@ -420,6 +448,7 @@ private:
     std::optional<int> stopped_for_the_server_;
     // The input the last step was flown on.
     std::uint32_t flying_ = 0;
+    std::optional<HeldUntil> held_until_;
     // Which of this client's steps is being flown, or was last.
     std::uint64_t flying_step_ = 0;
     // The clocks' difference each recent word implied, newest last.

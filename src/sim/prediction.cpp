@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <cmath>
@@ -146,7 +147,22 @@ void Prediction::put(const Controls& controls) {
     }
 }
 
-void Prediction::step(std::uint32_t sequence, const Controls& controls) {
+void Prediction::held_until_after(const HeldUntil& held) {
+    held_until_ = held;
+    for (Applied& a : held_) {
+        if (a.sequence <= held.through) {
+            a.controls = held.controls;
+        }
+    }
+}
+
+void Prediction::step(std::uint32_t sequence, const Controls& sent) {
+    // **Held until a later input** (`held_until_after`): the server flies her
+    // on what it holds her on, not on what was sent before.
+    if (held_until_ && sequence > held_until_->through) {
+        held_until_.reset();
+    }
+    const Controls& controls = held_until_ ? held_until_->controls : sent;
     ReplayState before = aircraft_.replay_state();
     std::optional<Controller::PilotsLaws> laws_before;
     if (laws_) {
@@ -505,18 +521,46 @@ std::optional<double> Prediction::session_time_s() const {
 }
 
 std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps,
-                              std::optional<double> flaps_at) {
+                              std::optional<double> flaps_at,
+                              const std::optional<HeldUntil>& held,
+                              const std::optional<ReplayState>& given) {
     if (!lost_) {
         if (const auto bad = first_not_finite(motion)) {
             lost_ = Lost{"the server's word's " + *bad, flying_step_};
+        } else if (held) {
+            if (const auto bad_held = first_not_finite(held->controls)) {
+                lost_ = Lost{"the server's held " + *bad_held, flying_step_};
+            }
         }
     }
     if (lost_) {
         return 0;
     }
+    if (held) {
+        held_until_after(*held);
+    }
+    // Her engines and flight controls as given, or the prediction lost: one
+    // of another model is no start for her.
+    const auto put_given = [&] {
+        if (!given) {
+            return true;
+        }
+        try {
+            aircraft_.set_replay_state(*given);
+        } catch (const std::invalid_argument& e) {
+            lost_ = Lost{std::string("the server's given state: ") + e.what(), flying_step_};
+            return false;
+        }
+        // And her accelerations her motion's, not the aircraft left's.
+        (void)aircraft_.settle_accelerations();
+        return true;
+    };
     if (offsets_.empty()) {
         held_.clear();
         aircraft_.set_motion(motion);
+        if (!put_given()) {
+            return 0;
+        }
         if (flaps_at) {
             aircraft_.put_flaps_at(*flaps_at);
         }
@@ -530,7 +574,11 @@ std::size_t Prediction::adopt(const Motion& motion, std::uint64_t server_steps,
     }
     aircraft_.set_motion(motion);
     as_at_first_held();
-    // After what was held is put back - the aircraft left behind's flaps.
+    // After what was held is put back - the aircraft left behind's engines,
+    // flight controls and flaps.
+    if (!put_given()) {
+        return 0;
+    }
     if (flaps_at) {
         aircraft_.put_flaps_at(*flaps_at);
     }

@@ -2,6 +2,7 @@
 #include "harness.hpp"
 
 #include "frontend/client/pass.hpp"
+#include "frontend/given_told.hpp"
 #include "frontend/same_air.hpp"
 #include "sim/aircraft.hpp"
 #include "sim/catalogue.hpp"
@@ -12,6 +13,7 @@
 #include "sim/pacing.hpp"
 #include "sim/prediction.hpp"
 #include "sim/terrain.hpp"
+#include "net/told.hpp"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +22,8 @@
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
+#include <span>
+#include <stdexcept>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -643,6 +647,285 @@ GLIDESLOPE_TEST(an_aircraft_taken_over_is_flown_on_to_now_from_the_word_that_gav
               std::to_string(flown_on) + " steps");
     check(apart_m < 1.0, "the aircraft taken over was " + std::to_string(apart_m) +
                              " m from where the server has it, over the 1 m bound");
+}
+
+namespace {
+
+// **A take-over as the window client flies one**, and the first correction
+// after: client and server 100 ms apart each way, an input every four
+// steps. The client's own Cessna is flown on `stick` until the client asks
+// to take over the server's other Cessna, flown by its AI on `hers`; from
+// the ask it sends nothing (client::Online::fly). The server takes her over
+// as the ask arrives and holds her on `hers` until the client's next input
+// (glideslope_server, `Fleet::take_over`). The word that gives her arrives
+// a round trip after its one-way trip - her levers asked and said - and the
+// client takes her up: flown on from it (Prediction::adopt) with what the
+// server holds her on, the step of that frame on the input sent before,
+// and from the next on its first input since, her levers (the stick put at
+// them). The first correction after, from the server's next word on her,
+// is how far that was out.
+struct TakeOver {
+    double first_moved_m = 0.0;
+    std::size_t flown_on = 0;
+    bool corrected = false;
+};
+TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool given_state) {
+    constexpr int one_way = 12;
+    constexpr int steps_per_input = 4;
+    constexpr int ask_at = 3 * steps_per_second;
+    constexpr int taken_at = ask_at + one_way;
+    constexpr int given_at = taken_at + 3 * one_way;
+    Aircraft own_server(data() / "jsbsim", "c172p");
+    Aircraft own_client(data() / "jsbsim", "c172p");
+    Aircraft other(data() / "jsbsim", "c172p");
+    set_up(own_server);
+    set_up(own_client);
+    other.set_terrain(flat_ground());
+    {
+        InitialConditions ic;
+        ic.latitude_deg = -33.905;
+        ic.longitude_deg = 151.2;
+        ic.terrain_elevation_ft = 0.0;
+        ic.altitude_ft = 6000.0;
+        ic.heading_deg = 90.0;
+        ic.airspeed_kts = 110.0;
+        ic.engine_running = true;
+        ic.gear = 0.0;
+        other.initialize(ic);
+    }
+    struct Sent {
+        int arrives_at = 0;
+        std::uint32_t sequence = 0;
+        Controls controls;
+    };
+    struct Posted {
+        int arrives_at = 0;
+        glideslope::sim::Motion motion;
+        std::uint32_t applied = 0;
+        std::size_t into = 0;
+        std::uint64_t server_steps = 0;
+        bool hers = false;
+    };
+    std::deque<Sent> up;
+    std::deque<Posted> down;
+    Prediction client(own_client);
+    std::uint32_t sequence = 0;
+    std::uint32_t flying = 0;
+    Controls last_sent = hers;
+    Controls flying_on = hers;
+    std::uint32_t applied = 0;
+    Controls applied_controls;
+    std::size_t into = 0;
+    std::uint64_t server_steps = 0;
+    std::optional<Posted> giving;
+    // Where her flaps are, as her levers tell her client (net::Watched::flaps_at).
+    std::optional<double> her_flaps_at;
+    // Her engines and flight controls as the server gives her
+    // (net::GivenState), at the step of the motion it gives her at.
+    std::optional<glideslope::sim::ReplayState> her_state;
+    std::uint32_t before_take_over = 0;
+    TakeOver out;
+    bool given = false;
+    for (int frame = 0; !out.corrected && frame < given_at + steps_per_second; ++frame) {
+        // The client sends until it asks, and again once she is given.
+        if (frame % steps_per_input == 0 && (frame < ask_at || given)) {
+            ++sequence;
+            // Her levers until the last input before the ask, the stick then.
+            last_sent = given || frame < ask_at - steps_per_input ? hers : stick;
+            up.push_back({frame + one_way, sequence, last_sent});
+        }
+        // The server, every step once an input has arrived.
+        while (!up.empty() && up.front().arrives_at <= frame) {
+            applied = up.front().sequence;
+            applied_controls = up.front().controls;
+            into = 0;
+            up.pop_front();
+        }
+        if (applied > 0) {
+            const bool taken = frame >= taken_at;
+            if (frame == taken_at) {
+                giving = Posted{given_at, other.motion(), applied, into, server_steps, true};
+                her_flaps_at = other.flaps_at();
+                her_state = other.replay_state();
+                before_take_over = applied;
+            }
+            own_server.set_controls(applied_controls);
+            own_server.step();
+            // Hers held until an input sent since the take-over.
+            other.set_controls(taken && applied > before_take_over ? applied_controls : hers);
+            other.step();
+            ++into;
+            ++server_steps;
+            if (server_steps % 5 == 0) {
+                down.push_back({frame + one_way, taken ? other.motion() : own_server.motion(),
+                                applied, into, server_steps, taken});
+            }
+        }
+        // The client hears what has arrived: words on its own until she is
+        // given, on her after.
+        while (!down.empty() && down.front().arrives_at <= frame) {
+            const Posted p = down.front();
+            down.pop_front();
+            if (p.hers != given) {
+                continue;
+            }
+            const Prediction::Correction c =
+                client.reconcile(p.motion, p.applied, p.into, p.server_steps);
+            if (given) {
+                out.first_moved_m = c.moved_m;
+                out.corrected = true;
+            }
+        }
+        if (giving && frame == given_at) {
+            check(client.settled(), "the clocks' difference was known at the take-over");
+            out.flown_on = client.adopt(
+                giving->motion, giving->server_steps, her_flaps_at,
+                Prediction::HeldUntil{sequence, hers},
+                given_state ? her_state : std::optional<glideslope::sim::ReplayState>{});
+            given = true;
+        }
+        // This frame's step on the input in force; one sent this frame is
+        // flown from the next, but for the first, flown at once.
+        if (frame == 0) {
+            flying = sequence;
+        }
+        client.step(flying, flying_on);
+        if (sequence != flying) {
+            flying = sequence;
+            flying_on = last_sent;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+// **Taken over, her prediction flies what the server holds her on**, not
+// the stick of the aircraft left: the first correction after a take-over is
+// no larger with her levers differing from that stick - throttle, stick,
+// pedals, trim and flaps - than with them alike. Flown on that stick for
+// the latency's worth of steps between her word and her first input since,
+// it was put right by what those steps did (docs/status, 2026-12-03).
+// **And begun from her engines and flight controls as the server had them**
+// (`GIVEN_STATE`), her accelerations settled on her motion: begun from the
+// aircraft left's propeller, manifold, actuators and accelerations, it was
+// put right by 29 mm, where 0.3 mm with them; the bound is the alike's and
+// 1 mm (docs/status, 2026-12-05). **The C172P alone flies it**, named: the
+// carrier is walked for every aircraft by
+// every_aircrafts_engines_and_flight_controls_go_over_the_wire_and_onto_her_exactly,
+// and what a take-over begins from is no aeroplane's own.
+GLIDESLOPE_TEST(a_take_overs_first_correction_is_no_larger_with_her_levers_differing_from_the_stick_left_than_with_them_alike) {
+    Aircraft probe(data() / "jsbsim", "c172p");
+    set_up(probe);
+    Controls hers = glideslope::test::controls_as_started(probe);
+    hers.throttle = 0.8;
+    hers.mixture = 1.0;
+    Controls differing = hers;
+    differing.throttle = 0.3;
+    differing.elevator = 0.4;
+    differing.aileron = 0.5;
+    differing.rudder = -0.3;
+    differing.pitch_trim = 0.5;
+    differing.flaps = 1.0;
+    const TakeOver alike = take_over_flown_with(hers, hers, true);
+    const TakeOver apart = take_over_flown_with(differing, hers, true);
+    const TakeOver apart_ungiven = take_over_flown_with(differing, hers, false);
+    std::printf("  without her engines and flight controls given: %.4f m\n",
+                apart_ungiven.first_moved_m);
+    std::printf("  first correction after the take-over: %.4f m with her levers alike, "
+                "%.4f m with them differing; flown on %zu and %zu steps\n",
+                alike.first_moved_m, apart.first_moved_m, alike.flown_on, apart.flown_on);
+    check(alike.corrected && apart.corrected, "both were put right after the take-over");
+    check(apart.flown_on > 0 && apart.flown_on == alike.flown_on,
+          "each was flown on from her word, through the same steps");
+    // **And without them it is not**: begun from the aircraft left's
+    // propeller, manifold, actuators and accelerations, 29 mm.
+    check(apart_ungiven.first_moved_m > apart.first_moved_m + 0.01,
+          "without her engines and flight controls given the first correction was " +
+              std::to_string(apart_ungiven.first_moved_m) + " m, not 10 mm more than " +
+              std::to_string(apart.first_moved_m) + " m");
+    check(apart.first_moved_m <= alike.first_moved_m + 0.001,
+          "the first correction was " + std::to_string(apart.first_moved_m) +
+              " m with her levers differing from the stick, " +
+              std::to_string(alike.first_moved_m) + " m with them alike");
+}
+
+// **Every aircraft's engines and flight controls go over the wire and onto
+// her exactly** (`GIVEN_STATE`): each the catalogue holds, started in the
+// air and flown a second, her state as the server says it
+// (frontend::given_said), written in as many parts as it takes, gathered
+// whole by a client's net::Told, and made the simulation's again
+// (frontend::given_heard) is every number she had - each engine's rpm,
+// spools, phase and manifold, every flight-control value and every tank -
+// and goes onto another of her model without refusal. Counted against the
+// catalogue: none left out.
+GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and_onto_her_exactly) {
+    const auto catalogue = glideslope::sim::read_catalogue(data());
+    const auto same = [](const std::vector<double>& a, const std::vector<double>& b) {
+        if (a.size() != b.size()) return false;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (!(a[i] == b[i] || (std::isnan(a[i]) && std::isnan(b[i])))) return false;
+        }
+        return true;
+    };
+    std::size_t walked = 0;
+    std::size_t most_parts = 0;
+    for (const glideslope::sim::CatalogueEntry& e : catalogue) {
+        Aircraft a(data() / "jsbsim", e.model);
+        InitialConditions ic;
+        ic.latitude_deg = -33.9;
+        ic.longitude_deg = 151.2;
+        ic.altitude_ft = 3000.0;
+        ic.airspeed_kts = e.start_airspeed_kts;
+        ic.engine_running = true;
+        ic.gear = 0.0;
+        a.initialize(ic);
+        Controls c;
+        c.throttle = e.start_throttle;
+        c.gear = 0.0;
+        for (int i = 0; i < steps_per_second; ++i) {
+            a.set_controls(c);
+            a.step();
+        }
+        const glideslope::sim::ReplayState r = a.replay_state();
+        glideslope::net::OwnMotion motion;
+        motion.x_m = a.motion().location_ecef_m[0];
+        motion.y_m = a.motion().location_ecef_m[1];
+        motion.z_m = a.motion().location_ecef_m[2];
+        motion.attitude = {1.0F, 0.0F, 0.0F, 0.0F};
+        const auto parts = glideslope::net::write_given_state(
+            glideslope::frontend::given_said(r, 1, 12.5, 7, motion));
+        check(parts.has_value(), e.id + "'s state is written");
+        glideslope::net::Told told;
+        for (const std::vector<std::uint8_t>& part : *parts) {
+            (void)told.hear(std::span<const std::uint8_t>(part.data(), part.size()));
+        }
+        check(told.given_states_heard() == 1, e.id + "'s parts gathered whole");
+        const glideslope::sim::ReplayState heard =
+            glideslope::frontend::given_heard(*told.given_state());
+        check(same(heard.thruster_rpm, r.thruster_rpm) && same(heard.n1, r.n1) &&
+                  same(heard.n2, r.n2) && same(heard.manifold_pa, r.manifold_pa) &&
+                  heard.phase == r.phase && same(heard.controls, r.controls) &&
+                  same(heard.tank_lbs, r.tank_lbs),
+              e.id + "'s engines, flight controls and tanks heard exactly as said");
+        Aircraft b(data() / "jsbsim", e.model);
+        b.initialize(ic);
+        bool put = true;
+        try {
+            b.set_replay_state(heard);
+        } catch (const std::invalid_argument&) {
+            put = false;
+        }
+        check(put, e.id + "'s state goes onto another of her model");
+        check(b.replay_state().thruster_rpm == r.thruster_rpm,
+              e.id + "'s propellers or rotors turn as hers did");
+        most_parts = std::max(most_parts, parts->size());
+        ++walked;
+    }
+    std::printf("  %zu aircraft, the most parts %zu\n", walked, most_parts);
+    check(walked == catalogue.size() && walked == 16,
+          "every aircraft the catalogue holds: " + std::to_string(walked) + " of " +
+              std::to_string(catalogue.size()));
 }
 
 namespace {
