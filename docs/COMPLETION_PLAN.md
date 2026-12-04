@@ -2475,11 +2475,16 @@ What the client with the window does that the command-line client does, and what
       moves off and on. *Verification: over the network, taking back an
       F-35B converting back with the selector on, she converts or hovers as
       the person's selector says, and the test covers both.* Done 2026-12-04.
-- [ ] **Taken back mid-way converting back, her predicted pitch is 0.93
-      degree off** (found 2026-12-04): her place within 0.04 m, her pitch
-      0.933 degree from the server's 8 s before her law let her go; the
-      test holds it to 1.5. *Verification: taken back converting back with
-      her selector off, her predicted pitch within half a degree.*
+- [x] **Taken back mid-way converting back, her predicted pitch is 0.93
+      degree off** (found 2026-12-04). *Verification: taken back converting
+      back with her selector off, her predicted pitch within half a degree.*
+      Done 2026-12-04: within 0.033 degree, her nozzle replayed from where
+      it was and her prediction caught up to now on the law told.
+- [ ] **The windowed client, taken back on a law, flies none of the steps
+      since it** (found 2026-12-04): glideslope_cli now catches up; the
+      window client's prediction still begins at the law's step, its law a
+      round trip behind. *Verification: the window client taking back a
+      converting F-35B, her predicted pitch within half a degree.*
 - [x] **Joining again, the window client's stick is set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over, and the old session's inputs are not sent. *Verification:

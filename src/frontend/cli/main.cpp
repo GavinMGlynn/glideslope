@@ -2601,6 +2601,7 @@ public:
         const double flown_s = paced_ ? pacing_.at(local_s) : local_s;
         const auto due = static_cast<long long>(flown_s *
                                                 static_cast<double>(glideslope::sim::steps_per_second));
+        note_began(sequence, c);
         if (ai_flying_) {
             // The AI pilot flies it, on the server: nothing is flown here.
             stepped_ = due;
@@ -2706,6 +2707,27 @@ public:
         return glideslope::frontend::stamp_sent(*prediction_, sequence, late);
     }
 
+    // **The step each input began at here**, whoever flies her: the server
+    // says which input it last applied and how far into it it has flown,
+    // and a prediction begun on that word is carried from there to now
+    // (start). Kept from the newest input the server says it applied, and
+    // so across a hand-over - the AI flying her, the server applies none of
+    // hers, and says the one before it - where `before_` keeps four seconds.
+    void note_began(std::uint32_t sequence, const glideslope::sim::Controls& c) {
+        newest_sent_ = c;
+        if (sequence == 0 || (!input_began_.empty() && input_began_.rbegin()->first >= sequence)) {
+            return;
+        }
+        input_began_[sequence] = stepped_;
+        // Bounded: as many as `steps_into_input` can count steps for.
+        while (input_began_.size() > 65536) {
+            input_began_.erase(input_began_.begin());
+        }
+    }
+    void heard_applied(std::uint32_t last_applied) {
+        input_began_.erase(input_began_.begin(), input_began_.lower_bound(last_applied));
+    }
+
     // Nothing to fly yet, but what would have been flown is kept: when the
     // first update comes it is already a trip old, and these are what carry
     // it forward to now (start).
@@ -2794,6 +2816,9 @@ public:
             if (stovl_down_at_s_ && mps < 0.3) {
                 server_at_rest_ = true;
             }
+        }
+        if (newest) {
+            heard_applied(state.last_input_applied);
         }
         if (state.yours && newest && !ai_flying_) {
             if (law_since_ && !glideslope::net::stovl_height_asked(*state.yours)) {
@@ -4503,9 +4528,37 @@ private:
         const auto from = began != before_.end()
                               ? static_cast<std::size_t>(began - before_.begin()) + steps_into
                               : before_.size();
-        for (std::size_t i = 0; i < before_.size(); ++i) {
-            const auto& [sequence, controls] = before_[i];
-            if (began != before_.end() ? i >= from : sequence > last_applied) {
+        // **Not among them, but its step known** (note_began) - an input
+        // from before a hand-over, the server's last while the AI flew her:
+        // as many steps flown as the server's word is behind this client's
+        // present, the newest kept as they were, the rest before them on the
+        // first kept, or the newest sent. Taken back while her law flew her,
+        // the prediction begun on the law told - the steps since the take-back
+        // cleared - flew none: her law ran a round trip behind the server's
+        // and converted her back that much later, her pitch 0.93 degree off
+        // (2026-12-04).
+        std::vector<std::pair<std::uint32_t, glideslope::sim::Controls>> to_fly;
+        const auto known = input_began_.find(last_applied);
+        if (began == before_.end() && known != input_began_.end()) {
+            const long long owed = std::clamp<long long>(
+                stepped_ - (known->second + static_cast<long long>(steps_into)), 0,
+                static_cast<long long>(glideslope::sim::most_unacknowledged));
+            const auto kept = std::min(static_cast<std::size_t>(owed), before_.size());
+            for (long long i = 0; i < owed - static_cast<long long>(kept); ++i) {
+                to_fly.emplace_back(last_applied,
+                                    before_.empty() ? newest_sent_ : before_.front().second);
+            }
+            to_fly.insert(to_fly.end(), before_.end() - static_cast<std::ptrdiff_t>(kept),
+                          before_.end());
+        } else {
+            for (std::size_t i = 0; i < before_.size(); ++i) {
+                if (began != before_.end() ? i >= from : before_[i].first > last_applied) {
+                    to_fly.push_back(before_[i]);
+                }
+            }
+        }
+        for (const auto& [sequence, controls] : to_fly) {
+            {
                 const std::uint64_t step = prediction_->steps();
                 prediction_->step(sequence, controls);
                 ++caught_up;
@@ -4756,6 +4809,10 @@ private:
     }
     std::unique_ptr<glideslope::sim::Prediction> prediction_;
     long long stepped_ = 0;
+    // The step each input began at here, from the newest the server says
+    // it applied (note_began); and the newest sent.
+    std::map<std::uint32_t, long long> input_began_;
+    glideslope::sim::Controls newest_sent_{};
     // The most steps an input was sent after the step it is flown from
     // (`sending`), and the most a word's sample was taken from.
     std::uint64_t most_sent_late_ = 0;
