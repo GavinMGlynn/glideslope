@@ -32,7 +32,35 @@ Again the wait is the DEM fetch then tile building.
 
 ## CI's figures
 
-(to be filled from the full run)
+Read from draft run 47365922462 of #504 (linux-debug and windows-debug,
+Vulkan on llvmpipe, DEM and imagery warm in CI's cache; the full run, every
+platform, was not started: the draft's gate never went green, see below).
+
+| test | runner | wait | where it went |
+|---|---|---|---|
+| terrain shot (taranaki) | Ubuntu debug | 6.5 s | 81 tiles built from the DEM, 6.5 s; no fetch, mesh or upload time |
+| terrain shot (taranaki) | Windows debug | 3.4 s | 81 tiles built, 3.4 s |
+| kept while away, build | Ubuntu debug | 103.4 s | 143 tiles built 99.9 s; 79 imagery fetches 440 s summed in parallel (longest 24.5 s) |
+| kept while away, pass | Ubuntu debug | 75.6 s | 149 tiles built 75.5 s; fetches 1.1 s (kept); mesh 0.1 s, uploads 0.3 s |
+| kept while away, build | Windows debug | 50.3 s | 143 tiles built 48.4 s; fetches 222.7 s summed (longest 13.1 s) |
+| kept while away, pass | Windows debug | 47.6 s | 150 tiles built 47.6 s; fetches 1.7 s |
+
+**Placed, for these runs:** with the DEM's files cached (0.0 s on every
+runner) the wait is the tiles built from the DEM, one at a time - 99.9 of
+103.4 s and 75.5 of 75.6 s on Ubuntu, "waiting 221 s summed for their
+turns". Imagery fetches overlap it and are not the long pole; meshing and
+uploads are 0.1 s to 0.6 s. This is the "Terrain tiles are built from the DEM
+one at a time" item's cost. **The 285 s was not seen**: these are four tests
+at once without ASan on the nightly's load, 103 s at the most; the nightly's
+own figures (linux-debug ASan, four at once) are the project owner's to read
+when the nightly runs on main with this line in its figures.
+
+**The draft's gate.** Windows debug shard 3/14 failed on
+`the_client_with_the_window_joins_the_server_server_txt_names`: "Installed
+Vulkan doesn't implement the VK_EXT_headless_surface extension" (llvmpipe Mesa
+26.2.0 on the runner), with GLIDESLOPE_REQUIRE_WINDOW set - a runner-image
+matter, not this change's, which touches no window code. It is not fixed
+here, so the draft did not pass and the PR was not marked ready.
 
 **Still open.** The 285 s is not placed until a CI or nightly run's line is
 read and its time put in fetch, build, mesh or upload.

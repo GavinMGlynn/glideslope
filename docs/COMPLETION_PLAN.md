@@ -2006,8 +2006,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here.
       A shot now says where its wait went. The 133 s here is placed: the DEM's
       whole files (99 of 130 s), then building tiles one at a time. CI's
-      285 s not yet placed: the line is now in CI's figures on every run
-      (two tests so far), but no runner's has been read to a cause. *Verification:
+      285 s not yet placed: the line is now in CI's figures (two tests), read
+      on draft runs: warm, the wait is tiles built one at a time (75 of 76 s);
+      the 285 s itself is not yet seen, the nightly's line is next. *Verification:
       measured cold and warm, release and debug, the time placed in fetch,
       decode or upload, and fixed or named.*
 - [x] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
