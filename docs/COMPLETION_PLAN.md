@@ -2492,6 +2492,14 @@ What the client with the window does that the command-line client does, and what
 
 The language model that plans: its routes, its recordings and what it is told.
 
+- [x] **A hung hand-over test fails with both programs' output.** CI run
+      47295869748 sat 900 s on the taken-back hand-over test with an empty log.
+      The test now times out below ctest's limit and prints both programs'
+      output; the server no longer waits on its runways' fetch at shutdown.
+      *Verification: a server made to hang makes the test go red with the
+      client's and server's output; a server told to stop while its runways'
+      source never answers ends within 15 s, and failed when the bug was put
+      back.* Done 2026-12-04; other tests of the shape listed in its status file.
 - [ ] **The copilot and planner do not know a vertical landing.** A plan
       may end in `land_vertically` since 2026-10-14 and the AI flies it in
       the F-35B, but neither model is told of it, so asked to land her on a

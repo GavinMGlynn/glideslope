@@ -5661,6 +5661,19 @@ set_tests_properties(a_server_keeps_stepping_at_its_rate_while_the_runways_a_rep
     PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 600)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_runways_slow)
 
+# **A server told to stop stops while the world's runways are still being
+# fetched** for its hand-over's model. See
+# cmake/server_ends_while_runways_are_fetched.cmake.
+add_test(NAME a_server_told_to_stop_stops_though_the_runways_its_hand_over_is_to_be_told_of_are_still_being_fetched
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_ends_runways
+        -DPLAYBACK=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/hand-over-anthropic.jsonl
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_ends_while_runways_are_fetched.cmake)
+set_tests_properties(a_server_told_to_stop_stops_though_the_runways_its_hand_over_is_to_be_told_of_are_still_being_fetched
+    PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 600)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_ends_runways)
+
 # **What the server refuses about planned AI aircraft**, each in words a
 # person can act on, before anything is fetched or flown.
 foreach(_refusal

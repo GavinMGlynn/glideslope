@@ -66,6 +66,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cctype>
 #include <cstdio>
@@ -1598,6 +1599,13 @@ public:
     // Every hand-over's question given up first, so that what is still
     // running ends as soon as giving up takes, not when its model answers.
     ~Fleet() {
+        // **And the world's runways' fetch** (`runways_`): a future from
+        // std::async waits for its thread when it is destroyed, and that
+        // thread was fetching without a way to be told to stop - a server
+        // told to end by `--seconds` sat through the fetch's retries, or a
+        // source that trickled, before it could (a hand-over test on CI
+        // ran out its 900 s with no output, 2026-12-04).
+        runways_given_up_ = true;
         for (Aircraft& a : flown_) {
             if (a.hand_over_copilot) {
                 a.hand_over_copilot->give_up();
@@ -5798,6 +5806,9 @@ private:
     // runways for it to be told of - read on a thread of their own, as the
     // server starts, only when there is such a planner.
     Planner hand_over_planner_;
+    // Raised by ~Fleet; declared before `runways_`, so that it outlives the
+    // thread that heeds it.
+    std::atomic<bool> runways_given_up_{false};
     // **What a hand-over's model is told, and a recording to play back,
     // read once as the server starts** - a file not had refuses the start,
     // saying so - and never on the stepping thread at a hand-over. One
@@ -5807,7 +5818,8 @@ private:
     std::shared_future<std::shared_ptr<const std::vector<glideslope::world::RunwayEnd>>> runways_ =
         hand_over_planner_.provider.empty()
             ? std::shared_future<std::shared_ptr<const std::vector<glideslope::world::RunwayEnd>>>{}
-            : std::async(std::launch::async, [] {
+            : std::async(std::launch::async, [given_up = &runways_given_up_] {
+                  const glideslope::world::FetchesGivenUp heeded(*given_up);
                   return std::make_shared<const std::vector<glideslope::world::RunwayEnd>>(
                       glideslope::world::world_runways(glideslope::platform::cache_directory(),
                                                        glideslope::world::http_fetch()));

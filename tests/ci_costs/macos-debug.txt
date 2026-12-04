@@ -1,6 +1,7 @@
 # Seconds each test took on CI, the longest of runs 46356690698, 46310080671, 46196280043, 46317841938, 45314548432, 45725279071, 45915804120, 43983673373, 44632773031, 46806641994, 46768295507, 46727274571 (46317841938, 43983673373, 44632773031, 46806641994 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished
 # 2026-12-03: the two tests of the window client's stick joining again (client_rejoin_stick.cmake) estimated, not measured: each at the figure of the window client joining its server started again, the same two servers and client
 # 2026-12-04: the two tests of an F-35B taken back converting back, her selector on and off, estimated, not measured: each at the figure of its twin taken back wing-borne (server_stovl_take_over.cmake), the same hand-over and route
+# 2026-12-04: the server told to stop while the runways are fetched (server_ends_while_runways_are_fetched.cmake) estimated, not measured: at the figure of its neighbour server_runways_slow
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -701,6 +702,7 @@
 1 a_server_persistently_behind_lets_what_it_owes_past_a_quarter_of_a_second_slip
 1 a_server_started_by_systemd_accepts_a_client
 1 a_server_that_prefers_deflate_when_offered_it_is_still_read
+7 a_server_told_to_stop_stops_though_the_runways_its_hand_over_is_to_be_told_of_are_still_being_fetched
 1 a_server_txt_names_a_host_a_port_and_a_key
 26 a_servers_hand_over_planner_with_no_key_is_refused_and_the_aircraft_goes_on_as_before
 5 a_servers_planner_under_the_stations_around_it_is_not_told_a_farther_stations_rain
