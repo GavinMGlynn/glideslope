@@ -366,9 +366,14 @@ struct Motion {
 // JSBSim from its output at every step. **And a flap motor's integrator**
 // (the S.23's), which JSBSim does not read back from its output: put where
 // her flaps are as they are put back (Aircraft::set_replay_state). Its
-// value past a stop, a step's winding or two, is not kept.
-// **Not kept**, as JSBSim holds them in members with no setter: a lag
-// filter's or an actuator's own history (its lag, rate limit, hysteresis);
+// value past a stop, a step's winding or two, is not kept. **And a lift
+// system's actuators** (the F-35B's nozzle and fan vanes): their rate
+// limits begun from the positions put back, as a take-over seats them
+// (seat_lift_system) - begun from the newest step's, her nozzle swinging
+// aft converting back ran a round trip ahead of the server's, and her
+// pitch was 0.93 degree off (2026-12-04).
+// **Not kept**, as JSBSim holds them in members with no setter: any other
+// lag filter's or actuator's own history (its lag, rate limit, hysteresis);
 // a turbine's fuel flow, EGT, oil temperature and EPR, and a piston's
 // temperatures. None moves the flight more than a step's worth between the
 // server and a client flying the same inputs.

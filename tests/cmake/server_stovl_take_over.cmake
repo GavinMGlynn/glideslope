@@ -242,15 +242,14 @@ if(NOT _said MATCHES "stovl: predicted pitch within ([0-9]+)\\.([0-9][0-9][0-9])
 endif()
 set(_pitch "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}")
 math(EXPR _pitch_mdeg "${CMAKE_MATCH_1} * 1000 + ${CMAKE_MATCH_2}")
-# **Converting back on her own, a degree and a half**: taken back mid-way
-# through the AI's conversion back, her selector off, her predicted pitch
-# was 0.933 degrees off the server's on linux-debug (2026-12-04), 8 s before
-# her law let her go, her place 0.037 m apart at worst: a tail in COMPLETION_PLAN,
-# Phase 12c. Every other scene, half a degree.
+# **Half a degree, every scene.** Taken back mid-way through the AI's
+# conversion back, her selector off, her predicted pitch was 0.933 degrees off
+# the server's (2026-12-04), held to 1.5 then: every replay swung her nozzle
+# on from where the newest step's rate limit had it (sim::Aircraft's replay
+# state), and her prediction, begun on the law told, flew none of the steps
+# since it, her law a round trip behind (glideslope_cli's `start`). 0.033
+# since.
 set(_pitch_most_mdeg 500)
-if(SCENE STREQUAL "converting_back_selector_off")
-    set(_pitch_most_mdeg 1500)
-endif()
 if(_pitch_mdeg GREATER _pitch_most_mdeg)
     message(FATAL_ERROR "her predicted pitch was ${_pitch} degrees off the server's, over "
                         "${_pitch_most_mdeg} thousandths of a degree:\n${_said}")

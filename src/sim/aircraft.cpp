@@ -2737,6 +2737,26 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     for (unsigned i = 0; i < propulsion->GetNumTanks(); ++i) {
         propulsion->GetTank(i)->SetContents(state.tank_lbs[i]);
     }
+    // **And her lift system's actuators run on from where they were put
+    // back** (seat_lift_system): the nozzle's and the fan's vanes' rate
+    // limits remember their last output in JSBSim's own members, which no
+    // property sets, so every replay began them where the newest step had
+    // left them. Converting back, the nozzle swinging aft at 38 degrees a
+    // second, each replay swung it on from a round trip ahead: hers was
+    // 19 degrees where the server's was 41, and her pitch 0.93 degree off
+    // the server's (2026-12-04). The one run of her flight-control system
+    // that seats them begins her other filters afresh too - the F-35B's
+    // yaw-rate washout - as a take-over's does.
+    if (has_lift_system()) {
+        LiftSystem commanded;
+        const std::array<double*, lift_system_commands.size()> c{
+            &commanded.stovl,     &commanded.nozzle_deg, &commanded.fan_deg, &commanded.fan,
+            &commanded.roll_post, &commanded.nozzle_yaw, &commanded.split};
+        for (std::size_t i = 0; i < c.size(); ++i) {
+            *c[i] = value(lift_system_commands[i]);
+        }
+        seat_lift_system(lift_positions(), commanded);
+    }
 }
 
 std::optional<double> Aircraft::flaps_at() const {
