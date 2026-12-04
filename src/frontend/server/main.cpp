@@ -7895,12 +7895,18 @@ int run(const Options& o) {
                     // written (a number not one, a count past its limit) or
                     // sent, said here: her client begins her without it,
                     // and says so, rather than waiting for ever.
-                    if (const auto replay = fleet->replay_state_of(c.aircraft)) {
-                        const auto parts = glideslope::net::write_given_state(
-                            glideslope::frontend::given_said(*replay, c.aircraft,
-                                                             packet.simulation_time_s,
-                                                             packet.last_input_applied,
-                                                             *packet.yours));
+                    // Her replay state not found is said too, as "none":
+                    // her client waits on one or the other.
+                    const auto replay = fleet->replay_state_of(c.aircraft);
+                    {
+                        std::optional<std::vector<std::vector<std::uint8_t>>> parts;
+                        if (replay) {
+                            parts = glideslope::net::write_given_state(
+                                glideslope::frontend::given_said(*replay, c.aircraft,
+                                                                 packet.simulation_time_s,
+                                                                 packet.last_input_applied,
+                                                                 *packet.yours));
+                        }
                         bool sent = parts.has_value();
                         for (std::size_t p = 0; sent && p < parts->size(); ++p) {
                             sent = c.reliable.send(std::span<const std::uint8_t>(
@@ -7915,7 +7921,10 @@ int run(const Options& o) {
                             std::printf("aircraft %u's engines and flight controls could not "
                                         "be %s to its client at %.3f s; %s\n",
                                         static_cast<unsigned>(c.aircraft),
-                                        parts ? "sent" : "written", packet.simulation_time_s,
+                                        !replay  ? "found"
+                                        : parts ? "sent"
+                                                : "written",
+                                        packet.simulation_time_s,
                                         told ? "said there are none" : "nor that there are none");
                             std::fflush(stdout);
                         }

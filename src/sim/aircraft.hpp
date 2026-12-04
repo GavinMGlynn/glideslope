@@ -372,8 +372,9 @@ struct Motion {
 // **Not kept**, as JSBSim holds them in members with no setter: a lag
 // filter's or an actuator's own history (its lag, rate limit, hysteresis);
 // a turbine's fuel flow, EGT, oil temperature and EPR, and a piston's
-// temperatures (none of which her power is figured from). None moves the flight more than a step's worth between the
-// server and a client flying the same inputs.
+// temperatures (none of which her power is figured from). None moves the
+// flight more than a step's worth between the server and a client flying the
+// same inputs.
 // **And the fuel in each tank**: not kept, every replay burned again the
 // fuel the steps it flew again had burned already - an F-35B at full power,
 // her prediction put right 25 times a second, burned it twice as fast as

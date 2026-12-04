@@ -3262,6 +3262,9 @@ static int run_program(int argc, char** argv) {
                             flight->begin_flaps_at(*flaps_put);
                         }
                         flight->adopt(taken->motion, taken->law, taken->given);
+                        // Held steps matter only to a replay; a prediction
+                        // begun here replays nothing yet, so this is kept
+                        // for the replays that follow, not for this one.
                         if (held) {
                             flight->held_until_after(*held);
                         }
