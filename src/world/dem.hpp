@@ -35,10 +35,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <list>
+#include <future>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
-#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -136,10 +138,18 @@ private:
     std::filesystem::path directory_;
 };
 
+// **Asked from several threads at once**, as the client's terrain builds its
+// tiles (gfx::TerrainTiles): its caches are kept under a lock, and a block is
+// inflated outside it, so blocks are inflated in parallel - one block once,
+// whoever else wants it waiting for that - while a tile's file is opened,
+// or taken away, under it. Its `tiles` are asked under that lock only, never
+// two calls at once. What any query answers is what it answers asked alone.
 class Dem {
 public:
     // `geoid` may be null, and then only heights above the geoid are given.
     Dem(const DemCoverage& coverage, DemTiles& tiles, const Geoid* geoid);
+    Dem(const Dem&) = delete;
+    Dem& operator=(const Dem&) = delete;
 
     // The DEM's height above the geoid - above sea level - in metres.
     double height_above_geoid(double latitude_deg, double longitude_deg);
@@ -190,7 +200,12 @@ private:
         bool opened = false;
     };
 
-    const Tile& tile(DemCell cell, Layer layer);
+    // Everything below is asked holding `lock` on mutex_; stored_sample
+    // lets it go while it inflates a block, and has it again before it
+    // returns. Tiles are shared, so one let go of by the cache - pushed out,
+    // or taken away - stays whole for a query still reading it.
+    using Lock = std::unique_lock<std::mutex>;
+    std::shared_ptr<const Tile> tile(Lock& lock, DemCell cell, Layer layer);
     // The tile's file opened and its layout read into `t`; throws DemError.
     void open_tile(Tile& t, DemCell cell);
     // The tile's file, found wanting as `why` says, taken away to be opened
@@ -198,16 +213,22 @@ private:
     // away before - that throws DemError at once, saying it was had anew as
     // it was. False if the tiles cannot have it anew. Lets go of `t`'s bytes.
     bool take_away(Tile& t, DemCell cell, const std::string& why);
-    double coarse_height(double latitude_deg, double longitude_deg, double spacing_deg);
+    double height(Lock& lock, double latitude_deg, double longitude_deg);
+    double coarse_height(Lock& lock, double latitude_deg, double longitude_deg,
+                         double spacing_deg);
+    Water water(Lock& lock, double latitude_deg, double longitude_deg);
     // Thrown by stored_sample when a tile had anew in the middle of a read
     // of an overview has not that overview as it was.
     struct OverviewsChanged {};
     // `level` is the image: 0 the full resolution, then the overviews.
-    float stored_sample(const Tile& tile, DemCell cell, std::int64_t row,
-                        std::int64_t column, std::size_t level = 0);
-    double sample(DemCell cell, std::int64_t row, std::int64_t column, int depth);
-    double at_units(std::int64_t latitude, std::int64_t longitude, int depth);
-    double interpolate(DemCell cell, double row, double column, int depth);
+    float stored_sample(Lock& lock, const std::shared_ptr<const Tile>& tile,
+                        DemCell cell, std::int64_t row, std::int64_t column,
+                        std::size_t level = 0);
+    double sample(Lock& lock, DemCell cell, std::int64_t row, std::int64_t column,
+                  int depth);
+    double at_units(Lock& lock, std::int64_t latitude, std::int64_t longitude,
+                    int depth);
+    double interpolate(Lock& lock, DemCell cell, double row, double column, int depth);
 
     const DemCoverage& coverage_;
     DemTiles& tiles_;
@@ -225,7 +246,7 @@ private:
     // tile and its blocks a dozen times, and a list searched and reallocated
     // for each was a measurable part of every step (docs/PROJECT_STATUS.md).
     struct CachedTile {
-        Tile tile;
+        std::shared_ptr<const Tile> tile;
         std::list<TileKey>::iterator order;
     };
     std::map<TileKey, CachedTile> tile_cache_;
@@ -247,11 +268,20 @@ private:
         std::uint32_t index;
         auto operator<=>(const BlockKey&) const = default;
     };
+    using Block = std::shared_ptr<const std::vector<float>>;
     struct CachedBlock {
-        std::vector<float> values;
+        Block values;
         std::list<BlockKey>::iterator order;
     };
     std::map<BlockKey, CachedBlock> block_cache_;
+    // **Blocks being inflated**, outside the lock, and of which tile: one
+    // asked for again meanwhile is waited for rather than inflated twice.
+    struct Inflating {
+        const Tile* tile;
+        std::shared_future<Block> done;
+    };
+    std::map<BlockKey, Inflating> inflating_;
+    std::mutex mutex_;
     // Every block of the tile's forgotten.
     void forget_blocks(const TileKey& key);
     std::list<BlockKey> block_order_;

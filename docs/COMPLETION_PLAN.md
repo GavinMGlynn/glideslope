@@ -2014,7 +2014,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       by its wait, at least halved.* Done 2026-12-05: 93.2 s to 43 s, three runs.
 - [ ] **Terrain tiles are built from the DEM one at a time**: 37 to 53 s of
       a debug shot's wait with four at once. *Verification: the wait's
-      build time, four debug clients at once, at least halved.*
+      build time, four debug clients at once, at least halved.* The DEM is
+      now shared by parallel builders, but not yet faster (3.7 s to 4.7 s):
+      a tile's blocks still inflate one at a time on the critical path.
 - [x] **A window client told its server was ready gave up its handshake
       after five seconds** (nightly 46900189473, "cannot reach"): the server
       builds the F-35B asked for before it answers. It now tries for up to

@@ -18,8 +18,7 @@
 // a DEM and the world's runways, which may be downloaded - is made on a
 // thread of its own as it is made, and what it is told is worked out on the
 // question's own thread (copilot::Copilot::ask): a DEM of its own, not the
-// client's, because a `world::Dem` is not for two threads, and the tiles
-// are shared through the cache on disk.
+// client's, and the tiles are shared through the cache on disk.
 //
 // **It flies only what the player gave it.** The player asks (`ask`): the
 // copilot is engaged, and its route, sent, has the server hand the aircraft

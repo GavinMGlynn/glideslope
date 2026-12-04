@@ -136,10 +136,34 @@ struct WaitTimes {
     std::atomic<long long> network_ns{0};
     std::atomic<long long> longest_network_ns{0};
     // Tiles made from the DEM, on a worker - its files read, inflated and
-    // meshed - and the time each waited for the one before it to finish.
+    // meshed, several at once - and the time each waited for a worker.
     std::atomic<long long> built{0};
     std::atomic<long long> built_ns{0};
     std::atomic<long long> built_queued_ns{0};
+    // **The time any tile was being built**, on the wait's own clock:
+    // builds overlap, so this, not their sum, is what they add to a wait.
+    std::mutex building_mutex;
+    int building = 0;
+    clock::time_point building_since;
+    long long building_ns = 0;
+
+    void build_began() {
+        const std::lock_guard lock(building_mutex);
+        if (building++ == 0) {
+            building_since = clock::now();
+        }
+    }
+    void build_ended() {
+        const std::lock_guard lock(building_mutex);
+        if (--building == 0) {
+            building_ns += since_ns(building_since);
+        }
+    }
+    // Up to now, a build under way included.
+    long long building_ns_now() {
+        const std::lock_guard lock(building_mutex);
+        return building_ns + (building > 0 ? since_ns(building_since) : 0);
+    }
     // A tile's glTF taken to the renderer's meshes, on a worker.
     std::atomic<long long> meshed{0};
     std::atomic<long long> meshed_ns{0};
@@ -181,14 +205,15 @@ struct WaitTimes {
 // WaitTimes' figures at one moment, to be taken from those at another.
 struct WaitFigures {
     long long asked = 0, asked_ns = 0, network = 0, network_ns = 0;
-    long long built = 0, built_ns = 0, built_queued_ns = 0;
+    long long built = 0, built_ns = 0, built_queued_ns = 0, building_ns = 0;
     long long meshed = 0, meshed_ns = 0, pixels = 0, pixels_ns = 0;
     long long uploaded = 0, uploaded_ns = 0, workers_ns = 0;
 
-    static WaitFigures of(const WaitTimes& t) {
+    static WaitFigures of(WaitTimes& t) {
         return {t.asked.load(),     t.asked_ns.load(),   t.network.load(),
                 t.network_ns.load(), t.built.load(),      t.built_ns.load(),
-                t.built_queued_ns.load(), t.meshed.load(), t.meshed_ns.load(),
+                t.built_queued_ns.load(), t.building_ns_now(), t.meshed.load(),
+                t.meshed_ns.load(),
                 t.pixels.load(),    t.pixels_ns.load(),  t.uploaded.load(),
                 t.uploaded_ns.load(), t.workers_ns.load()};
     }
@@ -197,6 +222,7 @@ struct WaitFigures {
                 network - b.network,   network_ns - b.network_ns,
                 built - b.built,       built_ns - b.built_ns,
                 built_queued_ns - b.built_queued_ns,
+                building_ns - b.building_ns,
                 meshed - b.meshed,     meshed_ns - b.meshed_ns,
                 pixels - b.pixels,     pixels_ns - b.pixels_ns,
                 uploaded - b.uploaded, uploaded_ns - b.uploaded_ns,
@@ -1088,10 +1114,11 @@ class DemLoader final : public Cesium3DTilesSelection::TilesetContentLoader {
 public:
     DemLoader(const world::GeoRectangle& region, world::HeightSource heights,
               decltype(TerrainOptions::coarse_heights) coarse_heights, bool imagery,
-              std::atomic<std::size_t>& failures, std::shared_ptr<WaitTimes> times)
+              std::atomic<std::size_t>& failures, std::shared_ptr<WaitTimes> times,
+              std::shared_ptr<WorkerPool> builders)
         : region_(region), heights_(std::move(heights)),
           coarse_heights_(std::move(coarse_heights)), imagery_(imagery),
-          failures_(failures), times_(std::move(times)) {
+          failures_(failures), times_(std::move(times)), builders_(std::move(builders)) {
         const double span = region.north_deg - region.south_deg;
         while (leaf_level_ < deepest_possible_level &&
                span / std::ldexp(1.0, static_cast<int>(leaf_level_)) /
@@ -1135,56 +1162,77 @@ public:
         const double skirt_m = std::max(20.0, 2.0 * cell_m);
         const std::string named = "built tile " + std::to_string(id->level) + "/" +
                                   std::to_string(id->x) + "/" + std::to_string(id->y);
-        return input.asyncSystem.runInWorkerThread([this, r, skirt_m, named,
-                                                    accessor = input.pAssetAccessor]() {
-            try {
-                world::TerrainMesh mesh;
-                {
-                    const auto queued = WaitTimes::clock::now();
-                    const std::lock_guard lock(mutex_);
-                    const auto began = WaitTimes::clock::now();
-                    times_->built_queued_ns +=
-                        std::chrono::duration_cast<std::chrono::nanoseconds>(began - queued)
-                            .count();
-                    // A tile finer than the DEM's own spacing reads the
-                    // full resolution whichever way it is asked.
-                    const double spacing_deg =
-                        (r.north_deg - r.south_deg) / terrain_tile_cells;
-                    const world::HeightSource heights =
-                        coarse_heights_
-                            ? world::HeightSource([this,
-                                                   spacing_deg](double latitude_deg,
-                                                                double longitude_deg) {
-                                  return coarse_heights_(latitude_deg, longitude_deg,
-                                                         spacing_deg);
-                              })
-                            : heights_;
-                    mesh = world::make_terrain_mesh(r, terrain_tile_cells, skirt_m,
-                                                    heights);
-                    ++times_->built;
-                    times_->built_ns += WaitTimes::since_ns(began);
-                }
-                times_->arrived(named);
-                TileLoadResult result{terrain_model(mesh, imagery_),
-                                      CesiumGeometry::Axis::Z,
-                                      BoundingRegion(globe(r), mesh.minimum_height_m,
-                                                     mesh.maximum_height_m,
-                                                     Ellipsoid::WGS84),
-                                      std::nullopt,
-                                      std::nullopt,
-                                      accessor,
-                                      nullptr,
-                                      {},
-                                      TileLoadResultState::Success,
-                                      Ellipsoid::WGS84};
-                return result;
-            } catch (const std::exception& e) {
-                ++failures_;
-                std::fprintf(stderr, "glideslope: a terrain tile failed: %s\n",
-                             e.what());
-                return TileLoadResult::createFailedResult(accessor, nullptr);
-            }
+        // **Built in parallel, on threads of their own**: the heights are
+        // asked from several at once (see TerrainTiles), and not on Cesium
+        // Native's workers, whose fetches hold a thread for as long as the
+        // network takes to answer - tiles queued behind them waited 150 s
+        // summed in a 15 s wait. The time a tile waits for a builder is its
+        // turn.
+        const auto queued = WaitTimes::clock::now();
+        auto promise = input.asyncSystem.createPromise<TileLoadResult>();
+        auto future = promise.getFuture();
+        builders_->startTask([this, r, skirt_m, named, queued, promise,
+                              accessor = input.pAssetAccessor]() {
+            promise.resolve(build(r, skirt_m, named, queued, accessor));
         });
+        return future;
+    }
+
+    TileLoadResult build(const world::GeoRectangle& r, double skirt_m,
+                         const std::string& named, WaitTimes::clock::time_point queued,
+                         const std::shared_ptr<CesiumAsync::IAssetAccessor>& accessor) {
+        try {
+            world::TerrainMesh mesh;
+            {
+                const auto began = WaitTimes::clock::now();
+                times_->built_queued_ns +=
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(began - queued)
+                        .count();
+                times_->build_began();
+                struct Ended {
+                    WaitTimes& times;
+                    ~Ended() {
+                        times.build_ended();
+                    }
+                } ended{*times_};
+                // A tile finer than the DEM's own spacing reads the
+                // full resolution whichever way it is asked.
+                const double spacing_deg =
+                    (r.north_deg - r.south_deg) / terrain_tile_cells;
+                const world::HeightSource heights =
+                    coarse_heights_
+                        ? world::HeightSource([this,
+                                               spacing_deg](double latitude_deg,
+                                                            double longitude_deg) {
+                              return coarse_heights_(latitude_deg, longitude_deg,
+                                                     spacing_deg);
+                          })
+                        : heights_;
+                mesh = world::make_terrain_mesh(r, terrain_tile_cells, skirt_m,
+                                                heights);
+                ++times_->built;
+                times_->built_ns += WaitTimes::since_ns(began);
+            }
+            times_->arrived(named);
+            TileLoadResult result{terrain_model(mesh, imagery_),
+                                  CesiumGeometry::Axis::Z,
+                                  BoundingRegion(globe(r), mesh.minimum_height_m,
+                                                 mesh.maximum_height_m,
+                                                 Ellipsoid::WGS84),
+                                  std::nullopt,
+                                  std::nullopt,
+                                  accessor,
+                                  nullptr,
+                                  {},
+                                  TileLoadResultState::Success,
+                                  Ellipsoid::WGS84};
+            return result;
+        } catch (const std::exception& e) {
+            ++failures_;
+            std::fprintf(stderr, "glideslope: a terrain tile failed: %s\n",
+                         e.what());
+            return TileLoadResult::createFailedResult(accessor, nullptr);
+        }
     }
 
     TileChildrenResult createTileChildren(const Tile& tile,
@@ -1245,7 +1293,7 @@ private:
     bool imagery_ = false;
     std::atomic<std::size_t>& failures_;
     std::shared_ptr<WaitTimes> times_;
-    std::mutex mutex_;
+    std::shared_ptr<WorkerPool> builders_;
     uint32_t leaf_level_ = 0;
 };
 
@@ -1910,12 +1958,16 @@ struct TerrainTiles::Impl {
     WaitTimes::clock::time_point wait_began;
     double dem_fetched_from_s = 0.0;
     std::shared_ptr<WorkerPool> workers;
+    // The open terrain's tiles built from the DEM, on threads of their own
+    // (DemLoader): as many as Cesium Native's.
+    std::shared_ptr<WorkerPool> builders;
     CesiumAsync::AsyncSystem async;
     std::unique_ptr<Cesium3DTilesSelection::Tileset> tileset;
     Counts counts;
 
     explicit Impl(int threads)
-        : workers(std::make_shared<WorkerPool>(threads, times)), async(workers) {}
+        : workers(std::make_shared<WorkerPool>(threads, times)),
+          builders(std::make_shared<WorkerPool>(threads, times)), async(workers) {}
 };
 
 namespace {
@@ -2226,7 +2278,7 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         // quantized-mesh and 3D Tiles, and nothing serves the DEM as either.
         auto loader = std::make_unique<DemLoader>(
             options.region, std::move(heights), options.coarse_heights, impl_->imagery,
-            impl_->failures, impl_->times);
+            impl_->failures, impl_->times, impl_->builders);
         auto root = std::make_unique<Tile>(
             loader->make_tile(QuadtreeTileID(0, 0, 0), -1000.0, 9000.0));
         impl_->tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(
@@ -2330,7 +2382,9 @@ void TerrainTiles::let_held_imagery_go() {
             held.root_asked();
         }
     }
-    const bool still = held.stood_still(impl_->workers->idle() && *impl_->requests == 0);
+    const bool still = held.stood_still(impl_->workers->idle() &&
+                                          impl_->builders->idle() &&
+                                          *impl_->requests == 0);
     if (still) {
         if (held.late) {
             if (held.root_was_asked()) {
@@ -2631,7 +2685,8 @@ TerrainTiles::~TerrainTiles() {
     // waiting when they stop would never run, and what it holds - Cesium
     // Native's imagery among it - never be freed.
     for (;;) {
-        const bool idle = impl_->workers->idle() && *impl_->requests == 0;
+        const bool idle = impl_->workers->idle() && impl_->builders->idle() &&
+                          *impl_->requests == 0;
         bool dispatched = false;
         while (impl_->async.dispatchOneMainThreadTask()) {
             dispatched = true;
@@ -2641,6 +2696,7 @@ TerrainTiles::~TerrainTiles() {
         }
         std::this_thread::yield();
     }
+    impl_->builders->stop();
     impl_->workers->stop();
 }
 
@@ -2908,20 +2964,21 @@ void TerrainTiles::say_the_wait(long long passes) {
     };
     const double dem_fetched_s =
         (impl_->dem_fetched_s ? impl_->dem_fetched_s() : 0.0) - impl_->dem_fetched_from_s;
-    char line[1024];
+    char line[1200];
     std::snprintf(
         line, sizeof line,
         "glideslope: the shot's wait for its terrain took %.1f s in %lld passes, "
         "%.1f s after the terrain was made: %lld fetches answered in %.1f s summed, "
         "%lld of them by the network in %.1f s summed (the longest %.1f s), the DEM's "
-        "files fetched in %.1f s; %lld tiles built from the DEM in %.1f s, waiting %.1f s "
-        "summed for their turns; %lld tiles meshed in %.1f s; %lld imagery tiles to "
-        "RGBA in %.1f s; workers busy %.1f s summed; %lld uploads in %.1f s on the main "
-        "thread",
+        "files fetched in %.1f s; %lld tiles built from the DEM in %.1f s summed, "
+        "%.1f s while any was building, waiting %.1f s summed for a worker; %lld "
+        "tiles meshed in %.1f s; %lld imagery tiles to RGBA in %.1f s; workers busy "
+        "%.1f s summed; %lld uploads in %.1f s on the main thread",
         seconds(ns_between(impl_->wait_began, ended)), passes,
         seconds(ns_between(impl_->made, impl_->wait_began)), d.asked, seconds(d.asked_ns),
         d.network, seconds(d.network_ns), seconds(t.longest_network_ns.load()),
-        dem_fetched_s, d.built, seconds(d.built_ns), seconds(d.built_queued_ns), d.meshed,
+        dem_fetched_s, d.built, seconds(d.built_ns), seconds(d.building_ns),
+        seconds(d.built_queued_ns), d.meshed,
         seconds(d.meshed_ns), d.pixels, seconds(d.pixels_ns), seconds(d.workers_ns),
         d.uploaded, seconds(d.uploaded_ns));
     std::string said = line;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <exception>
 
 namespace glideslope::world {
 
@@ -273,31 +274,31 @@ void Dem::forget_blocks(const TileKey& key) {
     }
 }
 
-const Dem::Tile& Dem::tile(DemCell cell, Layer layer) {
+std::shared_ptr<const Dem::Tile> Dem::tile(Lock& /*lock*/, DemCell cell, Layer layer) {
     const TileKey key{cell.latitude, cell.longitude, layer};
     if (const auto it = tile_cache_.find(key); it != tile_cache_.end()) {
         tile_order_.splice(tile_order_.begin(), tile_order_, it->second.order);
         return it->second.tile;
     }
-    Tile t;
-    t.layer = layer;
-    t.dataset = coverage_.at(cell);
-    if (t.dataset == DemDataset::none) {
+    auto t = std::make_shared<Tile>();
+    t->layer = layer;
+    t->dataset = coverage_.at(cell);
+    if (t->dataset == DemDataset::none) {
         // The sea: a grid of zeros the size the band's tiles would have.
-        t.latitude_step = 2;
-        t.longitude_step = band_multiple_x2(cell.latitude);
-        t.rows = units_per_degree / t.latitude_step;
-        t.columns = units_per_degree / t.longitude_step;
+        t->latitude_step = 2;
+        t->longitude_step = band_multiple_x2(cell.latitude);
+        t->rows = units_per_degree / t->latitude_step;
+        t->columns = units_per_degree / t->longitude_step;
     } else {
         try {
-            open_tile(t, cell);
+            open_tile(*t, cell);
         } catch (const DemError& e) {
             // Cut short or damaged, perhaps: had anew, once, if it can be.
-            if (!take_away(t, cell, e.what())) {
+            if (!take_away(*t, cell, e.what())) {
                 throw;
             }
             try {
-                open_tile(t, cell);
+                open_tile(*t, cell);
             } catch (const DemError& again) {
                 throw DemError(std::string(again.what()) + ", and it was had anew as it was");
             }
@@ -314,87 +315,146 @@ const Dem::Tile& Dem::tile(DemCell cell, Layer layer) {
         .first->second.tile;
 }
 
-float Dem::stored_sample(const Tile& t, DemCell cell, std::int64_t row,
-                         std::int64_t column, std::size_t level) {
+float Dem::stored_sample(Lock& lock, const std::shared_ptr<const Tile>& held,
+                         DemCell cell, std::int64_t row, std::int64_t column,
+                         std::size_t level) {
+    const Tile& t = *held;
     if (t.dataset == DemDataset::none) {
         return 0.0f;
     }
     const RasterImage& image = t.tiff.images[level];
     const auto across = static_cast<std::uint32_t>(column / image.block_width);
     const auto down = static_cast<std::uint32_t>(row / image.block_height);
+    const TileKey tile_key{cell.latitude, cell.longitude, t.layer};
     const BlockKey key{cell.latitude, cell.longitude, t.layer, level,
                        down * image.blocks_across() + across};
-    auto it = block_cache_.find(key);
-    if (it == block_cache_.end()) {
+    const auto still_cached = [&] {
+        const auto it = tile_cache_.find(tile_key);
+        return it != tile_cache_.end() && it->second.tile.get() == &t;
+    };
+    Block values;
+    std::optional<std::string> failed;
+    while (!values && !failed) {
+        if (const auto it = block_cache_.find(key); it != block_cache_.end()) {
+            block_order_.splice(block_order_.begin(), block_order_, it->second.order);
+            values = it->second.values;
+            break;
+        }
+        if (const auto it = inflating_.find(key); it != inflating_.end()) {
+            // Another thread's: waited for, and taken if it is this tile's.
+            // Of a tile since let go of, or failed with something other than
+            // the file's fault, it is asked for again.
+            const bool same = it->second.tile == &t;
+            const std::shared_future<Block> done = it->second.done;
+            lock.unlock();
+            Block got;
+            std::optional<std::string> why;
+            try {
+                got = done.get();
+            } catch (const GeoTiffError& e) {
+                why = e.what();
+            } catch (...) {
+            }
+            lock.lock();
+            if (same) {
+                values = got;
+                failed = why;
+            }
+            continue;
+        }
+        std::promise<Block> promise;
+        inflating_.emplace(key, Inflating{&t, promise.get_future().share()});
+        lock.unlock();
         std::vector<float> block;
         try {
             block = read_block(*t.bytes, image, across, down);
         } catch (const GeoTiffError& e) {
-            const std::string why = (t.layer == Layer::heights
-                                         ? dem_tile_name(t.dataset, cell)
-                                         : dem_water_mask_name(t.dataset, cell)) +
-                                    ": " + e.what();
-            // Damaged, perhaps: the tile had anew, once, if it can be, with
-            // every block read from the old file forgotten. `t` is the cached
-            // tile, and goes with it. Taken away before, it is not again
-            // (take_away throws), so this recurses once at most.
-            const TileKey tile_key{cell.latitude, cell.longitude, t.layer};
-            CachedTile& cached = tile_cache_.at(tile_key);
-            Tile gone = std::move(cached.tile);
+            lock.lock();
+            inflating_.erase(key);
+            promise.set_exception(std::current_exception());
+            failed = e.what();
+            break;
+        } catch (...) {
+            lock.lock();
+            inflating_.erase(key);
+            promise.set_exception(std::current_exception());
+            throw;
+        }
+        lock.lock();
+        inflating_.erase(key);
+        values = std::make_shared<const std::vector<float>>(std::move(block));
+        promise.set_value(values);
+        // Kept only while its tile is: a block of a tile let go of, or had
+        // anew, while it was inflated would be the old file's.
+        if (still_cached()) {
+            if (block_cache_.size() >= max_blocks) {
+                block_cache_.erase(block_order_.back());
+                block_order_.pop_back();
+            }
+            block_order_.push_front(key);
+            block_cache_.emplace(key, CachedBlock{values, block_order_.begin()});
+        }
+    }
+    if (failed) {
+        const std::string why = (t.layer == Layer::heights
+                                     ? dem_tile_name(t.dataset, cell)
+                                     : dem_water_mask_name(t.dataset, cell)) +
+                                ": " + *failed;
+        // Damaged, perhaps: the tile had anew, once, if it can be, with every
+        // block read from the old file forgotten. Taken away before, it is
+        // not again (take_away throws), so this recurses once at most - but
+        // for a tile another thread has had anew, or the cache has let go
+        // of, meanwhile, which is read as it is now.
+        if (still_cached()) {
+            const CachedTile& cached = tile_cache_.at(tile_key);
             tile_order_.erase(cached.order);
             tile_cache_.erase(tile_key);
             forget_blocks(tile_key);
+            // A copy to let go of: others may be reading the shared one.
+            Tile gone = t;
             if (!take_away(gone, cell, why)) {
                 throw DemError(why);
             }
-            const Tile& fresh = tile(cell, gone.layer);
-            // An overview's row and column are the old file's: the new one
-            // may have other overviews, or none, and then the height is
-            // worked out afresh (coarse_height_above_geoid).
-            if (level > 0 &&
-                (level >= fresh.tiff.images.size() ||
-                 fresh.tiff.images[level].width != gone.tiff.images[level].width ||
-                 fresh.tiff.images[level].height != gone.tiff.images[level].height ||
-                 fresh.tiff.images[0].width != gone.tiff.images[0].width ||
-                 fresh.tiff.images[0].height != gone.tiff.images[0].height)) {
-                throw OverviewsChanged{};
-            }
-            return stored_sample(fresh, cell, row, column, level);
         }
-        if (block_cache_.size() >= max_blocks) {
-            block_cache_.erase(block_order_.back());
-            block_order_.pop_back();
+        const std::shared_ptr<const Tile> fresh = tile(lock, cell, t.layer);
+        // An overview's row and column are the old file's: the new one
+        // may have other overviews, or none, and then the height is
+        // worked out afresh (coarse_height_above_geoid).
+        if (level > 0 &&
+            (level >= fresh->tiff.images.size() ||
+             fresh->tiff.images[level].width != t.tiff.images[level].width ||
+             fresh->tiff.images[level].height != t.tiff.images[level].height ||
+             fresh->tiff.images[0].width != t.tiff.images[0].width ||
+             fresh->tiff.images[0].height != t.tiff.images[0].height)) {
+            throw OverviewsChanged{};
         }
-        block_order_.push_front(key);
-        it = block_cache_.emplace(key, CachedBlock{std::move(block), block_order_.begin()})
-                 .first;
-    } else {
-        block_order_.splice(block_order_.begin(), block_order_, it->second.order);
+        return stored_sample(lock, fresh, cell, row, column, level);
     }
-    const float value =
-        it->second.values[static_cast<std::size_t>(row % image.block_height) *
-                       image.block_width +
-                   static_cast<std::size_t>(column % image.block_width)];
+    const float value = (*values)[static_cast<std::size_t>(row % image.block_height) *
+                                      image.block_width +
+                                  static_cast<std::size_t>(column % image.block_width)];
     if (t.tiff.nodata && value == *t.tiff.nodata) {
         return 0.0f;
     }
     return value;
 }
 
-double Dem::sample(DemCell cell, std::int64_t row, std::int64_t column, int depth) {
-    const Tile& t = tile(cell, Layer::heights);
-    if (row < t.rows && column < t.columns) {
-        return static_cast<double>(stored_sample(t, cell, row, column));
+double Dem::sample(Lock& lock, DemCell cell, std::int64_t row, std::int64_t column,
+                   int depth) {
+    const std::shared_ptr<const Tile> t = tile(lock, cell, Layer::heights);
+    if (row < t->rows && column < t->columns) {
+        return static_cast<double>(stored_sample(lock, t, cell, row, column));
     }
     // Past the south or east edge: the sample is the next tile's.
     const std::int64_t latitude =
-        (cell.latitude + 1) * units_per_degree - row * t.latitude_step;
+        (cell.latitude + 1) * units_per_degree - row * t->latitude_step;
     const std::int64_t longitude =
-        cell.longitude * units_per_degree + column * t.longitude_step;
-    return at_units(latitude, longitude, depth + 1);
+        cell.longitude * units_per_degree + column * t->longitude_step;
+    return at_units(lock, latitude, longitude, depth + 1);
 }
 
-double Dem::at_units(std::int64_t latitude, std::int64_t longitude, int depth) {
+double Dem::at_units(Lock& lock, std::int64_t latitude, std::int64_t longitude,
+                     int depth) {
     if (depth > 4) {
         throw DemError("the DEM's tiles do not meet"); // a grid this reader cannot join
     }
@@ -408,26 +468,26 @@ double Dem::at_units(std::int64_t latitude, std::int64_t longitude, int depth) {
     cell.latitude = static_cast<int>(
         std::clamp<std::int64_t>(floor_div(latitude - 1, units_per_degree), -90, 89));
     cell.longitude = static_cast<int>(floor_div(longitude, units_per_degree));
-    const Tile& t = tile(cell, Layer::heights);
+    const std::shared_ptr<const Tile> t = tile(lock, cell, Layer::heights);
     const auto row =
         static_cast<double>((cell.latitude + 1) * units_per_degree - latitude) /
-        static_cast<double>(t.latitude_step);
+        static_cast<double>(t->latitude_step);
     const auto column =
         static_cast<double>(longitude - cell.longitude * units_per_degree) /
-        static_cast<double>(t.longitude_step);
-    return interpolate(cell, row, column, depth);
+        static_cast<double>(t->longitude_step);
+    return interpolate(lock, cell, row, column, depth);
 }
 
-double Dem::interpolate(DemCell cell, double row, double column, int depth) {
-    const Tile& t = tile(cell, Layer::heights);
+double Dem::interpolate(Lock& lock, DemCell cell, double row, double column, int depth) {
+    const std::shared_ptr<const Tile> t = tile(lock, cell, Layer::heights);
     double r0 = std::floor(row);
     const double c0 = std::floor(column);
     double dr = row - r0;
     const double dc = column - c0;
     // Below the last row of the southernmost tiles there is no tile: the South
     // Pole takes that row's heights.
-    if (cell.latitude == -90 && r0 >= static_cast<double>(t.rows - 1)) {
-        r0 = static_cast<double>(t.rows - 1);
+    if (cell.latitude == -90 && r0 >= static_cast<double>(t->rows - 1)) {
+        r0 = static_cast<double>(t->rows - 1);
         dr = 0.0;
     }
     const std::array<std::pair<double, std::array<double, 2>>, 4> corners{{
@@ -441,7 +501,7 @@ double Dem::interpolate(DemCell cell, double row, double column, int depth) {
         // A sample with no weight is not looked at: it may be in a tile that
         // is not needed.
         if (weight != 0.0) {
-            height += weight * sample(cell, static_cast<std::int64_t>(at[0]),
+            height += weight * sample(lock, cell, static_cast<std::int64_t>(at[0]),
                                       static_cast<std::int64_t>(at[1]), depth);
         }
     }
@@ -449,6 +509,11 @@ double Dem::interpolate(DemCell cell, double row, double column, int depth) {
 }
 
 double Dem::height_above_geoid(double latitude_deg, double longitude_deg) {
+    Lock lock(mutex_);
+    return height(lock, latitude_deg, longitude_deg);
+}
+
+double Dem::height(Lock& lock, double latitude_deg, double longitude_deg) {
     if (!std::isfinite(latitude_deg) || !std::isfinite(longitude_deg)) {
         throw DemError("no height at a position that is not a number");
     }
@@ -462,32 +527,33 @@ double Dem::height_above_geoid(double latitude_deg, double longitude_deg) {
     // As in at_units: on a whole degree, the tile below.
     cell.latitude = std::clamp(static_cast<int>(std::ceil(latitude)) - 1, -90, 89);
     cell.longitude = std::min(static_cast<int>(std::floor(longitude)), 179);
-    const Tile& t = tile(cell, Layer::heights);
+    const std::shared_ptr<const Tile> t = tile(lock, cell, Layer::heights);
     const double row = (static_cast<double>(cell.latitude + 1) - latitude) *
                        static_cast<double>(units_per_degree) /
-                       static_cast<double>(t.latitude_step);
+                       static_cast<double>(t->latitude_step);
     const double column = (longitude - static_cast<double>(cell.longitude)) *
                           static_cast<double>(units_per_degree) /
-                          static_cast<double>(t.longitude_step);
-    return interpolate(cell, row, column, 0);
+                          static_cast<double>(t->longitude_step);
+    return interpolate(lock, cell, row, column, 0);
 }
 
 double Dem::coarse_height_above_geoid(double latitude_deg, double longitude_deg,
                                       double spacing_deg) {
+    Lock lock(mutex_);
     try {
-        return coarse_height(latitude_deg, longitude_deg, spacing_deg);
+        return coarse_height(lock, latitude_deg, longitude_deg, spacing_deg);
     } catch (const OverviewsChanged&) {
         // The tile was had anew with other overviews: worked out again on
         // the new file's - once, since a tile is had anew in one version once.
     }
     try {
-        return coarse_height(latitude_deg, longitude_deg, spacing_deg);
+        return coarse_height(lock, latitude_deg, longitude_deg, spacing_deg);
     } catch (const OverviewsChanged&) {
         throw DemError("a DEM tile's overviews changed twice in one query");
     }
 }
 
-double Dem::coarse_height(double latitude_deg, double longitude_deg,
+double Dem::coarse_height(Lock& lock, double latitude_deg, double longitude_deg,
                           double spacing_deg) {
     if (!std::isfinite(latitude_deg) || !std::isfinite(longitude_deg)) {
         throw DemError("no height at a position that is not a number");
@@ -502,7 +568,8 @@ double Dem::coarse_height(double latitude_deg, double longitude_deg,
     // As in at_units: on a whole degree, the tile below.
     cell.latitude = std::clamp(static_cast<int>(std::ceil(latitude)) - 1, -90, 89);
     cell.longitude = std::min(static_cast<int>(std::floor(longitude)), 179);
-    const Tile& t = tile(cell, Layer::heights);
+    const std::shared_ptr<const Tile> held = tile(lock, cell, Layer::heights);
+    const Tile& t = *held;
     if (t.dataset == DemDataset::none) {
         return 0.0;
     }
@@ -528,7 +595,7 @@ double Dem::coarse_height(double latitude_deg, double longitude_deg,
         factor = f;
     }
     if (level == 0) {
-        return height_above_geoid(latitude_deg, longitude_deg);
+        return height(lock, latitude_deg, longitude_deg);
     }
     const RasterImage& image = t.tiff.images[level];
     const double f = static_cast<double>(factor);
@@ -560,7 +627,7 @@ double Dem::coarse_height(double latitude_deg, double longitude_deg,
         if (weight != 0.0) {
             // `t` may be had anew by a sample; asked for afresh each time.
             height += weight * static_cast<double>(stored_sample(
-                                   tile(cell, Layer::heights), cell,
+                                   lock, tile(lock, cell, Layer::heights), cell,
                                    static_cast<std::int64_t>(at[0]),
                                    static_cast<std::int64_t>(at[1]), level));
         }
@@ -569,6 +636,11 @@ double Dem::coarse_height(double latitude_deg, double longitude_deg,
 }
 
 Water Dem::water(double latitude_deg, double longitude_deg) {
+    Lock lock(mutex_);
+    return water(lock, latitude_deg, longitude_deg);
+}
+
+Water Dem::water(Lock& lock, double latitude_deg, double longitude_deg) {
     if (!std::isfinite(latitude_deg) || !std::isfinite(longitude_deg)) {
         throw DemError("no water at a position that is not a number");
     }
@@ -582,7 +654,8 @@ Water Dem::water(double latitude_deg, double longitude_deg) {
     // As in at_units: on a whole degree, the tile below.
     cell.latitude = std::clamp(static_cast<int>(std::ceil(latitude)) - 1, -90, 89);
     cell.longitude = std::min(static_cast<int>(std::floor(longitude)), 179);
-    const Tile& t = tile(cell, Layer::water);
+    const std::shared_ptr<const Tile> held = tile(lock, cell, Layer::water);
+    const Tile& t = *held;
     if (t.dataset == DemDataset::none) {
         return Water::ocean;
     }
@@ -600,16 +673,15 @@ Water Dem::water(double latitude_deg, double longitude_deg) {
         // The nearest sample is on the south or east edge: the next tile's
         // first row or column, where that tile says what it is. The sample's
         // position is a whole degree there, exactly.
-        return water(static_cast<double>(cell.latitude + 1) -
+        return water(lock, static_cast<double>(cell.latitude + 1) -
                          static_cast<double>(row * t.latitude_step) /
                              static_cast<double>(units_per_degree),
                      static_cast<double>(cell.longitude) +
                          static_cast<double>(column * t.longitude_step) /
                              static_cast<double>(units_per_degree));
     }
-    // Kept before the sample, which may have the tile anew and let `t` go.
     const DemDataset dataset = t.dataset;
-    const float value = stored_sample(t, cell, row, column);
+    const float value = stored_sample(lock, held, cell, row, column);
     if (value > 3.0f) {
         throw DemError(dem_water_mask_name(dataset, cell) + " holds " +
                        std::to_string(static_cast<int>(value)) +

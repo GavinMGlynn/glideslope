@@ -98,7 +98,7 @@ struct TerrainOptions {
     // in degrees of latitude, so a coarse tile may be built from the DEM's
     // overviews rather than every block of the full resolution
     // (world::Dem::coarse_height_above_geoid). Empty: `heights` at every
-    // spacing.
+    // spacing. Called from several threads at once, as `heights` is.
     std::function<world::GroundHeight(double latitude_deg, double longitude_deg,
                                       double spacing_deg)>
         coarse_heights;
@@ -131,7 +131,8 @@ inline constexpr double terrain_finest_spacing_deg = 1.0 / 3600.0;
 class TerrainTiles {
 public:
     // Terrain over `options.region`, drawn by `renderer`, with heights from
-    // `heights` - called on worker threads, never two calls at once.
+    // `heights` - called on worker threads, several at once, so it must be
+    // safe to: one world::Dem shared by them all is.
     TerrainTiles(Renderer& renderer, const TerrainOptions& options,
                  world::HeightSource heights);
     ~TerrainTiles();

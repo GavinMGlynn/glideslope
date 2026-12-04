@@ -3,8 +3,13 @@
 
 #include "world/dem.hpp"
 #include "world/geoid.hpp"
+#include "world/terrain_mesh.hpp"
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -12,8 +17,10 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 using glideslope::test::check;
@@ -506,4 +513,235 @@ GLIDESLOPE_TEST(a_coarse_height_is_read_from_the_overview_at_its_squares_centres
     check(checked == expected && expected == 281 * 281,
           "every quarter-sample of the overview's interior: " +
               std::to_string(checked) + " of " + std::to_string(expected));
+}
+
+namespace {
+
+// **Reads counted as they overlap**, and the next `held` of them each held
+// until two reads have been under way side by side - or a minute has
+// passed, when they were not.
+struct Overlap {
+    std::mutex mutex;
+    std::condition_variable changed;
+    int reading = 0;
+    int most = 0;
+    int held = 0;
+    int met = 0;
+};
+
+class OverlapSource : public glideslope::world::ByteSource {
+public:
+    OverlapSource(std::vector<std::uint8_t> bytes, std::shared_ptr<Overlap> overlap)
+        : bytes_(std::move(bytes)), overlap_(std::move(overlap)) {}
+    std::uint64_t size() const override {
+        return bytes_.size();
+    }
+    void read(std::uint64_t offset, std::span<std::uint8_t> out) const override {
+        {
+            std::unique_lock lock(overlap_->mutex);
+            ++overlap_->reading;
+            overlap_->most = std::max(overlap_->most, overlap_->reading);
+            overlap_->changed.notify_all();
+            if (overlap_->held > 0) {
+                --overlap_->held;
+                if (overlap_->changed.wait_for(lock, std::chrono::minutes(1),
+                                               [&] { return overlap_->most >= 2; })) {
+                    ++overlap_->met;
+                }
+            }
+        }
+        bytes_.read(offset, out);
+        const std::lock_guard lock(overlap_->mutex);
+        --overlap_->reading;
+    }
+
+private:
+    MemorySource bytes_;
+    std::shared_ptr<Overlap> overlap_;
+};
+
+class OverlapTiles : public DemTiles {
+public:
+    std::map<std::pair<int, int>, std::vector<std::uint8_t>> tiles;
+    std::shared_ptr<Overlap> overlap = std::make_shared<Overlap>();
+
+    std::shared_ptr<const glideslope::world::ByteSource> open(DemDataset,
+                                                              DemCell cell) override {
+        return std::make_shared<OverlapSource>(tiles.at({cell.latitude, cell.longitude}),
+                                               overlap);
+    }
+    std::shared_ptr<const glideslope::world::ByteSource>
+    open_water_mask(DemDataset, DemCell) override {
+        throw DemError("no masks here");
+    }
+};
+
+// Four cells' tiles with an overview, of 80 by 80 samples in blocks of 8: 400
+// blocks of the full resolution, four times what a Dem keeps, so blocks are
+// let go of while others are inflated.
+constexpr std::uint32_t parallel_samples = 80;
+
+OverlapTiles parallel_test_tiles() {
+    OverlapTiles tiles;
+    const auto height = [](double lat, double lon) {
+        return 300.0 + 120.0 * std::sin(lat * 7.3) * std::cos(lon * 5.1) + 40.0 * lon;
+    };
+    for (const int lat : {-35, -34}) {
+        for (const int lon : {150, 151}) {
+            glideslope::test::tiff::Spec spec;
+            spec.width = parallel_samples;
+            spec.height = parallel_samples;
+            spec.block = 8;
+            spec.deflate = true;
+            spec.float_predictor = true;
+            spec.overview = true;
+            spec.latitude_step = 1.0 / parallel_samples;
+            spec.longitude_step = 1.0 / parallel_samples;
+            spec.origin_latitude = lat + 1;
+            spec.origin_longitude = lon;
+            std::vector<float> full;
+            for (std::uint32_t r = 0; r < parallel_samples; ++r) {
+                for (std::uint32_t c = 0; c < parallel_samples; ++c) {
+                    full.push_back(static_cast<float>(
+                        height(spec.origin_latitude - r * spec.latitude_step,
+                               spec.origin_longitude + c * spec.longitude_step)));
+                }
+            }
+            std::vector<float> overview;
+            for (std::uint32_t i = 0; i < parallel_samples / 2; ++i) {
+                for (std::uint32_t j = 0; j < parallel_samples / 2; ++j) {
+                    overview.push_back(static_cast<float>(
+                        height(spec.origin_latitude - (2.0 * i + 0.5) * spec.latitude_step,
+                               spec.origin_longitude +
+                                   (2.0 * j + 0.5) * spec.longitude_step)));
+                }
+            }
+            tiles.tiles[{lat, lon}] = glideslope::test::tiff::write_tiff(spec, full, overview);
+        }
+    }
+    return tiles;
+}
+
+const std::map<std::pair<int, int>, char> parallel_test_cells{
+    {{-35, 150}, '2'}, {{-35, 151}, '2'}, {{-34, 150}, '2'}, {{-34, 151}, '2'}};
+
+} // namespace
+
+GLIDESLOPE_TEST(two_threads_asking_one_dem_for_heights_in_two_blocks_inflate_them_side_by_side) {
+    OverlapTiles tiles = parallel_test_tiles();
+    const DemCoverage coverage(coverage_text(parallel_test_cells));
+    Dem dem(coverage, tiles, nullptr);
+    // Both cells' files opened, and a block of each inflated, one at a time.
+    (void)dem.height_above_geoid(-34.99, 150.01);
+    (void)dem.height_above_geoid(-33.01, 151.99);
+    {
+        const std::lock_guard lock(tiles.overlap->mutex);
+        check(tiles.overlap->most == 1, "nothing was read side by side before");
+        tiles.overlap->most = 0;
+        tiles.overlap->held = 2;
+    }
+    // Then a block of each not yet inflated, from two threads at once: the
+    // first to read waits for the other to be reading too.
+    std::vector<double> heights(2);
+    std::string failed;
+    std::thread other([&] {
+        try {
+            heights[1] = dem.height_above_geoid(-33.5, 151.5);
+        } catch (const std::exception& e) {
+            failed = e.what();
+        }
+    });
+    heights[0] = dem.height_above_geoid(-34.5, 150.5);
+    other.join();
+    check(failed.empty(), "the other thread's height: " + failed);
+    const std::lock_guard lock(tiles.overlap->mutex);
+    check(tiles.overlap->met == 2 && tiles.overlap->most >= 2,
+          "the two blocks were read side by side: " + std::to_string(tiles.overlap->met) +
+              " of the 2 reads held met another");
+}
+
+GLIDESLOPE_TEST(terrain_tiles_built_from_one_dem_on_many_threads_are_those_built_one_at_a_time) {
+    using glideslope::world::GeoRectangle;
+    using glideslope::world::GroundHeight;
+    using glideslope::world::TerrainMesh;
+    const DemCoverage coverage(coverage_text(parallel_test_cells));
+    // A quadtree over the four cells, as the client's terrain is, four levels
+    // deep: the coarse ones read the overview, the finest the full
+    // resolution.
+    constexpr int cells = 16;
+    std::vector<GeoRectangle> rectangles;
+    for (int level = 0; level < 4; ++level) {
+        const int n = 1 << level;
+        for (int y = 0; y < n; ++y) {
+            for (int x = 0; x < n; ++x) {
+                const double size = 2.0 / n;
+                rectangles.push_back({-35.0 + y * size, 150.0 + x * size,
+                                      -35.0 + (y + 1) * size, 150.0 + (x + 1) * size});
+            }
+        }
+    }
+    check(rectangles.size() == 85, "1 + 4 + 16 + 64 tiles");
+    const auto build = [&](Dem& dem, const GeoRectangle& r) {
+        const double spacing = (r.north_deg - r.south_deg) / cells;
+        return glideslope::world::make_terrain_mesh(
+            r, cells, 50.0, [&dem, spacing](double latitude, double longitude) {
+                return GroundHeight{
+                    dem.coarse_height_above_geoid(latitude, longitude, spacing), 0.0};
+            });
+    };
+
+    OverlapTiles serial_tiles = parallel_test_tiles();
+    Dem serial_dem(coverage, serial_tiles, nullptr);
+    std::vector<TerrainMesh> serial;
+    for (const GeoRectangle& r : rectangles) {
+        serial.push_back(build(serial_dem, r));
+    }
+
+    OverlapTiles parallel_tiles = parallel_test_tiles();
+    Dem parallel_dem(coverage, parallel_tiles, nullptr);
+    std::vector<TerrainMesh> parallel(rectangles.size());
+    std::vector<std::string> failures(rectangles.size());
+    std::atomic<std::size_t> next{0};
+    const unsigned threads = std::clamp(std::thread::hardware_concurrency(), 4u, 8u);
+    std::vector<std::thread> workers;
+    for (unsigned i = 0; i < threads; ++i) {
+        workers.emplace_back([&] {
+            for (std::size_t k = next++; k < rectangles.size(); k = next++) {
+                try {
+                    parallel[k] = build(parallel_dem, rectangles[k]);
+                } catch (const std::exception& e) {
+                    failures[k] = e.what();
+                }
+            }
+        });
+    }
+    for (std::thread& t : workers) {
+        t.join();
+    }
+    // That the reads overlap is not asserted here - memory answers too fast
+    // to make it more than likely - but in
+    // two_threads_asking_one_dem_for_heights_in_two_blocks_inflate_them_side_by_side.
+
+    std::size_t same = 0;
+    for (std::size_t k = 0; k < rectangles.size(); ++k) {
+        const std::string tile = "tile " + std::to_string(k);
+        check(failures[k].empty(), tile + " failed: " + failures[k]);
+        const TerrainMesh& a = serial[k];
+        const TerrainMesh& b = parallel[k];
+        check(!a.positions.empty(), tile + " has vertices");
+        check(a.origin.x == b.origin.x && a.origin.y == b.origin.y &&
+                  a.origin.z == b.origin.z,
+              tile + "'s origin");
+        check(a.positions == b.positions, tile + "'s positions, bit for bit");
+        check(a.normals == b.normals, tile + "'s normals, bit for bit");
+        check(a.heights_above_sea_level == b.heights_above_sea_level,
+              tile + "'s heights, bit for bit");
+        check(a.indices == b.indices, tile + "'s triangles");
+        check(a.minimum_height_m == b.minimum_height_m &&
+                  a.maximum_height_m == b.maximum_height_m,
+              tile + "'s bounds");
+        ++same;
+    }
+    check(same == rectangles.size() && same == 85,
+          "every tile compared: " + std::to_string(same) + " of 85");
 }

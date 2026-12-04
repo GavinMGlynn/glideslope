@@ -131,7 +131,8 @@ open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
     options.dem_fetched_s = [fetched = ground->fetched_ns] {
         return static_cast<double>(fetched->load()) / 1e9;
     };
-    // Called under the same lock as the heights (gfx::TerrainTiles).
+    // Called from several worker threads at once, as the heights are: the
+    // Dem is safe to (world::Dem), and the geoid only read.
     options.coarse_heights = [ground](double latitude_deg, double longitude_deg,
                                       double spacing_deg) {
         return world::GroundHeight{
