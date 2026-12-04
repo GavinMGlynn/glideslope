@@ -25,6 +25,9 @@ three places (a deb822 `ubuntu.sources`, a mirror list, a `sources.list`):
 both Azure entries moved and the check passed; a `sources.list` naming
 Azure over https, before the rewrite took https too, failed the check
 ("apt still names azure.archive.ubuntu.com"); with https covered, it moved
-and passed. On CI: still to see that every Ubuntu job of the full run says
-its mirror moved and sets up in under five minutes; the item is ticked on
-that.
+and passed. On CI, full run 47271311945: every one of its 22 Ubuntu jobs
+that sets up passed the step - which fails if Azure is still named - and
+set up in 30 to 61 s, against 22 to 36 minutes that morning; linux-release
+1/5's log says "apt's mirror moved off Azure in /etc/apt/apt-mirrors.txt"
+(the image names Azure in its mirror list) and "Fetched 54.1 MB in 17s
+(3100 kB/s)".

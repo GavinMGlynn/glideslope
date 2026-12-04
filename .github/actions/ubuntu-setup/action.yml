@@ -23,7 +23,7 @@ runs:
         sudo systemctl stop apt-daily.timer apt-daily-upgrade.timer \
                             unattended-upgrades.service 2>/dev/null || true
         # **Not Azure's mirror.** On 2026-12-04 it served five test shards
-        # their 49 MB at about 31 kB/s - 26 to 36 minutes of a 60-minute job,
+        # their 49 MB at about 31 kB/s - 22 to 36 minutes of a 60-minute job,
         # which then ran out (jobs 144703034223, 144762977728, 144807791194,
         # 144807791180, 144807791232). It trickles rather than stalls, so the
         # watch below never fires (actions/runner-images#15142, #14823,
