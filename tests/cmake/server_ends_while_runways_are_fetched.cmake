@@ -14,10 +14,12 @@
 # The thread's future is waited for when the server's fleet is let go, so
 # unless the fetch is given up first (FetchesGivenUp) the server ends 30 s
 # after it was told to - and one whose source trickled, minutes: the hand-over
-# test on CI that ran out its 900 s with no output (run 47295869748).
+# test on CI that ran out its 900 s with no output (run 47295869748) - not
+# shown to be that one's cause, but a way a server could hang, found while
+# placing it.
 #
 # **Seen**: with the fetch not given up the server ended after about 30 s; given
-# up, after about 3 s. Ended within 15 s is the rule.
+# up, after about 3 s. Ended within 20 s is the rule (the fetch's retries alone take 30 s).
 #
 # Without the DEM's tiles it reports itself skipped (exit 77), unless
 # GLIDESLOPE_REQUIRE_NETWORK is set (client.cmake).
@@ -58,7 +60,7 @@ if(NOT _rc EQUAL 0)
 endif()
 math(EXPR _took "${_ended} - ${_began}")
 message(STATUS "the server, told to stop after 3 s, ended after ${_took} s with its runways' fetch under way")
-if(_took GREATER 15)
+if(_took GREATER 20)
     message(FATAL_ERROR "the server, told to stop after 3 s, took ${_took} s to end: it waited "
                         "for the runways' fetch it had started:\n${_out}\n${_err}")
 endif()

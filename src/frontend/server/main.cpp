@@ -1599,13 +1599,6 @@ public:
     // Every hand-over's question given up first, so that what is still
     // running ends as soon as giving up takes, not when its model answers.
     ~Fleet() {
-        // **And the world's runways' fetch** (`runways_`): a future from
-        // std::async waits for its thread when it is destroyed, and that
-        // thread was fetching without a way to be told to stop - a server
-        // told to end by `--seconds` sat through the fetch's retries, or a
-        // source that trickled, before it could (a hand-over test on CI
-        // ran out its 900 s with no output, 2026-12-04).
-        runways_given_up_ = true;
         for (Aircraft& a : flown_) {
             if (a.hand_over_copilot) {
                 a.hand_over_copilot->give_up();
@@ -5806,8 +5799,8 @@ private:
     // runways for it to be told of - read on a thread of their own, as the
     // server starts, only when there is such a planner.
     Planner hand_over_planner_;
-    // Raised by ~Fleet; declared before `runways_`, so that it outlives the
-    // thread that heeds it.
+    // Raised by `give_runways_up_` below; declared before `runways_`, so that
+    // it outlives the thread that heeds it.
     std::atomic<bool> runways_given_up_{false};
     // **What a hand-over's model is told, and a recording to play back,
     // read once as the server starts** - a file not had refuses the start,
@@ -5824,6 +5817,16 @@ private:
                       glideslope::world::world_runways(glideslope::platform::cache_directory(),
                                                        glideslope::world::http_fetch()));
               }).share();
+    // **The runways' fetch given up before the future above is destroyed**,
+    // which waits for its thread: declared after it, so it is destroyed
+    // first, on every path - the destructor, and a constructor that throws.
+    // A way a server could hang, found while placing the CI hang (a hand-over
+    // test that ran out its 900 s, 2026-12-04): a server told to end by
+    // `--seconds` sat through the fetch's retries.
+    struct GiveUp {
+        std::atomic<bool>& flag;
+        ~GiveUp() { flag = true; }
+    } give_runways_up_{runways_given_up_};
     glideslope::world::DemCoverage coverage_;
     glideslope::world::Fetch fetch_;
     glideslope::world::DownloadedTiles tiles_;

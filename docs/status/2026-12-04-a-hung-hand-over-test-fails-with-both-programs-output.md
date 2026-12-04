@@ -1,7 +1,7 @@
 # A hung hand-over test fails with both programs' output
 
-**Worked ahead of phase order** (it belongs to Phase 13, the copilot
-hand-over): a test that hangs turns any pull request's run red, and says
+**Worked ahead of phase order** (it is Phase 14b's, tests and tooling): a
+hang turns any pull request's run red, as the 14a apt fix did, and says
 nothing about why.
 
 **What failed.** CI run 47295869748, job 144918061439 (Ubuntu linux-release
@@ -14,7 +14,8 @@ printed, so which one was not known.
 **What changed.**
 1. `tests/cmake/server_hand_over_model.cmake`: the key-printing server has a
    120 s TIMEOUT and the client|server pipeline `HAND_OVER_TIMEOUT_S`
-   (default 600 s, under ctest's 900). On a timeout the test fails with
+   (now one budget: what is left of 840 s since the script began, not under
+   420 s, else "no time left"). On a timeout the test fails with
    "HUNG", both programs' exit states, what the client heard (its `--heard`
    file), the server's output so far and both standard errors.
    (The warm-up already had TIMEOUT 300 and `glideslope_warmed_up` fails it.)
@@ -27,7 +28,9 @@ printed, so which one was not known.
    trickling source sat through it - about 30 s for five refused tries, much
    longer for a source that sends a byte a minute (the stall timeout is
    per request, 60 s with no bytes, 30 s to connect) - with no output. Now
-   `~Fleet` raises a flag the thread's `FetchesGivenUp` heeds.
+   a small member declared after the future raises a flag the thread's
+   `FetchesGivenUp` heeds, so it fires on every path, a throwing constructor
+   too. A way a server could hang, found while placing the CI hang.
    Whether CI's run was this is not known: its log is empty. The runways'
    file is normally in the cache by then (the `downloads` fixture), which
    argues for another cause too; the timeout above is what will say.
@@ -42,7 +45,7 @@ and 60 s stall per request, not in total; `~Copilot` waits for its question,
 but giving up is flagged first and a playback answers at once.
 
 **Verification.**
-- New test, fixed: passed in 10.7 s. With `runways_given_up_ = false` in
+- New test, fixed: passed, ended after 4 s (measured `_took`; 10 s with the first build). With `runways_given_up_ = false` in
   `~Fleet` (the bug): failed (watched), then reverted.
 - Hang placed: a temporary `TMP_HANG` in the server (sleep forever after the
   loop, only with `--until-empty`) with `-DHAND_OVER_TIMEOUT_S=25`: see the
@@ -51,7 +54,7 @@ but giving up is flagged first and a playback answers at once.
   `a_server_keeps_stepping_at_its_rate_while_the_runways...` passed.
 
 - Hang placed, result: the temporary server hang with
-  `-DHAND_OVER_TIMEOUT_S=25` made the script fail after 25 s with "HUNG ...
+  `-DHAND_OVER_TIMEOUT_S=25` (the earlier form of the budget; now `HAND_OVER_DEADLINE_S` and `HAND_OVER_MIN_S`) made the script fail after 25 s with "HUNG ...
   (exit states Process terminated due to timeout)", then "what the client
   heard" (its `--heard` file: the client's lines so far), "the server's output
   so far" (its start-up lines, `TMP hanging` as the hang began) and both
