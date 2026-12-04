@@ -312,14 +312,14 @@ const Dem::Tile& Dem::tile(DemCell cell, Layer layer) {
 }
 
 float Dem::stored_sample(const Tile& t, DemCell cell, std::int64_t row,
-                         std::int64_t column) {
+                         std::int64_t column, std::size_t level) {
     if (t.dataset == DemDataset::none) {
         return 0.0f;
     }
-    const RasterImage& image = t.tiff.images[0];
+    const RasterImage& image = t.tiff.images[level];
     const auto across = static_cast<std::uint32_t>(column / image.block_width);
     const auto down = static_cast<std::uint32_t>(row / image.block_height);
-    const BlockKey key{cell.latitude, cell.longitude, t.layer,
+    const BlockKey key{cell.latitude, cell.longitude, t.layer, level,
                        down * image.blocks_across() + across};
     auto it = block_cache_.find(key);
     if (it == block_cache_.end()) {
@@ -344,7 +344,7 @@ float Dem::stored_sample(const Tile& t, DemCell cell, std::int64_t row,
             if (!take_away(gone, cell, why)) {
                 throw DemError(why);
             }
-            return stored_sample(tile(cell, gone.layer), cell, row, column);
+            return stored_sample(tile(cell, gone.layer), cell, row, column, level);
         }
         if (block_cache_.size() >= max_blocks) {
             block_cache_.erase(block_order_.back());
@@ -455,6 +455,87 @@ double Dem::height_above_geoid(double latitude_deg, double longitude_deg) {
                           static_cast<double>(units_per_degree) /
                           static_cast<double>(t.longitude_step);
     return interpolate(cell, row, column, 0);
+}
+
+double Dem::coarse_height_above_geoid(double latitude_deg, double longitude_deg,
+                                      double spacing_deg) {
+    if (!std::isfinite(latitude_deg) || !std::isfinite(longitude_deg)) {
+        throw DemError("no height at a position that is not a number");
+    }
+    const double latitude = std::clamp(latitude_deg, -90.0, 90.0);
+    double longitude = std::fmod(longitude_deg + 180.0, 360.0);
+    if (longitude < 0.0) {
+        longitude += 360.0;
+    }
+    longitude -= 180.0;
+    DemCell cell;
+    // As in at_units: on a whole degree, the tile below.
+    cell.latitude = std::clamp(static_cast<int>(std::ceil(latitude)) - 1, -90, 89);
+    cell.longitude = std::min(static_cast<int>(std::floor(longitude)), 179);
+    const Tile& t = tile(cell, Layer::heights);
+    if (t.dataset == DemDataset::none) {
+        return 0.0;
+    }
+    // The coarsest overview no coarser than asked, and exactly a whole
+    // factor of the full resolution each way: the full resolution's samples
+    // in squares of `factor` by `factor`.
+    const double asked = spacing_deg * static_cast<double>(units_per_degree) /
+                         static_cast<double>(t.latitude_step);
+    const RasterImage& full = t.tiff.images[0];
+    std::size_t level = 0;
+    std::int64_t factor = 1;
+    for (std::size_t l = 1; l < t.tiff.images.size(); ++l) {
+        const RasterImage& overview = t.tiff.images[l];
+        if (overview.height == 0 || full.height % overview.height != 0) {
+            break;
+        }
+        const std::int64_t f = full.height / overview.height;
+        if (static_cast<std::int64_t>(overview.width) * f != full.width ||
+            static_cast<double>(f) > asked) {
+            break;
+        }
+        level = l;
+        factor = f;
+    }
+    if (level == 0) {
+        return height_above_geoid(latitude_deg, longitude_deg);
+    }
+    const RasterImage& image = t.tiff.images[level];
+    const double f = static_cast<double>(factor);
+    // The full resolution's row and column, and the overview's: its sample
+    // (i, j) is the mean of the full resolution's rows f i to f i + f - 1,
+    // at their centre.
+    const double row = (static_cast<double>(cell.latitude + 1) - latitude) *
+                       static_cast<double>(units_per_degree) /
+                       static_cast<double>(t.latitude_step);
+    const double column = (longitude - static_cast<double>(cell.longitude)) *
+                          static_cast<double>(units_per_degree) /
+                          static_cast<double>(t.longitude_step);
+    const double last_row = static_cast<double>(image.height - 1);
+    const double last_column = static_cast<double>(image.width - 1);
+    const double u = std::clamp((row - (f - 1.0) / 2.0) / f, 0.0, last_row);
+    const double v = std::clamp((column - (f - 1.0) / 2.0) / f, 0.0, last_column);
+    const double r0 = std::min(std::floor(u), std::max(0.0, last_row - 1.0));
+    const double c0 = std::min(std::floor(v), std::max(0.0, last_column - 1.0));
+    const double dr = u - r0;
+    const double dc = v - c0;
+    const std::array<std::pair<double, std::array<double, 2>>, 4> corners{{
+        {(1.0 - dr) * (1.0 - dc), {r0, c0}},
+        {(1.0 - dr) * dc, {r0, c0 + 1.0}},
+        {dr * (1.0 - dc), {r0 + 1.0, c0}},
+        {dr * dc, {r0 + 1.0, c0 + 1.0}},
+    }};
+    double height = 0.0;
+    for (const auto& [weight, at] : corners) {
+        if (weight != 0.0) {
+            // `t` may be had anew by a sample; asked for afresh each time.
+            height += weight * static_cast<double>(stored_sample(
+                                   tile(cell, Layer::heights), cell,
+                                   static_cast<std::int64_t>(at[0]),
+                                   static_cast<std::int64_t>(at[1]), level));
+        }
+    }
+    return height;
 }
 
 Water Dem::water(double latitude_deg, double longitude_deg) {

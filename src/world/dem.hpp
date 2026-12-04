@@ -148,6 +148,21 @@ public:
     // kept in. Throws DemError without a geoid.
     double height_above_ellipsoid(double latitude_deg, double longitude_deg);
 
+    // **A height for drawing far away**, where the ground is wanted no finer
+    // than `spacing_deg` of latitude between samples: from the coarsest of the
+    // tile's overviews whose samples are no further apart than that, so a
+    // coarse terrain tile reads one small block of a cell rather than every
+    // block of it (the client fetches only the blocks it reads; see
+    // RangedTiles). An overview's sample is the mean of the square of samples
+    // it stands for, at that square's centre; between them it is
+    // interpolated bilinearly within the cell, and held level past the
+    // cell's outermost overview samples - so it need not meet the next
+    // cell's exactly, which a terrain tile's skirt covers. Finer than the
+    // first overview, or a tile with none, it is height_above_geoid exactly.
+    // Never the collision ground: what flies reads height_above_geoid.
+    double coarse_height_above_geoid(double latitude_deg, double longitude_deg,
+                                     double spacing_deg);
+
     // What the water body mask says of the place: its nearest sample's value.
     // Throws DemError if the mask cannot be had, or holds a value the
     // handbook does not give.
@@ -183,8 +198,9 @@ private:
     // away before - that throws DemError at once, saying it was had anew as
     // it was. False if the tiles cannot have it anew. Lets go of `t`'s bytes.
     bool take_away(Tile& t, DemCell cell, const std::string& why);
+    // `level` is the image: 0 the full resolution, then the overviews.
     float stored_sample(const Tile& tile, DemCell cell, std::int64_t row,
-                        std::int64_t column);
+                        std::int64_t column, std::size_t level = 0);
     double sample(DemCell cell, std::int64_t row, std::int64_t column, int depth);
     double at_units(std::int64_t latitude, std::int64_t longitude, int depth);
     double interpolate(DemCell cell, double row, double column, int depth);
@@ -219,6 +235,7 @@ private:
         int latitude;
         int longitude;
         Layer layer;
+        std::size_t level;
         std::uint32_t index;
         auto operator<=>(const BlockKey&) const = default;
     };

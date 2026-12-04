@@ -15,7 +15,9 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -66,6 +68,16 @@ bool dem_source_allowed(const std::string& source);
 // A GET through the platform's HTTP client, with a body limit to suit a DEM
 // tile, given up as a FetchesGivenUp on its thread says.
 Fetch http_fetch();
+
+// Request headers, name and value.
+using Headers = std::vector<std::pair<std::string, std::string>>;
+
+// A GET with headers of its own - a Range, an If-Match - as Fetch is without.
+using RangeFetch =
+    std::function<platform::HttpResponse(const std::string& url, const Headers& headers)>;
+
+// http_fetch's GET, with the headers given.
+RangeFetch http_range_fetch();
 
 // How a wait between tries is waited: wait_before_trying_again (which a
 // FetchesGivenUp on this thread ends at once) unless a test counts the waits
@@ -244,6 +256,74 @@ private:
     std::filesystem::path cache_;
     Fetch fetch_;
     int downloads_ = 0;
+};
+
+// **DEM tiles read a block at a time**, fetching only the bytes read: what
+// the client's terrain draws from, which needs few of each cell's blocks
+// (docs/status/2026-12-05-the-client-fetches-only-the-dems-blocks.md). The
+// bucket's tiles are Cloud-Optimised GeoTIFFs - every image's layout at the
+// start of the file, then its blocks - and S3 answers byte ranges.
+//
+// **A tile whole in the cache is read from there**, as DownloadedTiles
+// keeps it; and so is a water body mask, always fetched whole. Otherwise the
+// tile's first `header_bytes` are fetched and kept beside the dataset's
+// directory (`copernicus-dem-30m-blocks/<tile name>/`) with the ETag and size
+// the bucket answered them with, and every read past them is fetched as the
+// range it is - a block, for the Dem - and kept there under that ETag.
+//
+// **What holds the bytes to the file the server reads whole**: every range
+// after the first is asked with If-Match on the first's ETag, so all of a
+// tile's bytes are of the one object - the one whose MD5, the ETag, a whole
+// download checks - and S3 answers 412 if it has changed, when the tile's
+// kept bytes are taken away and it is had anew. Each answer must be 206 with
+// the ETag and the Content-Range asked for, the file's size as the first
+// said, and the bytes asked. A block is not checked against a digest of its
+// own - S3 gives none - beyond TLS and its decompressing to exactly its
+// size. A bucket that answers a range with the whole file (200) has that
+// file checked against its ETag and kept whole, as DownloadedTiles would.
+//
+// **The first range is a mebibyte**, not just the layout's 1.3 kB: a
+// Copernicus COG's coarsest overview - one block, 0.2 to 0.6 MB - follows its
+// layout, and that is all a coarse terrain tile reads of a cell. Each request
+// costs about a second from here to the bucket whatever its size, and the
+// terrain's are made one at a time: one per cell rather than two took a cold
+// shot's DEM fetch from 59 s to the figure in the status file.
+class RangedTiles : public DemTiles {
+public:
+    RangedTiles(std::filesystem::path cache, RangeFetch fetch,
+                std::uint64_t header_bytes = std::uint64_t{1} << 20);
+
+    std::shared_ptr<const ByteSource> open(DemDataset dataset, DemCell cell) override;
+    std::shared_ptr<const ByteSource> open_water_mask(DemDataset dataset,
+                                                      DemCell cell) override;
+
+    // The tile's kept bytes taken away - its whole file, if that was what
+    // was read, else every range kept of it - so the next open has it anew:
+    // always true. Throws DemError if a file cannot be moved.
+    bool take_away(DemDataset dataset, DemCell cell,
+                   const std::optional<FileIdentity>& read) override;
+    bool take_away_water_mask(DemDataset dataset, DemCell cell,
+                              const std::optional<FileIdentity>& read) override;
+
+    // Ranges fetched, and their bytes, since construction: headers and
+    // blocks, not whole files.
+    struct Fetched {
+        std::atomic<int> ranges{0};
+        std::atomic<std::uint64_t> bytes{0};
+    };
+    int ranges_fetched() const {
+        return fetched_->ranges.load();
+    }
+    std::uint64_t bytes_fetched() const {
+        return fetched_->bytes.load();
+    }
+
+private:
+    std::filesystem::path cache_;
+    RangeFetch fetch_;
+    std::uint64_t header_bytes_;
+    DownloadedTiles whole_;
+    std::shared_ptr<Fetched> fetched_;
 };
 
 // **DEM tiles fetched ahead, never waited for**: what the ground's lift

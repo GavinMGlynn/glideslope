@@ -93,6 +93,15 @@ struct TerrainOptions {
     // which the heights are read from; for a shot's wait to say (wait_said).
     // Empty for none known.
     std::function<double()> dem_fetched_s;
+    // **Heights for a tile coarser than the DEM**, open-data terrain only:
+    // called as `heights` is, with the tile's spacing between its vertices
+    // in degrees of latitude, so a coarse tile may be built from the DEM's
+    // overviews rather than every block of the full resolution
+    // (world::Dem::coarse_height_above_geoid). Empty: `heights` at every
+    // spacing.
+    std::function<world::GroundHeight(double latitude_deg, double longitude_deg,
+                                      double spacing_deg)>
+        coarse_heights;
     // **For a test: Cesium Native's wedge built every run.** The imagery's
     // fetches deeper than the shallowest asked for are held until the root
     // tile's imagery has failed and been settled on, so that a finer tile's
