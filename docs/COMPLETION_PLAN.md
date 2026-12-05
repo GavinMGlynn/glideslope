@@ -2510,12 +2510,11 @@ What the client with the window does that the command-line client does, and what
       (found 2026-12-05, Rocky 9 linux-release, run 47497844937): the shot
       asked again for its usual 27, and failed on the 19 coarser tiles
       (zooms 7 to 12) it had no need of. *Verification: where the extra
-      tiles came from named, and the test holds to the tiles that shot
-      asks for, in 20 of 20 runs here.* Done 2026-12-06: a slowed shot asks
-      the coarser levels' imagery on the way (reproduced on one core), so
-      which tiles it asks is its pace's; it is held, as the terrain shot
-      is, to one or more asked again, the rest named. 20 of 20, half on
-      one core.
+      tiles came from named, and the test held to what its pace does not
+      change, 20 of 20 runs here.* Done 2026-12-06: slowed (reproduced on
+      one core), a shot goes on to deeper zooms' imagery, so no tile set is
+      fixed; held, as the terrain shot is, to one or more asked again, the
+      rest named. 20 of 20, half on one core.
 - [ ] **The HUD test's credit line once read "????"** (found 2026-12-05,
       Windows debug Direct3D 12, run 47497844937): every figure read right,
       and the DEM's credit did not. *Verification: the cause named, and the
