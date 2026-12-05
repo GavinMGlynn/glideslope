@@ -1,0 +1,81 @@
+### Taken over with her levers unsaid, she flies them from her given state, 2026-12-06
+
+The Phase 12c item "Taken over, her prediction flies her levers from the
+server's engine state", whose missing part was: where her levers are never
+said, the window client's stick and prediction are not put at them.
+
+**What was wrong.** Taken over or joined again, the window client learnt
+her levers - what the server holds her on until its first input - only from
+a `WATCH` of her own, asked once a second and given up after a minute. Given
+up, `Joined::levers` was empty, so neither the stick (frontend::keep_held)
+nor her prediction's held controls (sim::Prediction::HeldUntil) were put at
+them: the first input sent the stick of the aircraft left, and the
+prediction flew that stick where the server held her on hers. And until the
+answer came - a round trip at best, a minute at worst - she was not taken up
+at all.
+
+**What changed** (the owner's decision of 2026-12-05: the server says her
+state at a take-over; no input buffer).
+
+- **Protocol 29 (`1D`)**: `GIVEN_STATE`'s first part carries her levers
+  after her tanks - every field of the state update's watched controls but
+  its flag and number, 28 bytes, refused as the state update refuses them
+  (net::GivenState::levers; frontend::given_said takes them). The server
+  says them from frontend::levers_of at the step it gives her, as a `WATCH`
+  would; where it cannot find them it says none. An S.23's first part is
+  28 bytes shorter of values; every part stays within
+  `most_given_part_bytes` (1,024).
+- **The window client takes them from her given state**, at a take-over and
+  joining again, wherever she is given with one (Online::levers_given), and
+  asks nothing: riding along in another aircraft, it says it rides in
+  nothing. A `WATCH` of her own is asked only where there is no given state
+  - the server said none, or the AI flies her. **Why this and not only a
+  fallback at the minute's give-up**: the given state is the same step's
+  word as the update that gives her, so asking was a round trip of waiting
+  for the same fact; a fallback would still have taken her up a minute
+  late, with a minute of flying on the aircraft left's levers. A first join
+  still asks by `WATCH` as before (its path is the join's own wait).
+- The client says the first correction after a take-over or joining again
+  (`the first correction after the take-over: X m`), for a test to hold.
+- `--test-levers-unsaid` (window client): no update's word on her own
+  levers is taken after a take-over or joining again - riding along in her
+  or asked - as from a server whose every answer is lost.
+- TRANSPORT.md gives the levers byte for byte and the new refusal (17
+  listed); THREATS.md says what a lying server could do with them; the fuzz
+  corpus has a `GIVEN_STATE` parser and seed (17 parsers, 23 seeds); the
+  version tests, the document's client and server_gearstick.cmake moved to
+  `1D`.
+
+**Verification.**
+
+- `the_client_with_the_window_taking_over_an_ais_learjet_with_her_levers_unsaid_sends_and_flies_them_from_her_given_state`
+  (client_take_over_stick.cmake, `PILOT=unsaid`): an AI's Learjet 35A taken
+  over as she retracts her gear, with `--test-levers-unsaid`. All 12 levers
+  her given state said are what the first input sent (7 of them differing
+  from the stick's own, her gear among them), and the first correction after
+  the take-over is within FIRST_M, 0.5 mm: 0.024 to 0.025 mm in three runs,
+as with her levers said (`stick`, 0.024 mm, three runs). The `stick` run is
+  held to the same 0.5 mm, and the `test_pilot` run, whose inputs change
+  every step, to 2 mm (0.20 to 0.41 mm in three runs).
+- **Seen red**, twice, each reverted: with the client never taking her
+  levers from her given state (Online::levers_given returning false, as
+  before), it asked by `WATCH`, was never answered, and had not taken her
+  up when the run ended - "the server did not say her first input since the
+  take-over"; and with her levers taken but her prediction not flying them
+  (no sim::Prediction::HeldUntil, the stick of the aircraft left flown on
+  the steps sent before), the first correction was 1.04 mm against the
+  0.5 mm bound.
+- `every_refusal_the_document_lists_for_a_given_state_is_refused` (17, the
+  levers' refusal crafted); `a_given_states_every_number_is_read_exactly_or_refused`
+  and `her_engines_and_flight_controls_said_in_parts_are_gathered_whole_and_only_whole`
+  with every lever set; `every_aircrafts_engines_and_flight_controls_go_over_the_wire_and_onto_her_exactly`
+  checks all 16 aircraft's levers heard as said, to the wire's rounding;
+  `every_message_filled_to_its_limits_fits_in_one_datagram` with the
+  levers in.
+- `glideslope_cli selftest` hash 5b8493497b1073e2, unmoved: it flies no prediction.
+
+**Left open**: where her given state is none *and* her `WATCH` goes
+unanswered, the stick is still not put at her levers after the minute's
+give-up - both the server's words lost; the plan does not track it as an
+item, since `GIVEN_STATE` none is said only when the server cannot write or
+queue hers. glideslope_cli ignores `GIVEN_STATE` and still asks by `WATCH`.

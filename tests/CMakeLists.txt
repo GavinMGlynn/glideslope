@@ -3288,21 +3288,32 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_again_c172p_flaps_moving)
 # **And taken over, the client with the window's stick starts at her
 # levers**: an AI's Learjet 35A taken over as she retracts her gear, the
 # first input sent is her every lever, not its own stick's - and with
-# --test-pilot, her gear. See cmake/client_take_over_stick.cmake.
-foreach(_pilot stick test_pilot)
+# --test-pilot, her gear; and with her levers never said by an update, from
+# her given state alone. Each holds her first correction after the take-over
+# to FIRST_M: 0.5 mm with her levers said or unsaid (0.024 mm measured either
+# way, 1.04 mm with her prediction flying the stick left), 2 mm for the test
+# pilot, whose inputs change every step (0.20 to 0.41 mm measured). See
+# cmake/client_take_over_stick.cmake.
+foreach(_pilot stick test_pilot unsaid)
     if(_pilot STREQUAL "stick")
         set(_name the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_sends_her_every_lever_first_not_its_own_sticks)
         set(_port 25033)
+        set(_first_m 0.0005)
+    elseif(_pilot STREQUAL "unsaid")
+        set(_name the_client_with_the_window_taking_over_an_ais_learjet_with_her_levers_unsaid_sends_and_flies_them_from_her_given_state)
+        set(_port 25046)
+        set(_first_m 0.0005)
     else()
         set(_name the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_flies_its_test_pilot_on_her_gear_lever_not_its_own)
         set(_port 25035)
+        set(_first_m 0.002)
     endif()
     add_test(NAME ${_name}
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_take_over_stick_${_pilot} -DPORT=${_port}
-            -DPILOT=${_pilot}
+            -DPILOT=${_pilot} -DFIRST_M=${_first_m}
             -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_over_stick.cmake)
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)

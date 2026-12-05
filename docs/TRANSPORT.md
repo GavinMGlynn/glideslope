@@ -145,6 +145,11 @@ Said first, because a transport's limits matter more than its features.
   a client given an aircraft her engines and flight controls at the step it
   gives her (`GIVEN_STATE`, below), so that a client taking her over begins
   her prediction from the server's and not from the aircraft it left's.
+  Version `1D` is on the same ground, and is the first whose `GIVEN_STATE`
+  says her levers too (below), so that a client taking her over or joining
+  her again puts its stick and her prediction at them without a `WATCH`
+  answered: where none was, its first input sent the stick of the
+  aircraft it left.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -155,7 +160,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `1C` |
+| 4 | 1 | version | `1D` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -202,7 +207,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `1C`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `1D`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1239,7 +1244,8 @@ height asked is -1, and a NaN or infinity anywhere.
 
 ### `GIVEN_STATE`
 
-**Her engines and flight controls, for a client given her** (since `1C`).
+**Her engines and flight controls, for a client given her** (since `1C`),
+**and her levers** (since `1D`).
 What a prediction flies on from besides her motion: each engine's propeller
 or rotor rpm, a turbine's spools and phase, a piston's manifold pressure
 (which lags its throttle), every value of her flight controls - each
@@ -1304,15 +1310,24 @@ another.
 | `f64` | its manifold pressure before any boost, pascals; `0` without the flag `04` |
 | `u8` | how many tanks, at most 32 tanks; and each: |
 | `f64` | what it holds, pounds |
+| | her levers (since `1D`), every field as "State updates" writes the watched aircraft's controls after her number, from the aileron to where her flaps are: 28 bytes |
 | | and in every part: |
 | `f64` x the count | the run of her flight controls' values it carries, in her model's order |
 
 The values are in the order her model's flight controls are read by both
 ends from the same model files: a client of another model than the server
 names cannot use them, and says so. A part is 18 bytes and eight for each
-value it carries, and the first 81 more, 34 for each engine and eight for
-each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
+value it carries, and the first 109 more (81 before `1D`), 34 for each
+engine and eight for each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
 the 1,218 above, counting no sealing, is not.
+
+**Her levers** are what the server holds her on until her client's first
+input since she was given (a take-over's, or a player's joining's): her
+client puts its stick there, and its prediction flies them until then,
+without asking them by a `WATCH` of her own - whose answer, never had, left
+a client taking her over to send the stick of the aircraft it left
+(2026-12-06). A client joining for the first time still asks them by
+`WATCH`, as before.
 
 **It does not say** what JSBSim keeps in members it gives no way to set: an
 actuator's own lag, rate limit and hysteresis history, a filter's past
@@ -1338,6 +1353,7 @@ A reader refuses, besides a part cut short or with anything after it:
 - a value after an unset flag that is not `0`, every bit of it;
 - a tank below nought;
 - an own motion the state update would refuse;
+- levers the state update would refuse (`-32768` in any but the gear, the speedbrake lever and the held trim);
 - a NaN or infinity anywhere.
 
 ### `TRAFFIC_INSTRUCTION`

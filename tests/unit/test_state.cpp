@@ -2,6 +2,7 @@
 
 #include "frontend/law_told.hpp"
 
+#include "net/inputs.hpp"
 #include "net/inside.hpp"
 #include "net/protocol.hpp"
 #include "net/reliable.hpp"
@@ -1092,6 +1093,26 @@ glideslope::net::GivenState given_example(std::size_t engines, std::size_t contr
     for (std::size_t i = 0; i < tanks; ++i) {
         m.tank_lbs.push_back(50.5 + static_cast<double>(i));
     }
+    // Her levers, every one said and none a default, each as the wire
+    // rounds it so that it reads back equal.
+    const auto as_sent = [](double v) {
+        return glideslope::net::unquantise(glideslope::net::quantise(v));
+    };
+    m.levers.aircraft = m.aircraft;
+    m.levers.aileron = as_sent(-0.125);
+    m.levers.elevator = as_sent(0.0625);
+    m.levers.rudder = as_sent(0.03125);
+    m.levers.throttle = as_sent(0.8);
+    m.levers.flaps = as_sent(0.5);
+    m.levers.gear = as_sent(0.25);
+    m.levers.speedbrake = as_sent(0.375);
+    m.levers.pitch_trim = as_sent(-0.1);
+    m.levers.roll_trim = as_sent(0.01);
+    m.levers.yaw_trim = as_sent(-0.02);
+    m.levers.held_trim = as_sent(0.2);
+    m.levers.mixture = as_sent(0.9);
+    m.levers.propeller = as_sent(0.95);
+    m.levers.flaps_at = as_sent(0.4);
     return m;
 }
 
@@ -1281,6 +1302,8 @@ GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
     const std::size_t piston_flags = piston_rpm - 2;
     const std::size_t turbine_rpm = f64_at(good, m.engines[1].rpm)[0];
     const std::size_t tank_at = f64_at(good, m.tank_lbs[0])[0];
+    // Her levers after the two tanks: the stick's aileron first.
+    const std::size_t levers_at = tank_at + 2 * 8;
     const auto put_u16 = [](std::vector<std::uint8_t>& b, std::size_t at, std::uint16_t v) {
         b[at] = static_cast<std::uint8_t>(v & 0xFF);
         b[at + 1] = static_cast<std::uint8_t>(v >> 8);
@@ -1320,6 +1343,7 @@ GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
     craft("a tank below nought", [&](auto& b) { put_f64(b, tank_at, -0.5); });
     craft("an own motion the state update refuses", [&](auto& b) { b[motion_flag_at] = 1; });
     craft("a NaN", [&](auto& b) { put_f64(b, 2, std::numeric_limits<double>::quiet_NaN()); });
+    craft("levers the state update refuses", [&](auto& b) { put_u16(b, levers_at, 0x8000); });
     for (const auto& [what, bytes] : crafted) {
         GivenPart got;
         check(!glideslope::net::read(all_of(bytes), got), what + " is refused");
@@ -1340,7 +1364,7 @@ GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
         }
     }
     std::printf("  %zu refusals listed, %zu crafted\n", listed, crafted.size());
-    check(listed == crafted.size() && listed == 16,
+    check(listed == crafted.size() && listed == 17,
           "every refusal listed was crafted: " + std::to_string(crafted.size()) + " of " +
               std::to_string(listed));
 }

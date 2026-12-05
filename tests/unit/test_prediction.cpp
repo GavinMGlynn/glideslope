@@ -3,6 +3,7 @@
 
 #include "frontend/client/pass.hpp"
 #include "frontend/given_told.hpp"
+#include "frontend/held_levers.hpp"
 #include "frontend/same_air.hpp"
 #include "sim/aircraft.hpp"
 #include "sim/catalogue.hpp"
@@ -13,6 +14,7 @@
 #include "sim/pacing.hpp"
 #include "sim/prediction.hpp"
 #include "sim/terrain.hpp"
+#include "net/inputs.hpp"
 #include "net/told.hpp"
 
 #include <algorithm>
@@ -858,7 +860,8 @@ GLIDESLOPE_TEST(a_take_overs_first_correction_is_no_larger_with_her_levers_diffe
 // (frontend::given_heard) is every number she had - each engine's rpm,
 // spools, phase and manifold, every flight-control value and every tank -
 // and goes onto another of her model without refusal, read back from it the
-// same; and her accelerations, put on another flown otherwise, settle within
+// same; her levers heard as said, to the wire's rounding; and her
+// accelerations, put on another flown otherwise, settle within
 // sixteen runs (sim::Aircraft::settle_accelerations). Counted against the
 // catalogue: none left out.
 GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and_onto_her_exactly) {
@@ -896,8 +899,9 @@ GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and
         motion.y_m = a.motion().location_ecef_m[1];
         motion.z_m = a.motion().location_ecef_m[2];
         motion.attitude = {1.0F, 0.0F, 0.0F, 0.0F};
+        const glideslope::net::Watched levers = glideslope::frontend::levers_of(a, 1);
         const auto parts = glideslope::net::write_given_state(
-            glideslope::frontend::given_said(r, 1, 12.5, 7, motion));
+            glideslope::frontend::given_said(r, 1, 12.5, 7, motion, levers));
         check(parts.has_value(), e.id + "'s state is written");
         glideslope::net::Told told;
         for (const std::vector<std::uint8_t>& part : *parts) {
@@ -911,6 +915,16 @@ GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and
                   heard.phase == r.phase && same(heard.controls, r.controls) &&
                   same(heard.tank_lbs, r.tank_lbs),
               e.id + "'s engines, flight controls and tanks heard exactly as said");
+        // **And her levers** (since protocol 29), each to the wire's
+        // rounding, as `WATCH` says them: every one the stick is put at.
+        check(told.given_state()->levers.aircraft == 1 &&
+                  glideslope::frontend::levers_said(told.given_state()->levers) ==
+                      glideslope::frontend::levers_said(levers) &&
+                  told.given_state()->levers.flaps_at == glideslope::net::unquantise(
+                      glideslope::net::quantise(levers.flaps_at)),
+              e.id + "'s levers heard as said: " +
+                  glideslope::frontend::levers_said(told.given_state()->levers) + " against " +
+                  glideslope::frontend::levers_said(levers));
         Aircraft b(data() / "jsbsim", e.model);
         b.initialize(ic);
         bool put = true;

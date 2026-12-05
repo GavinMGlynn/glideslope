@@ -96,6 +96,75 @@ bool read_own_motion(Reader& r, OwnMotion& m) {
     return own_motion_is_one(m);
 }
 
+// **Her levers, after the aircraft's number** (`WATCH`'s, and since
+// protocol 29 a given state's): ten controls, the held trim, the mixture and
+// propeller levers, and where her flaps are, each a 16-bit fraction.
+void write_levers(Writer& w, const Watched& c) {
+    for (const double v : {c.aileron, c.elevator, c.rudder, c.throttle, c.flaps}) {
+        w.u16(static_cast<std::uint16_t>(quantise(v)));
+    }
+    w.u16(static_cast<std::uint16_t>(c.gear ? quantise(*c.gear) : gear_fixed));
+    w.u16(static_cast<std::uint16_t>(c.speedbrake ? quantise(*c.speedbrake)
+                                                  : no_speedbrakes));
+    for (const double v : {c.pitch_trim, c.roll_trim, c.yaw_trim}) {
+        w.u16(static_cast<std::uint16_t>(quantise(v)));
+    }
+    w.u16(static_cast<std::uint16_t>(c.held_trim ? quantise(*c.held_trim) : no_held_trim));
+    for (const double v : {c.mixture, c.propeller, c.flaps_at}) {
+        w.u16(static_cast<std::uint16_t>(quantise(v)));
+    }
+}
+
+// Read into `c`, all but its number; false where they are not levers.
+bool read_levers(Reader& r, Watched& c) {
+    // The value that means "fixed" is not a control: nothing writes it
+    // for one, and a control read from it would lie outside -1 to 1.
+    bool controls = true;
+    for (double* v : {&c.aileron, &c.elevator, &c.rudder, &c.throttle, &c.flaps}) {
+        const auto wire = static_cast<std::int16_t>(r.u16());
+        controls = controls && wire != gear_fixed;
+        *v = unquantise(wire);
+    }
+    if (!controls) {
+        return false;
+    }
+    const auto gear = static_cast<std::int16_t>(r.u16());
+    const auto speedbrake = static_cast<std::int16_t>(r.u16());
+    // The pitch, roll and yaw trim, last (since version 0F): controls,
+    // never "fixed".
+    for (double* v : {&c.pitch_trim, &c.roll_trim, &c.yaw_trim}) {
+        const auto wire = static_cast<std::int16_t>(r.u16());
+        if (!r.ok() || wire == gear_fixed) {
+            return false;
+        }
+        *v = unquantise(wire);
+    }
+    // The held trim, after them (since version 0F), or none.
+    const auto held_trim = static_cast<std::int16_t>(r.u16());
+    c.held_trim.reset();
+    if (held_trim != no_held_trim) {
+        c.held_trim = unquantise(held_trim);
+    }
+    // The mixture and propeller levers (since 0F), and where her flaps
+    // are, last (since 19): never "fixed".
+    for (double* v : {&c.mixture, &c.propeller, &c.flaps_at}) {
+        const auto wire = static_cast<std::int16_t>(r.u16());
+        if (!r.ok() || wire == gear_fixed) {
+            return false;
+        }
+        *v = unquantise(wire);
+    }
+    c.gear.reset();
+    c.speedbrake.reset();
+    if (gear != gear_fixed) {
+        c.gear = unquantise(gear);
+    }
+    if (speedbrake != no_speedbrakes) {
+        c.speedbrake = unquantise(speedbrake);
+    }
+    return r.ok();
+}
+
 } // namespace
 
 std::optional<std::size_t> carried_surface(std::string_view property) {
@@ -200,21 +269,8 @@ std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state) {
     }
     w.u8(state.watched ? 1 : 0);
     if (state.watched) {
-        const Watched& c = *state.watched;
-        w.u8(c.aircraft);
-        for (const double v : {c.aileron, c.elevator, c.rudder, c.throttle, c.flaps}) {
-            w.u16(static_cast<std::uint16_t>(quantise(v)));
-        }
-        w.u16(static_cast<std::uint16_t>(c.gear ? quantise(*c.gear) : gear_fixed));
-        w.u16(static_cast<std::uint16_t>(c.speedbrake ? quantise(*c.speedbrake)
-                                                      : no_speedbrakes));
-        for (const double v : {c.pitch_trim, c.roll_trim, c.yaw_trim}) {
-            w.u16(static_cast<std::uint16_t>(quantise(v)));
-        }
-        w.u16(static_cast<std::uint16_t>(c.held_trim ? quantise(*c.held_trim) : no_held_trim));
-        for (const double v : {c.mixture, c.propeller, c.flaps_at}) {
-            w.u16(static_cast<std::uint16_t>(quantise(v)));
-        }
+        w.u8(state.watched->aircraft);
+        write_levers(w, *state.watched);
     }
     return w.take();
 }
@@ -369,16 +425,21 @@ constexpr std::uint8_t engine_flags_known = 0x0F;
 // values' count, the run's first and its length), and of the first part's
 // own block for `engines` and `tanks`.
 constexpr std::size_t given_header_bytes = 1 + 1 + 8 + 1 + 1 + 2 + 2 + 2;
+// Her levers, as `WATCH` says them but for its flag and the aircraft's
+// number, which the header says (since protocol 29).
+constexpr std::size_t given_levers_bytes = watched_bytes - 2;
 std::size_t first_block_bytes(std::size_t engines, std::size_t tanks) {
     // The last input, the own motion (three f64, ten f32, a u16, an f32, a
     // u8 and an f32), the engines' count and each engine's, the tanks'.
-    return 4 + (24 + 40 + 2 + 4 + 1 + 4) + 1 + engines * (1 + 1 + 4 * 8) + 1 + tanks * 8;
+    // And her levers (since protocol 29).
+    return 4 + (24 + 40 + 2 + 4 + 1 + 4) + 1 + engines * (1 + 1 + 4 * 8) + 1 + tanks * 8 +
+           given_levers_bytes;
 }
 
 bool given_is_one(const GivenState& m) {
     if (m.none || !a_number(m.simulation_time_s) || !own_motion_is_one(m.motion) ||
         m.engines.size() > most_given_engines || m.controls.size() > most_given_controls ||
-        m.tank_lbs.size() > most_tanks) {
+        m.tank_lbs.size() > most_tanks || m.levers.aircraft != m.aircraft) {
         return false;
     }
     for (const GivenState::Engine& e : m.engines) {
@@ -452,6 +513,7 @@ std::optional<std::vector<std::vector<std::uint8_t>>> write_given_state(const Gi
             }
             w.u8(static_cast<std::uint8_t>(m.tank_lbs.size()));
             for (const double v : m.tank_lbs) w.f64(v);
+            write_levers(w, m.levers);
         }
         for (std::size_t i = 0; i < runs[part].second; ++i) {
             w.f64(m.controls[runs[part].first + i]);
@@ -500,6 +562,9 @@ bool read(std::span<const std::uint8_t> body, GivenPart& out) {
         (got.part == 0) != (got.first == 0)) {
         return false;
     }
+    // Her levers are hers whom the header names: the first part says them,
+    // a later part none of its own.
+    got.state.levers.aircraft = got.state.aircraft;
     if (got.part == 0) {
         got.state.last_input_applied = r.u32();
         if (!r.ok() || !read_own_motion(r, got.state.motion)) {
@@ -543,6 +608,10 @@ bool read(std::span<const std::uint8_t> body, GivenPart& out) {
         }
         for (std::uint8_t i = 0; i < tanks; ++i) {
             got.state.tank_lbs.push_back(r.f64());
+        }
+        // Her levers, last of the first part's own (since protocol 29).
+        if (!read_levers(r, got.state.levers)) {
+            return false;
         }
     }
     for (std::uint16_t i = 0; i < count; ++i) {
@@ -634,47 +703,8 @@ std::optional<StatePacket> read_state(std::span<const std::uint8_t> body) {
     if (has_watched == 1) {
         Watched c;
         c.aircraft = r.u8();
-        // The value that means "fixed" is not a control: nothing writes it
-        // for one, and a control read from it would lie outside -1 to 1.
-        bool controls = true;
-        for (double* v : {&c.aileron, &c.elevator, &c.rudder, &c.throttle, &c.flaps}) {
-            const auto wire = static_cast<std::int16_t>(r.u16());
-            controls = controls && wire != gear_fixed;
-            *v = unquantise(wire);
-        }
-        if (!controls) {
+        if (!read_levers(r, c)) {
             return std::nullopt;
-        }
-        const auto gear = static_cast<std::int16_t>(r.u16());
-        const auto speedbrake = static_cast<std::int16_t>(r.u16());
-        // The pitch, roll and yaw trim, last (since version 0F): controls,
-        // never "fixed".
-        for (double* v : {&c.pitch_trim, &c.roll_trim, &c.yaw_trim}) {
-            const auto wire = static_cast<std::int16_t>(r.u16());
-            if (!r.ok() || wire == gear_fixed) {
-                return std::nullopt;
-            }
-            *v = unquantise(wire);
-        }
-        // The held trim, after them (since version 0F), or none.
-        const auto held_trim = static_cast<std::int16_t>(r.u16());
-        if (held_trim != no_held_trim) {
-            c.held_trim = unquantise(held_trim);
-        }
-        // The mixture and propeller levers (since 0F), and where her flaps
-        // are, last (since 19): never "fixed".
-        for (double* v : {&c.mixture, &c.propeller, &c.flaps_at}) {
-            const auto wire = static_cast<std::int16_t>(r.u16());
-            if (!r.ok() || wire == gear_fixed) {
-                return std::nullopt;
-            }
-            *v = unquantise(wire);
-        }
-        if (gear != gear_fixed) {
-            c.gear = unquantise(gear);
-        }
-        if (speedbrake != no_speedbrakes) {
-            c.speedbrake = unquantise(speedbrake);
         }
         out.watched = c;
     }

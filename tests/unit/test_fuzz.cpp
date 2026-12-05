@@ -72,6 +72,11 @@ std::vector<Parser> every_parser() {
                        glideslope::net::Watch m;
                        (void)glideslope::net::read(b, m);
                    }});
+    // Her engines, flight controls and levers given (`GIVEN_STATE`).
+    out.push_back({"given_state", [](std::span<const std::uint8_t> b) {
+                       glideslope::net::GivenPart m;
+                       (void)glideslope::net::read(b, m);
+                   }});
     out.push_back({"reliable", [](std::span<const std::uint8_t> b) {
                        glideslope::net::Reliable r;
                        (void)r.received(b);
@@ -179,6 +184,18 @@ std::vector<std::pair<std::string, std::vector<std::uint8_t>>> seeds() {
     glideslope::net::Watch watch;
     watch.aircraft = 4;
     add("watch", glideslope::net::write(watch));
+    // A given state's first part, with her levers (since protocol 29).
+    glideslope::net::GivenState given;
+    given.aircraft = 2;
+    given.simulation_time_s = 125.25;
+    given.motion.attitude = {1.0F, 0.0F, 0.0F, 0.0F};
+    given.engines.push_back({2300.5, std::nullopt, std::nullopt, 60000.25, std::nullopt});
+    given.controls = {0.25, -0.5, 0.125};
+    given.tank_lbs = {99.5};
+    given.levers.aircraft = 2;
+    given.levers.throttle = glideslope::net::unquantise(glideslope::net::quantise(0.8));
+    given.levers.gear = 1.0;
+    add("given_state", glideslope::net::write_given_state(given)->front());
 
     // A reliable datagram, as the layer puts one on the wire.
     {
@@ -252,9 +269,9 @@ std::vector<std::pair<std::string, std::vector<std::uint8_t>>> seeds() {
 GLIDESLOPE_TEST(the_seed_corpus_goes_through_every_network_parser_under_sanitizers) {
     const std::vector<Parser> parsers = every_parser();
     const auto corpus = seeds();
-    check(parsers.size() == 16, "sixteen parsers are fuzzed, not " +
+    check(parsers.size() == 17, "seventeen parsers are fuzzed, not " +
                                     std::to_string(parsers.size()));
-    check(corpus.size() == 22, "twenty-two seeds - four envelopes, eight messages, a reliable datagram, an input packet, a state packet, two initiations' payloads (one with a loading) and five things this project never writes - not " + std::to_string(corpus.size()));
+    check(corpus.size() == 23, "twenty-three seeds - four envelopes, nine messages, a reliable datagram, an input packet, a state packet, two initiations' payloads (one with a loading) and five things this project never writes - not " + std::to_string(corpus.size()));
 
     std::uint64_t calls = 0;
 
@@ -359,6 +376,6 @@ GLIDESLOPE_TEST(the_seed_corpus_is_written_where_a_fuzzer_can_take_it) {
                   static_cast<std::streamsize>(bytes.size()));
         ++written;
     }
-    check(written == 22, "every seed was written, not " + std::to_string(written));
+    check(written == 23, "every seed was written, not " + std::to_string(written));
     std::printf("  wrote %zu seeds to %s\n", written, where.string().c_str());
 }

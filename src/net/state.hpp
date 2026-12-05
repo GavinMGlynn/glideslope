@@ -381,7 +381,7 @@ std::optional<std::vector<std::uint8_t>> write_law_state(const LawState& m);
 bool read(std::span<const std::uint8_t> body, LawState& out);
 
 // **Her engines and flight controls as the server flies her, for a client
-// given her** (`GIVEN_STATE`, protocol version 28): sent by the server,
+// given her** (`GIVEN_STATE`, protocol version 28; her levers since 29): sent by the server,
 // reliably, to the client it gives an aircraft to - joining, joining again
 // on its key, taking her over or taking her back - with the state update
 // that first carries her motion, and to no other. **Self-contained**, as
@@ -419,6 +419,14 @@ struct GivenState {
     std::vector<Engine> engines;
     std::vector<double> controls;
     std::vector<double> tank_lbs;
+    // **Her levers at that step** (since protocol 29), as `WATCH` says them
+    // (frontend::levers_of), the aircraft's number the header's: what the
+    // server holds her on until her person's first input. Her client puts
+    // its stick and her prediction's held controls at them, asking nothing:
+    // asked by a `WATCH` of her own, and never said, the client's first
+    // input sent the stick of the aircraft it left, and its prediction flew
+    // that stick where the server held her on hers (docs/status, 2026-12-06).
+    Watched levers;
     // **None to say**: the server could not write hers (a number not one,
     // a count past its limit) or send it, and says so, so that her client
     // begins her without it rather than waiting for ever. Nothing but the
