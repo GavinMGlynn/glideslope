@@ -2474,6 +2474,15 @@ What the client with the window does that the command-line client does, and what
       to now, where Linux is 0.02 mm; so before her levers came in her
       given state too. *Verification: the take-over tests' first correction
       held to their bound on Windows.*
+- [ ] **With no given state and her levers never said, a take-over sends the
+      aircraft-left's stick** (found 2026-12-06): the server could not say
+      her given state ("none") and her WATCH went unanswered for a minute.
+      *Verification: that take-over, made on purpose, sends her levers or
+      nothing until they are known.*
+- [ ] **A NaN lever is written** (found 2026-12-06, the review of #512): the
+      levers' writer quantises without checking, and `lround` of a NaN is
+      undefined, in `WATCH` and `GIVEN_STATE` alike. *Verification: a lever
+      that is not a number is refused by the writer, for both, shown red.*
 - [ ] **Every piston replay restores her manifold pressure** (found
       2026-12-05): restored at every word, the S.23's engine stopped on the
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
