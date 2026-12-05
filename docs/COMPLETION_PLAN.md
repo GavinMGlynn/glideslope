@@ -2008,7 +2008,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       fixed by their own items. *Verification: measured cold and warm,
       release and debug, the time placed in fetch, decode or upload, and
       fixed or named.* Done 2026-12-05: the nightly's same test 4.6 to 33.9 s
-      (was 285 s); release here 56.6 s cold, 43.8 s of it the DEM's ranges
+      (285 s in nightly 46900189473); release here 56.6 s cold, 43.8 s of it the DEM's ranges
       fetched one at a time (named, Phase 15), and 0.6 to 3.3 s warm.
 - [x] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
       cold shot. Its terrain now fetches only the byte ranges it reads, coarse
