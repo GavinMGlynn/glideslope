@@ -952,8 +952,8 @@ static std::vector<std::uint8_t> sealed_reliable_datagram(std::span<const std::u
 
 // **Every message, filled to its limits, fits in one datagram, sealed.**
 // Each is put through what the session does to it, and the datagram that
-// makes is held to what the socket sends. Nothing
-// here fragments: `UdpSocket::send` refuses a datagram over 1232 bytes, and
+// makes is held to what the socket sends. Nothing here fragments:
+// `UdpSocket::send` refuses a datagram over 1232 bytes, and
 // the reliable layer would retransmit a message that cannot be sent for
 // ever, so a limit that allows a body too large is a message that can never
 // arrive.
