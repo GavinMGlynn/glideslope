@@ -24,9 +24,9 @@
 #
 # The second run must exit 0 and write its frame, and must have asked again
 # for a tile stored - so the run tested what it says; both counts are said.
-# Not every one: which tiles a shot asks for depends on the order its
-# refusals land in, run to run (frame_terrain_imagery_refused.cmake), and
-# locally 44 of 48 and 45 of 45 were asked again. Before the fix the first
+# Not every one: which tiles a shot asks for depends on its pace and the
+# order its refusals land in, run to run (frame_terrain_imagery_refused.cmake,
+# and below). Before the fix the first
 # of them was enough to end it.
 # Before the fix it ended at its first refused revalidation: a segfault in a
 # release build, the undefined-behaviour sanitizer's report in a debug one.
@@ -127,14 +127,25 @@ if(_asked EQUAL 0)
     message(FATAL_ERROR "of ${_stored} stale tiles, none was asked for again, so "
                         "nothing was tested - not asked: ${_not_asked}")
 endif()
-# **An aircraft's shot asks again for every tile stored**: 27 of 27 for each
-# aircraft, in 10 of 10 runs locally (2026-11-27), so one not asked for is a
-# change, and fails. The terrain shot's is held only to one or more - 45 of
-# 45, 44 of 47, 48 of 48, 50 of 50 and 45 of 50 in five runs, as its
-# refusals land - and names those it left out.
-if(DEFINED AIRCRAFT AND NOT _asked EQUAL _stored)
-    message(FATAL_ERROR "of ${_stored} stale tiles, ${_asked} were asked for again; "
-                        "${AIRCRAFT}'s shot asks for every one - not asked: ${_not_asked}")
-elseif(NOT _asked EQUAL _stored)
-    message(STATUS "not asked for again, as the terrain shot's refusals landed: ${_not_asked}")
+# **Held to what does not depend on the shot's pace**: one stored tile or
+# more asked for again, and those left out and those new named. Which tiles
+# a shot asks for depends on how fast its terrain loads: slowed, Cesium
+# refines through coarser levels on the way and asks their imagery too. The
+# aircraft's shot asked 27 and 27 again in 20 of 20 runs here, and was held
+# to every one until CI's Rocky 9 runner (run 47497844937) stored 46 and
+# asked 27 again. Pinned to one core here (`taskset -c 0`) it stored 45 to
+# 47, asked again 27 to 45 of them, and once asked 2 it had never stored;
+# unpinned, with a build beside it, once 26 of 27 (2026-12-06). The terrain
+# shot was held this way already: 44 of 47 and 45 of 50 asked again.
+set(_new)
+foreach(_tile IN LISTS _second)
+    if(NOT _tile IN_LIST _first)
+        list(APPEND _new "${_tile}")
+    endif()
+endforeach()
+if(NOT _asked EQUAL _stored)
+    message(STATUS "not asked for again, as the shot's pace had it: ${_not_asked}")
+endif()
+if(_new)
+    message(STATUS "asked for and never stored, as the shot's pace had it: ${_new}")
 endif()
