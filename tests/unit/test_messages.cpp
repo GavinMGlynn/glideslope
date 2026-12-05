@@ -1,8 +1,12 @@
 #include "harness.hpp"
 
+#include "net/inside.hpp"
 #include "net/messages.hpp"
+#include "net/protocol.hpp"
 #include "net/reliable.hpp"
+#include "net/sealing.hpp"
 #include "net/state.hpp"
+#include "platform/socket.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -926,7 +930,29 @@ GLIDESLOPE_TEST(the_transport_document_and_the_code_agree_about_the_messages) {
     std::printf("  the document holds 17 kinds, 4 controllers and 16 limits\n");
 }
 
-// **Every message, filled to its limits, fits in one datagram.** Nothing
+// **A body as the session puts it on the wire** (net/session.cpp): through
+// the reliable layer, behind the inside byte saying so, sealed, and behind
+// the envelope - the whole datagram, every byte the socket is asked to send.
+static std::vector<std::uint8_t> sealed_reliable_datagram(std::span<const std::uint8_t> body) {
+    glideslope::net::Reliable reliable;
+    check(reliable.send(body), "the reliable layer takes the body");
+    const std::vector<std::vector<std::uint8_t>> datagrams = reliable.to_send(0.0);
+    check(datagrams.size() == 1, "one body is one reliable datagram");
+    if (datagrams.empty()) {
+        return {};
+    }
+    std::vector<std::uint8_t> plain{
+        static_cast<std::uint8_t>(glideslope::net::Inside::reliable)};
+    plain.insert(plain.end(), datagrams.front().begin(), datagrams.front().end());
+    glideslope::net::Sealer sealer(glideslope::net::TrafficKey{});
+    glideslope::net::Writer w = glideslope::net::begin(glideslope::net::Type::sealed);
+    w.bytes(sealer.seal(plain));
+    return w.take();
+}
+
+// **Every message, filled to its limits, fits in one datagram, sealed.**
+// Each is put through what the session does to it, and the datagram that
+// makes is held to what the socket sends. Nothing
 // here fragments: `UdpSocket::send` refuses a datagram over 1232 bytes, and
 // the reliable layer would retransmit a message that cannot be sent for
 // ever, so a limit that allows a body too large is a message that can never
@@ -944,6 +970,7 @@ GLIDESLOPE_TEST(every_message_filled_to_its_limits_fits_in_one_datagram) {
     const std::string longest_name(glideslope::net::most_name_bytes, 'n');
     std::size_t walked = 0;
     std::size_t largest = 0;
+    std::size_t largest_sealed = 0;
     std::string worst;
 
     const auto hold = [&](const std::string& name,
@@ -955,9 +982,16 @@ GLIDESLOPE_TEST(every_message_filled_to_its_limits_fits_in_one_datagram) {
                   " bytes, which is more than the " +
                   std::to_string(glideslope::net::most_message_bytes) +
                   " a datagram leaves for a body");
+        const std::size_t sealed = sealed_reliable_datagram(bytes).size();
+        check(sealed <= glideslope::platform::largest_datagram,
+              name + " at its limits, sealed, is a datagram of " + std::to_string(sealed) +
+                  " bytes, more than the " +
+                  std::to_string(glideslope::platform::largest_datagram) +
+                  " the socket sends");
         if (bytes.size() > largest) {
             largest = bytes.size();
             worst = name;
+            largest_sealed = sealed;
         }
         ++walked;
     };
@@ -1076,8 +1110,9 @@ GLIDESLOPE_TEST(every_message_filled_to_its_limits_fits_in_one_datagram) {
     check(really <= glideslope::net::most_message_bytes,
           "the forecast this project fetches is " + std::to_string(really) +
               " bytes and must fit");
-    std::printf("  the forecast actually fetched: %zu bytes; largest is %s at %zu\n",
-                really, worst.c_str(), largest);
+    std::printf("  the forecast actually fetched: %zu bytes; largest is %s at %zu, "
+                "a sealed datagram of %zu\n",
+                really, worst.c_str(), largest, largest_sealed);
 }
 
 // **Every message the server accepts is named in `docs/THREATS.md`**, which
