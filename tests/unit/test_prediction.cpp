@@ -670,8 +670,17 @@ struct TakeOver {
     double first_moved_m = 0.0;
     std::size_t flown_on = 0;
     bool corrected = false;
+    // With `tanks_told`: each tank's contents on the server and on her
+    // prediction at the first correction after, the most apart, lb.
+    double tanks_apart_lbs = 0.0;
 };
-TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool given_state) {
+// `tanks_told`: at the take-over, after her given state is taken, the
+// server puts each tank that many pounds lighter - an instructor's fuel -
+// and says her tanks as they are the frame she is given; her prediction is
+// told them as the window client tells it (client::Flight::put_tanks,
+// Prediction::put_tanks).
+TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool given_state,
+                              std::optional<double> tanks_told = std::nullopt) {
     constexpr int one_way = 12;
     constexpr int steps_per_input = 4;
     constexpr int ask_at = 3 * steps_per_second;
@@ -750,6 +759,14 @@ TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool 
                 her_flaps_at = other.flaps_at();
                 her_state = other.replay_state();
                 before_take_over = applied;
+                if (tanks_told) {
+                    glideslope::sim::Loading lighter;
+                    for (std::size_t i = 0; i < her_state->tank_lbs.size(); ++i) {
+                        lighter.tank_lbs[static_cast<int>(i)] =
+                            std::max(0.0, her_state->tank_lbs[i] - *tanks_told);
+                    }
+                    other.load(lighter);
+                }
             }
             own_server.set_controls(applied_controls);
             own_server.step();
@@ -776,6 +793,12 @@ TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool 
             if (given) {
                 out.first_moved_m = c.moved_m;
                 out.corrected = true;
+                const std::vector<double> server = other.replay_state().tank_lbs;
+                const std::vector<double> predicted = own_client.replay_state().tank_lbs;
+                for (std::size_t i = 0; i < server.size() && i < predicted.size(); ++i) {
+                    out.tanks_apart_lbs =
+                        std::max(out.tanks_apart_lbs, std::abs(server[i] - predicted[i]));
+                }
             }
         }
         if (giving && frame == given_at) {
@@ -785,6 +808,9 @@ TakeOver take_over_flown_with(const Controls& stick, const Controls& hers, bool 
                 Prediction::HeldUntil{sequence, hers},
                 given_state ? her_state : std::optional<glideslope::sim::ReplayState>{});
             given = true;
+            if (tanks_told) {
+                client.put_tanks(other.replay_state().tank_lbs);
+            }
         }
         // This frame's step on the input in force; one sent this frame is
         // flown from the next, but for the first, flown at once.
@@ -850,6 +876,39 @@ GLIDESLOPE_TEST(a_take_overs_first_correction_is_no_larger_with_her_levers_diffe
           "the first correction was " + std::to_string(apart.first_moved_m) +
               " m with her levers differing from the stick, " +
               std::to_string(alike.first_moved_m) + " m with them alike");
+}
+
+// **Taken over and told her tanks, her prediction flies on with them**: the
+// server's word on her fuel, heard the frame she is given - 30 lb a tank
+// lighter than her given state, put on her since - puts its tanks on her and
+// on every step her prediction holds to fly again, so that the replay at the
+// first word after begins from them: her tanks there are the server's. Put
+// on her alone, that replay put back the tanks she had. Her first correction
+// is held to 0.1 m: the 47 steps flown before the word were flown 30 lb
+// heavier than the server flew them (26 mm). Begun again from her motion
+// instead, as the window client began it (client::Flight::put_tanks, until
+// 2026-12-06), her prediction numbered its steps from nought and lost those
+// flown on since the take-over: the Learjet's first correction was 17 to
+// 18 m on Linux and macOS (docs/status, 2026-12-06), which the client's
+// take-over tests hold. The C172P alone, named as above.
+GLIDESLOPE_TEST(a_take_over_told_her_tanks_flies_her_prediction_on_with_them) {
+    Aircraft probe(data() / "jsbsim", "c172p");
+    set_up(probe);
+    Controls hers = glideslope::test::controls_as_started(probe);
+    hers.throttle = 0.8;
+    hers.mixture = 1.0;
+    const TakeOver told = take_over_flown_with(hers, hers, true, 30.0);
+    std::printf("  told her tanks 30 lb lighter: first correction after the take-over "
+                "%.4f m, flown on %zu steps; her tanks %.4f lb from the server's there\n",
+                told.first_moved_m, told.flown_on, told.tanks_apart_lbs);
+    check(told.corrected && told.flown_on > 0,
+          "she was flown on from her word and put right after the take-over");
+    check(told.tanks_apart_lbs < 0.01, "her tanks at the first correction after were " +
+                                           std::to_string(told.tanks_apart_lbs) +
+                                           " lb from the server's");
+    check(told.first_moved_m < 0.1, "the first correction was " +
+                                        std::to_string(told.first_moved_m) +
+                                        " m told her tanks, over the 0.1 m bound");
 }
 
 // **Every aircraft's engines and flight controls go over the wire and onto

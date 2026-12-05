@@ -305,9 +305,10 @@ std::optional<Flight::Tanked> Flight::put_tanks(const std::vector<double>& tank_
                                           "]/contents-lbs") != tank_lbs[i];
     }
     if (out.changed) {
-        aircraft_->load(tanks);
         if (prediction_) {
-            adopt(aircraft_->motion());
+            prediction_->put_tanks(tank_lbs);
+        } else {
+            aircraft_->load(tanks);
         }
     }
     out.weight_lbs = aircraft_->loaded_weight_lbs();
