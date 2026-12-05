@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 #include <cmath>
 
 namespace glideslope::sim {
@@ -144,6 +145,21 @@ void Prediction::put(const Controls& controls) {
     } else {
         aircraft_.set_controls(controls);
         commanded_ = controls;
+    }
+}
+
+void Prediction::put_tanks(const std::vector<double>& tank_lbs) {
+    const std::vector<double> now = aircraft_.replay_state().tank_lbs;
+    Loading tanks;
+    for (std::size_t i = 0; i < tank_lbs.size(); ++i) {
+        tanks.tank_lbs[static_cast<int>(i)] = tank_lbs[i];
+    }
+    aircraft_.load(tanks);
+    const std::size_t n = std::min(tank_lbs.size(), now.size());
+    for (Applied& a : held_) {
+        for (std::size_t i = 0; i < n && i < a.before.tank_lbs.size(); ++i) {
+            a.before.tank_lbs[i] = std::max(0.0, a.before.tank_lbs[i] + (tank_lbs[i] - now[i]));
+        }
     }
 }
 

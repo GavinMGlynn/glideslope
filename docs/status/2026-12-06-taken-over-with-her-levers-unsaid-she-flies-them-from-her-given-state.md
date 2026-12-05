@@ -98,3 +98,35 @@ means something (gear fixed, no speedbrakes, no held trim). The output says
 taken out of `read_levers`, it failed on slot 7, the pitch trim; reverted.
 Two tails found are Phase 12c items: no given state with her levers never
 said, and the levers' writer not refusing a NaN (as `WATCH`'s has never).
+
+**From the train's full run (#514).** All three Learjet take-over tests
+failed on Linux debug and release, Rocky 9 and macOS: first correction
+17.6 to 18.5 m, the steps flown on since the take-over. **The cause was on
+main already**: the server's word on her tanks, heard before her first
+correction, went through `client::Flight::put_tanks`, which began her
+prediction again from her motion - its steps numbered from nought, those
+flown on lost. Heard after it, as in the linux-debug runs this change was
+measured on, the same jump came later (the worst correction of one such
+run 17.88 m) and the first correction was not touched. Now
+`Prediction::put_tanks` puts the tanks on her and adds each tank's
+difference to every step held to fly again, so the replay begins from the
+server's fuel; the prediction flies on. Measured, linux-release: the
+`stick` and `unsaid` runs 0.043 mm (were 17.6 m), the test pilot 2.64 to
+2.75 mm (was 18.5 m) - 2.7 mm with `put_tanks` doing nothing at all, so
+not the tanks: linux-debug gives it 0.32 to 0.37 mm. Its bound is now
+5 mm, the figures named in tests/CMakeLists.txt. New unit test
+`a_take_over_told_her_tanks_flies_her_prediction_on_with_them`: her tanks
+told 30 lb lighter at the frame she is given; at the first correction
+after they are the server's (0.0000 lb), the correction 20 mm (the 47
+steps flown before the word, flown heavier). Seen red: with the held
+steps left alone, her tanks were 29.9994 lb from the server's there;
+reverted. The client tests were seen red on this same build before the
+fix, 3 of 3.
+
+**And the dealing.** linux-release's six shards each came to 33.8 min of
+work, past 75% of 45 (`every_linux_release_ci_test_shard_...`): 62 tests
+were not in the cost tables, at 60 s each. Every table measured again from
+main's runs 47542718371, 47530392512, 47482963376 and this train's
+47550976906 (`--finished`); the tests those runs did not run (the gust
+sweep's, about 593 a preset) keep their earlier figures. Every preset's
+dealing passes.

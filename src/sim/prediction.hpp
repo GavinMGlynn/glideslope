@@ -322,6 +322,15 @@ public:
     void held_until_after(const HeldUntil& held);
     // What she is held on, while she is.
     const std::optional<HeldUntil>& held_until() const { return held_until_; }
+    // **Her tanks put at `tank_lbs`, the prediction flown on**: by the
+    // server's word on her fuel, each tank's difference from now added to
+    // every step held to fly again, so that a replay begins from the fuel
+    // the server has and not from what she had. Begun again from her motion
+    // instead, the prediction numbered its steps from nought, and the steps
+    // flown on since a take-over were lost: the first word after put her
+    // right by them, 17 to 26 m (docs/status, 2026-12-06). The caller has
+    // checked the count and each tank's contents.
+    void put_tanks(const std::vector<double>& tank_lbs);
 
     std::size_t unacknowledged() const { return held_.size(); }
     // Whether the clocks' difference has been heard enough times to be known.
