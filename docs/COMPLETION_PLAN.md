@@ -2500,6 +2500,16 @@ What the client with the window does that the command-line client does, and what
       take-over, and the old session's inputs are not sent. *Verification:
       joined again in a retracting-gear aircraft started gear down, the
       first input sends her levers.*
+- [ ] **A c172p shot's stale-imagery test once stored 46 tiles, not 27**
+      (found 2026-12-05, Rocky 9 linux-release, run 47497844937): the shot
+      asked again for its usual 27, and failed on the 19 coarser tiles
+      (zooms 7 to 12) it had no need of. *Verification: where the extra
+      tiles came from named, and the test holds to the tiles that shot
+      asks for, in 20 of 20 runs here.*
+- [ ] **The HUD test's credit line once read "????"** (found 2026-12-05,
+      Windows debug Direct3D 12, run 47497844937): every figure read right,
+      and the DEM's credit did not. *Verification: the cause named, and the
+      test passing 50 of 50 runs on Direct3D 12 here.*
 
 ---
 
