@@ -58,7 +58,7 @@ foreach(_case IN ITEMS let_go kept)
     endif()
     execute_process(
         COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 2 --after 1 --predict
-                --gear down ${_keep}
+                --gear up ${_keep}
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --players 1 --data "${DATA}" --timeout 30 --store "${_store}"
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
