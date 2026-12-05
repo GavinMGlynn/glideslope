@@ -13,6 +13,7 @@
 #include "world/runway_ground.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <fstream>
 #include <future>
@@ -117,6 +118,14 @@ struct PlayersCopilot::Ground {
           runways(world::world_runways(cache, fetch)) {}
 };
 
+namespace {
+std::atomic<int> players_copilots_alive{0};
+} // namespace
+
+int PlayersCopilot::alive() {
+    return players_copilots_alive.load();
+}
+
 PlayersCopilot::PlayersCopilot(const std::filesystem::path& data, PlayersCopilotOptions options)
     : o_(std::move(options)) {
     copilot::Post post = copilot::http_post();
@@ -153,6 +162,7 @@ PlayersCopilot::PlayersCopilot(const std::filesystem::path& data, PlayersCopilot
                              return std::make_shared<Ground>(coverage, cache, data);
                          })
                   .share();
+    ++players_copilots_alive;
 }
 
 PlayersCopilot::~PlayersCopilot() {
@@ -163,6 +173,7 @@ PlayersCopilot::~PlayersCopilot() {
     going_ = true;
     helper_.reset();
     ground_ = {};
+    --players_copilots_alive;
 }
 
 std::string PlayersCopilot::provider() const {

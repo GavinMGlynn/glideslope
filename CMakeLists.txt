@@ -438,6 +438,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
         src/frontend/client/terrain.cpp
         src/frontend/briefs.cpp
         src/frontend/lessons_screen.cpp
+        src/frontend/fetchers_left.cpp
         src/frontend/players_copilot.cpp
         src/frontend/same_air.cpp
         src/frontend/shown.cpp)
@@ -454,6 +455,7 @@ add_executable(glideslope_cli
     src/frontend/cli/main.cpp
     src/frontend/cli/fly_copilot.cpp
     src/frontend/briefs.cpp
+    src/frontend/fetchers_left.cpp
     src/frontend/players_copilot.cpp
     src/frontend/route_file.cpp
     src/frontend/same_air.cpp
@@ -478,6 +480,7 @@ add_executable(glideslope_server
     src/frontend/server/main.cpp
     src/frontend/server/dashboard.cpp
     src/frontend/briefs.cpp
+    src/frontend/fetchers_left.cpp
     src/frontend/players_copilot.cpp
     src/frontend/route_file.cpp
     src/frontend/same_air.cpp)
