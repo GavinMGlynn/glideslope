@@ -13,8 +13,9 @@ runs here.
 the first shot stored 45 or 47 tiles in 4 of 5 runs. Run 3 failed exactly as
 CI did, 47 stored and 27 asked again, and its not-asked list was CI's own
 tiles (11/1471/4029, 9/367/1006, 10/735/2013 and the rest, zooms 7 to 12).
-Slowed, the terrain loads over more frames, and Cesium refines through
-coarser levels on the way and asks their imagery too. Which tiles the second
+At full speed the shot's deepest imagery is zoom 9 (4 tiles); slowed, it
+goes on down to zoom 12 and asks those levels' imagery too, and the second
+shot, at its own pace, may not. Which tiles the second
 shot asks for depends on its own pace in the same way. A probe counting the
 second shot's tiles that were never stored found 0 in 4 runs at full speed
 and 0, 0, 0 and 2 on one core. One full-speed run with the agent's build
@@ -27,6 +28,13 @@ tile is asked for again (otherwise nothing was tested, and it fails, as
 before). The tiles left out, and the tiles asked for that were never stored,
 are said on the test's output. What it tests is unchanged: a stale tile,
 refused when it is asked for again, ends no run.
+
+**A stronger floor, tried and not taken** (the review's suggestion): every
+stored tile at the deepest zoom asked again. It held at full speed (zoom 9,
+4 of 4) and failed slowed: 6 of the 10 zoom-12 tiles stored asked again in
+one run, and none of 6 in another. No fraction is offered either: one
+full-speed run asked 26 of 27, a slowed one 27 of 47, so any fixed fraction
+above 57% fails a run seen. The floor that holds is one or more.
 
 **Verification.** 20 runs here, linux-release, all passed:
 
