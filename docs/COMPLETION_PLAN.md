@@ -2468,12 +2468,14 @@ What the client with the window does that the command-line client does, and what
       2026-12-06: her levers are in her given state (protocol 29); unsaid
       otherwise, every lever is sent as told and her first correction is
       0.02 mm, as with them said (Linux; Windows is the next item).
-- [ ] **On Windows, a take-over's first correction is the steps flown on**
+- [x] **On Windows, a take-over's first correction is the steps flown on**
       (found 2026-12-06): the window client taking over an AI's Learjet is
       put right by 23 to 26 m at the first word, about the 28 steps flown on
       to now, where Linux is 0.02 mm; so before her levers came in her
       given state too. *Verification: the take-over tests' first correction
-      held to their bound on Windows.*
+      held to their bound on Windows.* Done 2026-12-06: not Windows's - her
+      tanks, told before the first word, began her prediction again (Linux
+      and macOS too on CI); now put on it. Windows 0.03 to 0.58 mm.
 - [ ] **With no given state and her levers never said, a take-over sends the
       aircraft-left's stick** (found 2026-12-06): the server could not say
       her given state ("none") and her WATCH went unanswered for a minute.
