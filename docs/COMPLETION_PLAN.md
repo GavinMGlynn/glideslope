@@ -2467,7 +2467,13 @@ What the client with the window does that the command-line client does, and what
       take-over with her levers unsaid flies them all the same.* Done
       2026-12-06: her levers are in her given state (protocol 29); unsaid
       otherwise, every lever is sent as told and her first correction is
-      0.02 mm, as with them said.
+      0.02 mm, as with them said (Linux; Windows is the next item).
+- [ ] **On Windows, a take-over's first correction is the steps flown on**
+      (found 2026-12-06): the window client taking over an AI's Learjet is
+      put right by 23 to 26 m at the first word, about the 28 steps flown on
+      to now, where Linux is 0.02 mm; so before her levers came in her
+      given state too. *Verification: the take-over tests' first correction
+      held to their bound on Windows.*
 - [ ] **Every piston replay restores her manifold pressure** (found
       2026-12-05): restored at every word, the S.23's engine stopped on the
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
