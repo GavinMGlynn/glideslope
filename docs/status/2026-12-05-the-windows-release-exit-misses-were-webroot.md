@@ -40,5 +40,9 @@ on its output, which is what the ctest checks:
 | `a_program_that_has_ended_can_still_allocate_until_its_last_thread_is_gone` | 100 of 100 |
 | `a_program_that_has_ended_can_still_take_the_standard_librarys_locks_until_its_last_thread_is_gone` | 100 of 100 |
 
-A three-run trial before the 100 also passed. The state hash is not moved: no
+A three-run trial before the 100 also passed. This build was not run 100
+times before the allow: the rate it is set against is the 2026-11-27
+figures (98 and 97 of 100 on main and #422's branch, 4 of 300 on a binary
+new to Webroot), so "none missed once allowed" rests on those, not on a
+before-and-after of the one file. The state hash is not moved: no
 code changed.

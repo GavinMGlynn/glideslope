@@ -2399,7 +2399,8 @@ What the client with the window does that the command-line client does, and what
       without the call, and once it died with 0xc0000409. #422's branch did
       the same, 98 and 97 of 100. The cause was the machine's antivirus,
       Webroot, not the program: with the test program allowed in Webroot,
-      the misses stopped. CI has no Webroot. *Verification: the cause
+      none missed. CI has no Webroot. The allow is by the file's contents,
+      so it lapses when the program is rebuilt. *Verification: the cause
       named, and both exit tests passing 100 of 100 there.* Done 2026-12-05:
       both 100 of 100 on the same build, once allowed.
 - [ ] **A shot with its imagery refused drew coarser than one without**: it
