@@ -16,11 +16,12 @@
 # cleanup at exit, so the leak itself is not seen here.
 #
 # **So the order is pinned, not the leak**: every program ends through
-# frontend::no_tile_fetcher_left, which counts the TilesAhead alive
-# (world::TilesAhead::alive) and, with any, says so and ends 1. Two clients
-# join the same server, predicting over the ground, one after the other:
+# frontend::no_fetcher_left (frontend/fetchers_left.hpp), which counts the
+# TilesAhead alive (world::TilesAhead::alive) and, with any, says so and ends
+# 1. Two cases, each its own server and one client predicting over the
+# ground:
 #
-# - as it is: both exit 0 and nothing is said;
+# - as it is: client and server exit 0 and nothing is said;
 # - with `--test-keep-ground`, which keeps the global as it was kept
 #   before: the client says one fetcher is still alive and exits 1 -
 #   the check seen to fail on the situation it is for, every run, so that a

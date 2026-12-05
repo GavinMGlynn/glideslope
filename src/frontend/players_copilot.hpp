@@ -97,6 +97,11 @@ public:
     // never faked.
     PlayersCopilot(const std::filesystem::path& data, PlayersCopilotOptions options);
     ~PlayersCopilot();
+    // **How many are alive in this process**: each may have threads fetching
+    // over HTTPS - its ground's DEM tiles and its model's request - until it
+    // is destroyed, which gives them up and waits for them. A program checks
+    // it is none before it ends (frontend/fetchers_left.hpp).
+    static int alive();
     PlayersCopilot(const PlayersCopilot&) = delete;
     PlayersCopilot& operator=(const PlayersCopilot&) = delete;
 
