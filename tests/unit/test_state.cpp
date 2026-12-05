@@ -1348,6 +1348,37 @@ GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
         GivenPart got;
         check(!glideslope::net::read(all_of(bytes), got), what + " is refused");
     }
+    // **Her levers' "fixed" value, in each of their fourteen slots**: refused
+    // in the eleven that are controls - the stick, rudder, throttle and flaps,
+    // the three trims, the mixture and propeller, and where her flaps are -
+    // and read in the three where it means something: her gear fixed, no
+    // speedbrakes, no held trim (WATCH's layout, net::read_levers).
+    {
+        constexpr std::size_t slots = 14;
+        const std::size_t means[] = {5, 6, 10};
+        std::size_t refused = 0;
+        std::size_t read_as_meant = 0;
+        for (std::size_t slot = 0; slot < slots; ++slot) {
+            std::vector<std::uint8_t> b = good;
+            put_u16(b, levers_at + 2 * slot, 0x8000);
+            GivenPart got;
+            const bool read = glideslope::net::read(all_of(b), got);
+            if (std::find(std::begin(means), std::end(means), slot) != std::end(means)) {
+                check(read, "\"fixed\" in her levers' slot " + std::to_string(slot) +
+                                " is read, as what it means there");
+                read_as_meant += read ? 1 : 0;
+            } else {
+                check(!read, "\"fixed\" in her levers' slot " + std::to_string(slot) +
+                                 " is refused");
+                refused += read ? 0 : 1;
+            }
+        }
+        std::printf("  her levers' fixed value: refused in %zu slots, read in %zu, of %zu\n",
+                    refused, read_as_meant, slots);
+        check(refused == 11 && read_as_meant == 3,
+              "every slot of her levers was tried: " + std::to_string(refused) + " refused and " +
+                  std::to_string(read_as_meant) + " read, of 14");
+    }
     // The document's list, counted.
     std::ifstream in(std::filesystem::path(GLIDESLOPE_TEST_PROJECT_DIR) / "docs" / "TRANSPORT.md");
     const std::string text{std::istreambuf_iterator<char>(in), {}};
