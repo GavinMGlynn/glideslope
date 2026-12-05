@@ -2003,11 +2003,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       and a stop there is named. *Verification: a 20 s bound turns it red;
       every run of a dispatched nightly passes.* Done 2026-12-04:
       nightly 47175116817 passed all five of its runs.
-- [ ] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here,
-      placed here (DEM files, then tiles built one at a time) and, warm on CI,
-      tiles built (75 of 76 s); the 285 s itself, from the nightly, not yet
-      read. *Verification: measured cold and warm, release and debug, the
-      time placed in fetch, decode or upload, and fixed or named.*
+- [x] **A shot's wait for its terrain is long**: 285 s on CI, 133 s here,
+      placed (the DEM's whole files, then tiles built one at a time), both
+      fixed by their own items. *Verification: measured cold and warm,
+      release and debug, the time placed in fetch, decode or upload, and
+      fixed or named.* Done 2026-12-05: the nightly's same test 4.6 to 33.9 s
+      (was 285 s); release here 56.6 s cold, 43.8 s of it the DEM's ranges
+      fetched one at a time (named, Phase 15), and 0.6 to 3.3 s warm.
 - [x] **The client downloads the DEM's whole files**: 575 MB, 96 s, before a
       cold shot. Its terrain now fetches only the byte ranges it reads, coarse
       tiles from the overviews. *Verification: a cold shot's DEM fetch, said
@@ -2895,3 +2897,8 @@ downloads and a server for anyone: the first goal's world, widened.
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in
       `ASSETS.md`, and none of the placeholder set left in use.*
+- [ ] **A cold start fetches the DEM's blocks one at a time** (found
+      2026-12-05): 43.8 of a release shot's 56.6 s cold wait here is 16
+      ranged requests, each on a new connection to the bucket. *Verification:
+      the cold wait's DEM figure at least halved, by reused connections or
+      requests in parallel, three runs.*
