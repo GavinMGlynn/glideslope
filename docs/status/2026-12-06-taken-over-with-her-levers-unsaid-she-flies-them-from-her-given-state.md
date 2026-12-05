@@ -89,3 +89,12 @@ unanswered, the stick is still not put at her levers after the minute's
 give-up - both the server's words lost; the plan does not track it as an
 item, since `GIVEN_STATE` none is said only when the server cannot write or
 queue hers. glideslope_cli ignores `GIVEN_STATE` and still asks by `WATCH`.
+
+**From the review.** Her levers' refusal was crafted in one slot only. The
+test now puts "fixed" (0x8000) in each of the fourteen 16-bit slots: it is
+refused in the eleven that are controls and read in the three where it
+means something (gear fixed, no speedbrakes, no held trim). The output says
+"refused in 11 slots, read in 3, of 14". Seen red: with the trims' check
+taken out of `read_levers`, it failed on slot 7, the pitch trim; reverted.
+Two tails found are Phase 12c items: no given state with her levers never
+said, and the levers' writer not refusing a NaN (as `WATCH`'s has never).
