@@ -431,11 +431,15 @@ inline constexpr std::size_t most_runway_conditions = 16;
 // The longest runway a `RUNWAY_CONDITIONS` may carry, metres.
 inline constexpr double most_runway_m = 20000.0;
 
-// **The most a message body may be**: a datagram, less the envelope in front
-// of it and the reliable layer's number and acknowledgement. Nothing
-// fragments, so a body larger than this cannot be sent at all.
-inline constexpr std::size_t envelope_and_reliable_header = 6 + 8;
-inline constexpr std::size_t most_message_bytes = 1232 - envelope_and_reliable_header;
+// **The most a message body may be**: a datagram (1,232 bytes), less the
+// envelope in front of it (6), the sealing - its sequence number and tag
+// (8 + 16) - the inside byte saying it is a reliable message (1), and the
+// reliable layer's number and acknowledgement (8): 1,193. Nothing fragments,
+// so a body larger than this cannot be sent at all. Each figure is held to
+// its own constant by `static_assert` in messages.cpp, which may include what
+// this header may not.
+inline constexpr std::size_t envelope_sealing_and_reliable_header = 6 + 8 + 16 + 1 + 8;
+inline constexpr std::size_t most_message_bytes = 1232 - envelope_sealing_and_reliable_header;
 
 // **Writing.** Each returns a body beginning with its message byte, ready
 // for `Reliable::send`. None can fail.

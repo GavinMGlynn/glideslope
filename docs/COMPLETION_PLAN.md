@@ -2470,10 +2470,11 @@ What the client with the window does that the command-line client does, and what
       2026-12-05): restored at every word, the S.23's engine stopped on the
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
       *Verification: the S.23 engine-stopped figure explained, or in bound.*
-- [ ] **`most_message_bytes` counts the sealing** (found 2026-12-05): it
-      says 1,218 bytes where a sealed reliable body has 1,193, so a message
-      the limits test passes may be refused by the socket. *Verification:
-      every message at its limits, sealed, fits 1,232 bytes.*
+- [x] **`most_message_bytes` counts the sealing** (found 2026-12-05): it
+      said 1,218 bytes where a sealed reliable body has 1,193, so a message
+      the limits test passed could be refused by the socket. It is 1,193 now,
+      held to its parts at compile time. *Verification: every message at its
+      limits, sealed, fits 1,232 bytes.* Done 2026-12-06: the largest, 1,133.
 - [x] **Taken over, she is held on the player's brakes and STOVL
       selector** (found 2026-12-02): her levers do not say them, so a
       player in a Learjet taking over a hovering F-35B gives her a
