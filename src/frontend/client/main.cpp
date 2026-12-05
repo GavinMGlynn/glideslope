@@ -212,6 +212,9 @@ struct Options {
     // ignored, the server's second of requests spent just before it.
     bool stovl_at_once = false;
     bool spend_requests_first = false;
+    // For a test (`--test-levers-unsaid`): her levers never taken from an
+    // update after a take-over or joining again (Online::levers_unsaid).
+    bool levers_unsaid = false;
     // For a test (`--test-pilot`): on a server, every input sent is
     // frontend::test_pilot's, controls that keep changing; and
     // (`--unpaced`) its ticks flown, and its inputs stamped, at this
@@ -461,6 +464,9 @@ void usage(std::FILE* out) {
         "                input, and say the pitch trim her law flies her on\n"
         "  --test-spend-requests-first  for a test: spend the server's second\n"
         "                of requests just before asking for her levers\n"
+        "  --test-levers-unsaid  for a test: take no update's word on her levers\n"
+        "                after a take-over or joining again, as if every\n"
+        "                answer to asking them were lost\n"
         "  --test-pilot  for a test: on a server, send a pilot's controls that\n"
         "                keep changing, as glideslope_cli's, not the stick; its\n"
         "                gear as her levers put it when she joined\n"
@@ -855,6 +861,8 @@ static int run_program(int argc, char** argv) {
             o.stovl_at_once = true;
         } else if (a == "--test-spend-requests-first") {
             o.spend_requests_first = true;
+        } else if (a == "--test-levers-unsaid") {
+            o.levers_unsaid = true;
         } else if (a == "--test-pilot") {
             o.test_pilot = true;
         } else if (a == "--test-pilot-gear" && has_value) {
@@ -1396,6 +1404,9 @@ static int run_program(int argc, char** argv) {
             }
             if (o.spend_requests_first) {
                 online->spend_requests_first();
+            }
+            if (o.levers_unsaid) {
+                online->levers_unsaid();
             }
             if (o.test_pilot) {
                 online->fly_test_pilot(o.test_pilot_gear);

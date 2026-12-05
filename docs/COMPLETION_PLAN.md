@@ -2462,10 +2462,12 @@ What the client with the window does that the command-line client does, and what
       starts at her levers, not at its own.* Done 2026-12-02: the stick is
       put at her levers, nothing is sent until then, and the server holds
       her on them, not on the player's stick; all twelve levers checked.
-- [ ] **Taken over, her prediction flies her levers from the server's engine
-      state** (protocol 28: 0.3 mm, 24 mm without). Missing: her levers never
-      said, the stick and prediction are not put at them. *Verification: a
-      take-over with her levers unsaid flies them all the same.*
+- [x] **Taken over, her prediction flies her levers from the server's engine
+      state** (protocol 28: 0.3 mm, 24 mm without). *Verification: a
+      take-over with her levers unsaid flies them all the same.* Done
+      2026-12-06: her levers are in her given state (protocol 29); unsaid
+      otherwise, every lever is sent as told and her first correction is
+      0.02 mm, as with them said.
 - [ ] **Every piston replay restores her manifold pressure** (found
       2026-12-05): restored at every word, the S.23's engine stopped on the
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.

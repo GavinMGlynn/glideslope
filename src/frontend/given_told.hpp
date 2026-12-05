@@ -16,11 +16,15 @@
 
 namespace glideslope::frontend {
 
+// **With her levers** (since protocol 29), as `WATCH` says them
+// (frontend::levers_of): said for the aircraft numbered `aircraft`.
 inline net::GivenState given_said(const sim::ReplayState& s, std::uint8_t aircraft,
                                   double simulation_time_s, std::uint32_t last_input_applied,
-                                  const net::OwnMotion& motion) {
+                                  const net::OwnMotion& motion, const net::Watched& levers) {
     net::GivenState out;
     out.aircraft = aircraft;
+    out.levers = levers;
+    out.levers.aircraft = aircraft;
     out.simulation_time_s = simulation_time_s;
     out.last_input_applied = last_input_applied;
     out.motion = motion;
