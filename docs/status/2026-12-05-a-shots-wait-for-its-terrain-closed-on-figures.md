@@ -50,8 +50,10 @@ The cold run's tiles-built time includes the waits on the DEM's ranges, which
 are fetched as they are built. Warm runs 1 and 2 waited on imagery that the
 cold run had not kept yet. Debug here, after #503: 2.1 and 2.3 s for one
 client with the DEM kept, 3.6 to 3.9 s for four at once (from the 2026-12-05
-tiles-built status file). Cold debug is CI's above, where the DEM fetch is
-12 to 17 s.
+tiles-built status file). Cold debug was not run here: it is CI's above,
+where the DEM fetch is 12 to 17 s. That is accepted for this item because
+the cold wait's cost is the network's, which a debug build does not change;
+release here shows it.
 
 ## Named, not fixed
 
