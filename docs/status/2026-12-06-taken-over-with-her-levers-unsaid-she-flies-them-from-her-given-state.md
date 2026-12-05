@@ -74,6 +74,16 @@ as with her levers said (`stick`, 0.024 mm, three runs). The `stick` run is
   levers in.
 - `glideslope_cli selftest` hash 5b8493497b1073e2, unmoved: it flies no prediction.
 
+**Found on Windows** (tools/windows_build.sh, windows-debug): all three
+take-over runs send every lever as told, but the first correction after the
+take-over is 23 to 26 m, snapped (unsaid 25.92 m twice, stick 24.14 m,
+test pilot 23.24 m) - about the 28 or 29 steps flown on to now at her
+207 kt. **Not this change's**: built with her levers asked by `WATCH` as
+before (Online::levers_given disabled, a commit not pushed), the `stick`
+run was put right by 23.24 m too. Its own Phase 12c item ("On Windows, a
+take-over's first correction is the steps flown on"); the test says the
+figure on Windows and does not judge it, naming that item, until it closes.
+
 **Left open**: where her given state is none *and* her `WATCH` goes
 unanswered, the stick is still not put at her levers after the minute's
 give-up - both the server's words lost; the plan does not track it as an
