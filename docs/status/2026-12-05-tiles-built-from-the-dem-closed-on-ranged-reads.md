@@ -18,7 +18,6 @@ shot's wait line in CI's figures):
 | case | before #503 | after |
 |---|---|---|
 | four debug clients at once, here (linux-debug) | 37-53 s | 3.6-3.9 s |
-| one debug client, here | - | 2.1-2.3 s |
 | kept while away, "build", CI Ubuntu debug | 99.9 s | 9.8 s |
 | kept while away, "pass" (DEM warm), CI Ubuntu debug | 75.5 s | 9.5 s |
 | kept while away, "build", CI Windows debug | 48.4 s | 3.5 s |
@@ -26,9 +25,13 @@ shot's wait line in CI's figures):
 | Taranaki terrain shot (Vulkan), CI Ubuntu debug | 6.5 s | 3.3 s |
 | Taranaki terrain shot (Vulkan), CI Windows debug | 3.4 s | 2.1 s |
 
-Before: draft run 47365922462 of #504 and the local runs of this item's
-measurement on main before #503. After: the four-at-once figures measured on
-main after #503 (the parallel-build attempt's baseline, below); CI's from
+Before: the 37-53 s from 2026-12-03-a-shots-wait-for-its-terrain-is-placed.md
+(linux-debug ASan, the DEM's files kept); CI's from draft run 47365922462 of
+#504. After, here: main after #503, measured as #505's baseline - this WSL
+machine (20 threads), linux-debug ASan, the c172p at Sydney, `--headless
+--gpu-driver vulkan --size 480x300 --view cockpit --shot-at 1200`, the DEM's
+files kept, the imagery's cache empty, each client its own cache; one
+client's build 2.1 and 2.3 s, and four on 4 cores 5.3 to 6.1 s. CI's from
 run 47450496572 (#489's full run, on main with #503).
 
 **Parallel building, tried and not taken.** #505 made one `world::Dem` safe
