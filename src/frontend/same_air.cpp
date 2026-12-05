@@ -424,6 +424,18 @@ std::optional<std::string> dem_source_said() {
            ", not the Copernicus bucket";
 }
 
+int no_tile_fetcher_left(int code, const char* program) {
+    const int alive = world::TilesAhead::alive();
+    if (alive == 0) {
+        return code;
+    }
+    std::fprintf(stderr,
+                 "%s: %d of the air's tile fetchers still alive at the program's end: "
+                 "each must be let go of before it ends\n",
+                 program, alive);
+    return code == 0 ? 1 : code;
+}
+
 bool same_ground(const net::TerrainDataset& a, const net::TerrainDataset& b) {
     // The hash is what is compared; the name and version are for a person.
     return a.sha256 == b.sha256;

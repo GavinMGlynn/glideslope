@@ -2023,6 +2023,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       before answering; red with a five-second handshake, green with the
       fix; every run of a dispatched nightly passes.* Done 2026-12-04: nightly
       47175116817 passed all five of its runs.
+- [x] **A predicting client's air-tile fetcher outlived its program**
+      (nightly 47448069037: LeakSanitizer, OpenSSL's per-thread state): kept
+      in a global, its thread ran on into OpenSSL's exit-time cleanup. Now let
+      go of before the end, and every program says, and fails, if one is alive.
+      *Verification: a test's client kept as before says so and ends 1, and
+      as it is ends 0; red without the fix.* Done 2026-12-05.
 
 ---
 

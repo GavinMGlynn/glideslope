@@ -7907,5 +7907,15 @@ static int run_program(int argc, char** argv) {
 int main(int argc, char** argv) {
     // The process ends with its C runtime whole until every other thread has
     // stopped - Windows' own threads too (platform/end_process.hpp).
-    glideslope::platform::end_process(run_program(argc, argv));
+    const int code = run_program(argc, argv);
+    // **Let go of before it ends**: a global, it would otherwise be destroyed
+    // only after exit()'s other cleanup, its tile fetcher's thread alive
+    // through the TLS library's own (frontend::no_tile_fetcher_left).
+    // GLIDESLOPE_TEST_KEEP_GROUND keeps it, for the test that sees the check
+    // fail without this.
+    if (std::getenv("GLIDESLOPE_TEST_KEEP_GROUND") == nullptr) {
+        connect_stovl_ground.reset();
+    }
+    glideslope::platform::end_process(
+        glideslope::frontend::no_tile_fetcher_left(code, "glideslope_cli"));
 }

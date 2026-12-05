@@ -365,6 +365,13 @@ public:
 
     const DemCoverage& coverage() const { return coverage_; }
 
+    // **How many are alive in this process**: made and not yet destroyed,
+    // each with its fetching thread. A program checks it is none before it
+    // ends (frontend::no_tile_fetcher_left): a fetching thread still alive
+    // at exit() outlives the TLS library's own exit-time cleanup, which on
+    // OpenSSL 3.0 (Ubuntu 24.04) leaves that thread's state leaked.
+    static int alive();
+
     // From the cache only (above).
     std::shared_ptr<const ByteSource> open(DemDataset dataset, DemCell cell) override;
     std::shared_ptr<const ByteSource> open_water_mask(DemDataset dataset,

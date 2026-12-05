@@ -8208,5 +8208,7 @@ static int run_program(int argc, char** argv) {
 int main(int argc, char** argv) {
     // The process ends with its C runtime whole until every other thread has
     // stopped - Windows' own threads too (platform/end_process.hpp).
-    glideslope::platform::end_process(run_program(argc, argv));
+    // And no tile fetcher outlives it (frontend::no_tile_fetcher_left).
+    glideslope::platform::end_process(
+        glideslope::frontend::no_tile_fetcher_left(run_program(argc, argv), "glideslope_server"));
 }
