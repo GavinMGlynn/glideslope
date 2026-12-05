@@ -130,3 +130,9 @@ main's runs 47542718371, 47530392512, 47482963376 and this train's
 47550976906 (`--finished`); the tests those runs did not run (the gust
 sweep's, about 593 a preset) keep their earlier figures. Every preset's
 dealing passes.
+
+**And on Windows** (tools/windows_build.sh, windows-debug): the three
+take-over runs' first corrections 0.034 mm (`stick`), 0.030 mm (`unsaid`)
+and 0.58 mm (test pilot), where they were 23 to 26 m - the same cause.
+The test's Windows exemption is taken out, and the Phase 12c item "On
+Windows, a take-over's first correction is the steps flown on" ticked.
