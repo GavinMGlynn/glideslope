@@ -1,11 +1,25 @@
 #include "net/messages.hpp"
 
+#include "net/inside.hpp"
+#include "net/protocol.hpp"
+#include "net/reliable.hpp"
+#include "net/sealing.hpp"
+#include "platform/socket.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <utility>
 
 namespace glideslope::net {
+
+// **The most a body may be, held to what it is made of** (messages.hpp): a
+// datagram, less the envelope, the sealing, the inside byte and the reliable
+// header, each from where it is defined.
+static_assert(most_message_bytes == platform::largest_datagram - envelope_size -
+                                        sealing_overhead - sizeof(Inside) -
+                                        reliable_header_size,
+              "most_message_bytes is what a sealed reliable datagram leaves for its body");
 namespace {
 
 // **A reader that refuses a number that is not one.** Eight bytes on the

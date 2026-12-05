@@ -544,8 +544,9 @@ no more than 256 to say.
 **The weather is two of them**, because it does not fit in one datagram. The
 forecast above a station is nineteen pressure levels as this project fetches
 it, which is 760 bytes on its own, and a single message carrying that, a
-METAR and one microburst comes to 1,235 bytes - more than the 1,218 a
-datagram leaves once the envelope and the reliable header are in front of it.
+METAR and one microburst comes to 1,235 bytes - more than the 1,193 a
+datagram leaves once the envelope, the sealing, the inside byte and the
+reliable header are in front of it.
 So the report goes as `WEATHER` and the forecast as `WEATHER_ALOFT`.
 
 **Nothing fragments.** A body larger than 1,218 bytes cannot be sent at all:

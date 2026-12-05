@@ -434,11 +434,12 @@ inline constexpr std::size_t most_given_parts = 16;
 // turboprop's highest is 4, which her client's model judges, as the reader
 // knows no engine's kind (sim::Aircraft::set_replay_state).
 inline constexpr std::uint8_t most_given_phase = 6;
-// **The most a part is**, bytes: well inside what a sealed datagram has room
-// for once its envelope, sealing, inside byte and reliable header are paid
-// (1,193 bytes), where `most_message_bytes` (1,218) counts no sealing - an
-// S.23's first part written to that was refused by the socket and sent
-// again for ever, and her client never given her (docs/status, 2026-12-05).
+// **The most a part is**, bytes: well inside `most_message_bytes` (1,193),
+// what a sealed datagram has room for once its envelope, sealing, inside
+// byte and reliable header are paid. That limit once counted no sealing
+// (1,218), and an S.23's first part written to it was refused by the socket
+// and sent again for ever, her client never given her (docs/status,
+// 2026-12-05).
 inline constexpr std::size_t most_given_part_bytes = 1024;
 
 // Its parts' bytes, `GIVEN_STATE` first, each within `most_given_part_bytes`;

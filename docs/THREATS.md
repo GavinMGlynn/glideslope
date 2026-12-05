@@ -567,9 +567,10 @@ The limits themselves, from `src/net/messages.hpp`, each of which
 | `sha256_bytes` | 32 |
 
 **None of those is a generous guess, and that is itself a defence.** Each is
-chosen so that its message fits in one datagram: `most_message_bytes` is 1218,
-being 1232 less the six-byte envelope and the reliable layer's eight-byte
-header, and `every_message_filled_to_its_limits_fits_in_one_datagram` fills
+chosen so that its message fits in one datagram: `most_message_bytes` is 1193,
+being 1232 less the six-byte envelope, the 24 bytes of sealing (its sequence
+number and tag), the inside byte and the reliable layer's eight-byte header,
+and `every_message_filled_to_its_limits_fits_in_one_datagram` fills
 every one of the eight to its limits and holds it under that. A limit set
 loosely is not a harmless limit here - it is a message that cannot be sent at
 all, because nothing fragments.
@@ -627,7 +628,7 @@ What is checked: the METAR against `most_metar_bytes` (256); the microbursts
 against `most_microbursts` (16); the turbulence flag against 0 or 1 exactly;
 the severity against 7; and **the severity byte held to `00` when the flag
 says there is none**, so that a byte nobody reads cannot carry anything. At
-its limits the whole message is 1,079 bytes of the 1,218 a datagram leaves.
+its limits the whole message is 1,088 bytes of the 1,193 a datagram leaves.
 
 #### `WEATHER_ALOFT`
 
@@ -645,10 +646,10 @@ in.
 
 What is checked: the forecast time against `most_time_bytes` (32); the
 pressure levels against `most_levels` (24); the near-ground winds against
-`most_near_ground` (4); and nothing trailing. At its limits it is 1,093 bytes,
-**the largest message this protocol has**, against the 1,218 a datagram
+`most_near_ground` (4); and nothing trailing. At its limits it is 1,094 bytes,
+**the largest message this protocol has**, against the 1,193 a datagram
 leaves; the forecast this project actually fetches, nineteen levels and four
-winds, is 877. It is the message with the least room, so it is the one to
+winds, is 878. It is the message with the least room, so it is the one to
 re-measure if any of those limits is ever raised.
 
 #### `AIRCRAFT`
@@ -833,7 +834,7 @@ which is why `SERVER_FULL` and `BAD_HANDSHAKE` should wait for a completed
 handshake - **and do not** - and why the opening burst of `LOBBY`, `SESSION`,
 `WEATHER`, `WEATHER_ALOFT`, `AIRCRAFT` and `TERRAIN_DATASET` must. That burst
 is the amplifier worth caring about: several datagrams and, in the weather
-alone, 2,172 bytes across two messages at their limits - 1,079 and 1,093,
+alone, 2,182 bytes across two messages at their limits - 1,088 and 1,094,
 measured by `every_message_filled_to_its_limits_fits_in_one_datagram` -
 provoked by one handshake. **It is not built**, and when it is it must never be
 sent to an address that has not proved it can receive at that address.
@@ -1050,7 +1051,7 @@ stranger on every initiation it can find a slot for.**
 be acknowledged, which bounds the sender's own queue - that is the local
 caller's problem, not an attacker's, and
 `a_reliable_sender_refuses_once_too_many_are_waiting` holds it. At most
-4,096 bodies of at most 1,218 bytes is about 4.8 MiB a peer at worst; a
+4,096 bodies of at most 1,193 bytes is about 4.7 MiB a peer at worst; a
 join's weather, the most a server queues at once, is a few hundred. Only
 `most_in_flight` (256) of them are on the wire at once, so a peer that
 withholds its acknowledgements gets those 256 repeated and nothing more.
@@ -1060,8 +1061,8 @@ The receiving side is the one an attacker touches. A peer that sends messages
 `Reliable::received` keeps at most `most_held_back` (256) out-of-order bodies
 and drops the rest, because an endpoint stuck behind one missing message has
 no reason to hold an unbounded number behind it. Each body is bounded by
-`most_message_bytes`, so at most 1218 bytes, which puts the worst case at
-roughly 305 KiB per peer - 256 times 1218 bytes - before the map's own
+`most_message_bytes`, so at most 1193 bytes, which puts the worst case at
+roughly 298 KiB per peer - 256 times 1193 bytes - before the map's own
 overhead.
 
 **With at most four players, that is about 1.2 MiB, and the four is the real
