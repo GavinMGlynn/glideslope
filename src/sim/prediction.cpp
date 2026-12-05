@@ -155,10 +155,15 @@ void Prediction::put_tanks(const std::vector<double>& tank_lbs) {
         tanks.tank_lbs[static_cast<int>(i)] = tank_lbs[i];
     }
     aircraft_.load(tanks);
-    const std::size_t n = std::min(tank_lbs.size(), now.size());
+    // Each held step's tanks moved by the same difference, kept between
+    // empty and full: a tank filled to its brim, with fuel burned since a
+    // held step, is not put past it there.
+    const std::vector<double> full = aircraft_.tank_capacities_lbs();
+    const std::size_t n = std::min({tank_lbs.size(), now.size(), full.size()});
     for (Applied& a : held_) {
         for (std::size_t i = 0; i < n && i < a.before.tank_lbs.size(); ++i) {
-            a.before.tank_lbs[i] = std::max(0.0, a.before.tank_lbs[i] + (tank_lbs[i] - now[i]));
+            a.before.tank_lbs[i] =
+                std::clamp(a.before.tank_lbs[i] + (tank_lbs[i] - now[i]), 0.0, full[i]);
         }
     }
 }
