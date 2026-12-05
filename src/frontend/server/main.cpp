@@ -17,6 +17,7 @@
 #include "frontend/taken_over.hpp"
 #include "frontend/players_copilot.hpp"
 #include "frontend/route_file.hpp"
+#include "frontend/fetchers_left.hpp"
 #include "frontend/same_air.hpp"
 #include "frontend/server/dashboard.hpp"
 #include "frontend/server/window.hpp"
@@ -8208,7 +8209,7 @@ static int run_program(int argc, char** argv) {
 int main(int argc, char** argv) {
     // The process ends with its C runtime whole until every other thread has
     // stopped - Windows' own threads too (platform/end_process.hpp).
-    // And no tile fetcher outlives it (frontend::no_tile_fetcher_left).
+    // And no tile fetcher outlives it (frontend::no_fetcher_left).
     glideslope::platform::end_process(
-        glideslope::frontend::no_tile_fetcher_left(run_program(argc, argv), "glideslope_server"));
+        glideslope::frontend::no_fetcher_left(run_program(argc, argv), "glideslope_server"));
 }

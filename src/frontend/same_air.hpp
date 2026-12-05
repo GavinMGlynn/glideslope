@@ -165,15 +165,6 @@ world::GroundAt air_ground(const std::shared_ptr<world::CollisionGround>& collis
                            const world::Geoid* geoid);
 bool same_ground(const net::TerrainDataset& a, const net::TerrainDataset& b);
 
-// **No tile fetcher outlives the program** (world::TilesAhead::alive): what a
-// program's main ends with, given the code it would end with. With none
-// alive, `code`; with any, it says so on the error stream as `program` and
-// ends 1 if it would have ended 0. A fetching thread alive into exit() is
-// alive when the TLS library tears itself down: OpenSSL 3.0's atexit cleanup
-// on Ubuntu 24.04 deletes its thread-stop key under it, and every bit of that
-// thread's state leaks (CI nightly 47448069037). Rocky's OpenSSL 3.5.8 runs no
-// such cleanup, so this says it everywhere, not only where it leaks.
-int no_tile_fetcher_left(int code, const char* program);
 
 // **Whether the collision ground's tiles come from a stand-in**: with
 // GLIDESLOPE_DEM_SOURCE set (world::dem_fetched_from), the line every program

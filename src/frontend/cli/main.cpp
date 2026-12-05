@@ -13,6 +13,7 @@
 #include "net/budget.hpp"
 #include "frontend/players_copilot.hpp"
 #include "frontend/route_file.hpp"
+#include "frontend/fetchers_left.hpp"
 #include "frontend/same_air.hpp"
 #include "frontend/machine_stalls.hpp"
 #include "frontend/own_words.hpp"
@@ -7921,12 +7922,15 @@ int main(int argc, char** argv) {
     const int code = run_program(argc, argv);
     // **Let go of before it ends**: a global, it would otherwise be destroyed
     // only after exit()'s other cleanup, its tile fetcher's thread alive
-    // through the TLS library's own (frontend::no_tile_fetcher_left).
+    // through the TLS library's own (frontend::no_fetcher_left).
     // `--test-keep-ground` keeps it, for the test that sees the check fail
     // without this.
     if (!connect_keep_ground) {
         connect_stovl_ground.reset();
     }
+    // And its copilot's seat, a global too, whose ground and model's request
+    // fetch on threads of their own.
+    connect_copilot.seat.reset();
     glideslope::platform::end_process(
-        glideslope::frontend::no_tile_fetcher_left(code, "glideslope_cli"));
+        glideslope::frontend::no_fetcher_left(code, "glideslope_cli"));
 }

@@ -37,22 +37,36 @@ not committed.
 - glideslope_cli lets go of `connect_stovl_ground` in `main`, before
   `end_process`, so its fetcher's thread is joined while the C runtime and
   OpenSSL are whole.
-- `world::TilesAhead::alive()` counts those made and not yet destroyed, and
-  `frontend::no_tile_fetcher_left` is what the client, the server and the CLI
-  end through: with any alive it says "N of the air's tile fetchers still
-  alive at the program's end" and ends 1 if it would have ended 0. So the
-  order is checked on every platform, not only where OpenSSL leaks.
+- It lets go of its copilot's seat there too (`connect_copilot.seat`, a
+  global `PlayersCopilot`), found by #507's review: its ground is built on an
+  async thread that fetches DEM tiles, and its model's request is another,
+  either of which could be alive at exit - with `--take-back-while-looking`,
+  an answer arriving after the take-back.
+- `world::TilesAhead::alive()` and `frontend::PlayersCopilot::alive()` count
+  those made and not yet destroyed, and `frontend::no_fetcher_left`
+  (frontend/fetchers_left.hpp) is what the client, the server and the CLI
+  end through: with any alive it says, a line for each kind, "N of the air's
+  tile fetchers" or "N of the players' copilots still alive at the
+  program's end", and ends 1 if it would have ended 0. So the order is
+  checked on every platform, not only where OpenSSL leaks. Each one's
+  destructor gives up its fetches and waits for its threads, so none alive
+  means no such thread alive.
 - `--test-keep-ground` keeps the global as it was kept before, for the
   test.
 
 **Verification.**
 - `a_predicting_client_ends_with_its_air_tile_fetcher_gone`
   (tests/cmake/client_ends_with_no_fetcher.cmake): two clients predicting
-  over the ground join a server in turn. As it is, the client exits 0 and
+  over the ground, each case with its own server. As it is, the client exits 0 and
   says nothing; with `--test-keep-ground` it says one fetcher is
   alive and exits 1, every run, so the check is seen to fire. With the
   `reset()` line commented out the test failed ("the client did not end with
   its tile fetcher gone (exit 1)"), and passed again with it put back.
+- The copilot's seat: `a_players_copilot_asked_on_the_players_machine_is_flown_by_the_server_as_recorded`
+  failed with its `reset()` commented out ("1 of the players' copilots
+  still alive", exit 1) and passed with it. No test of its own: that one,
+  and every other test whose client has a copilot, now ends through the
+  check, so a seat kept would fail them all.
 - The two nightly tests and the new one, three times each here; the
   selftest hash unchanged (linux-debug 5b8493497b1073e2).
 
@@ -62,8 +76,13 @@ not committed.
   of its flight, a local too. Both now end through the same check.
 - The window client's Cesium workers (`gfx::TerrainTiles`' `WorkerPool`)
   are joined when its terrain, a local, is destroyed (said in its comment).
-- The weather's and the copilot's `std::async` fetches are futures owned by
-  local objects, whose destructors wait for them.
+- The CLI's copilot seat was a second global owning fetching threads (above),
+  now let go of and counted. The window client's `PlayersCopilot` is a
+  local of its run, counted the same. The server has none; its hand-over
+  copilot (`copilot::Copilot`, a model request on a thread) belongs to its
+  fleet's aircraft, a local of `run`, and is not counted: named here, not
+  checked. The weather's `std::async` fetches are futures owned by local
+  objects, whose destructors wait for them.
 - Named and left: the server's `std::exit(1)` when it cannot write
   `--changed-file` ends with its fleet alive, an error exit already; and the
   CLI's `end_process(2)` on a bad `height` argument comes before any fetch.

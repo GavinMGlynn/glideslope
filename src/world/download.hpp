@@ -367,7 +367,7 @@ public:
 
     // **How many are alive in this process**: made and not yet destroyed,
     // each with its fetching thread. A program checks it is none before it
-    // ends (frontend::no_tile_fetcher_left): a fetching thread still alive
+    // ends (frontend/fetchers_left.hpp): a fetching thread still alive
     // at exit() outlives the TLS library's own exit-time cleanup, which on
     // OpenSSL 3.0 (Ubuntu 24.04) leaves that thread's state leaked.
     static int alive();
