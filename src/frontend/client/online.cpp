@@ -464,6 +464,15 @@ void Online::hear(Flight& flight) {
         notice_let_go(flight);
     }
     ++corrections_;
+    // **The first correction since a take-over or a joining again**, said:
+    // how far her prediction, begun from her given state and flown on her
+    // levers, was from the server's at its first word after.
+    if (say_first_correction_) {
+        std::printf("glideslope: the first correction after %s: %.6f m%s\n",
+                    say_first_correction_, c.moved_m, c.snapped ? ", snapped" : "");
+        std::fflush(stdout);
+        say_first_correction_ = nullptr;
+    }
     ++frames_heard_own_;
     // **Across a machine's stall, apart** (frontend::MachineStalls).
     const bool across = stalls_.word(
@@ -658,10 +667,14 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // are on the server, which the flight this client kept from the
             // old session says nothing of. The server forgot what the old
             // session rode along in, so this update cannot say them.
-            if (says_own_levers(state)) {
-                taken_->levers = state.watched;
-            } else {
-                ask_levers(local_s);
+            // **Unless her given state says them** (since protocol 29),
+            // as at a take-over: nothing asked.
+            if (!levers_given(*taken_)) {
+                if (says_own_levers(state)) {
+                    taken_->levers = state.watched;
+                } else {
+                    ask_levers(local_s);
+                }
             }
             for (const net::AircraftState& a : state.aircraft) {
                 if (a.index == mine_) {
@@ -699,9 +712,23 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // flaps are, an AI's S.23 with her motor winding them - unless
             // this update says them already, riding along in her. The
             // caller is not given her until they are said (`taken_over`).
+            // **Her given state says them** (since protocol 29), at
+            // the step it gives her: nothing is asked, and riding along in
+            // nothing is said. Asked by a `WATCH` alone, a client whose
+            // asking went unanswered gave up after a minute, and sent the
+            // stick of the aircraft it left (docs/status, 2026-12-06).
+            const bool riding = state.watched.has_value();
             watching_ = net::no_aircraft;
             watched_.clear();
-            if (says_own_levers(state)) {
+            // An asking still out - a take-back's - is answered by it too:
+            // left out, it would hold her from the caller (`taken_over`).
+            if (levers_given(*taken_)) {
+                if (levers_asked_first_s_) {
+                    levers_said();
+                } else if (riding) {
+                    send_wire_watch(net::no_aircraft);
+                }
+            } else if (says_own_levers(state)) {
                 taken_->levers = state.watched;
                 send_wire_watch(net::no_aircraft);
             } else {
@@ -1016,6 +1043,17 @@ void Online::ask_levers(double local_s) {
     send_wire_watch(mine_);
 }
 
+bool Online::levers_given(Joined& joined) {
+    if (!joined.given) {
+        return false;
+    }
+    joined.levers = joined.given->levers;
+    std::printf("glideslope: aircraft %u's levers said by her given state at %.3f s\n",
+                static_cast<unsigned>(joined.number), joined.given->simulation_time_s);
+    std::fflush(stdout);
+    return true;
+}
+
 void Online::levers_said() {
     levers_asked_first_s_.reset();
     send_wire_watch(watching_);
@@ -1148,6 +1186,7 @@ std::optional<Joined> Online::taken_over() {
         givens_used_ = session_.told().given_states_heard();
         first_since_rejoined_ = out->again;
         say_first_after_ = out->again ? "joining again" : "the take-over";
+        say_first_correction_ = say_first_after_;
     }
     return out;
 }

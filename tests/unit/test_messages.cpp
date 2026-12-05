@@ -1,5 +1,6 @@
 #include "harness.hpp"
 
+#include "net/inputs.hpp"
 #include "net/messages.hpp"
 #include "net/reliable.hpp"
 #include "net/state.hpp"
@@ -256,6 +257,16 @@ glideslope::net::GivenState a_given_state(std::size_t controls = 5) {
         m.controls.push_back(0.125 * static_cast<double>(i) - 0.3);
     }
     m.tank_lbs = {99.5, 98.25};
+    // Her levers, as the wire rounds them so that they read back equal.
+    const auto as_sent = [](double v) {
+        return glideslope::net::unquantise(glideslope::net::quantise(v));
+    };
+    m.levers.aircraft = m.aircraft;
+    m.levers.throttle = as_sent(0.75);
+    m.levers.gear = as_sent(1.0);
+    m.levers.speedbrake = as_sent(0.5);
+    m.levers.held_trim = as_sent(-0.25);
+    m.levers.flaps_at = as_sent(0.5);
     return m;
 }
 

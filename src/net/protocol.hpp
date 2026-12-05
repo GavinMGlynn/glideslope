@@ -111,7 +111,12 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // told to a client given her (`GIVEN_STATE`), so that a client taking her
 // over begins her prediction from the server's, not the aircraft it left's
 // (2026-12-05).
-inline constexpr std::uint8_t protocol_version = 28;
+// Version 29 (`1D`): the same ground, and her levers in `GIVEN_STATE`'s
+// first part, so that a client taking her over or joining her again puts
+// its stick and her prediction at them without a `WATCH` answered: never
+// answered, its first input sent the stick of the aircraft it left
+// (2026-12-06).
+inline constexpr std::uint8_t protocol_version = 29;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

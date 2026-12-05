@@ -5,7 +5,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope> -DDATA=<data>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         -DDRIVER=<gpu driver> -DIMPAIR=<glideslope_impair>
-#         -DPILOT=stick|test_pilot
+#         -DPILOT=stick|test_pilot|unsaid
 #         -P client_take_over_stick.cmake
 #
 # **Built, not hoped for.** The client joins on final in a Learjet 35A
@@ -40,8 +40,19 @@
 # own sine waves for everything but her gear, which it flies where the stick
 # has it (frontend::test_pilot): only her gear is compared, and must be hers.
 #
+# **`PILOT=unsaid`**: the same as `stick`, with her levers never said by
+# an update (`--test-levers-unsaid`: riding along in her, or asked by a
+# `WATCH` of her own, every answer is dropped), so that her given state
+# (`GIVEN_STATE`, since protocol 29) is all that says them. Each lever told
+# must still be what is sent; and her prediction must fly them: the first
+# correction after the take-over within FIRST_M (`stick`'s and `unsaid`'s
+# both said, and held to it), where the aircraft left's stick flown put her
+# right by tens of millimetres (docs/status, 2026-12-05).
+#
 # **Seen red**: see
-# docs/status/2026-12-02-after-a-take-over-the-stick-starts-at-her-levers.md.
+# docs/status/2026-12-02-after-a-take-over-the-stick-starts-at-her-levers.md,
+# and for `unsaid`
+# docs/status/2026-12-06-taken-over-with-her-levers-unsaid-she-flies-them-from-her-given-state.md.
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either
 # it reports itself skipped (exit 77), never passed.
@@ -57,8 +68,8 @@ endif()
 if(NOT DEFINED PILOT)
     set(PILOT stick)
 endif()
-if(NOT PILOT MATCHES "^(stick|test_pilot)$")
-    message(FATAL_ERROR "PILOT is stick or test_pilot, not ${PILOT}")
+if(NOT PILOT MATCHES "^(stick|test_pilot|unsaid)$")
+    message(FATAL_ERROR "PILOT is stick, test_pilot or unsaid, not ${PILOT}")
 endif()
 set(_store "${WORK}/take_over_stick.sqlite")
 set(_shot "${WORK}/take_over_stick.bmp")
@@ -87,6 +98,8 @@ file(WRITE "${WORK}/ai.plan"
 set(_pilot)
 if(PILOT STREQUAL "test_pilot")
     set(_pilot --test-pilot)
+elseif(PILOT STREQUAL "unsaid")
+    set(_pilot --test-levers-unsaid)
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
@@ -247,3 +260,22 @@ endif()
 message(STATUS "${PILOT}: ${_compared} of ${_space} levers compared, each sent as told; "
                "${_differing} of them differed from the stick's own; left out: "
                "${_left_out}")
+
+# **Her levers from her given state**, and in `unsaid` from nothing else:
+# no update's word on them was taken (Online::levers_unsaid), so a client
+# that waited on one never took her up.
+if(NOT _out MATCHES "glideslope: aircraft [0-9]+'s levers said by her given state at ")
+    message(FATAL_ERROR "the client did not take her levers from her given state:\n${_out}")
+endif()
+# **And her prediction flies them**: its first correction after the
+# take-over, in metres, within FIRST_M.
+if(NOT _out MATCHES "glideslope: the first correction after the take-over: ([0-9.]+) m(, snapped)?\n")
+    message(FATAL_ERROR "the client did not say its first correction after the take-over:\n${_out}")
+endif()
+set(_first_m "${CMAKE_MATCH_1}")
+message(STATUS "${PILOT}: the first correction after the take-over ${_first_m} m, the bound "
+               "${FIRST_M} m")
+if(NOT _first_m LESS FIRST_M)
+    message(FATAL_ERROR "the first correction after the take-over was ${_first_m} m, the bound "
+                        "${FIRST_M} m: her prediction did not fly her levers:\n${_out}")
+endif()

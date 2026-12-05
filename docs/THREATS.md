@@ -459,7 +459,11 @@ client nonsense - a NaN, a run past its count, more parts than allowed -
 and the reader refuses each (docs/TRANSPORT.md); one well-formed but wrong,
 or of another model, misleads only that client's prediction of its own
 aircraft, which refuses a state of another model and is put right by the
-next state updates.
+next state updates. **Her levers in it** (since `1D`) are a server's word
+as a `WATCH` answer is, refused where the state update would refuse them:
+wrong ones put that client's stick where the server said, which its person
+moves on from, and a server that lies about where it holds her can as well
+fly her otherwise - it owns every aircraft.
 
 **`TRAFFIC_INSTRUCTION` (protocol `11`) is the server's alone** too. A
 hostile server could tell a person to leave the circuit for traffic that is
