@@ -500,10 +500,20 @@ std::shared_ptr<const ByteSource> DownloadedTiles::open_cached(DemDataset datase
     }
 }
 
+namespace {
+std::atomic<int> tiles_ahead_alive{0};
+} // namespace
+
+int TilesAhead::alive() {
+    return tiles_ahead_alive.load();
+}
+
 TilesAhead::TilesAhead(DemCoverage coverage, std::filesystem::path cache, Fetch fetch,
                        Clock now)
     : coverage_(std::move(coverage)), now_(std::move(now)), look_(cache, fetch), tiles_(std::move(cache), std::move(fetch)),
-      thread_([this] { fetch_loop(); }) {}
+      thread_([this] { fetch_loop(); }) {
+    ++tiles_ahead_alive;
+}
 
 TilesAhead::~TilesAhead() {
     {
@@ -513,6 +523,7 @@ TilesAhead::~TilesAhead() {
     give_up_ = true;
     wake_.notify_all();
     thread_.join();
+    --tiles_ahead_alive;
 }
 
 int TilesAhead::fetched() const {

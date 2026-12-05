@@ -4070,6 +4070,18 @@ add_test(NAME a_client_joining_over_hills_with_no_tiles_cached_flies_the_servers
 set_tests_properties(a_client_joining_over_hills_with_no_tiles_cached_flies_the_servers_ground_lift_within_the_seas_bound_once_they_arrive
     PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE FIXTURES_REQUIRED downloads)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_tiles_arrive)
+# **A predicting client lets go of its air's tile fetcher before it ends**,
+# and one that kept it would say so and fail (nightly 47448069037's leak).
+# See cmake/client_ends_with_no_fetcher.cmake.
+add_test(NAME a_predicting_client_ends_with_its_air_tile_fetcher_gone
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_ends_with_no_fetcher -DPORT=24831
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_ends_with_no_fetcher.cmake)
+set_tests_properties(a_predicting_client_ends_with_its_air_tile_fetcher_gone
+    PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE FIXTURES_REQUIRED downloads)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_ends_with_no_fetcher)
 # **A client flies the server's stations around it, the nearer's weather,
 # with no step in the wind** (REQUIREMENTS.md 6.3): the stations found from a
 # recorded answer of aviationweather.gov's, served by glideslope_http_stub.
