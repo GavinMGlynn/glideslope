@@ -21,8 +21,8 @@
 # join the same server, predicting over the ground, one after the other:
 #
 # - as it is: both exit 0 and nothing is said;
-# - with GLIDESLOPE_TEST_KEEP_GROUND set, which keeps the global as it was
-#   kept before: the client says one fetcher is still alive and exits 1 -
+# - with `--test-keep-ground`, which keeps the global as it was kept
+#   before: the client says one fetcher is still alive and exits 1 -
 #   the check seen to fail on the situation it is for, every run, so that a
 #   green first half is not a check that never fires.
 #
@@ -52,14 +52,13 @@ set(_key "${CMAKE_MATCH_1}")
 set(_said "still alive at the program's end")
 foreach(_case IN ITEMS let_go kept)
     if(_case STREQUAL "kept")
-        set(_env "GLIDESLOPE_TEST_KEEP_GROUND=1")
+        set(_keep --test-keep-ground)
     else()
-        set(_env "")
+        set(_keep "")
     endif()
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env --unset=GLIDESLOPE_TEST_KEEP_GROUND ${_env}
-                "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 2 --after 1 --predict
-                --gear down
+        COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 2 --after 1 --predict
+                --gear down ${_keep}
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --players 1 --data "${DATA}" --timeout 30 --store "${_store}"
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
