@@ -331,6 +331,11 @@ double connect_slow_preparation_ms = 0.0;
 // acknowledged and ignored (net/budget.hpp), as a player pressing keys while
 // joining could make it.
 bool connect_spend_requests_first = false;
+// **(`--test-keep-ground`)**: the ground prepared for a prediction or a
+// STOVL landing kept to the program's end, as it was before it was let go
+// of (main) - for the test that sees the program's end say its tile fetcher
+// is still alive (client_ends_with_no_fetcher.cmake).
+bool connect_keep_ground = false;
 
 // **The ground a STOVL landing is flown onto** (`--stovl-land`), and a
 // prediction's air is flown over (`--predict`): the DEM's coverage, its
@@ -815,6 +820,8 @@ void print_usage(std::FILE* out) {
         "                            the ground it lands on MS ms slower to prepare\n"
         "                            --spend-requests-first (with --stovl-at-once)\n"
         "                            sends the server's second of requests first\n"
+        "                            --test-keep-ground keeps its ground, and its\n"
+        "                            tile fetcher, to the program's end (a test's)\n"
         "                            --stovl-level (with --stovl-land) centres the\n"
         "                            stick once selected; --stovl-bank-at N holds it\n"
         "                            full right for 60 inputs from N after selecting;\n"
@@ -7401,6 +7408,10 @@ static int run_program(int argc, char** argv) {
                     connect_spend_requests_first = true;
                     continue;
                 }
+                if (args[i] == "--test-keep-ground") {
+                    connect_keep_ground = true;
+                    continue;
+                }
                 if (args[i] == "--slow-preparation" && i + 1 < args.size()) {
                     connect_slow_preparation_ms = std::strtod(std::string(args[++i]).c_str(), nullptr);
                     continue;
@@ -7911,9 +7922,9 @@ int main(int argc, char** argv) {
     // **Let go of before it ends**: a global, it would otherwise be destroyed
     // only after exit()'s other cleanup, its tile fetcher's thread alive
     // through the TLS library's own (frontend::no_tile_fetcher_left).
-    // GLIDESLOPE_TEST_KEEP_GROUND keeps it, for the test that sees the check
-    // fail without this.
-    if (std::getenv("GLIDESLOPE_TEST_KEEP_GROUND") == nullptr) {
+    // `--test-keep-ground` keeps it, for the test that sees the check fail
+    // without this.
+    if (!connect_keep_ground) {
         connect_stovl_ground.reset();
     }
     glideslope::platform::end_process(
