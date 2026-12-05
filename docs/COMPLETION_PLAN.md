@@ -2012,9 +2012,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       cold shot. Its terrain now fetches only the byte ranges it reads, coarse
       tiles from the overviews. *Verification: a cold shot's DEM fetch, said
       by its wait, at least halved.* Done 2026-12-05: 93.2 s to 43 s, three runs.
-- [ ] **Terrain tiles are built from the DEM one at a time**: 37 to 53 s of
+- [x] **Terrain tiles are built from the DEM one at a time**: 37 to 53 s of
       a debug shot's wait with four at once. *Verification: the wait's
-      build time, four debug clients at once, at least halved.*
+      build time, four debug clients at once, at least halved.* Done
+      2026-12-05: 3.6-3.9 s, by reading only the DEM's blocks; parallel tried.
 - [x] **A window client told its server was ready gave up its handshake
       after five seconds** (nightly 46900189473, "cannot reach"): the server
       builds the F-35B asked for before it answers. It now tries for up to
