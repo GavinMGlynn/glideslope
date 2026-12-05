@@ -5,7 +5,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope> -DDATA=<data>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         -DDRIVER=<gpu driver> -DIMPAIR=<glideslope_impair>
-#         -DPILOT=stick|test_pilot|unsaid
+#         -DPILOT=stick|test_pilot|unsaid|asked
 #         -P client_take_over_stick.cmake
 #
 # **Built, not hoped for.** The client joins on final in a Learjet 35A
@@ -49,6 +49,18 @@
 # both said, and held to it), where the aircraft left's stick flown put her
 # right by tens of millimetres (docs/status, 2026-12-05).
 #
+# **`PILOT=asked`**: the same as `stick`, with neither: her given state
+# taken as none (`--test-given-unsaid`, as from a server that could not
+# write or queue hers) and every update's word on her levers dropped until
+# she has been asked for them ASKS times (`--test-levers-unsaid-asks`), so
+# that they are known only by asking, late. Each lever told must still be
+# what is sent, and nothing sent before (the server's own word: her gear
+# held up until her first input). The client said a minute's asking given
+# up on, and was taken up with the aircraft left's stick (docs/status,
+# 2026-12-06); it now asks until they are said. Her first correction is
+# said, not held: begun from a word without her given state, her
+# prediction is not flown on from it (it is `stick`'s and `unsaid`'s).
+#
 # **Seen red**: see
 # docs/status/2026-12-02-after-a-take-over-the-stick-starts-at-her-levers.md,
 # and for `unsaid`
@@ -68,9 +80,10 @@ endif()
 if(NOT DEFINED PILOT)
     set(PILOT stick)
 endif()
-if(NOT PILOT MATCHES "^(stick|test_pilot|unsaid)$")
-    message(FATAL_ERROR "PILOT is stick, test_pilot or unsaid, not ${PILOT}")
+if(NOT PILOT MATCHES "^(stick|test_pilot|unsaid|asked)$")
+    message(FATAL_ERROR "PILOT is stick, test_pilot, unsaid or asked, not ${PILOT}")
 endif()
+set(_asks 3)
 set(_store "${WORK}/take_over_stick.sqlite")
 set(_shot "${WORK}/take_over_stick.bmp")
 file(REMOVE "${_store}" "${_shot}")
@@ -100,6 +113,8 @@ if(PILOT STREQUAL "test_pilot")
     set(_pilot --test-pilot)
 elseif(PILOT STREQUAL "unsaid")
     set(_pilot --test-levers-unsaid)
+elseif(PILOT STREQUAL "asked")
+    set(_pilot --test-given-unsaid --test-levers-unsaid-asks ${_asks})
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
@@ -264,7 +279,22 @@ message(STATUS "${PILOT}: ${_compared} of ${_space} levers compared, each sent a
 # **Her levers from her given state**, and in `unsaid` from nothing else:
 # no update's word on them was taken (Online::levers_unsaid), so a client
 # that waited on one never took her up.
-if(NOT _out MATCHES "glideslope: aircraft [0-9]+'s levers said by her given state at ")
+if(PILOT STREQUAL "asked")
+    # **In `asked`, from asking alone**, and only after ASKS askings: her
+    # given state taken as none, so nothing else could say them.
+    if(_out MATCHES "levers said by her given state")
+        message(FATAL_ERROR "her given state said her levers, taken as none:\n${_out}")
+    endif()
+    if(NOT _out MATCHES "glideslope: aircraft [0-9]+'s levers said by a WATCH, asked ([0-9]+) times\n")
+        message(FATAL_ERROR "the client did not say her levers were said when asked:\n${_out}")
+    endif()
+    set(_asked "${CMAKE_MATCH_1}")
+    message(STATUS "asked: her levers said once asked ${_asked} times (dropped until ${_asks})")
+    if(_asked LESS _asks)
+        message(FATAL_ERROR "her levers said after ${_asked} askings, before the ${_asks} the "
+                            "test drops: the test tests nothing")
+    endif()
+elseif(NOT _out MATCHES "glideslope: aircraft [0-9]+'s levers said by her given state at ")
     message(FATAL_ERROR "the client did not take her levers from her given state:\n${_out}")
 endif()
 # **And her prediction flies them**: its first correction after the
@@ -275,7 +305,9 @@ endif()
 set(_first_m "${CMAKE_MATCH_1}")
 message(STATUS "${PILOT}: the first correction after the take-over ${_first_m} m, the bound "
                "${FIRST_M} m")
-if(NOT _first_m LESS FIRST_M)
+if(PILOT STREQUAL "asked")
+    message(STATUS "asked: the first correction said, not held (see above)")
+elseif(NOT _first_m LESS FIRST_M)
     message(FATAL_ERROR "the first correction after the take-over was ${_first_m} m, the bound "
                         "${FIRST_M} m: her prediction did not fly her levers:\n${_out}")
 endif()

@@ -215,6 +215,11 @@ struct Options {
     // For a test (`--test-levers-unsaid`): her levers never taken from an
     // update after a take-over or joining again (Online::levers_unsaid).
     bool levers_unsaid = false;
+    // For a test (`--test-levers-unsaid-asks N`): her levers taken from an
+    // update only once asked N times (Online::levers_unsaid_asks); and
+    // (`--test-given-unsaid`) her given state taken as none.
+    unsigned levers_unsaid_asks = 0;
+    bool given_unsaid = false;
     // For a test (`--test-pilot`): on a server, every input sent is
     // frontend::test_pilot's, controls that keep changing; and
     // (`--unpaced`) its ticks flown, and its inputs stamped, at this
@@ -467,6 +472,10 @@ void usage(std::FILE* out) {
         "  --test-levers-unsaid  for a test: take no update's word on her levers\n"
         "                after a take-over or joining again, as if every\n"
         "                answer to asking them were lost\n"
+        "  --test-levers-unsaid-asks N  for a test: take an update's word on her\n"
+        "                levers only once they are asked N times\n"
+        "  --test-given-unsaid  for a test: take her given state at a take-over\n"
+        "                or joining again as none\n"
         "  --test-pilot  for a test: on a server, send a pilot's controls that\n"
         "                keep changing, as glideslope_cli's, not the stick; its\n"
         "                gear as her levers put it when she joined\n"
@@ -863,6 +872,12 @@ static int run_program(int argc, char** argv) {
             o.spend_requests_first = true;
         } else if (a == "--test-levers-unsaid") {
             o.levers_unsaid = true;
+        } else if (a == "--test-levers-unsaid-asks" && has_value) {
+            const auto asks = parse_integer(args[++i]);
+            ok = asks && *asks > 0 && *asks < 1000;
+            o.levers_unsaid_asks = ok ? static_cast<unsigned>(*asks) : 0U;
+        } else if (a == "--test-given-unsaid") {
+            o.given_unsaid = true;
         } else if (a == "--test-pilot") {
             o.test_pilot = true;
         } else if (a == "--test-pilot-gear" && has_value) {
@@ -1407,6 +1422,12 @@ static int run_program(int argc, char** argv) {
             }
             if (o.levers_unsaid) {
                 online->levers_unsaid();
+            }
+            if (o.levers_unsaid_asks > 0) {
+                online->levers_unsaid_asks(o.levers_unsaid_asks);
+            }
+            if (o.given_unsaid) {
+                online->given_unsaid();
             }
             if (o.test_pilot) {
                 online->fly_test_pilot(o.test_pilot_gear);
