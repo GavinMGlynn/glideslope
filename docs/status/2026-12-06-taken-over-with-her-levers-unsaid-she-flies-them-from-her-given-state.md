@@ -136,3 +136,10 @@ take-over runs' first corrections 0.034 mm (`stick`), 0.030 mm (`unsaid`)
 and 0.58 mm (test pilot), where they were 23 to 26 m - the same cause.
 The test's Windows exemption is taken out, and the Phase 12c item "On
 Windows, a take-over's first correction is the steps flown on" ticked.
+
+**From the review of the train's fix.** A held step's tanks are kept
+between empty and full (a tank told full, with fuel burned since a held
+step, went past its brim there). `Flight::load` - a loading of another
+name told - still begins her prediction again: its own Phase 12c item.
+The test pilot's 2.7 mm in release (0.3 mm in debug) is not the tanks'
+and its cause is not known; the 5 mm bound is the measured figure's.
