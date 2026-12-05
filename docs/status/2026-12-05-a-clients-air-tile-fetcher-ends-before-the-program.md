@@ -42,14 +42,14 @@ not committed.
   end through: with any alive it says "N of the air's tile fetchers still
   alive at the program's end" and ends 1 if it would have ended 0. So the
   order is checked on every platform, not only where OpenSSL leaks.
-- `GLIDESLOPE_TEST_KEEP_GROUND` keeps the global as it was kept before, for
-  the test.
+- `--test-keep-ground` keeps the global as it was kept before, for the
+  test.
 
 **Verification.**
 - `a_predicting_client_ends_with_its_air_tile_fetcher_gone`
   (tests/cmake/client_ends_with_no_fetcher.cmake): two clients predicting
   over the ground join a server in turn. As it is, the client exits 0 and
-  says nothing; with `GLIDESLOPE_TEST_KEEP_GROUND` it says one fetcher is
+  says nothing; with `--test-keep-ground` it says one fetcher is
   alive and exits 1, every run, so the check is seen to fire. With the
   `reset()` line commented out the test failed ("the client did not end with
   its tile fetcher gone (exit 1)"), and passed again with it put back.
