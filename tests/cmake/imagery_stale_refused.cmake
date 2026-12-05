@@ -26,7 +26,7 @@
 # for a tile stored - so the run tested what it says; both counts are said.
 # Not every one: which tiles a shot asks for depends on its pace and the
 # order its refusals land in, run to run (frame_terrain_imagery_refused.cmake,
-# and below). Before the fix the first
+# and "Held to what does not depend on the shot's pace", further down). Before the fix the first
 # of them was enough to end it.
 # Before the fix it ended at its first refused revalidation: a segfault in a
 # release build, the undefined-behaviour sanitizer's report in a debug one.
@@ -129,14 +129,17 @@ if(_asked EQUAL 0)
 endif()
 # **Held to what does not depend on the shot's pace**: one stored tile or
 # more asked for again, and those left out and those new named. Which tiles
-# a shot asks for depends on how fast its terrain loads: slowed, Cesium
-# refines through coarser levels on the way and asks their imagery too. The
+# a shot asks for depends on how fast its terrain loads: at full speed the
+# c172p's deepest are zoom 9; slowed, it goes on to zoom 12 and asks those
+# levels' imagery too. The
 # aircraft's shot asked 27 and 27 again in 20 of 20 runs here, and was held
 # to every one until CI's Rocky 9 runner (run 47497844937) stored 46 and
 # asked 27 again. Pinned to one core here (`taskset -c 0`) it stored 45 to
 # 47, asked again 27 to 45 of them, and once asked 2 it had never stored;
 # unpinned, with a build beside it, once 26 of 27 (2026-12-06). The terrain
-# shot was held this way already: 44 of 47 and 45 of 50 asked again.
+# shot was held this way already: 44 of 47 and 45 of 50 asked again. Every
+# stored tile at the deepest zoom asked again was tried as a floor, and
+# fails slowed: 6 of 10, and 0 of 6, of the zoom-12 tiles asked again.
 set(_new)
 foreach(_tile IN LISTS _second)
     if(NOT _tile IN_LIST _first)
