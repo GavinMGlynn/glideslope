@@ -2476,11 +2476,16 @@ What the client with the window does that the command-line client does, and what
       held to their bound on Windows.* Done 2026-12-06: not Windows's - her
       tanks, told before the first word, began her prediction again (Linux
       and macOS too on CI); now put on it. Windows 0.03 to 0.58 mm.
-- [ ] **A loading told mid-flight begins her prediction again** (found
+- [x] **A loading told mid-flight begins her prediction again** (found
       2026-12-06, review of #514): the server's word on a loading of
       another name still loses the steps flown on, as her tanks did.
-      *Verification: a client told a new loading after a take-over is put
-      right by no more than without it.*
+      *Verification: every way a loading of another name reaches a client
+      predicting her is found, and either keeps the steps flown or moves
+      her with it (reworded 2026-12-06: no loading is told after a
+      take-over, so the first wording named nothing).* Done 2026-12-06, on figures, no
+      change: a take-over builds her flight at its loading before any
+      prediction, and the one loading told to a live flight is a lesson's,
+      as it puts her at its start - nothing flown before is hers to keep.
 - [ ] **With no given state and her levers never said, a take-over sends the
       aircraft-left's stick** (found 2026-12-06): the server could not say
       her given state ("none") and her WATCH went unanswered for a minute.
