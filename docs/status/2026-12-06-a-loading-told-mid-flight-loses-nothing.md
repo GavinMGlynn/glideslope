@@ -32,3 +32,15 @@ player sees. Not made: no test could be seen red on it.
 right by 2.73 m at its first word - her model's own loading, flown by the
 AI; not this item's (no loading told there). Noted here; it is not judged
 by that test.
+
+**From the review.** The plan's verification asked for a client told a new
+loading after a take-over, which does not happen: a take-over builds her
+flight at its loading. It is reworded to what was checked - every way a
+loading of another name reaches a predicting client, each moving her with
+it. Read in the code by the reviewer: the client loads only on a name that
+differs (a put-back or `AIRCRAFT` said again carries the same one); the
+server changes her loading's name only as a lesson takes her, and each of
+the instructor's four loadings sits beside her `initialize` at the
+lesson's start. Not shown: whether the prediction begun from her old
+motion, the moment before the lesson's start position is heard, draws a
+frame's snap - the start position replaces it either way.
