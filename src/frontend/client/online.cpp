@@ -180,7 +180,7 @@ std::optional<Joined> Online::joined_by(const net::StatePacket& state) const {
         if (!given) {
             return std::nullopt;
         }
-        if (given->none) {
+        if (given->none || given_unsaid_) {
             joined.given_unsaid = true;
         } else {
             if (joined.law && joined.law->simulation_time_s != given->simulation_time_s) {
@@ -609,19 +609,25 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
     clock_.heard(state.simulation_time_s, local_s);
     // **Her levers, asked at a swap, asked again once a second until said**:
     // a request past the server's rate is acknowledged and ignored
-    // (net/budget.hpp). Given up on after a minute, said so, and she is
-    // begun with the flaps this client has.
+    // (net/budget.hpp). **Never given up on**: nothing is sent until they
+    // are (`fly`), and the server holds her on her own levers meanwhile.
+    // Given up on after a minute, as it was, she was taken up with the stick
+    // of the aircraft left, and its first input lowered the gear of an
+    // aircraft taken over as she retracted it (docs/status, 2026-12-06).
+    // Said once, at a minute, for whoever reads why nothing is flown.
     if (levers_asked_first_s_ && !says_own_levers(state)) {
-        if (local_s - *levers_asked_first_s_ >= swap_levers_given_up_after_s) {
-            std::printf("glideslope: the server did not say aircraft %u's levers at the "
-                        "swap; her flaps begun where this client had them, and taken "
-                        "over, its stick where it was\n",
+        if (!levers_long_said_ &&
+            local_s - *levers_asked_first_s_ >= swap_levers_long_after_s) {
+            std::printf("glideslope: the server has not said aircraft %u's levers in a "
+                        "minute of asking; nothing is sent until it does\n",
                         static_cast<unsigned>(mine_));
             std::fflush(stdout);
-            levers_said();
-        } else if (local_s - levers_asked_s_ >= 1.0) {
+            levers_long_said_ = true;
+        }
+        if (local_s - levers_asked_s_ >= 1.0) {
             send_wire_watch(mine_);
             levers_asked_s_ = local_s;
+            ++levers_asks_;
         }
     }
     if (!newest_heard_s_ || state.simulation_time_s > *newest_heard_s_) {
@@ -1040,6 +1046,8 @@ void Online::send_wire_watch(std::uint8_t number) {
 void Online::ask_levers(double local_s) {
     levers_asked_first_s_ = local_s;
     levers_asked_s_ = local_s;
+    levers_asks_ = 1;
+    levers_long_said_ = false;
     send_wire_watch(mine_);
 }
 
@@ -1055,6 +1063,11 @@ bool Online::levers_given(Joined& joined) {
 }
 
 void Online::levers_said() {
+    if (levers_unsaid_asks_ > 0 && levers_asked_first_s_) {
+        std::printf("glideslope: aircraft %u's levers said by a WATCH, asked %u times\n",
+                    static_cast<unsigned>(mine_), levers_asks_);
+        std::fflush(stdout);
+    }
     levers_asked_first_s_.reset();
     send_wire_watch(watching_);
 }

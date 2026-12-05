@@ -235,6 +235,15 @@ public:
     // server whose every answer is lost - riding along in her, or asked.
     // Her levers are then hers only as her given state says them.
     void levers_unsaid() { levers_unsaid_ = true; }
+    // **For a test, her levers said only once asked `asks` times**
+    // (`--test-levers-unsaid-asks N`): every update's word on them before
+    // is dropped, riding along in her or asked, as from a server whose
+    // first answers are lost.
+    void levers_unsaid_asks(unsigned asks) { levers_unsaid_asks_ = asks; }
+    // **For a test, her given state taken as none** (`--test-given-unsaid`),
+    // as from a server that could not write or queue hers: her levers are
+    // then known only when asked.
+    void given_unsaid() { given_unsaid_ = true; }
     // **For a test, a pilot whose controls keep changing** (`--test-pilot`):
     // each input sent is frontend::test_pilot's, as glideslope_cli's are, in
     // place of the stick - so that how many steps of each input are flown
@@ -557,10 +566,13 @@ private:
     // her motor winding, and which no motion carries. The local time they
     // were first asked and last asked, while they are; a `WATCH` of its own
     // on the wire meanwhile, whatever it rides along in (`watching_`, sent
-    // once they are said). Given up on after a minute, as at joining.
+    // once they are said). **Never given up on** (`heard`); said once at a
+    // minute.
     std::optional<double> levers_asked_first_s_;
     double levers_asked_s_ = 0.0;
-    static constexpr double swap_levers_given_up_after_s = 60.0;
+    unsigned levers_asks_ = 0;
+    bool levers_long_said_ = false;
+    static constexpr double swap_levers_long_after_s = 60.0;
     void ask_levers(double local_s);
     void levers_said();
     // **Her levers as her given state says them** (since protocol 29), put
@@ -572,7 +584,8 @@ private:
     void send_wire_watch(std::uint8_t number);
     // Whether this update says its own aircraft's levers.
     bool says_own_levers(const net::StatePacket& state) const {
-        return !levers_unsaid_ && state.watched && state.watched->aircraft == mine_;
+        return !levers_unsaid_ && levers_asks_ >= levers_unsaid_asks_ && state.watched &&
+               state.watched->aircraft == mine_;
     }
     std::optional<double> reconciled_s_;
     // **The newest word on its own aircraft this frame has heard**, to be put
@@ -676,6 +689,8 @@ private:
     bool late_after_take_over_ = false;
     bool spend_requests_first_ = false;
     bool levers_unsaid_ = false;
+    unsigned levers_unsaid_asks_ = 0;
+    bool given_unsaid_ = false;
     bool test_pilot_ = false;
     std::optional<double> test_pilot_gear_;
     // The newest update's time on the session's clock, and the old
