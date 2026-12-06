@@ -2486,11 +2486,16 @@ What the client with the window does that the command-line client does, and what
       change: a take-over builds her flight at its loading before any
       prediction, and the one loading told to a live flight is a lesson's,
       as it puts her at its start - nothing flown before is hers to keep.
-- [ ] **With no given state and her levers never said, a take-over sends the
+- [x] **With no given state and her levers never said, a take-over sends the
       aircraft-left's stick** (found 2026-12-06): the server could not say
       her given state ("none") and her WATCH went unanswered for a minute.
       *Verification: that take-over, made on purpose, sends her levers or
-      nothing until they are known.*
+      nothing until they are known.* Done 2026-12-06: asked until said,
+      never given up; nothing sent meanwhile.
+- [ ] **Joining, her levers unsaid for a minute, the client flies its own
+      stick** (found 2026-12-06): a first join still gives up asking after
+      a minute, as a take-over did. *Verification: a join with her levers
+      said late, made on purpose, sends them or nothing until they are.*
 - [ ] **A NaN lever is written** (found 2026-12-06, the review of #512): the
       levers' writer quantises without checking, and `lround` of a NaN is
       undefined, in `WATCH` and `GIVEN_STATE` alike. *Verification: a lever
