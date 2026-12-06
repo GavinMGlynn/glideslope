@@ -49,3 +49,10 @@ two keep the minute's give-up, as before. Only while a take-over or joining
 again waits to be taken up (`taken_`) is it never given up. The `asked`
 test's first correction is held to 0.1 m, not only said; a stale "or given
 up" comment on `taken_over` mended.
+
+**On the full run** (47587208167): one failure, not this change's -
+`a_server_behind_real_time_hears_every_client_and_lets_none_go_that_is_joining`
+(glideslope_cli and the server, which this change does not touch): the
+server 3,016 steps behind and the four aircraft banked 2 to 58 degrees in
+their clients' twenty seconds. Passed 5 of 5 here and 3 of 3 on two loaded
+cores (2,134 steps behind). Its own Phase 12c item.
