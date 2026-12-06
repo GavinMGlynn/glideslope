@@ -58,8 +58,8 @@
 # held up until her first input). The client said a minute's asking given
 # up on, and was taken up with the aircraft left's stick (docs/status,
 # 2026-12-06); it now asks until they are said. Her first correction is
-# said, not held: begun from a word without her given state, her
-# prediction is not flown on from it (it is `stick`'s and `unsaid`'s).
+# held to a looser FIRST_M: begun from a word without her given state, her
+# prediction is not flown on from it as `stick`'s and `unsaid`'s are.
 #
 # **Seen red**: see
 # docs/status/2026-12-02-after-a-take-over-the-stick-starts-at-her-levers.md,
@@ -305,9 +305,7 @@ endif()
 set(_first_m "${CMAKE_MATCH_1}")
 message(STATUS "${PILOT}: the first correction after the take-over ${_first_m} m, the bound "
                "${FIRST_M} m")
-if(PILOT STREQUAL "asked")
-    message(STATUS "asked: the first correction said, not held (see above)")
-elseif(NOT _first_m LESS FIRST_M)
+if(NOT _first_m LESS FIRST_M)
     message(FATAL_ERROR "the first correction after the take-over was ${_first_m} m, the bound "
                         "${FIRST_M} m: her prediction did not fly her levers:\n${_out}")
 endif()

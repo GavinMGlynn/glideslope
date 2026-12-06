@@ -566,8 +566,9 @@ private:
     // her motor winding, and which no motion carries. The local time they
     // were first asked and last asked, while they are; a `WATCH` of its own
     // on the wire meanwhile, whatever it rides along in (`watching_`, sent
-    // once they are said). **Never given up on** (`heard`); said once at a
-    // minute.
+    // once they are said). **Across a take-over or joining again never
+    // given up on** (`heard`), said once at a minute; taken back or
+    // resuming, given up on at a minute.
     std::optional<double> levers_asked_first_s_;
     double levers_asked_s_ = 0.0;
     unsigned levers_asks_ = 0;
