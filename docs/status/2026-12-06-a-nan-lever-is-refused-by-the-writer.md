@@ -27,5 +27,5 @@ TRANSPORT.md says a lever that is not a number is never written.
 
 **Not tested**: the server's fallback (an update without the watched
 controls) runs only where an aircraft's levers are not numbers, which no
-flight model on the server is known to produce; it is three lines beside
+flight model on the server is known to produce; it is a dozen lines beside
 the writer's refusal.
