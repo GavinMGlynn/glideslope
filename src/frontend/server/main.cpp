@@ -1305,6 +1305,9 @@ struct Connection {
     bool told_session = false;
     // Its first state update not sent (`--test-first-update-lost`), once.
     bool first_update_lost = false;
+    // When an update was last sent without the watched aircraft's levers,
+    // which could not be written, and said so (server up-time).
+    double unwritten_levers_said_s = -1.0e9;
     std::vector<std::uint8_t> lobby_told;
     std::vector<int> weathers_told;
     std::vector<int> runway_conditions_told;
@@ -7960,7 +7963,21 @@ int run(const Options& o) {
                 packet.watched = c.watching != glideslope::net::no_aircraft
                                      ? fleet->controls_of(c.watching)
                                      : std::nullopt;
-                const auto said = glideslope::net::write_state(packet);
+                auto said = glideslope::net::write_state(packet);
+                // **A watched lever that is not a number** is refused by the
+                // writer; the update goes without the watched controls
+                // rather than not at all, said once a second at most.
+                if (!said && packet.watched) {
+                    packet.watched.reset();
+                    said = glideslope::net::write_state(packet);
+                    if (said && up_s - c.unwritten_levers_said_s >= 1.0) {
+                        c.unwritten_levers_said_s = up_s;
+                        std::printf("aircraft %u's levers could not be written to a "
+                                    "client watching her; its update sent without them\n",
+                                    static_cast<unsigned>(c.watching));
+                        std::fflush(stdout);
+                    }
+                }
                 const auto to = glideslope::platform::address_of(address);
                 // What must arrive goes first, so that an aircraft is
                 // introduced before the update that first names it - on the

@@ -96,6 +96,20 @@ bool read_own_motion(Reader& r, OwnMotion& m) {
     return own_motion_is_one(m);
 }
 
+// **Her levers, every one a number**: quantising a NaN is undefined
+// (`std::lround`), so one is refused before it is written, in a `WATCH`'s
+// and a given state's alike; an infinity too, as everywhere else.
+bool levers_are_numbers(const Watched& c) {
+    for (const double v : {c.aileron, c.elevator, c.rudder, c.throttle, c.flaps, c.pitch_trim,
+                           c.roll_trim, c.yaw_trim, c.mixture, c.propeller, c.flaps_at}) {
+        if (!a_number(v)) return false;
+    }
+    for (const std::optional<double>& v : {c.gear, c.speedbrake, c.held_trim}) {
+        if (v && !a_number(*v)) return false;
+    }
+    return true;
+}
+
 // **Her levers, after the aircraft's number** (`WATCH`'s, and since
 // protocol 29 a given state's): ten controls, the held trim, the mixture and
 // propeller levers, and where her flaps are, each a 16-bit fraction.
@@ -236,6 +250,9 @@ std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state) {
         }
     }
     if (state.yours && !own_motion_is_one(*state.yours)) {
+        return std::nullopt;
+    }
+    if (state.watched && !levers_are_numbers(*state.watched)) {
         return std::nullopt;
     }
 
@@ -439,7 +456,8 @@ std::size_t first_block_bytes(std::size_t engines, std::size_t tanks) {
 bool given_is_one(const GivenState& m) {
     if (m.none || !a_number(m.simulation_time_s) || !own_motion_is_one(m.motion) ||
         m.engines.size() > most_given_engines || m.controls.size() > most_given_controls ||
-        m.tank_lbs.size() > most_tanks || m.levers.aircraft != m.aircraft) {
+        m.tank_lbs.size() > most_tanks || m.levers.aircraft != m.aircraft ||
+        !levers_are_numbers(m.levers)) {
         return false;
     }
     for (const GivenState::Engine& e : m.engines) {

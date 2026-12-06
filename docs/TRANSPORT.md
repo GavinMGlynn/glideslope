@@ -1804,7 +1804,9 @@ where a law flies her in its prediction too.
 **Last, the controls of the aircraft this client is watching** (`WATCH`),
 after a flag of their own. Each is a 16-bit fraction, as inputs are, of -1 to
 1 or 0 to 1; there is no room in a full packet for every aircraft's, so a
-client is told of the one it watches.
+client is told of the one it watches. A lever that is not a number is never
+written, here or in a `GIVEN_STATE`: a server whose watched aircraft has one
+sends the update without them.
 
 | written as | field |
 | --- | --- |

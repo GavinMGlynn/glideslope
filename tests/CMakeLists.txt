@@ -508,6 +508,7 @@ set(GLIDESLOPE_UNIT_TESTS
     her_engines_and_flight_controls_said_in_parts_are_gathered_whole_and_only_whole
     every_refusal_the_document_lists_for_a_given_state_is_refused
     a_given_state_of_none_to_say_is_heard_as_none
+    a_lever_that_is_not_a_number_is_refused_by_the_writer_in_a_watch_and_a_given_state
     a_state_packet_carries_the_controls_of_the_aircraft_its_client_watches
     a_state_packet_carries_a_wreck_and_refuses_a_condition_it_does_not_know
     a_state_packet_with_a_controller_that_is_not_one_is_refused

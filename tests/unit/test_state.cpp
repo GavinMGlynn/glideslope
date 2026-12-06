@@ -1420,3 +1420,60 @@ GLIDESLOPE_TEST(a_given_state_of_none_to_say_is_heard_as_none) {
     as_none.none = true;
     check(!glideslope::net::write_given_state(as_none), "none is not written as parts");
 }
+
+// **A lever that is not a number is refused by the writer**, in a state
+// update's watched controls (`WATCH`'s) and a given state's alike: quantising
+// one is undefined (`std::lround` of a NaN). Every lever - the fourteen 16-bit
+// slots, the gear, speedbrake and held trim set so that they are written -
+// against a NaN and both infinities: 42 cases each, counted. The same levers
+// as numbers are written by both.
+GLIDESLOPE_TEST(a_lever_that_is_not_a_number_is_refused_by_the_writer_in_a_watch_and_a_given_state) {
+    using glideslope::net::Watched;
+    const glideslope::net::GivenState given = given_example(1, 1, 1);
+    StatePacket packet = a_packet(2);
+    packet.watched = given.levers;
+    check(glideslope::net::write_state(packet).has_value(), "the levers as numbers are written");
+    check(glideslope::net::write_given_state(given).has_value(),
+          "her given state with them as numbers is written");
+    const std::size_t levers = 14;
+    const auto set = [](Watched& c, std::size_t lever, double v) {
+        switch (lever) {
+        case 0: c.aileron = v; break;
+        case 1: c.elevator = v; break;
+        case 2: c.rudder = v; break;
+        case 3: c.throttle = v; break;
+        case 4: c.flaps = v; break;
+        case 5: c.gear = v; break;
+        case 6: c.speedbrake = v; break;
+        case 7: c.pitch_trim = v; break;
+        case 8: c.roll_trim = v; break;
+        case 9: c.yaw_trim = v; break;
+        case 10: c.held_trim = v; break;
+        case 11: c.mixture = v; break;
+        case 12: c.propeller = v; break;
+        case 13: c.flaps_at = v; break;
+        default: check(false, "a lever that is not one of the fourteen"); break;
+        }
+    };
+    std::size_t walked = 0;
+    const double up = std::numeric_limits<double>::infinity();
+    for (const double bad : {std::numeric_limits<double>::quiet_NaN(), up, -up}) {
+        for (std::size_t lever = 0; lever < levers; ++lever) {
+            StatePacket s = packet;
+            set(*s.watched, lever, bad);
+            check(!glideslope::net::write_state(s).has_value(),
+                  "a state update with lever " + std::to_string(lever) + " " +
+                      std::to_string(bad) + " is not written");
+            glideslope::net::GivenState g = given;
+            set(g.levers, lever, bad);
+            check(!glideslope::net::write_given_state(g).has_value(),
+                  "a given state with lever " + std::to_string(lever) + " " +
+                      std::to_string(bad) + " is not written");
+            ++walked;
+        }
+    }
+    check(walked == 3 * levers,
+          "every lever walked: " + std::to_string(walked) + " of " + std::to_string(3 * levers));
+    std::printf("a lever not a number: %zu of %zu cases refused by both writers\n", walked,
+                3 * levers);
+}
