@@ -238,7 +238,7 @@ public:
     // **For a test, her levers said only once asked `asks` times**
     // (`--test-levers-unsaid-asks N`): every update's word on them before
     // is dropped, riding along in her or asked, as from a server whose
-    // first answers are lost.
+    // first answers are lost - joining, a take-over or joining again.
     void levers_unsaid_asks(unsigned asks) { levers_unsaid_asks_ = asks; }
     // **For a test, her given state taken as none** (`--test-given-unsaid`),
     // as from a server that could not write or queue hers: her levers are
@@ -777,23 +777,23 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                     // - a STOVL law made on her first input flew her on a
                     // pitch trim of nought where the server's flew the trim
                     // it had held her on (docs/status, 2026-10-29).
-                    // **And given up on after a minute all told**, heard or
-                    // not: a server answers a WATCH of its own aircraft
-                    // within a second of an asking within its rate, so a
-                    // minute of askings unanswered is a server that will not
-                    // say them, and she flies on this client's own levers,
-                    // said so (glideslope's "did not say its levers").
-                    constexpr double levers_given_up_after_s = 60.0;
-                    const double asked_first_s = local_s();
+                    // **Never given up on while the server is heard**: a
+                    // minute of askings unanswered was once given up on,
+                    // and she was flown on this client's own levers - an
+                    // aircraft given on final, gear down, had its first
+                    // input raise them (docs/status, 2026-12-06). Nothing
+                    // is sent until this returns.
                     double asked_s = local_s();
                     double heard_s = local_s();
-                    while (local_s() - heard_s < give_up_after_s &&
-                           local_s() - asked_first_s < levers_given_up_after_s &&
-                           !joined->levers) {
+                    unsigned asks = 1;
+                    while (local_s() - heard_s < give_up_after_s && !joined->levers) {
                         poll_here(local_s());
                         for (net::StatePacket& state : session_.take_states()) {
                             heard_s = local_s();
-                            if (state.watched && state.watched->aircraft == mine_) {
+                            // For a test, dropped until asked enough
+                            // (`levers_unsaid_asks`).
+                            if (state.watched && state.watched->aircraft == mine_ &&
+                                asks >= levers_unsaid_asks_) {
                                 joined->levers = state.watched;
                             }
                             // Where it is, from the newest word, not the
@@ -810,10 +810,28 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                         if (!joined->levers && local_s() - asked_s >= 1.0) {
                             send_watch(mine_);
                             asked_s = local_s();
+                            ++asks;
                         }
                         if (!joined->levers) {
                             std::this_thread::sleep_for(std::chrono::milliseconds(5));
                         }
+                    }
+                    // **The server gone quiet before saying them** is a
+                    // join that did not happen, not one flown on this
+                    // client's own levers.
+                    if (!joined->levers) {
+                        send_watch(net::no_aircraft);
+                        std::printf("glideslope: the server went quiet before it said aircraft "
+                                    "%u's levers; not joined\n",
+                                    static_cast<unsigned>(mine_));
+                        std::fflush(stdout);
+                        return std::nullopt;
+                    }
+                    if (levers_unsaid_asks_ > 0) {
+                        std::printf("glideslope: aircraft %u's levers said by a WATCH, asked %u "
+                                    "times\n",
+                                    static_cast<unsigned>(mine_), asks);
+                        std::fflush(stdout);
                     }
                     send_watch(net::no_aircraft);
                     givens_used_ = session_.told().given_states_heard();
