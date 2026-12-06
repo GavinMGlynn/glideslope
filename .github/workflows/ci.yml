@@ -493,7 +493,7 @@ jobs:
           # came: 20 MB of EPEL's metadata took 35 of a shard's 45 minutes
           # (run 47609412662). Under 100 kB/s for 30 seconds, dnf leaves it
           # for the next mirror, and every later dnf in this container too.
-          printf 'minrate=50k\ntimeout=30\n' >> /etc/dnf/dnf.conf
+          printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf
           for attempt in 1 2 3 4; do
             dnf --setopt=install_weak_deps=False -y install git && exit 0
             echo "::warning::dnf attempt $attempt failed; retrying"
