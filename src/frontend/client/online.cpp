@@ -609,25 +609,37 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
     clock_.heard(state.simulation_time_s, local_s);
     // **Her levers, asked at a swap, asked again once a second until said**:
     // a request past the server's rate is acknowledged and ignored
-    // (net/budget.hpp). **Never given up on**: nothing is sent until they
-    // are (`fly`), and the server holds her on her own levers meanwhile.
-    // Given up on after a minute, as it was, she was taken up with the stick
-    // of the aircraft left, and its first input lowered the gear of an
-    // aircraft taken over as she retracted it (docs/status, 2026-12-06).
-    // Said once, at a minute, for whoever reads why nothing is flown.
+    // (net/budget.hpp). **Across a take-over or joining again, never given
+    // up on**: nothing is sent until they are (`fly`, while `taken_`), and
+    // the server holds her on her own levers meanwhile. Given up on after a
+    // minute, as it was, she was taken up with the stick of the aircraft
+    // left, and its first input lowered the gear of an aircraft taken over
+    // as she retracted it (docs/status, 2026-12-06); said once at a minute,
+    // for whoever reads why nothing is flown. **Taken back, or resuming
+    // after a let-go, given up on after a minute as before**: the stick is
+    // already this aircraft's and is sent throughout, and her prediction,
+    // waiting on them, begins again with the flaps this client has.
     if (levers_asked_first_s_ && !says_own_levers(state)) {
-        if (!levers_long_said_ &&
-            local_s - *levers_asked_first_s_ >= swap_levers_long_after_s) {
-            std::printf("glideslope: the server has not said aircraft %u's levers in a "
-                        "minute of asking; nothing is sent until it does\n",
+        const double asked_for_s = local_s - *levers_asked_first_s_;
+        if (!taken_ && asked_for_s >= swap_levers_long_after_s) {
+            std::printf("glideslope: the server did not say aircraft %u's levers at the "
+                        "swap; her flaps begun where this client had them\n",
                         static_cast<unsigned>(mine_));
             std::fflush(stdout);
-            levers_long_said_ = true;
-        }
-        if (local_s - levers_asked_s_ >= 1.0) {
-            send_wire_watch(mine_);
-            levers_asked_s_ = local_s;
-            ++levers_asks_;
+            levers_said();
+        } else {
+            if (taken_ && !levers_long_said_ && asked_for_s >= swap_levers_long_after_s) {
+                std::printf("glideslope: the server has not said aircraft %u's levers in a "
+                            "minute of asking; nothing is sent until it does\n",
+                            static_cast<unsigned>(mine_));
+                std::fflush(stdout);
+                levers_long_said_ = true;
+            }
+            if (local_s - levers_asked_s_ >= 1.0) {
+                send_wire_watch(mine_);
+                levers_asked_s_ = local_s;
+                ++levers_asks_;
+            }
         }
     }
     if (!newest_heard_s_ || state.simulation_time_s > *newest_heard_s_) {
@@ -1189,7 +1201,7 @@ std::optional<Online::OwnLoading> Online::own_loading() const {
 std::optional<Joined> Online::taken_over() {
     const auto lock = held();
     // **Not until her levers are said**, asked at a take-over or at joining
-    // again - or given up.
+    // again: never given up on (`heard`).
     if (taken_ && levers_asked_first_s_) {
         return std::nullopt;
     }

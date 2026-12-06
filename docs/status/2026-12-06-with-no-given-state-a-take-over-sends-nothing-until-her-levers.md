@@ -26,9 +26,9 @@ levers said by a WATCH, asked K times".
   state none and her levers dropped until asked 3 times. Said once asked
   3 times; 12 of 12 levers sent as told, 7 differing from the stick's own;
   the server held her gear up until her first input and was sent up in
-  it. Her first correction after, 26.4 mm, is said and not held: begun
-  without her given state, her prediction is not flown on from it (that is
-  what `stick` and `unsaid` hold to 0.5 mm).
+  it. Her first correction after, 26.4 mm, is held to 0.1 m: begun
+  without her given state, her prediction is not flown on from it as
+  `stick`'s and `unsaid`'s are (held to 0.5 mm).
 - **Seen red**: with the give-up put back at 1.5 s (shorter than the three
   askings), the server's first input since the take-over carried gear
   10000/10000, down - the aircraft left's stick - and the test failed on
@@ -40,3 +40,12 @@ levers said by a WATCH, asked K times".
 **Left open, its own item**: a *first* join (`Online::join`) still gives up
 asking her levers after a minute and flies the client's own stick; and
 glideslope_cli, which takes no `GIVEN_STATE`, asks by `WATCH` as before.
+
+**From the review.** One asking served four swaps: a take-over, joining
+again, a take-back and resuming after a let-go. In the last two the stick is
+already this aircraft's and is sent throughout, and her prediction waits on
+her levers (`resuming_`), so never giving up would never begin it again: those
+two keep the minute's give-up, as before. Only while a take-over or joining
+again waits to be taken up (`taken_`) is it never given up. The `asked`
+test's first correction is held to 0.1 m, not only said; a stale "or given
+up" comment on `taken_over` mended.
