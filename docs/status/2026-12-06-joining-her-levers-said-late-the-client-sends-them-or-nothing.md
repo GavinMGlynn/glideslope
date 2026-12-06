@@ -31,3 +31,8 @@ steps; glideslope_cli "heard 0 state updates"), with players on final or
 not. The test runs one AI aircraft beside her, and says why.
 
 glideslope_cli, which takes no `GIVEN_STATE`, keeps its own minute.
+
+**From the review.** Not tested, and named: the server going quiet before
+it says her levers ("not joined"). Building it needs a server that stops
+answering between giving her and saying them; no test switch does that
+yet, and its outcome - no join - sends nothing either way.
