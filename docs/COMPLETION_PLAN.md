@@ -2502,10 +2502,12 @@ What the client with the window does that the command-line client does, and what
       four aircraft banked only 2 to 58 degrees, not past 90. *Verification:
       the clients fly until banked, not for a time; the test passing on two
       loaded cores here.*
-- [ ] **A NaN lever is written** (found 2026-12-06, the review of #512): the
+- [x] **A NaN lever is written** (found 2026-12-06, the review of #512): the
       levers' writer quantises without checking, and `lround` of a NaN is
       undefined, in `WATCH` and `GIVEN_STATE` alike. *Verification: a lever
       that is not a number is refused by the writer, for both, shown red.*
+      Done 2026-12-06: refused by both; the server sends an update without
+      them rather than none.
 - [ ] **Every piston replay restores her manifold pressure** (found
       2026-12-05): restored at every word, the S.23's engine stopped on the
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
