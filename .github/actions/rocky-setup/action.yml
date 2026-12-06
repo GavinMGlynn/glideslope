@@ -14,6 +14,16 @@ runs:
     - name: Install dependencies
       shell: bash
       run: |
+        began=$SECONDS
+        # The job's first dnf (its git step) set a floor: a mirror under
+        # 100 kB/s for 30 seconds is left for the next (ci.yml says why).
+        # Read back as dnf reads it, or this fails.
+        floor=$(python3 -c 'import dnf; b = dnf.Base(); b.conf.read(); print(int(b.conf.minrate), int(b.conf.timeout))')
+        if [ "$floor" != "102400 30" ]; then
+          echo "::error::dnf reads minrate and timeout as '$floor', not '102400 30'"
+          exit 1
+        fi
+        echo "dnf leaves a mirror under 100 kB/s for 30 seconds"
         dnf_opts="--setopt=install_weak_deps=False --setopt=tsflags=nodocs -y"
         # Rocky's mirrors go away for minutes at a time, and gearstick's CI
         # learned to tell that apart from a real failure by retrying.
@@ -46,3 +56,4 @@ runs:
           xorg-x11-server-Xvfb \
           nasm make perl-IPC-Cmd perl-FindBin perl-File-Compare perl-File-Copy \
           perl-Time-Piece zip unzip tar zstd pkgconf-pkg-config kernel-headers
+        echo "the Rocky set-up took $((SECONDS - began)) seconds"

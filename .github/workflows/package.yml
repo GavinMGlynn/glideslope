@@ -52,6 +52,9 @@ jobs:
     steps:
       - name: Install dependencies
         run: |
+          # A mirror slower than 100 kB/s for 30 seconds is left for the
+          # next, not waited on (ci.yml's git step says why).
+          printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf
           dnf_opts="--setopt=install_weak_deps=False --setopt=tsflags=nodocs -y"
           dnf_run() {
             for attempt in 1 2 3 4; do
@@ -216,7 +219,15 @@ jobs:
           # on ubuntu:24.04 in run 35336574744, gone when run again - leaves
           # every thread's stack in the log. Its status is the client's.
           if command -v dnf > /dev/null; then
-            dnf install -y --setopt=install_weak_deps=False mesa-vulkan-drivers vulkan-loader gdb
+            printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf
+            # Four attempts, as the tarball's build makes: with the floor, a
+            # container whose every mirror crawls fails where it once waited.
+            for attempt in 1 2 3 4; do
+              dnf install -y --setopt=install_weak_deps=False mesa-vulkan-drivers vulkan-loader gdb && break
+              [ $attempt = 4 ] && { echo "::error::dnf would not complete in four attempts"; exit 1; }
+              echo "::warning::dnf attempt $attempt failed; clearing the cache and retrying"
+              dnf clean all || true; sleep $((attempt * 15))
+            done
           else
             apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 gdb
           fi

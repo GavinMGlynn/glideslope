@@ -22,10 +22,12 @@
 # **Rocky Linux 10, as the server is hosted on** - an EC2 instance running it,
 # or Fargate running this. Its CMake (3.30) and GCC (14) are new enough as they
 # come; Rocky 9's CMake, 3.26, was not, which nobody knew until CI first built
-# this image. libsodium is in EPEL, and ninja in CRB.
+# this image. libsodium is in EPEL, and ninja in CRB. A mirror under 100 kB/s
+# for 30 seconds is left for the next, as in CI's Rocky jobs (ci.yml says why).
 FROM rockylinux/rockylinux:10 AS build
 
-RUN dnf install -y --setopt=install_weak_deps=False dnf-plugins-core epel-release \
+RUN printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf \
+ && dnf install -y --setopt=install_weak_deps=False dnf-plugins-core epel-release \
  && dnf config-manager --set-enabled crb \
  && dnf install -y --allowerasing --setopt=install_weak_deps=False \
         gcc-c++ cmake ninja-build git \
@@ -48,7 +50,8 @@ FROM rockylinux/rockylinux:10
 # `--allowerasing`: the image carries curl-minimal, whose libcurl-minimal
 # conflicts with the full libcurl; dnf may swap one for the other. And
 # shadow-utils, for useradd, which the minimal image has not got.
-RUN dnf install -y --setopt=install_weak_deps=False epel-release \
+RUN printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf \
+ && dnf install -y --setopt=install_weak_deps=False epel-release \
  && dnf install -y --allowerasing --setopt=install_weak_deps=False \
         libsodium sqlite-libs libcurl shadow-utils \
  && dnf clean all \
