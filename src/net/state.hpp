@@ -286,7 +286,8 @@ struct StatePacket {
 };
 
 // The bytes of a state packet, `Inside::state` first. Nothing if it holds
-// more than `most_aircraft_in_a_state` aircraft, or a number that is not one.
+// more than `most_aircraft_in_a_state` aircraft, or a number that is not one
+// - a lever of the watched aircraft's among them.
 std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state);
 
 // A state packet out of a sealed body's plaintext. Nothing if it is not one:
@@ -451,7 +452,7 @@ inline constexpr std::uint8_t most_given_phase = 6;
 inline constexpr std::size_t most_given_part_bytes = 1024;
 
 // Its parts' bytes, `GIVEN_STATE` first, each within `most_given_part_bytes`;
-// nothing for a number that is not one, a tank below nought, or more
+// nothing for a number that is not one (her levers' too), a tank below nought, or more
 // engines, values or tanks than it may carry.
 std::optional<std::vector<std::vector<std::uint8_t>>> write_given_state(const GivenState& m);
 // **That there is none to say**, for `aircraft` at that step: one part of

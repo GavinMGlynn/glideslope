@@ -2502,10 +2502,12 @@ What the client with the window does that the command-line client does, and what
       four aircraft banked only 2 to 58 degrees, not past 90. *Verification:
       the clients fly until banked, not for a time; the test passing on two
       loaded cores here.*
-- [ ] **A NaN lever is written** (found 2026-12-06, the review of #512): the
+- [x] **A NaN lever is written** (found 2026-12-06, the review of #512): the
       levers' writer quantises without checking, and `lround` of a NaN is
       undefined, in `WATCH` and `GIVEN_STATE` alike. *Verification: a lever
       that is not a number is refused by the writer, for both, shown red.*
+      Done 2026-12-06: refused by both; the server sends an update without
+      them rather than none.
 - [ ] **Every piston replay restores her manifold pressure** (found
       2026-12-05): restored at every word, the S.23's engine stopped on the
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
@@ -2642,6 +2644,12 @@ The pipeline: its length, its caches and what it costs a pull request.
       minutes. Ubuntu jobs now fetch from archive.ubuntu.com. *Verification:
       every Ubuntu job of a full run says its mirror moved, its set-up under
       five minutes; the step fails if Azure is still named.* Done 2026-12-04.
+- [ ] **Rocky's EPEL mirror crawled, and a test shard ran out of time**
+      (2026-12-06, #517's full run 47609412662): 20 MB of EPEL's metadata at
+      10 kB/s took 35 of its 45 minutes, and dnf's retry never came - slow
+      is not failed. *Verification: dnf leaves a mirror slower than a stated
+      rate for the next; every Rocky job of a full run sets up in under five
+      minutes.*
 - [ ] **vcpkg rebuilds every package when GitHub updates a runner's compiler**
       (26-28 minutes a Windows configure). *Verification: a new runner image
       costs one rebuild, saved, not one per run.* Windows restores from
