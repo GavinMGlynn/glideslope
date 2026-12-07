@@ -25,3 +25,7 @@ check do not: they start the server as an operator would.
   aircraft, not one". Reverted.
 - The 14 tests whose servers had `--ai 0` for more than minting a key,
   linux-debug: 14 of 14.
+
+**On the train (#521).** Its plan item came with #518, and is ticked here.
+#518's client_join_levers_late.cmake, written beside this, mints its key
+with `--test-nothing-to-fly` too.
