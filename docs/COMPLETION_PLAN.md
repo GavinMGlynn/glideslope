@@ -2576,10 +2576,17 @@ What the client with the window does that the command-line client does, and what
       step, over the 0.05 bound, at step 421 with YSSY's share still whole -
       not where the stations blend. *Verification: the step's cause named
       and gone; the test passing its nightly five times a night for a week.*
-- [ ] **The HUD test's credit line once read "????"** (found 2026-12-05,
+- [ ] **A take-over's first correction was once 0.88 m** (found 2026-12-08,
+      main's macOS release run 47711164639): the Learjet's levers told and
+      sent right, her prediction off by about the 0.87 m she flies in one
+      step at 202 knots; the bound is 0.5 mm. *Verification: the cause named
+      and built on purpose, seen red, and in bound.*
+- [x] **The HUD test's credit line once read "????"** (found 2026-12-05,
       Windows debug Direct3D 12, run 47497844937): every figure read right,
       and the DEM's credit did not. *Verification: the cause named, and the
-      test passing 50 of 50 runs on Direct3D 12 here.*
+      test passing 50 of 50 runs on Direct3D 12 here.* Done 2026-12-08: the
+      live imagery was not had, and its credit rightly not drawn; the tests'
+      imagery is from a file now. 50 of 50.
 
 ---
 

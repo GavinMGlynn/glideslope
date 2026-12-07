@@ -2364,7 +2364,8 @@ add_test(NAME a_stale_cached_tile_whose_fetch_gets_no_answer_is_answered_as_a_fa
 set(_recorded_weather
     -DSTUB=$<TARGET_FILE:glideslope_http_stub>
     -DMETAR_FILE=${CMAKE_CURRENT_SOURCE_DIR}/data/weather/aviationweather-metars-2026-09-17T1600Z.json
-    -DFORECAST_FILE=${CMAKE_CURRENT_SOURCE_DIR}/data/weather/open-meteo-sydney-2026-09-17.json)
+    -DFORECAST_FILE=${CMAKE_CURRENT_SOURCE_DIR}/data/weather/open-meteo-sydney-2026-09-17.json
+    -DIMAGERY_FILE=${CMAKE_CURRENT_SOURCE_DIR}/data/imagery/grey.jpg)
 foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
     add_test(NAME the_hud_shows_the_flights_state_at_the_tick_it_was_shot_on_${_driver}
         COMMAND ${CMAKE_COMMAND}
