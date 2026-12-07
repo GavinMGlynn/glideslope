@@ -2558,6 +2558,18 @@ What the client with the window does that the command-line client does, and what
       one core), a shot goes on to deeper zooms' imagery, so no tile set is
       fixed; held, as the terrain shot is, to one or more asked again, the
       rest named. 20 of 20, half on one core.
+- [ ] **The S.23 taken back had her flaps barely out** (found 2026-12-06,
+      Windows debug, #519's full run 47619804907):
+      `glideslope_cli_taking_back_every_aircraft_with_flaps_..._where_the_servers_are`
+      found the short S.23's flaps told at 39/10000 at the take-back, not
+      out, so it tested nothing. *Verification: the cause named; the lever
+      waited on as an event, not a time; the test passing on two loaded
+      cores here.*
+- [ ] **A client under the stations' weather felt a step in the wind**
+      (found 2026-12-07, nightly 47713452929, ubuntu): 0.165 m/s in one
+      step, over the 0.05 bound, at step 421 with YSSY's share still whole -
+      not where the stations blend. *Verification: the step's cause named
+      and gone; the test passing its nightly five times a night for a week.*
 - [ ] **The HUD test's credit line once read "????"** (found 2026-12-05,
       Windows debug Direct3D 12, run 47497844937): every figure read right,
       and the DEM's credit did not. *Verification: the cause named, and the
@@ -2644,12 +2656,13 @@ The pipeline: its length, its caches and what it costs a pull request.
       minutes. Ubuntu jobs now fetch from archive.ubuntu.com. *Verification:
       every Ubuntu job of a full run says its mirror moved, its set-up under
       five minutes; the step fails if Azure is still named.* Done 2026-12-04.
-- [ ] **Rocky's EPEL mirror crawled, and a test shard ran out of time**
+- [x] **Rocky's EPEL mirror crawled, and a test shard ran out of time**
       (2026-12-06, #517's full run 47609412662): 20 MB of EPEL's metadata at
       10 kB/s took 35 of its 45 minutes, and dnf's retry never came - slow
       is not failed. *Verification: dnf leaves a mirror slower than a stated
       rate for the next; every Rocky job of a full run sets up in under five
-      minutes.*
+      minutes.* Done 2026-12-08: under 100 kB/s for 30 s; seven Rocky jobs
+      set up in 24 to 43 s.
 - [ ] **vcpkg rebuilds every package when GitHub updates a runner's compiler**
       (26-28 minutes a Windows configure). *Verification: a new runner image
       costs one rebuild, saved, not one per run.* Windows restores from
