@@ -412,7 +412,8 @@ void print_usage(std::FILE* out) {
         "                     aircraft has flown 50 km from where they were found\n"
         "  --metar REPORT     fly the weather this METAR reports, observed on the\n"
         "                     ground at --station LAT,LON[,METRES] (by default where\n"
-        "                     the AI's plan starts, at sea level)\n"
+        "                     the first aircraft is, or with none the plan starts,\n"
+        "                     at sea level)\n"
         "  --metar-then S REPORT  with --metar: at S seconds on the session's clock,\n"
         "                     this METAR instead, as a fetch again would bring\n"
         "                     (for tests). Without --weather or --metar, still air\n"
@@ -583,6 +584,9 @@ std::string wrong_with(const Options& o) {
     if (o.window && o.plain) {
         return "--plain is how the terminal's dashboard is drawn, and --window draws "
                "it in a window instead";
+    }
+    if (o.nothing_to_fly && (o.ai > 0 || !o.fly.empty())) {
+        return "--test-nothing-to-fly flies nothing, so it wants --ai 0 and no --fly";
     }
     if (o.lose_goodbyes && !o.drop_once_flown) {
         return "--lose-goodbyes loses the goodbyes of --drop-once-flown's drop, and there is "
@@ -3842,7 +3846,9 @@ public:
         }
         return out;
     }
-    // Where the AI's plan starts, for a METAR given with no --station.
+    // Where the first aircraft is, for a METAR given with no --station: the
+    // AI's, where its plan starts - or where that plan starts the players, on
+    // a server with no aircraft yet.
     std::optional<std::pair<double, double>> first_place() const {
         for (const std::vector<Aircraft>* each : {&flown_, &waiting_}) {
             if (!each->empty()) {
@@ -3851,7 +3857,7 @@ public:
                                       a.aircraft->property("position/long-gc-deg"));
             }
         }
-        return std::nullopt;
+        return std::make_pair(start_.latitude_deg, start_.longitude_deg);
     }
 
     // **An aircraft given to the AI in the air, planned by the server's
@@ -7153,7 +7159,9 @@ int run(const Options& o) {
                                const glideslope::world::RunwayEnd&,
                                const std::vector<glideslope::world::RunwayEnd>&) { return wet; };
         }
-        fleet.emplace(o.data, o.fly, o.ai, o.plan, o.planners, o.task, o.ai_spacing_s,
+        // `--data`, or data/ beside the program, as the usage says: given only
+        // when said, the fleet looked for its data where the server was run.
+        fleet.emplace(o.data.empty() ? glideslope::platform::data_directory() : o.data, o.fly, o.ai, o.plan, o.planners, o.task, o.ai_spacing_s,
                       planners_wet, o.hand_over_planner);
         fleet->fail_engines_at(o.fail_engine_at_s);
         fleet->move_taken_back(o.test_move_taken_back_s, o.test_move_taken_back_m);
@@ -7213,6 +7221,7 @@ int run(const Options& o) {
         } else if (const auto at = fleet->first_place()) {
             r.surface.latitude_deg = at->first;
             r.surface.longitude_deg = at->second;
+            std::printf("no --station: the METAR's is at %.4f, %.4f\n", at->first, at->second);
         }
         r.air_seed = glideslope::world::air_seed_of(r.surface.metar);
         return glideslope::frontend::fit_to_send(std::move(r));

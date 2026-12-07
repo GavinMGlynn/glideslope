@@ -75,8 +75,23 @@ if(NOT _rc EQUAL 0)
     cmake_language(EXIT 77)
 endif()
 
-# Give it a moment to bind and print its key.
-execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 4)
+# **Until it says it is listening, or has ended**: it builds its fleet first,
+# which may fetch the geoid, and how long that takes is the machine's. Two
+# minutes the most, which is a fault to see.
+foreach(_look RANGE 1 480)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.25)
+    if(EXISTS "${_log}")
+        file(READ "${_log}" _said)
+        if(_said MATCHES "listening on port ")
+            break()
+        endif()
+    endif()
+    execute_process(COMMAND "${SYSTEMCTL}" --user is-active --quiet glideslope-check.service
+                    RESULT_VARIABLE _ended OUTPUT_QUIET ERROR_QUIET)
+    if(NOT _ended EQUAL 0)
+        break()
+    endif()
+endforeach()
 
 if(NOT EXISTS "${_log}")
     execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
