@@ -11,8 +11,11 @@
 # joining went unheard for three seconds and was let go (2026-09-26). Here every
 # step is made to take 30 ms (`--test-step-ms`), which puts the server at about
 # a quarter of real time on any machine, and four clients join and fly -
-# each until the server has her rolled past 90 degrees (`--until-rolled`),
-# five minutes the most. A fixed time was never enough on every runner: eight
+# each until the server has had all four rolled past 90 degrees and four
+# simulated seconds more have passed (`--until-rolled 4 4`), five minutes the
+# most: none leaves before the last has joined and flown, and all four send
+# at once for some sixteen seconds, long enough to fill the socket of a
+# server that reads too little of it. A fixed time was never enough on every runner: eight
 # seconds gave a macOS runner two seconds of flight and 72 degrees, and twenty
 # a slow linux-debug runner, 3,016 steps behind, banks of 2 to 58 degrees
 # (run 47587208167) -
@@ -51,13 +54,13 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 # From the key that sorts last to the one that sorts first.
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 1
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 4 4 --gear up --after 1
             --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 2
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 4 4 --gear up --after 2
             --key d1b109e3db55e52705b4664f92a64ab2c0a03c0e6d62fb9af829e908a06d48fc
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 3
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 4 4 --gear up --after 3
             --key 103fdaa7d7170fce52c4ee825179422582fc096901f46a78d763058a9aa74d1e
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 4
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 4 4 --gear up --after 4
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
     # Until the last of them has gone, however long a slow machine takes to
     # let them all in: a fixed thirteen seconds stopped a server on CI before
