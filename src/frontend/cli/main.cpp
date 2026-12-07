@@ -479,6 +479,12 @@ int fly_states_gear(bool fly) {
 // taken back (cli_swaps_every_aircrafts_flaps.cmake).
 double connect_flap_lever_at_s = -1.0;
 double connect_flap_lever = 0.0;
+// **(`--swaps-since-lever`)**: with `--flap-lever-at`, `--hand-over-at` and
+// `--take-back-at` count on the session's clock from the server's first word
+// having applied an input with that lever, not on this machine's from its
+// joining - on which a client held up as it joined did all three at once,
+// and the S.23's flaps had half a second to move (docs/status, 2026-12-08).
+bool connect_swaps_since_lever = false;
 // **(`--until-held S`)**: stay until its own aircraft has been heard for S
 // seconds of the session's clock, and say how high she was when first heard
 // and how low and how high she went since - what a test of an aircraft left
@@ -852,7 +858,11 @@ void print_usage(std::FILE* out) {
         "                            needed there) holds its pilot's gear lever up\n"
         "                            or down; not with --from-held or --stovl-land\n"
         "                            --flap-lever-at S LEVER puts its flap lever at\n"
-        "                            LEVER, 0 up to 1 down, from S seconds in\n"
+        "                            LEVER, 0 up to 1 down, from S seconds in;\n"
+        "                            --swaps-since-lever (with it) counts\n"
+        "                            --hand-over-at and --take-back-at on the\n"
+        "                            session's clock from when the server first had\n"
+        "                            that lever\n"
         "                            --unpaced (with --predict) flies at this\n"
         "                            machine's pace, not steered to the server's\n"
         "                            --stopped-once S MS (with --predict) runs\n"
@@ -5242,6 +5252,10 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
     // and what each aircraft is, said as it is heard.
     std::uint8_t mine = glideslope::net::no_aircraft;
     std::optional<double> newest_state_s;
+    // For `--swaps-since-lever`: the first input sent with the lever, and the
+    // session's clock when the server first said it had applied it.
+    std::uint32_t lever_sequence = 0;
+    std::optional<double> lever_applied_s;
     std::optional<glideslope::net::StatePacket> before_take_over;
     std::optional<glideslope::net::StatePacket> hear_again;
     bool asked_to_hand_over = false;
@@ -5596,6 +5610,9 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 const auto flap_lever = [&](glideslope::sim::Controls c) {
                     if (connect_flap_lever_at_s >= 0.0 && up_s >= connect_flap_lever_at_s) {
                         c.flaps = connect_flap_lever;
+                        if (lever_sequence == 0) {
+                            lever_sequence = sequence;
+                        }
                     }
                     return c;
                 };
@@ -5628,6 +5645,15 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
         // **Asking for its own aircraft to be handed to the AI, and back**
         // (`--hand-over-at`, `--take-back-at`), once each, when the time comes
         // and it knows which aircraft is its own.
+        if (!lever_applied_s && lever_sequence != 0 && applied >= lever_sequence) {
+            lever_applied_s = newest_state_s;
+        }
+        // What the two count by: this machine's clock, or the session's since
+        // her lever was the server's (`--swaps-since-lever`).
+        const double swaps_s = !connect_swaps_since_lever ? up_s
+                               : lever_applied_s && newest_state_s
+                                   ? *newest_state_s - *lever_applied_s
+                                   : -1.0;
         const auto ask = [&](glideslope::net::Controller to) {
             glideslope::net::ControllerSwap swap;
             swap.aircraft = mine;
@@ -5686,7 +5712,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                               std::to_string(static_cast<int>(up_s)) + " s after joining");
                 }
             }
-            if (hand_over_at_s >= 0.0 && up_s >= hand_over_at_s && !asked_to_hand_over &&
+            if (hand_over_at_s >= 0.0 && swaps_s >= hand_over_at_s && !asked_to_hand_over &&
                 (!connect_hand_over_when_slowing || (predicting && predicting->stovl_slowing_below(120.0))) &&
                 (!hand_over_model || hc.hand_over_tried)) {
                 asked_to_hand_over = true;
@@ -5717,7 +5743,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 return !connect_when_hovering ||
                        (from_s >= 0.0 && hover_clock_s - from_s >= 3.0);
             };
-            const bool back_now = (take_back_at_s >= 0.0 && up_s >= take_back_at_s &&
+            const bool back_now = (take_back_at_s >= 0.0 && swaps_s >= take_back_at_s &&
                                    (hand_over_at_s < 0.0 || asked_to_hand_over) &&
                                    hovered(own_hovering_from_s) &&
                                    (!connect_when_converting_back || own_converting_back)) ||
@@ -7520,6 +7546,10 @@ static int run_program(int argc, char** argv) {
                     }
                     continue;
                 }
+                if (args[i] == "--swaps-since-lever") {
+                    connect_swaps_since_lever = true;
+                    continue;
+                }
                 if (args[i] == "--until-held" && i + 1 < args.size()) {
                     connect_held.for_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
                     if (!(connect_held.for_s > 0.0)) {
@@ -7866,6 +7896,13 @@ static int run_program(int argc, char** argv) {
             if (connect_until_rolled > 0 && (stay_s <= 0.0 || !fly)) {
                 std::fprintf(stderr, "glideslope_cli: --until-rolled needs --fly "
                                      "and seconds to fly for at the most\n");
+                return 2;
+            }
+            if (connect_swaps_since_lever &&
+                (connect_flap_lever_at_s < 0.0 || !predict ||
+                 (hand_over_at_s < 0.0 && take_back_at_s < 0.0))) {
+                std::fprintf(stderr, "glideslope_cli: --swaps-since-lever needs --predict, "
+                                     "--flap-lever-at, and a --hand-over-at or --take-back-at\n");
                 return 2;
             }
             if (stall_once_rolled && (stay_s <= 0.0 || !fly)) {
