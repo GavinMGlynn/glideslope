@@ -2575,9 +2575,11 @@ What the client with the window does that the command-line client does, and what
       the lever and both swaps at once; they count from her lever now. 3 of 3.
 - [ ] **A client under the stations' weather felt a step in the wind**
       (found 2026-12-07, nightly 47713452929, ubuntu): 0.165 m/s in one
-      step, over the 0.05 bound, at step 421 with YSSY's share still whole -
-      not where the stations blend. *Verification: the step's cause named
-      and gone; the test passing its nightly five times a night for a week.*
+      step, over the 0.05 bound, with YSSY's share still whole. The cause,
+      built here 2026-12-08 (0.171 m/s, 0.006 with it cached): a terrain tile
+      arriving mid-flight, and the ground's lift with it in one step.
+      *Verification: a tile arriving mid-flight, made on purpose, steps the
+      wind no more than the bound; the nightly passing for a week.*
 - [x] **A take-over's first correction was once 0.88 m** (found 2026-12-08,
       main's macOS release run 47711164639): the Learjet's levers told and
       sent right, her prediction off by about the 0.87 m she flies in one
