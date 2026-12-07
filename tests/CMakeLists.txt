@@ -3538,6 +3538,18 @@ set_tests_properties(a_server_behind_real_time_hears_every_client_and_lets_none_
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_behind)
 
+# **A server with no AI aircraft flies its players** (`--ai 0`). See
+# cmake/server_no_ai.cmake.
+add_test(NAME a_player_joining_a_server_with_no_ai_aircraft_is_given_hers_and_flown
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_no_ai -DPORT=25061
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_no_ai.cmake)
+set_tests_properties(a_player_joining_a_server_with_no_ai_aircraft_is_given_hers_and_flown
+    PROPERTIES SKIP_RETURN_CODE 77)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_no_ai)
+
 # **A copy of an initiation read after its session has gone makes no second
 # player** - which is how the four-player test once counted six players'
 # aircraft. See cmake/server_initiation_again.cmake.

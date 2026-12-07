@@ -25,7 +25,7 @@ set(_store "${WORK}/ping.sqlite")
 file(REMOVE "${_store}")
 
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the server would not start to mint a key:\n${_err}")
@@ -42,7 +42,7 @@ set(_key "${CMAKE_MATCH_1}")
 # debug on CI, 2026-09-27, once a client said goodbye at all).
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 3 --no-goodbye
-    COMMAND "${SERVER}" --port ${PORT} --seconds 4 --ai 0 --plain
+    COMMAND "${SERVER}" --port ${PORT} --seconds 4 --ai 0 --test-nothing-to-fly --plain
             --timeout 30 --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")

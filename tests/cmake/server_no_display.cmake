@@ -15,14 +15,14 @@ include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 execute_process(
     COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY --unset=WAYLAND_DISPLAY --unset=XDG_RUNTIME_DIR
-            "${SERVER}" --port 0 --ai 0 --seconds 1 --headless
+            "${SERVER}" --port 0 --ai 0 --test-nothing-to-fly --seconds 1 --headless
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0 OR NOT _out MATCHES "server key [0-9a-f]+")
     message(FATAL_ERROR "with no display the server did not run (exit ${_rc}):\n${_out}\n${_err}")
 endif()
 execute_process(
     COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY --unset=WAYLAND_DISPLAY --unset=XDG_RUNTIME_DIR
-            "${SERVER}" --port 0 --ai 0 --seconds 1
+            "${SERVER}" --port 0 --ai 0 --test-nothing-to-fly --seconds 1
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "with no display the terminal's dashboard did not run (exit ${_rc}):\n${_err}")
@@ -31,7 +31,7 @@ endif()
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 execute_process(
     COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY --unset=WAYLAND_DISPLAY --unset=XDG_RUNTIME_DIR
-            "${SERVER}" --port 0 --ai 0 --seconds 1 --window
+            "${SERVER}" --port 0 --ai 0 --test-nothing-to-fly --seconds 1 --window
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 glideslope_judge_leaks("${_err}")
 if(_rc EQUAL 0)
