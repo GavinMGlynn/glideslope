@@ -2497,10 +2497,11 @@ What the client with the window does that the command-line client does, and what
       a minute, as a take-over did. *Verification: a join with her levers
       said late, made on purpose, sends them or nothing until they are.*
       Done 2026-12-06: asked while the server is heard, never given up.
-- [ ] **A server with no AI aircraft takes no step** (found 2026-12-06):
+- [x] **A server with no AI aircraft takes no step** (found 2026-12-06):
       `--ai 0`, a player admitted, ran 10 s and 0 steps and sent no state
       update, with players on final or not. *Verification: a player joining
-      a server with no AI is given her aircraft and flown.*
+      a server with no AI is given her aircraft and flown.* Done 2026-12-08:
+      flown, the owner's choice; a test flag keeps a server with no flying.
 - [x] **The server-behind test's clients fly twenty seconds of wall time**
       (found 2026-12-06, linux-debug, run 47587208167): a runner slower
       than usual left the server 3,016 steps behind (2,134 here), and the

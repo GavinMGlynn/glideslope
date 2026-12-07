@@ -16,8 +16,8 @@
 # levers; now it asks while the server is heard, and nothing is sent until
 # they are said (docs/status, 2026-12-06).
 #
-# One AI aircraft flies beside her (`--ai 1`): a server with none took no
-# step and sent no update (its own plan item, 2026-12-06).
+# One AI aircraft flies beside her (`--ai 1`): when this was written a server
+# with none took no step and sent no update (since mended, server_no_ai.cmake).
 #
 # **What must hold**: the client says her levers said once asked ASKS times
 # or more, and keeps them (not "did not say its levers"); the server held
@@ -45,7 +45,7 @@ set(_ready "${WORK}/flying")
 file(REMOVE "${_store}" "${_shot}" "${_ready}")
 
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
     message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")
