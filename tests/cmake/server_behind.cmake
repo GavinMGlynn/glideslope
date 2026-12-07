@@ -11,9 +11,11 @@
 # joining went unheard for three seconds and was let go (2026-09-26). Here every
 # step is made to take 30 ms (`--test-step-ms`), which puts the server at about
 # a quarter of real time on any machine, and four clients join and fly -
-# for twenty seconds, not server_slots.cmake's eight: at a quarter of real
-# time eight gave a macOS runner two seconds of flight, and an aileron held
-# full rolled its aeroplane only 72 degrees -
+# each until the server has her rolled past 90 degrees (`--until-rolled`),
+# five minutes the most. A fixed time was never enough on every runner: eight
+# seconds gave a macOS runner two seconds of flight and 72 degrees, and twenty
+# a slow linux-debug runner, 3,016 steps behind, banks of 2 to 58 degrees
+# (run 47587208167) -
 # as in server_slots.cmake, against a server that lets a client go after three
 # seconds of silence. Every one must be heard: four aircraft, each banked past
 # 90 degrees, nobody let go before they had flown, and the server says it was
@@ -49,18 +51,18 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 # From the key that sorts last to the one that sorts first.
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 20 --fly --gear up --after 1
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 1
             --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 20 --fly --gear up --after 2
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 2
             --key d1b109e3db55e52705b4664f92a64ab2c0a03c0e6d62fb9af829e908a06d48fc
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 20 --fly --gear up --after 3
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 3
             --key 103fdaa7d7170fce52c4ee825179422582fc096901f46a78d763058a9aa74d1e
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 20 --fly --gear up --after 4
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled --gear up --after 4
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2
     # Until the last of them has gone, however long a slow machine takes to
     # let them all in: a fixed thirteen seconds stopped a server on CI before
     # the fourth client had flown its aeroplane over.
-    COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless
             --players 4 --data "${DATA}" --timeout 3 --test-step-ms 30
             --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

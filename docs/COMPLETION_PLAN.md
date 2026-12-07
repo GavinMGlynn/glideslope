@@ -2496,12 +2496,13 @@ What the client with the window does that the command-line client does, and what
       stick** (found 2026-12-06): a first join still gives up asking after
       a minute, as a take-over did. *Verification: a join with her levers
       said late, made on purpose, sends them or nothing until they are.*
-- [ ] **The server-behind test's clients fly twenty seconds of wall time**
+- [x] **The server-behind test's clients fly twenty seconds of wall time**
       (found 2026-12-06, linux-debug, run 47587208167): a runner slower
       than usual left the server 3,016 steps behind (2,134 here), and the
       four aircraft banked only 2 to 58 degrees, not past 90. *Verification:
       the clients fly until banked, not for a time; the test passing on two
-      loaded cores here.*
+      loaded cores here.* Done 2026-12-08: each
+      leaves once the server has her past 90 degrees; 3 of 3 loaded.
 - [x] **A NaN lever is written** (found 2026-12-06, the review of #512): the
       levers' writer quantises without checking, and `lround` of a NaN is
       undefined, in `WATCH` and `GIVEN_STATE` alike. *Verification: a lever
