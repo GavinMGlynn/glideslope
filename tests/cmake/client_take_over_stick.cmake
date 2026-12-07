@@ -119,24 +119,45 @@ endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-set(_ready "${WORK}/flying")
-file(REMOVE "${_ready}")
-execute_process(
-    # The server's standard output goes to the relay, which passes it to
-    # standard error and stops when it ends; the client's is what is read.
-    COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
-            --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
-            --players-on-final YSSY/16R --plan "${WORK}/ai.plan" --test-ai-gear-cycles
-    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
-            --seed 1 --until-input-ends --seconds 900
-    COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
-            --aircraft learjet35a --shot "${_shot}" --shot-at 2400 --view cockpit
-            --ride-along --take-over-after 1 --take-over-as-her-gear-goes-up ${_pilot}
-            --after-ready "${_ready}"
-            --server 127.0.0.1 ${_relay} --server-key ${_key}
-    RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
-port_listened("${_out}" "${_err}")
-list(GET _rcs -1 _rc)
+# **Flown again where the clocks' difference moved** between the take-over
+# and the first correction after it: the client places the server's words by
+# its estimate of it, in whole steps, and a step of it moved is a step's
+# flight in the correction - 0.89 m, where the bound on her prediction is
+# half a millimetre (docs/status, 2026-12-08). A clock unmoved is the
+# situation the bound is for, so it is built: three flights the most, and
+# moved in all three is a failure, said. What the first correction was is
+# never a reason to fly again.
+set(_flights 3)
+foreach(_flight RANGE 1 ${_flights})
+    set(_ready "${WORK}/flying")
+    file(REMOVE "${_ready}" "${_shot}")
+    execute_process(
+        # The server's standard output goes to the relay, which passes it to
+        # standard error and stops when it ends; the client's is what is read.
+        COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
+                --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
+                --players-on-final YSSY/16R --plan "${WORK}/ai.plan" --test-ai-gear-cycles
+        COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
+                --seed 1 --until-input-ends --seconds 900
+        COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
+                --aircraft learjet35a --shot "${_shot}" --shot-at 2400 --view cockpit
+                --ride-along --take-over-after 1 --take-over-as-her-gear-goes-up ${_pilot}
+                --after-ready "${_ready}"
+                --server 127.0.0.1 ${_relay} --server-key ${_key}
+        RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    port_listened("${_out}" "${_err}")
+    list(GET _rcs -1 _rc)
+    if(NOT _out MATCHES "glideslope: the clocks' difference moved (-?[0-9]+) steps from the take-over to the first correction after it\n"
+       OR CMAKE_MATCH_1 EQUAL 0)
+        break()
+    endif()
+    message(STATUS "${PILOT}: flight ${_flight}, the clocks' difference moved ${CMAKE_MATCH_1} "
+                   "steps between the take-over and the first correction")
+    if(_flight EQUAL _flights)
+        message(FATAL_ERROR "the clocks' difference moved across the take-over in each of "
+                            "${_flights} flights: the situation was not built\n${_out}\n${_err}")
+    endif()
+endforeach()
 
 if(NOT EXISTS "${_shot}")
     if(_err MATCHES "no GPU|could not|device")
@@ -303,6 +324,10 @@ if(NOT _out MATCHES "glideslope: the first correction after the take-over: ([0-9
     message(FATAL_ERROR "the client did not say its first correction after the take-over:\n${_out}")
 endif()
 set(_first_m "${CMAKE_MATCH_1}")
+if(NOT _out MATCHES "glideslope: the clocks' difference moved 0 steps from the take-over to the first correction after it\n")
+    message(FATAL_ERROR "the client did not say the clocks' difference unmoved across the "
+                        "take-over:\n${_out}")
+endif()
 message(STATUS "${PILOT}: the first correction after the take-over ${_first_m} m, the bound "
                "${FIRST_M} m")
 if(NOT _first_m LESS FIRST_M)
