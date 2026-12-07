@@ -47,3 +47,12 @@ with `--test-nothing-to-fly` too.
 - deploy_systemd.cmake gave the server four seconds to listen, which now
   builds its fleet first. It waits for the server's word, or its end.
 - `--test-nothing-to-fly` with AI aircraft or a `--fly` is refused, above.
+- **Seen red**, each reverted: the METAR put at 0, 0 ("the METAR's station
+  is not where the plan starts"); and the fleet's data with no default, the
+  server gone before it was flying and the client waiting on it past a 60 s
+  limit.
+- **Found by the data's default**: server_flags.cmake tried each flag as
+  `FLAG --dry-run`, and one that takes a value took `--dry-run` as it. The
+  server then ran for real, left a store named `--dry-run`, and ended only
+  for want of its data; with its data found it ran for ever. Each is now
+  tried with `--dry-run` first, and one that does not end in a minute fails.
