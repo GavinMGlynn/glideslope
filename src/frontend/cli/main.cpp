@@ -397,6 +397,11 @@ long connect_stovl_bank_at = -1;
 // that centred the stick - the event a client joining her mid-bank waits
 // for (server_stovl_join.cmake), not a time.
 bool connect_leave_once_bank_held = false;
+// **(`--until-rolled`)**: with `--fly`, it leaves once the server's word on
+// its aircraft has her rolled past 90 degrees, SECONDS only the most - the
+// event a test of a server behind real time waits for (server_behind.cmake),
+// not a time, which a slow runner's server could fly too little of.
+bool connect_until_rolled = false;
 // **(`--when-hovering`)**: `--take-over-at` and `--take-back-at` then name the
 // earliest time only: the take-over waits until the AI aircraft it would take
 // has been hovering - under half a metre a second, flying - for three seconds
@@ -737,6 +742,8 @@ void print_usage(std::FILE* out) {
         "                            --fly sends\n"
         "                            inputs - full aileron - so the server has\n"
         "                            something to fly this client's aircraft by.\n"
+        "                            --until-rolled (with --fly) leaves once the\n"
+        "                            server has her rolled past 90 degrees.\n"
         "                            --after N waits N seconds before connecting,\n"
         "                            so as to join a session already running.\n"
         "                            --after-ready FILE counts that wait from when\n"
@@ -5439,9 +5446,10 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
             break;
         }
         // **Stay until its aircraft has rolled past 90 degrees**
-        // (`--stall-once-rolled`, in the session it joins again): what a test
-        // waits for to know it flew again, SECONDS only the most.
-        if (until_rolled && std::abs(roll_seen_deg) >= 90.0) {
+        // (`--stall-once-rolled`, in the session it joins again; or
+        // `--until-rolled`, in any): what a test waits for to know it flew,
+        // SECONDS only the most.
+        if ((until_rolled || connect_until_rolled) && std::abs(roll_seen_deg) >= 90.0) {
             break;
         }
         // **Stay until the server has applied an input sent in this stay**
@@ -7445,6 +7453,10 @@ static int run_program(int argc, char** argv) {
                     connect_leave_once_bank_held = true;
                     continue;
                 }
+                if (args[i] == "--until-rolled") {
+                    connect_until_rolled = true;
+                    continue;
+                }
                 if (args[i] == "--from-held") {
                     connect_from_held = true;
                     continue;
@@ -7812,6 +7824,11 @@ static int run_program(int argc, char** argv) {
                 std::fprintf(stderr, "glideslope_cli: --gear is for its own pilot, with --fly "
                                      "or --predict: --from-held flies the gear the server "
                                      "held her on, and --stovl-land lands her on hers\n");
+                return 2;
+            }
+            if (connect_until_rolled && (stay_s <= 0.0 || !fly)) {
+                std::fprintf(stderr, "glideslope_cli: --until-rolled needs --fly "
+                                     "and seconds to fly for at the most\n");
                 return 2;
             }
             if (stall_once_rolled && (stay_s <= 0.0 || !fly)) {
