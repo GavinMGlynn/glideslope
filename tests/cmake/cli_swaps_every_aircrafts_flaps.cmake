@@ -22,8 +22,12 @@
 #
 # - **Back** (`SWAP=back`): the client joins her flaps up, puts her flap
 #   lever full down a second in (`--flap-lever-at 1 1`, the player's own
-#   hand), hands her to the AI three seconds in (`--hand-over-at 3`), which
-#   holds the lever, and takes her back at eight (`--take-back-at 8`).
+#   hand), hands her to the AI two seconds after the server first had it
+#   (`--swaps-since-lever --hand-over-at 2`), which holds the lever, and takes
+#   her back at seven (`--take-back-at 7`): simulated seconds since her lever
+#   was the server's, so that her flaps have had seven to move. Counted on
+#   the client's own clock from its joining, a client held up as it joined did
+#   all three at once (Windows debug, run 47619804907: the S.23's 39/10000).
 # - **Over** (`SWAP=over`): the server's own AI flies one (a plan of hers,
 #   written below) with her flap lever half down from the start
 #   (`--test-ai-flap-lever 0 0.5`, a test's hook on an AI's lever, never a
@@ -118,7 +122,8 @@ foreach(_entry IN LISTS _aircraft)
         set(_ai_plan --plan "${WORK}/ai.plan" --test-ai-flap-lever 0 0.5)
         set(_swap --take-over-at 8)
     else()
-        set(_swap --flap-lever-at 1 1 --hand-over-at 3 --take-back-at 8)
+        set(_swap --flap-lever-at 1 1 --swaps-since-lever --hand-over-at 2
+            --take-back-at 7)
     endif()
     set(_heard "${WORK}/heard-${_id}.txt")
     file(REMOVE "${_heard}")
