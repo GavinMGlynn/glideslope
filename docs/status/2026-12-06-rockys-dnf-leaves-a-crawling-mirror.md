@@ -23,4 +23,11 @@ reads the floor back as dnf reads it and fails unless it is 102400 bytes and
 - **Seen red**: the Rocky build's floor written as 50k (cf4c1e1f); its
   set-up refused it in run 47619313741: "dnf reads minrate and timeout as
   '51200 30', not '102400 30'". Reverted.
-- The full run: every Rocky job's set-up says the floor, and its time.
+- The full run (47619804907): all seven Rocky jobs - the build and six
+  test shards - said the floor, and set up in 24, 31, 31, 38, 39, 40 and
+  43 s; the tarball's build and both stock-container smokes, and the
+  server's image, passed.
+- Its one failure was not this change's: Windows debug's
+  `glideslope_cli_taking_back_every_aircraft_with_flaps_...` found the
+  S.23's flaps barely out at the take-back, the situation not built. Its
+  own Phase 12c item.
