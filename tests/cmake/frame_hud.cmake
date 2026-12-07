@@ -29,7 +29,12 @@
 # on Metal skipped after 334 s, five stalled requests to a service that was
 # not answering (docs/status/2026-11-28-skipped-tests-say-why.md), and a test
 # of the HUD has no need of today's weather. The flight is this script run
-# again, beside the stub, with WEATHER_SERVICE its address. What a live
+# again, beside the stub, with WEATHER_SERVICE its address. **The imagery is
+# the stub's too** (IMAGERY_FILE, one grey tile for every tile asked for,
+# through `--test-imagery-url`): live, a service that answered nothing left
+# every tile on the DEM's colours and its credit rightly not drawn, and the
+# check, looking for it, read the horizon a row above the credits as "????"
+# (run 47497844937). What a live
 # service that does not answer does is frame_hud_no_weather.cmake's to test.
 
 cmake_minimum_required(VERSION 3.28)
@@ -71,6 +76,7 @@ if(DEFINED STUB_PORT_FILE)
                             "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
                             "-DFLY=${FLY}" ${_flying}
                             "-DWEATHER_SERVICE=http://127.0.0.1:${_port}"
+                            "-DIMAGERY_URL=http://127.0.0.1:${_port}/imagery/{TileMatrix}/{TileRow}/{TileCol}.jpg"
                             -P "${CMAKE_CURRENT_LIST_FILE}"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     # The stub ends only when asked: asked again, a few times, if asking
@@ -118,6 +124,7 @@ if(DEFINED STUB AND NOT DEFINED WEATHER_SERVICE)
                             -P "${CMAKE_CURRENT_LIST_DIR}/run_then_say_exited.cmake" --
                             "${STUB}" 404 "${_port_file}"
                             /api/data/metar "${_metar}" /v1/forecast "${_forecast}"
+                            /imagery/ "${IMAGERY_FILE}"
                     COMMAND "${CMAKE_COMMAND}"
                             "-DPROGRAM=${PROGRAM}" "-DCHECK=${CHECK}" "-DCLI=${CLI}"
                             "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
@@ -153,9 +160,10 @@ if(DEFINED STUB AND NOT DEFINED WEATHER_SERVICE)
     # nothing else asked of the stub.
     if(NOT _stub_said MATCHES "answered 0 requests 404," OR
        NOT _stub_said MATCHES "answered 1 with FILE for /api/data/metar\n" OR
-       NOT _stub_said MATCHES "answered [1-9][0-9]* with FILE for /v1/forecast\n")
-        message(FATAL_ERROR "the stub did not answer the METAR once and the forecast, and "
-                            "those alone, from its files:\n${_stub_said}")
+       NOT _stub_said MATCHES "answered [1-9][0-9]* with FILE for /v1/forecast\n" OR
+       NOT _stub_said MATCHES "answered [1-9][0-9]* with FILE for /imagery/\n")
+        message(FATAL_ERROR "the stub did not answer the METAR once, the forecast and the "
+                            "imagery, and those alone, from its files:\n${_stub_said}")
     endif()
     return()
 endif()
@@ -179,9 +187,13 @@ endif()
 # glideslope_client fails a test outright; a missing network is a skip, so the
 # run is made here and its failure looked at.
 set(ENV{LSAN_OPTIONS} "exitcode=0")
+set(_imagery "")
+if(DEFINED IMAGERY_URL)
+    set(_imagery --test-imagery-url "${IMAGERY_URL}")
+endif()
 execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
                         --screen flight --weather YSSY --shot-at 600 --shot "${_shot}" --trace
-                        ${FLY}
+                        ${FLY} ${_imagery}
                 RESULT_VARIABLE _rc OUTPUT_FILE "${_trace}" ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}")
 if(NOT _rc EQUAL 0)

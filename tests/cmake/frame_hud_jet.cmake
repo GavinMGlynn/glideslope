@@ -9,8 +9,10 @@
 # shoots the last; and has glideslope_hud_check read the HUD back out of the
 # frame and hold every number to the traced state - the Mach number and the
 # flight level among them, which at that height and speed must both apply -
-# and the credits along the bottom to the DEM's and the imagery's. The flight
-# draws the DEM, so it needs the tiles and the geoid, fetched into CACHE:
+# and the credits along the bottom to the DEM's alone: it flies with
+# `--imagery off`, since a live service that did not answer would leave its
+# credit rightly not drawn (frame_hud.cmake tests that credit, its imagery
+# from a file). The flight draws the DEM, so it needs the tiles and the geoid, fetched into CACHE:
 # without the network the test is skipped (exit 77) unless
 # GLIDESLOPE_REQUIRE_NETWORK is set.
 
@@ -26,7 +28,7 @@ set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
                         --screen flight --aircraft a320 --at -33.9461,151.1772,11000
-                        --shot-at 600 --shot "${_shot}" --trace
+                        --imagery off --shot-at 600 --shot "${_shot}" --trace
                 RESULT_VARIABLE _rc OUTPUT_FILE "${_trace}" ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}")
 if(NOT _rc EQUAL 0)
@@ -44,7 +46,7 @@ if(CMAKE_MATCH_1 LESS 40 OR CMAKE_MATCH_2 LESS 18000)
                         "HUD would show neither its Mach number nor its flight level")
 endif()
 
-execute_process(COMMAND "${CHECK}" "${_shot}" "${_trace}" 600 dem imagery
+execute_process(COMMAND "${CHECK}" "${_shot}" "${_trace}" 600 dem
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 message(STATUS "${_out}")
 if(NOT _rc EQUAL 0)
