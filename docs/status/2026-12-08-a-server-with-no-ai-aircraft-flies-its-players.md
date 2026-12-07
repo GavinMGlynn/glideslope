@@ -1,0 +1,27 @@
+# A server with no AI aircraft flies its players (2026-12-08)
+
+**The item** (Phase 12c, found writing #518's test): the server built its
+fleet only with `--ai` above 0 or a `--fly`, so with `--ai 0` a player was
+admitted, given no aircraft, and the server took no step and sent no state
+update.
+
+**Decided by the owner, 2026-12-08**: `--ai 0` means no AI aircraft, not no
+flying. Tests had pinned the other reading - a server with nothing to fly,
+needing no data, and the window client flying alone on it.
+
+**What changed.** The fleet is built whatever `--ai` says, so a server now
+needs its data with `--ai 0` too. `--test-nothing-to-fly` is the old server:
+no fleet, nobody given an aircraft, no data read. The tests that mint a key
+or test sessions alone give it, and the window client's "flying alone" is
+tested under it. The deployment's systemd check and CI's container image
+check do not: they start the server as an operator would.
+
+**Verification.**
+
+- `a_player_joining_a_server_with_no_ai_aircraft_is_given_hers_and_flown`
+  (server_no_ai.cmake, linux-debug): one player on a server with `--ai 0`
+  is flown past 90 degrees of bank, and no AI aircraft is run.
+- **Seen red**: the old condition put back; "the server flew 0 players'
+  aircraft, not one". Reverted.
+- The 14 tests whose servers had `--ai 0` for more than minting a key,
+  linux-debug: 14 of 14.

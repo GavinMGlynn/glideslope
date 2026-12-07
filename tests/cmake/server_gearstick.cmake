@@ -19,7 +19,7 @@ cmake_minimum_required(VERSION 3.28)
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 execute_process(
-    COMMAND "${SERVER}" --port ${PORT} --seconds 6 --ai 0 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 6 --ai 0 --test-nothing-to-fly --headless
     COMMAND "${CHECK}" "127.0.0.1:${PORT}" "${HELLO}" 5
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")

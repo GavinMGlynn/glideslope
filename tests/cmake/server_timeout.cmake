@@ -34,7 +34,7 @@ file(REMOVE "${_store}")
 # the store is how the same server comes back with the same key. One short run
 # to mint it and write it down.
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the server would not start to mint a key:\n${_err}")
@@ -50,7 +50,7 @@ set(_key "${CMAKE_MATCH_1}")
 # let anybody go cannot pass it.
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}"
-    COMMAND "${SERVER}" --port ${PORT} --seconds 3 --ai 0 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 3 --ai 0 --test-nothing-to-fly --headless
             --timeout 0.5 --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")

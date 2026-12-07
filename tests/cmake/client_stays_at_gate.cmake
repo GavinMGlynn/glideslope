@@ -105,7 +105,7 @@ if(NOT _rc EQUAL 0 OR NOT _out MATCHES "on final  YSSY/16R, the first where her 
 endif()
 
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
     message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")

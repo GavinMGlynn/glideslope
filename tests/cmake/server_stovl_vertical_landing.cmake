@@ -72,7 +72,7 @@ file(WRITE "${_plan}" "aircraft c172p\n"
                       "start -33.9461 151.1772 200 270 100\n"
                       "waypoint NORTH -33.5000 151.1772 1500 100\n")
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
     message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")

@@ -24,7 +24,7 @@ file(REMOVE "${WORK}/kept.sqlite" "${WORK}/other.sqlite")
 # it said the key came from.
 function(start_server _key _whence)
     execute_process(
-        COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 ${ARGN}
+        COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly ${ARGN}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "the server would not start with ${ARGN}:\n${_err}")
@@ -112,7 +112,7 @@ math(EXPR _ways "${_ways} + 1")
 # A store that cannot be opened stops the server rather than letting it run
 # with nowhere to keep the key.
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${WORK}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${WORK}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(_rc EQUAL 0)
     message(FATAL_ERROR "the server started with a directory for a store")

@@ -62,9 +62,10 @@ endforeach()
 # 2026-12-05: client_joins_ai_flown.cmake's server, a long one; 88 and 76
 # since 2026-12-05 too: client_ends_with_no_fetcher.cmake's server, a long
 # one; 89 and 77 since 2026-12-06: client_join_levers_late.cmake's server,
-# a long one).
-set(_expect_uses 89)
-set(_expect_long 77)
+# a long one; 90 and 78 since 2026-12-08: server_no_ai.cmake's server, a long
+# one).
+set(_expect_uses 90)
+set(_expect_long 78)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 

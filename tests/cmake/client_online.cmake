@@ -31,7 +31,7 @@ set(_txt "${WORK}/server.txt")
 file(REMOVE "${_store}" "${_txt}")
 
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
     message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")
@@ -44,7 +44,7 @@ file(WRITE "${_txt}"
 set(ENV{GLIDESLOPE_SERVER_TXT} "${_txt}")
 
 execute_process(
-    COMMAND "${SERVER}" --port ${PORT} --seconds 6 --ai 0 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 6 --ai 0 --test-nothing-to-fly --headless
             --timeout 30 --store "${_store}"
     COMMAND "${CLIENT}" connect --online 2
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

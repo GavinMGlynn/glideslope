@@ -69,7 +69,7 @@ set(_store "${WORK}/hand_over.sqlite")
 file(REMOVE "${_store}")
 
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 120)
 if(_rc STREQUAL "Process terminated due to timeout")
     message(FATAL_ERROR "the key-printing server, asked to run 0.05 s, was still running after "

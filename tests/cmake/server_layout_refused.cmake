@@ -44,7 +44,7 @@ set(_right "${WORK}/right.txt")
 file(REMOVE "${_store}" "${_ready}" ${_files} "${_right}")
 
 execute_process(
-    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --store "${_store}"
+    COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
     message(FATAL_ERROR "the server did not print a key:\n${_out}${_err}")
@@ -86,7 +86,7 @@ execute_process(
             --after-ready "${_more}" --heard "${_none}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 2
             --after-ready "${_none}" --heard "${_right}" --key ${_secret}
-    COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 0 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 0 --test-nothing-to-fly --headless
             --timeout 120 --store "${_store}" --ready-file "${_ready}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")

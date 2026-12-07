@@ -208,6 +208,9 @@ struct Options {
     bool window = false;
     // Stop once everybody who joined has gone, for tests.
     bool until_empty = false;
+    // No fleet at all (`--test-nothing-to-fly`): nobody is given an aircraft
+    // and nothing is stepped, so that a test of sessions needs no data.
+    bool nothing_to_fly = false;
     // Written once the aircraft are flying, for a test that joins late.
     std::string ready_file;
     // For a test that counts a hand-over in steps (`--steps-after-hand-over`):
@@ -370,7 +373,8 @@ void print_usage(std::FILE* out) {
         "                     miles out, and is landed: handed to the learnt landing\n"
         "                     at its gate if its aeroplane has one, or else by the\n"
         "                     approach autopilot. The rest fly the plan\n"
-        "  --ai N             how many AI aircraft the server runs (default 4)\n"
+        "  --ai N             how many AI aircraft the server runs (default 4); with\n"
+        "                     0 it flies its players alone\n"
         "  --plan FILE        the flight plan they fly (default plans/ in the data)\n"
         "  --ai-planner N=WHO[:MODEL]  AI aircraft N, from 1, is planned by WHO:\n"
         "                     'anthropic' or 'openai', asked with the server's own\n"
@@ -456,6 +460,8 @@ void print_usage(std::FILE* out) {
         "                     then stop - simulated time, for a test\n"
         "  --test-say-controls  say each step a player's controls change at,\n"
         "                     for a test to count steps flown on an input\n"
+        "  --test-nothing-to-fly  fly nothing at all, nobody given an aircraft, for\n"
+        "                     a test of sessions alone (with --ai 0 and no --fly)\n"
         "  --test-first-update-lost  send no session its first state update,\n"
         "                     as though it were lost, for a test\n"
         "  --test-step-ms MS  make every step take at least MS milliseconds, so\n"
@@ -675,6 +681,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             o.window = true;
         } else if (a == "--until-empty") {
             o.until_empty = true;
+        } else if (a == "--test-nothing-to-fly") {
+            o.nothing_to_fly = true;
         } else if (a == "--ready-file") {
             if (!next(value)) return std::nullopt;
             o.ready_file = std::string(value);
@@ -7036,7 +7044,7 @@ int run(const Options& o) {
         }
     };
     std::optional<glideslope::world::WeatherReport> station_weather;
-    if ((!o.fly.empty() || o.ai > 0) && o.metar.empty() && !o.weather_station.empty()) {
+    if (!o.nothing_to_fly && o.metar.empty() && !o.weather_station.empty()) {
         try {
             station_weather = glideslope::frontend::fit_to_send(glideslope::world::fetch_weather(
                 o.weather_station, glideslope::world::utc_hour(std::chrono::system_clock::now()),
@@ -7047,7 +7055,9 @@ int run(const Options& o) {
             return 1;
         }
     }
-    if (!o.fly.empty() || o.ai > 0) {
+    // **Built whatever `--ai` says**: a server with no AI aircraft still flies
+    // its players.
+    if (!o.nothing_to_fly) {
         // A --metar's station is --station, or the first aircraft's place -
         // which is not known until the fleet is: its planners are told the
         // runways are wet at --station, and only where one is given.
