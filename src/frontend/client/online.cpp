@@ -453,6 +453,7 @@ void Online::hear(Flight& flight) {
     }
     const OwnWord& word = settled->word;
     const bool known = flight.clocks_known();
+    const auto placed_before = flight.placed_under();
     const auto c =
         flight.reconcile(word.motion, word.last_applied, settled->at_step, word.engine_stopped,
                          word.wrecked, word.stovl_height_asked_ft, word.stovl_carried);
@@ -467,7 +468,16 @@ void Online::hear(Flight& flight) {
     // **The first correction since a take-over or a joining again**, said:
     // how far her prediction, begun from her given state and flown on her
     // levers, was from the server's at its first word after.
+    // **And how far the clocks' difference moved between the two**: each step
+    // is a step's flight in the correction, 0.89 m at a Learjet's 200 knots,
+    // and not her prediction's (docs/status, 2026-12-08).
     if (say_first_correction_) {
+        if (const auto placed_now = flight.placed_under(); placed_before && placed_now) {
+            std::printf("glideslope: the clocks' difference moved %lld steps from %s to the "
+                        "first correction after it\n",
+                        static_cast<long long>(*placed_now - *placed_before),
+                        say_first_correction_);
+        }
         std::printf("glideslope: the first correction after %s: %.6f m%s\n",
                     say_first_correction_, c.moved_m, c.snapped ? ", snapped" : "");
         std::fflush(stdout);

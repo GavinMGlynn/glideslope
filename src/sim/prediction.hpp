@@ -340,6 +340,11 @@ public:
     // against a sample now and then a step low - which places the server's
     // word on this client's clock. Nothing before a word has said any.
     std::optional<std::int64_t> clocks_difference() const { return offsets_.value(); }
+    // **The one the newest word it was put right from, or begun from at a
+    // take-over, was placed by**: where the next is placed by another, the
+    // correction is out by the steps between the two, flown at her speed.
+    // None before either.
+    std::optional<std::int64_t> placed_under() const { return anchor_; }
     // **The same over the last `pace_window` words only** - what a pace is
     // steered by. The least of two seconds of the server's words is ten of
     // real time from a server at a fifth of it, and a loop steered through

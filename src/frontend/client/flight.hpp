@@ -296,6 +296,11 @@ public:
     // Whether the prediction knows the clocks' difference yet
     // (sim::Prediction::settled).
     bool clocks_known() const { return prediction_ && prediction_->settled(); }
+    // The clocks' difference its newest word was placed by
+    // (sim::Prediction::placed_under).
+    std::optional<std::int64_t> placed_under() const {
+        return prediction_ ? prediction_->placed_under() : std::nullopt;
+    }
     void set_input_sequence(std::uint32_t sequence) { sequence_ = sequence; }
     // `engine_stopped` is the server's word that one has, and which: it is
     // stopped here too before the inputs since are flown again
