@@ -101,6 +101,8 @@ list(LENGTH _flags _count)
 # (client_swaps_flaps_moving.cmake, cli_swaps_every_aircrafts_flaps.cmake).
 # --test-ai-gear-cycles keeps their gear going up and down, so that one
 # taken over is retracting it (client_take_over_stick.cmake).
+# --test-nothing-to-fly flies nothing and gives nobody an aircraft, for the
+# tests that mint a key or are of sessions alone and have no data.
 set(_expected --headless --players --port --store --key --timeout --plain
               --seconds --dry-run --data --ai --plan --fly --on-leave --version
               --help --window --window-dump --window-shot --window-press
@@ -116,7 +118,8 @@ set(_expected --headless --players --port --store --key --timeout --plain
               --hand-over-record --weather --metar --station --metar-then --changed-file
               --weather-blend --weather-refresh --players-on-final --ai-on-final
               --ai-route --steps-after-hand-over --stopped-file --test-say-air
-              --test-move-taken-back --test-ai-flap-lever --test-ai-gear-cycles)
+              --test-move-taken-back --test-ai-flap-lever --test-ai-gear-cycles
+              --test-nothing-to-fly)
 list(LENGTH _expected _wanted)
 foreach(_flag IN LISTS _expected)
     if(NOT _flag IN_LIST _flags)
@@ -153,8 +156,15 @@ foreach(_flag IN LISTS _flags)
         math(EXPR _walked "${_walked} + 1")
         continue()
     endif()
-    execute_process(COMMAND "${SERVER}" "${_flag}" --dry-run
+    # **Dry first, and again after**: a flag that takes a value takes the
+    # second as it, and `--store --dry-run` alone was a server run for real,
+    # which ended only for want of its data (2026-12-08).
+    execute_process(COMMAND "${SERVER}" --dry-run "${_flag}" --dry-run
+                    TIMEOUT 60
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    if(NOT _rc MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "${_flag}, tried dry, did not end by itself (${_rc}):\n${_out}\n${_err}")
+    endif()
     if(_err MATCHES "there is no option")
         message(FATAL_ERROR "the usage lists ${_flag} and the parser has never "
                             "heard of it:\n${_err}")

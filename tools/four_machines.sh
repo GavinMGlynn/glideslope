@@ -45,7 +45,7 @@ done
 # A client adds to the file it says what it heard in; a run starts with none.
 rm -f "$win/four-win-cli.txt" "$win/four-windows.bmp"
 
-key="$(cd "$win" && ./glideslope_server.exe --port 0 --seconds 0.05 --ai 0 \
+key="$(cd "$win" && ./glideslope_server.exe --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly \
        --store four.sqlite | tr -d '\r' | sed -n 's/^server key \([0-9a-f]*\)$/\1/p')"
 if [[ -z "$key" ]]; then
     echo "four_machines: the Windows server printed no key" >&2

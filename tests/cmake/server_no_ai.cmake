@@ -10,6 +10,13 @@
 # (`--until-rolled 1 0`), five minutes the most. The server must have flown one
 # player's aircraft past 90 degrees, and no AI's.
 #
+# **Its data found beside the program, not given**: this server is run with
+# no `--data`, from a directory with none, as CI's container image check runs
+# it. The fleet once looked for it where the server was run.
+#
+# **And a METAR with no `--station` is where the plan starts**, not at 0, 0:
+# there is no aircraft yet to say where.
+#
 # It needs the DEM's tiles; without the network it reports itself skipped.
 
 cmake_minimum_required(VERSION 3.28)
@@ -40,7 +47,9 @@ execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 1 0
             --gear up --after-ready "${_ready}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 0 --headless
-            --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
+            --metar "YSSY 170930Z 18015KT 9999 RA FEW020 18/12 Q1015"
+            --timeout 30 --store "${_store}" --ready-file "${_ready}"
+    WORKING_DIRECTORY "${WORK}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
 
@@ -58,5 +67,17 @@ if(_bank LESS 90)
 endif()
 if(NOT _out MATCHES "ran 0 AI aircraft")
     message(FATAL_ERROR "the server did not run no AI aircraft:\n${_out}")
+endif()
+# plans/sydney-harbour.plan's start, the default plan's.
+file(STRINGS "${DATA}/plans/sydney-harbour.plan" _start REGEX "^start ")
+if(NOT _start MATCHES "^start +(-?[0-9]+\\.[0-9]+) +(-?[0-9]+\\.[0-9]+) ")
+    message(FATAL_ERROR "the plan says no start: ${_start}")
+endif()
+set(_lat "${CMAKE_MATCH_1}")
+set(_lon "${CMAKE_MATCH_2}")
+string(FIND "${_out}" "no --station: the METAR's is at ${_lat}" _at)
+string(FIND "${_out}" ", ${_lon}" _at_lon)
+if(_at LESS 0 OR _at_lon LESS 0)
+    message(FATAL_ERROR "the METAR's station is not where the plan starts, ${_lat}, ${_lon}:\n${_out}")
 endif()
 message(STATUS "a server with no AI aircraft flew its player past ${_bank} degrees")

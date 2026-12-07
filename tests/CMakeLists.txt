@@ -3010,6 +3010,17 @@ add_test(NAME the_server_refuses_a_window_drawn_as_plain_text
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--window --plain --dry-run"
         -DEXIT=2 "-DSTDERR_MATCHES=--plain is how the terminal's dashboard is drawn"
         -P ${GLIDESLOPE_EXPECT_RUN})
+add_test(NAME the_server_refuses_nothing_to_fly_with_ai_aircraft
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-nothing-to-fly --dry-run"
+        -DEXIT=2 "-DSTDERR_MATCHES=--test-nothing-to-fly flies nothing, so it wants --ai 0 and no --fly"
+        -P ${GLIDESLOPE_EXPECT_RUN})
+add_test(NAME the_server_refuses_nothing_to_fly_with_an_aircraft_to_fly
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_server>
+        "-DARGS=--test-nothing-to-fly --ai 0 --fly c172p@-33.90,151.40,0 --dry-run"
+        -DEXIT=2 "-DSTDERR_MATCHES=--test-nothing-to-fly flies nothing, so it wants --ai 0 and no --fly"
+        -P ${GLIDESLOPE_EXPECT_RUN})
 add_test(NAME the_server_refuses_lost_goodbyes_without_a_drop
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--lose-goodbyes --dry-run"

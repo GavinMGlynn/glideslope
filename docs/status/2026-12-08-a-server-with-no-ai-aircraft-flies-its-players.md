@@ -25,7 +25,25 @@ check do not: they start the server as an operator would.
   aircraft, not one". Reverted.
 - The 14 tests whose servers had `--ai 0` for more than minting a key,
   linux-debug: 14 of 14.
+- `the_server_refuses_nothing_to_fly_with_ai_aircraft` and
+  `..._with_an_aircraft_to_fly`: `--test-nothing-to-fly` is refused, exit 2,
+  without `--ai 0` or with a `--fly`. Seen red: run before the refusal was
+  built, both failed.
 
 **On the train (#521).** Its plan item came with #518, and is ticked here.
 #518's client_join_levers_late.cmake, written beside this, mints its key
 with `--test-nothing-to-fly` too.
+
+**From the review of #521.**
+
+- CI's container image check gives the server no `--data`, and the fleet
+  looked for it in the directory the server was run in, where the usage says
+  `data/` beside the program: the server would have exited, on a full run
+  alone. The fleet now has the same default. server_no_ai.cmake's server is
+  run with no `--data`, from a directory with none.
+- A `--metar` with no `--station` was put at 0, 0 with no aircraft to say
+  where. It is where the plan starts, said as the server starts, and the
+  same test holds it.
+- deploy_systemd.cmake gave the server four seconds to listen, which now
+  builds its fleet first. It waits for the server's word, or its end.
+- `--test-nothing-to-fly` with AI aircraft or a `--fly` is refused, above.
