@@ -3379,11 +3379,9 @@ foreach(_delay 100 250)
     if(_delay EQUAL 100)
         set(_name the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch)
         set(_port 25071)
-        set(_under 107.5)
     else()
         set(_name the_client_with_the_window_taking_back_its_f35b_converting_across_a_500_ms_round_trip_predicts_her_pitch)
         set(_port 25073)
-        set(_under 107)
     endif()
     set(_work ${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting_${_delay})
     file(MAKE_DIRECTORY ${_work})
@@ -3391,7 +3389,7 @@ foreach(_delay 100 250)
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DWORK=${_work} -DPORT=${_port}
-            -DDELAY=${_delay} -DUNDER=${_under}
+            -DDELAY=${_delay}
             -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_back_converting.cmake)
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)

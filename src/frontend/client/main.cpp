@@ -306,10 +306,10 @@ struct Options {
     glideslope::frontend::HandOverModel hand_over_model;
     bool copilot_provider_given = false;
     double take_back_after_s = -1.0;
-    // Test flag (`--take-back-when-under MPS`): take it back once the AI has
-    // slowed it under MPS metres a second, as the updates say it, and hold the
-    // shot until 25 s of flight after; below nought, never.
-    double take_back_when_under_mps = -1.0;
+    // Test flag (`--take-back-once FILE`): take it back once FILE exists, which
+    // the server writes at an event, and hold the shot until 25 s of flight
+    // after; empty, never.
+    std::string take_back_once;
     // On a server, stall this many seconds of flight in - send nothing and
     // answer nothing, as a stopped process - until the server lets it go.
     double stall_after_s = -1.0;
@@ -1028,8 +1028,8 @@ static int run_program(int argc, char** argv) {
             }
         } else if (a == "--take-back-after" && has_value) {
             o.take_back_after_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
-        } else if (a == "--take-back-when-under" && has_value) {
-            o.take_back_when_under_mps = std::strtod(std::string(args[++i]).c_str(), nullptr);
+        } else if (a == "--take-back-once" && has_value) {
+            o.take_back_once = std::string(args[++i]);
         } else if (a == "--next-model-after" && has_value) {
             o.next_model_after_s.push_back(
                 std::strtod(std::string(args[++i]).c_str(), nullptr));
@@ -3234,22 +3234,12 @@ static int run_program(int argc, char** argv) {
                     asked_to_take_back = true;
                     hand_over(false);
                 }
-                if (o.take_back_when_under_mps >= 0.0 && !asked_to_take_back &&
+                if (!o.take_back_once.empty() && !asked_to_take_back &&
                     online->own_ai_flying()) {
-                    const auto own = std::find_if(
-                        others_now.begin(), others_now.end(),
-                        [&](const glideslope::client::Other& other) {
-                            return other.number == online->mine();
-                        });
-                    if (own != others_now.end()) {
-                        const double speed =
-                            std::hypot(own->north_mps, own->east_mps, own->down_mps);
-                        if (speed < o.take_back_when_under_mps) {
-                            asked_to_take_back = true;
-                            std::printf("glideslope: taking her back at %.1f m/s\n", speed);
-                            std::fflush(stdout);
-                            hand_over(false);
-                        }
+                    std::error_code exists_error;
+                    if (std::filesystem::exists(o.take_back_once, exists_error)) {
+                        asked_to_take_back = true;
+                        hand_over(false);
                     }
                 }
                 if (models_next < o.next_model_after_s.size() &&
@@ -3574,14 +3564,14 @@ static int run_program(int argc, char** argv) {
                     (online->taking_over() || online->asking_levers())) {
                     shot_now = false;
                 }
-                // **Taken back once slowed, 25 s of it flown** before the shot
-                // (`--take-back-when-under`): words enough to compare. Fifteen
+                // **Taken back at its event, 25 s of it flown** before the shot
+                // (`--take-back-once`): words enough to compare. Fifteen
                 // minutes past the shot's tick it is drawn as things are.
-                if (o.take_back_when_under_mps >= 0.0 && taken_back_at_tick < 0 &&
+                if (!o.take_back_once.empty() && taken_back_at_tick < 0 &&
                     online->taken_back() && !online->own_ai_flying()) {
                     taken_back_at_tick = ticks;
                 }
-                if (shot_now && o.take_back_when_under_mps >= 0.0 &&
+                if (shot_now && !o.take_back_once.empty() &&
                     (taken_back_at_tick < 0 ||
                      ticks < taken_back_at_tick + 25 * glideslope::sim::steps_per_second) &&
                     ticks < o.shot_at + 900 * glideslope::sim::steps_per_second) {

@@ -101,6 +101,9 @@ list(LENGTH _flags _count)
 # (client_swaps_flaps_moving.cmake, cli_swaps_every_aircrafts_flaps.cmake).
 # --test-ai-gear-cycles keeps their gear going up and down, so that one
 # taken over is retracting it (client_take_over_stick.cmake).
+# --test-converting-file is written once a player's STOVL law has been
+# converting her for a while, for a client to take her back then
+# (client_take_back_converting.cmake).
 # --test-nothing-to-fly flies nothing and gives nobody an aircraft, for the
 # tests that mint a key or are of sessions alone and have no data.
 set(_expected --headless --players --port --store --key --timeout --plain
@@ -119,7 +122,7 @@ set(_expected --headless --players --port --store --key --timeout --plain
               --weather-blend --weather-refresh --players-on-final --ai-on-final
               --ai-route --steps-after-hand-over --stopped-file --test-say-air
               --test-move-taken-back --test-ai-flap-lever --test-ai-gear-cycles
-              --test-nothing-to-fly)
+              --test-converting-file --test-nothing-to-fly)
 list(LENGTH _expected _wanted)
 foreach(_flag IN LISTS _expected)
     if(NOT _flag IN_LIST _flags)

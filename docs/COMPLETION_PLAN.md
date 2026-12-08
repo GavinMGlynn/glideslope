@@ -2559,7 +2559,11 @@ What the client with the window does that the command-line client does, and what
       F-35B's predicted pitch is 0.62 to 0.76 degree off** (found 2026-12-08):
       of her law's autopilot only one number was told. *Verification: the same
       take-back within half a degree.* Done 2026-12-09: all of it is told
-      (protocol 31); 0.04 to 0.05 degree.
+      (protocol 31); 0.04 to 0.10 degree taken back 1.5 s into converting.
+- [ ] **One take-back of a converting F-35B in 75 was predicted 1.95 degrees
+      off** (found 2026-12-09, across 500 ms, 0.5 s into converting): cause
+      unknown, and not seen in 45 traced flights since. *Verification: the
+      cause is found and built in a test, which is seen red without its fix.*
 - [x] **The windowed client, taking an F-35B over on a law, flies none of the
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are

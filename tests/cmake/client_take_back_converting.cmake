@@ -5,7 +5,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope> -DDATA=<data>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         -DDRIVER=<gpu driver> -DIMPAIR=<glideslope_impair>
-#         -DDELAY=<ms each way> -DUNDER=<m/s>
+#         -DDELAY=<ms each way>
 #         -P client_take_back_converting.cmake
 #
 # **Built, not hoped for.** The server's plan names an F-35B at her
@@ -13,26 +13,27 @@
 # an F-35B is given that loading. The client, through a relay that holds every
 # datagram DELAY ms each way, selects STOVL mode with its first input and hands
 # her to the AI 8 s in (`--hand-over-after`), which slows her on to the hover.
-# It takes her back once she is under UNDER m/s (`--take-back-when-under`, as
-# the updates say her speed: an event, not a time), in the middle of her
-# conversion. 100 ms each way at 107.5: at 109 her law is not yet converting, at
-# 107 it is jet-borne. 250 ms each way at 107: converting from 109 to 107,
-# jet-borne at 106. It flies her 25 s more.
+# The server writes a file once her law has been converting her for 1.5 s of its
+# clock (`--test-converting-file`), of the 8 s it takes, and the client takes
+# her back on it (`--take-back-once`). It flies her 25 s more.
+#
+# **Not by her speed**: how slow she gets while converting depends on when her
+# law was made, and so on how fast the machine starts. Taken back under 107 m/s,
+# she was jet-borne on CI (docs/status, 2026-12-09).
 #
 # **What must hold**: the server told her law once, converting (stage 1); the
 # client began its prediction on it and flew on; its clocks' difference, once
 # known, is within half the round trip - 12 steps, or 30 - of the step the law was
 # told at, which her prediction began at; and her predicted pitch was within
-# half a degree of the server's at every one of 300 words and more.
+# a quarter of a degree of the server's at every one of 300 words and more.
 #
 # **The clocks are the witness, not the pitch.** Flown on to now, an input sent
 # now is flown on the server at the step it is here: 0 to 4 steps apart. With
-# none flown on it is the round trip, 24, however slow the machine. Her pitch
-# was under half a degree without the fix too (docs/status, 2026-12-08).
+# none flown on it is the round trip, 24, however slow the machine.
 #
 # **Across 500 ms the pitch is a witness too**, of her wing-borne autopilot told
-# whole: told its pitch integral alone, 0.65 degree off (docs/status,
-# 2026-12-09).
+# whole: without the rest told, 0.51 to 0.90 degree off, however late her law
+# was made; with it, 0.04 to 0.10 (docs/status, 2026-12-09).
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either it
 # reports itself skipped (exit 77), never passed.
@@ -42,8 +43,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
-if(NOT DELAY OR NOT UNDER)
-    message(FATAL_ERROR "no DELAY and UNDER given")
+if(NOT DELAY)
+    message(FATAL_ERROR "no DELAY given")
 endif()
 # Half the round trip, in steps of 1/120 s: DELAY ms.
 math(EXPR _half "${DELAY} * 120 / 1000")
@@ -55,7 +56,8 @@ set(_store "${WORK}/take_back.sqlite")
 set(_shot "${WORK}/take_back.bmp")
 set(_plan "${WORK}/hover.plan")
 set(_ready "${WORK}/flying")
-file(REMOVE "${_store}" "${_shot}" "${_ready}")
+set(_converting "${WORK}/converting")
+file(REMOVE "${_store}" "${_shot}" "${_ready}" "${_converting}")
 file(WRITE "${_plan}" "aircraft f35b\n"
                       "loading vertical_landing\n"
                       "start -33.9800 151.1772 1000 0 210\n"
@@ -81,12 +83,12 @@ execute_process(
     # standard error and stops when it ends; the client's is what is read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless
             --players 1 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
-            --ready-file "${_ready}"
+            --ready-file "${_ready}" --test-converting-file 1.5 "${_converting}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0 --loss 0
             --seed 1 --until-input-ends --seconds 1500
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft f35b --test-stovl-at-once --shot "${_shot}" --shot-at 1200
-            --view cockpit --hand-over-after 8 --take-back-when-under ${UNDER}
+            --view cockpit --hand-over-after 8 --take-back-once "${_converting}"
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
@@ -138,9 +140,9 @@ set(_compared "${CMAKE_MATCH_3}")
 if(_compared LESS 300)
     message(FATAL_ERROR "only ${_compared} updates were compared since she was taken back:\n${_out}")
 endif()
-if(_mdeg GREATER 500)
+if(_mdeg GREATER 250)
     message(FATAL_ERROR "her predicted pitch was ${_mdeg} thousandths of a degree off the server's, "
-                        "over 500:\n${_out}")
+                        "over 250:\n${_out}")
 endif()
 message(STATUS "taken back converting at ${_at} s, ${_steps} steps flown on, its clocks ${_off} "
                "steps from the law's; her predicted "

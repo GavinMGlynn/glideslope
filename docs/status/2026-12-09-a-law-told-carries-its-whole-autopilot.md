@@ -29,9 +29,11 @@ and left off:
 | 107 m/s | 0.651 | 0.040 |
 
 - `the_client_with_the_window_taking_back_its_f35b_converting_across_a_500_ms_round_trip_predicts_her_pitch`,
-  at 107 m/s, within half a degree: 0.051. **Seen red** with the autopilot
-  told left off: 0.612. The same test across 200 ms: 0.022, and 0.034 left
-  off, so it is no witness of this.
+  within a quarter of a degree. Taken back once her law has been converting
+  her for 1.5 s, her first input on time or 0.7, 1.4 or 3 s late: 0.051 to
+  0.081, and **seen red** with the autopilot told left off, 0.509 to 0.904.
+  21 more, up to 2.6 s late, with it: 0.035 to 0.096. The same test across
+  200 ms was no witness of this (0.034 left off, taken back at 107.5 m/s).
 - `an_f35bs_law_made_again_from_what_is_told_of_it_gives_the_same_commands_step_for_step`:
   a law said, written, read and made again every half second, and stepped
   beside the first on the same aircraft for two: 10 begun wing-borne, 16
@@ -45,6 +47,22 @@ and left off:
   through, with an autopilot let fly her jet-borne, and with a most bank
   under nought let through - which the autopilot would clamp between a
   greater and a lesser (the review of #526).
+
+**The test's first event was wrong** (draft run 48134022947, linux-debug 6/15).
+It took her back under 107 m/s. She converts for 8 s, and how slow she gets in
+them depends on when her law was made: on a slower start she passed 107 only
+jet-borne, told at stage 2. Under 108 was no better: her law made 170 steps
+later, she passed it some 6 s into the 8. The server now writes a file once her
+law has been converting her for a time (`--test-converting-file`), and the
+client takes her back on it (`--take-back-once`, for `--take-back-when-under`).
+Both tests of a take-back converting use it.
+
+**One flight in 75 was still wrong, and why is not known.** Over those settings,
+all with the autopilot told, one - taken back 0.5 s into converting, her law made
+at step 585 - was 1.954 degrees off, 0.270 m off at the median for the rest of
+the flight; the others were within 0.10 degree and 0.004 m. The same settings
+again gave 0.065, and 45 flights with both laws traced did not show it. It is an
+open item in the plan.
 
 **Not claimed.** What an autopilot is asked, its limits, a height captured
 and a mixture's leaner are not told: no STOVL law sets them. In a unit
