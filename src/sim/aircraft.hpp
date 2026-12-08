@@ -18,6 +18,7 @@
 
 namespace JSBSim {
 class FGFDMExec;
+class FGPID;
 }
 class SGPropertyNode;
 
@@ -367,9 +368,9 @@ struct Motion {
 // JSBSim from its output at every step. **And every integrator of them**
 // (the S.23's four boost controls and her flaps' motor; the F-22A's roll, yaw
 // and pitch rates), which JSBSim does not read back from its output: its sum
-// is put where its output is as that is put back (Aircraft::
-// set_replay_state). Its value past a stop, a step's winding or two, and the
-// half step its last input adds, are not kept.
+// and its last input are kept beside it. **Not those outside `fcs/`**, all
+// the S.23's: her battery's drain, her hull's angle to the waves and her
+// autopilots' <pid>s.
 // **Not kept**, as JSBSim holds them in members with no setter: a lag
 // filter's or an actuator's own history (its lag, rate limit, hysteresis);
 // a turbine's fuel flow, EGT, oil temperature and EPR, and a piston's
@@ -861,9 +862,9 @@ private:
     PropertyNodes nodes_;
     // ReplayState's flight-control nodes, found once, and their names.
     std::vector<SGPropertyNode*> replay_nodes_;
-    // Her integrators, of `replay_nodes_`: each one's output and what sets its
-    // sum.
-    std::vector<std::pair<SGPropertyNode*, SGPropertyNode*>> replay_integrators_;
+    // Her flight controls' integrators, by name: JSBSim's, which live as long
+    // as `exec_`.
+    std::vector<std::pair<std::string, JSBSim::FGPID*>> replay_integrators_;
     // number_names' nodes and names, found on first asking.
     mutable std::vector<SGPropertyNode*> number_nodes_;
     mutable std::vector<std::string> number_names_;

@@ -1607,7 +1607,7 @@ constexpr std::array<const char*, 3> moved_by_levers = {
 // moved (0.001 at the least) - ten, counted: the S.23's four boost
 // controls, her flaps' motor and two sums of fuel, and the F-22A's roll, yaw
 // and pitch rates. **The F-22A's are held to 0.015** instead: her other
-// filters' histories, which nothing puts back, leave them up to 0.0084 off,
+// filters' histories, which nothing puts back, leave them up to 0.0083 off,
 // 0.035 (her yaw rate's) with their sums not put back. Not put back, with her manifold pressure put back, the
 // boost controls wound the S.23's stopped engine 70 rpm apart. Measured (linux-release):
 // see PROJECT_STATUS.md, 2026-10-09. With nothing put back the jets were 17
@@ -1751,6 +1751,134 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
           "every engine of every aircraft was stopped: " + std::to_string(flown) + " of " +
               std::to_string(engines) + " engines, in " + std::to_string(catalogue.size()) +
               " aircraft, not the 35 in 16");
+}
+
+// **Every integrator put back is exactly where it was**: its output, its sum
+// and its last input, all ten of the flight controls' in the catalogue (the
+// S.23's seven and the F-22A's three; integrators outside `fcs/`, the S.23's
+// battery's, hull's and autopilots', are not kept). **Built**: the stick,
+// pedals, throttle and flap lever worked, her state taken three seconds in,
+// and flown on a second with them worked the other way, by which every one
+// has moved but one: the S.23's sum of fuel drawn from her supply, nought
+// while she flies on her service tanks, held and not a witness.
+GLIDESLOPE_TEST(every_integrator_of_the_flight_controls_put_back_is_exactly_where_it_was) {
+    std::size_t held = 0;
+    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
+        Aircraft aircraft(data() / "jsbsim", entry.model);
+        set_up(aircraft, entry.start_airspeed_kts);
+        const auto fly = [&](int steps, double way) {
+            for (int step = 0; step < steps; ++step) {
+                Controls c = flying(step);
+                c.throttle = std::clamp(entry.start_throttle - 0.2 * way, 0.0, 1.0);
+                c.rudder = 0.3 * way;
+                c.aileron = 0.2 * way;
+                c.elevator = 0.1 * way;
+                c.flaps = 1.0;
+                aircraft.set_controls(c);
+                aircraft.step();
+            }
+        };
+        fly(3 * steps_per_second, 1.0);
+        const auto was = aircraft.replay_state();
+        fly(steps_per_second, -1.0);
+        const auto moved = aircraft.replay_state();
+        aircraft.set_replay_state(was);
+        const auto put = aircraft.replay_state();
+        const std::vector<std::string> names = aircraft.replay_properties();
+        check(names.size() == was.controls.size(), entry.id + ": a name for every value");
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const std::string sum = "/sum";
+            if (names[i].size() <= sum.size() ||
+                names[i].compare(names[i].size() - sum.size(), sum.size(), sum) != 0) {
+                continue;
+            }
+            const std::string name = names[i].substr(0, names[i].size() - sum.size());
+            const auto output = static_cast<std::size_t>(
+                std::find(names.begin(), names.end(), name) - names.begin());
+            check(output < names.size() && names[i + 1] == name + "/last-input",
+                  entry.id + " " + name + ": its output and last input are kept");
+            check(moved.controls[i] != was.controls[i] ||
+                      name == "fcs/fuel-system/debug/total-fuel-supply-consumed-lbs",
+                  entry.id + " " + name + ": its sum moved, so that putting it back shows");
+            for (const std::size_t v : {output, i, i + 1}) {
+                check(put.controls[v] == was.controls[v],
+                      entry.id + " " + names[v] + ": put back at " +
+                          std::to_string(put.controls[v]) + ", not " +
+                          std::to_string(was.controls[v]));
+            }
+            ++held;
+        }
+    }
+    check(held == 10, "ten integrators were held, not " + std::to_string(held));
+}
+
+// **The F-22A's pedal held until her yaw rate's integrator is past its stop,
+// and then the other way**: her prediction, put right ten times a second, comes off the
+// stop when the server's does. The integrator's output is clipped at 0.436
+// and its sum is not, and her model's guard against that acts only outside
+// the clip; put back at its output, each replay began the sum at the stop
+// and the client's rudder came off it early. **Built**: full pedal for five
+// seconds, then full the other way for ten, words half a second old that
+// agree exactly.
+// **What must hold**: her sum went past her stop by a tenth at least, and came
+// off it; and the prediction's came off within a tenth of a second of it - 3
+// steps apart, and 312, 2.6 s early, with the sum put at its output. Past
+// that, swinging at full pedal, the two outputs are up to 0.30 apart (her
+// other filters' histories are not put back), which is said, not held.
+GLIDESLOPE_TEST(an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once) {
+    constexpr int behind = steps_per_second / 2;
+    constexpr int every = steps_per_second / 10;
+    const std::string name = "fcs/yaw-rate-integrator";
+    const auto entry = glideslope::sim::find_aircraft(data(), "f22");
+    Aircraft once(data() / "jsbsim", entry.model);
+    Aircraft predicted(data() / "jsbsim", entry.model);
+    set_up(once, entry.start_airspeed_kts);
+    set_up(predicted, entry.start_airspeed_kts);
+    Prediction client(predicted);
+    const std::vector<std::string> names = once.replay_properties();
+    const auto sum = static_cast<std::size_t>(
+        std::find(names.begin(), names.end(), name + "/sum") - names.begin());
+    check(sum < names.size(), "her yaw rate's sum is kept");
+    std::vector<glideslope::sim::Motion> after;
+    double furthest = 0.0;
+    double apart = 0.0;
+    int came_off = -1;
+    int client_came_off = -1;
+    for (int step = 0; step < 15 * steps_per_second; ++step) {
+        Controls c;
+        c.throttle = entry.start_throttle;
+        c.rudder = step < 5 * steps_per_second ? 1.0 : -1.0;
+        once.set_controls(c);
+        once.step();
+        client.step(static_cast<std::uint32_t>(step + 1), c);
+        after.push_back(predicted.motion());
+        if (step >= behind && step % every == 0) {
+            const int k = step - behind;
+            (void)client.reconcile(after[static_cast<std::size_t>(k)],
+                                   static_cast<std::uint32_t>(k + 1), 1,
+                                   static_cast<std::uint64_t>(k + 1));
+        }
+        furthest = std::max(furthest, std::abs(once.replay_state().controls[sum]));
+        if (step >= 5 * steps_per_second) {
+            apart = std::max(apart, std::abs(once.property(name) - predicted.property(name)));
+            if (came_off < 0 && std::abs(once.property(name)) < 0.43) {
+                came_off = step;
+            }
+            if (client_came_off < 0 && std::abs(predicted.property(name)) < 0.43) {
+                client_came_off = step;
+            }
+        }
+    }
+    std::printf("  her sum went to %.4f; from the change apart by %.5f at most; off the stop at "
+                "steps %d and %d\n",
+                furthest, apart, came_off, client_came_off);
+    check(furthest > 0.536, "her sum went only to " + std::to_string(furthest) +
+                                ", not a tenth past its stop, 0.436");
+    check(came_off >= 0, "her yaw rate's integrator never came off its stop");
+    check(client_came_off >= 0 && std::abs(client_came_off - came_off) <= steps_per_second / 10,
+          "flown once, her yaw rate's integrator came off its stop at step " +
+              std::to_string(came_off) + ", and in her prediction at " +
+              std::to_string(client_came_off));
 }
 
 // **A copy of the S.23 put back from her state has her flaps where her motor
