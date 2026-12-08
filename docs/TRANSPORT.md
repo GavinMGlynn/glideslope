@@ -1240,7 +1240,7 @@ arrives**, and draws her from the updates meanwhile.
 | `f64` | its fan's share integral |
 | `f64` | its roll posts' integral |
 | | and with the flag `01`, what the wing-borne autopilot carries beside its pitch integral (since `1F`): |
-| `f64` x31 | in order: the most it may climb, holding a speed, ft/min; her airspeed a step ago, knots; that airspeed's smoothed trend, knots a second; what a turn may still spend, knots; the bank asked, degrees; its bank integral, degrees; the most bank she sustains, degrees; her energy at the turn's start, feet; her energy a step ago, feet; its smoothed rate, ft/min; the pitch asked, degrees; the speed asked raised for a nose at its stop, knots; its speed-on-elevator integral, degrees; the sink added while the speed came too slowly, ft/min; how long it has unloaded the wing, seconds; the angle of attack's trend; the lift's trend; the angle of attack a step ago; the lift a step ago; the greatest lift coefficient seen; the angle of attack it came at, degrees; the flaps and gear it was seen with; its elevator trim; its aileron trim; its rudder integral; the yaw rate's slow part, degrees a second; its throttle integral; how much of the engaging offsets is left, 1 to 0; the aileron's offset; the elevator's; the rudder's |
+| `f64` x31 | in order: the most it may climb, holding a speed, ft/min; her airspeed a step ago, knots; that airspeed's smoothed trend, knots a second; what a turn may still spend, knots; the bank asked, degrees; its bank integral, degrees; the most bank she sustains, degrees, never under `0`; her energy at the turn's start, feet; her energy a step ago, feet; its smoothed rate, ft/min; the pitch asked, degrees; the speed asked raised for a nose at its stop, knots; its speed-on-elevator integral, degrees; the sink added while the speed came too slowly, ft/min; how long it has unloaded the wing, seconds; the angle of attack's smoothed trend, degrees a second; the lift coefficient's smoothed trend, a second; the angle of attack a step ago, degrees; the lift coefficient a step ago; the greatest lift coefficient seen; the angle of attack it came at, degrees; the flaps and gear it was seen with, as the flaps' degrees and ten times the gear's position (0 up, 1 down); its elevator trim; its aileron trim; its rudder integral; the yaw rate's slow part, degrees a second; its throttle integral; how much of the engaging offsets is left, 1 to 0; the aileron's offset; the elevator's; the rudder's |
 | `u16` | its flags: `0001` its climb loop is still to be seeded; `0002` it holds the speed, not the height; `0004` it took that up early, before the throttle's stop; `0008` the turn has spent what it may; `0010` the nose is at its highest pitch; `0020` the speed was on the elevator a step ago; `0040` it is unloading the wing; `0080` that unloading was released; `0100` a stall's entry is past the lift's peak; `0200` the wing was seen to stall; `0400` it is still to take its first step |
 
 It is 371 bytes, 427 hovering, and 621 with a wing-borne autopilot - which a
@@ -1255,8 +1255,8 @@ right from then on by the state updates, as any prediction is.
 A reader refuses a stage past `03`, `04` without `02`, `20` without `10`,
 `80` without `40`, the hover law present when the stage is not `03`
 or missing when it is, a value after an unset `08` or `40` flag that is not
-`0`, every bit of it, a bit of the autopilot's flags past `0400`, an own
-motion the state update would refuse or whose
+`0`, every bit of it, a bit of the autopilot's flags past `0400`, `01` when the
+stage is past `01`, a most bank under `0`, an own motion the state update would refuse or whose
 height asked is -1, and a NaN or infinity anywhere.
 
 ### `GIVEN_STATE`

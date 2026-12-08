@@ -195,8 +195,9 @@ public:
     Carried carried() const;
     // **The throttle integral it was made with**, before it has flown a
     // step: its wing-borne autopilot's, or its jet-borne law's - seeded on
-    // each side from the throttle she had when it was made, and never told
-    // (sim::Prediction::held_by_server says how the two are made alike).
+    // each side from the throttle she had when it was made, and not told
+    // of a law made on each (sim::Prediction::held_by_server says how the two
+    // are made alike); of a law made from a `State`, the one told.
     double throttle_integral_made_with() const {
         return throttle_integral_made_with_;
     }

@@ -824,7 +824,8 @@ glideslope::net::LawState law_converting() {
 // without `02`; `20` without `10`; a hover law where she is jet-borne and
 // none where she hovers; a value after an unset lever or selector flag
 // that is not nought, and -0; a height asked of -1; each of the autopilot's
-// five bits that are no flag; its part cut off, and after no autopilot; and a
+// five bits that are no flag; its part cut off, after no autopilot, and jet-borne; a most bank under
+// nought; and a
 // NaN and an infinity in every one of its 73
 // `f64` numbers past the clock (35 of the law, 7 of the hover law, 31 of the
 // autopilot) and the clock itself, and in each of the own motion's 12 floats - counted, every
@@ -966,6 +967,21 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         b[flags_at] = static_cast<std::uint8_t>(b[flags_at] & ~0x01);
         refuse(b, "an autopilot's part without 01");
     }
+    {
+        auto b = conv;
+        b[stage_at] = 2;
+        refuse(b, "an autopilot flying her jet-borne");
+    }
+    {
+        LawState m = converting;
+        m.autopilot_carries.numbers[LawState::autopilot_most_bank] = -1.0;
+        check(!glideslope::net::write_law_state(m).has_value(),
+              "a most bank under nought is not written");
+        auto b = conv;
+        const double under = -1.0;
+        std::memcpy(&b[autopilot_at + 8 * LawState::autopilot_most_bank], &under, 8);
+        refuse(b, "a most bank under nought");
+    }
     // Every f64: the clock, and the law's and the hover law's numbers.
     std::size_t numbers = 0;
     std::vector<std::size_t> f64_at{2};
@@ -1005,7 +1021,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     }
     std::printf("  %zu refusals built, over %zu numbers (74 f64, 12 f32)\n", cases, numbers);
     check(numbers == 86, "every number walked: " + std::to_string(numbers));
-    check(cases == 6 + 4 + 1 + 5 + 2 + 86 * 2, "every refusal built: " + std::to_string(cases));
+    check(cases == 6 + 4 + 1 + 5 + 4 + 86 * 2, "every refusal built: " + std::to_string(cases));
 }
 
 // **A surface's deflection goes on the wire to the nearest half degree, and
