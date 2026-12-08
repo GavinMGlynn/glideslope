@@ -298,6 +298,10 @@ struct Options {
     glideslope::frontend::HandOverModel hand_over_model;
     bool copilot_provider_given = false;
     double take_back_after_s = -1.0;
+    // Test flag (`--take-back-when-under MPS`): take it back once the AI has
+    // slowed it under MPS metres a second, as the updates say it, and hold the
+    // shot until 25 s of flight after; below nought, never.
+    double take_back_when_under_mps = -1.0;
     // On a server, stall this many seconds of flight in - send nothing and
     // answer nothing, as a stopped process - until the server lets it go.
     double stall_after_s = -1.0;
@@ -1007,6 +1011,8 @@ static int run_program(int argc, char** argv) {
             }
         } else if (a == "--take-back-after" && has_value) {
             o.take_back_after_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
+        } else if (a == "--take-back-when-under" && has_value) {
+            o.take_back_when_under_mps = std::strtod(std::string(args[++i]).c_str(), nullptr);
         } else if (a == "--next-model-after" && has_value) {
             o.next_model_after_s.push_back(
                 std::strtod(std::string(args[++i]).c_str(), nullptr));
@@ -1940,6 +1946,7 @@ static int run_program(int argc, char** argv) {
         // the aircraft ridden in has hovered; and the tick of the take-over.
         double her_hovering_from_s = -1.0;
         std::int64_t taken_over_at_tick = -1;
+        std::int64_t taken_back_at_tick = -1;
         bool asked_to_hand_over = false;
         bool asked_for_learnt = false;
         // **The lessons screen**, made once joined, for her aeroplane's
@@ -3194,6 +3201,24 @@ static int run_program(int argc, char** argv) {
                     asked_to_take_back = true;
                     hand_over(false);
                 }
+                if (o.take_back_when_under_mps >= 0.0 && !asked_to_take_back &&
+                    online->own_ai_flying()) {
+                    const auto own = std::find_if(
+                        others_now.begin(), others_now.end(),
+                        [&](const glideslope::client::Other& other) {
+                            return other.number == online->mine();
+                        });
+                    if (own != others_now.end()) {
+                        const double speed =
+                            std::hypot(own->north_mps, own->east_mps, own->down_mps);
+                        if (speed < o.take_back_when_under_mps) {
+                            asked_to_take_back = true;
+                            std::printf("glideslope: taking her back at %.1f m/s\n", speed);
+                            std::fflush(stdout);
+                            hand_over(false);
+                        }
+                    }
+                }
                 if (models_next < o.next_model_after_s.size() &&
                     joined_s >= o.next_model_after_s[models_next]) {
                     ++models_next;
@@ -3503,6 +3528,19 @@ static int run_program(int argc, char** argv) {
                 // (`--take-over-when-hovering`): the hover is waited for, so
                 // fifteen minutes of the flight past its tick bound it -
                 // more than twice the slowest machine's wait for it.
+                // **Taken back once slowed, 25 s of it flown** before the shot
+                // (`--take-back-when-under`): words enough to compare. Fifteen
+                // minutes past the shot's tick it is drawn as things are.
+                if (o.take_back_when_under_mps >= 0.0 && taken_back_at_tick < 0 &&
+                    online->taken_back() && !online->own_ai_flying()) {
+                    taken_back_at_tick = ticks;
+                }
+                if (shot_now && o.take_back_when_under_mps >= 0.0 &&
+                    (taken_back_at_tick < 0 ||
+                     ticks < taken_back_at_tick + 25 * glideslope::sim::steps_per_second) &&
+                    ticks < o.shot_at + 900 * glideslope::sim::steps_per_second) {
+                    shot_now = false;
+                }
                 if (shot_now && o.take_over_when_hovering &&
                     (taken_over_at_tick < 0 ||
                      ticks <
@@ -4193,6 +4231,9 @@ static int run_program(int argc, char** argv) {
                 // says it, so that the two clients are held to one bound.
                 {
                     if (const auto& pitch = flight->pitch_on_law()) {
+                        std::printf("glideslope: stovl: its clocks' difference, first known, %lld "
+                                    "steps from the law's\n",
+                                    static_cast<long long>(pitch->clocks_off));
                         std::printf("glideslope: stovl: predicted pitch within %.3f degrees of "
                                     "the server's over %zu updates compared since begun on its "
                                     "LAW_STATE\n",

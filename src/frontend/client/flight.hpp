@@ -213,6 +213,14 @@ public:
     struct PitchOnLaw {
         std::size_t compared = 0;
         double worst_deg = 0.0;
+        // The server's step the law was told at, which her prediction's step
+        // nought is.
+        std::int64_t law_steps = 0;
+        // **How far the clocks' difference was from `law_steps`** at the first
+        // word compared: what the steps flown on were short by - nought where
+        // an input sent now is flown on the server at the step it is here, a
+        // round trip where none were flown on.
+        std::int64_t clocks_off = 0;
     };
     const std::optional<PitchOnLaw>& pitch_on_law() const { return pitch_on_law_; }
     // **Another aircraft taken over while this one was predicted**, as the

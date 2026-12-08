@@ -1606,9 +1606,9 @@ constexpr std::array<const char*, 3> moved_by_levers = {
 // flight controls** where it is flown once, within a tenth of how far it
 // moved (0.001 at the least) - ten, counted: the S.23's four boost
 // controls, her flaps' motor and two sums of fuel, and the F-22A's roll, yaw
-// and pitch rates. **The F-22A's are held to 0.015** instead: her other
-// filters' histories, which nothing puts back, leave them up to 0.0083 off,
-// 0.035 (her yaw rate's) with their sums not put back. Not put back, with her manifold pressure put back, the
+// and pitch rates. With the F-22A's put
+// back and her filters and actuators not, her roll rate's was 0.0083 apart,
+// over the 0.0069 that is a tenth. Not put back, with her manifold pressure put back, the
 // boost controls wound the S.23's stopped engine 70 rpm apart. Measured (linux-release):
 // see PROJECT_STATUS.md, 2026-10-09. With nothing put back the jets were 17
 // to 27 points apart and the propellers 600 to 1500 rpm - all but the
@@ -1728,8 +1728,7 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
                     std::printf("    %s moved %.5f flown once; put right, apart by %.5f\n",
                                 integrators[i].c_str(), moved, integrator_apart[i]);
                 }
-                const double bound =
-                    entry.id == "f22" ? 0.015 : std::max(0.001, share * moved);
+                const double bound = std::max(0.001, share * moved);
                 check(integrator_apart[i] <= bound,
                       which + ": put right, " + integrators[i] + " was " +
                           std::to_string(integrator_apart[i]) + " from flown once, where it " +
@@ -1753,16 +1752,26 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
               " aircraft, not the 35 in 16");
 }
 
-// **Every integrator put back is exactly where it was**: its output, its sum
-// and its last input, all ten of the flight controls' in the catalogue (the
-// S.23's seven and the F-22A's three; integrators outside `fcs/`, the S.23's
-// battery's, hull's and autopilots', are not kept). **Built**: the stick,
-// pedals, throttle and flap lever worked, her state taken three seconds in,
-// and flown on a second with them worked the other way, by which every one
-// has moved but one: the S.23's sum of fuel drawn from her supply, nought
-// while she flies on her service tanks, held and not a witness.
-GLIDESLOPE_TEST(every_integrator_of_the_flight_controls_put_back_is_exactly_where_it_was) {
-    std::size_t held = 0;
+// **What every integrator, filter and actuator of the flight controls carries
+// from step to step is put back exactly**: in the catalogue, ten integrators
+// (the S.23's seven and the F-22A's three), eight filters (the F-22A's four,
+// and a washout each of the A380's, the B-2's, the F-35B's and the Learjet's)
+// and the F-22A's nine actuators; those outside `fcs/`, the S.23's battery's,
+// hull's and autopilots', are not kept. **Built**: the stick, pedals, throttle
+// and flap lever worked, her state taken three seconds in, and flown on a
+// second with them worked the other way; her state put back, and read.
+// **A witness where it moved in that second**: every integrator's sum but the
+// S.23's fuel drawn from her supply, nought while she flies on her service
+// tanks; and the rest counted.
+GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was) {
+    const std::map<std::string, std::string> kinds{{"sum", "integrator"},
+                                                   {"last-output", "filter"},
+                                                   {"rate-limited", "actuator"}};
+    const std::set<std::string> carried{"sum",       "last-input", "last-output", "lag-input",
+                                        "lag-output", "rate-limited", "hysteresis"};
+    std::map<std::string, std::size_t> held;
+    std::size_t values = 0;
+    std::size_t moved_values = 0;
     for (const auto& entry : glideslope::sim::read_catalogue(data())) {
         Aircraft aircraft(data() / "jsbsim", entry.model);
         set_up(aircraft, entry.start_airspeed_kts);
@@ -1787,29 +1796,46 @@ GLIDESLOPE_TEST(every_integrator_of_the_flight_controls_put_back_is_exactly_wher
         const std::vector<std::string> names = aircraft.replay_properties();
         check(names.size() == was.controls.size(), entry.id + ": a name for every value");
         for (std::size_t i = 0; i < names.size(); ++i) {
-            const std::string sum = "/sum";
-            if (names[i].size() <= sum.size() ||
-                names[i].compare(names[i].size() - sum.size(), sum.size(), sum) != 0) {
+            const std::size_t slash = names[i].rfind('/');
+            const std::string what = names[i].substr(slash + 1);
+            if (carried.count(what) == 0) {
                 continue;
             }
-            const std::string name = names[i].substr(0, names[i].size() - sum.size());
-            const auto output = static_cast<std::size_t>(
-                std::find(names.begin(), names.end(), name) - names.begin());
-            check(output < names.size() && names[i + 1] == name + "/last-input",
-                  entry.id + " " + name + ": its output and last input are kept");
-            check(moved.controls[i] != was.controls[i] ||
+            ++values;
+            const std::string name = names[i].substr(0, slash);
+            moved_values += moved.controls[i] != was.controls[i] ? 1U : 0U;
+            check(what != "sum" || moved.controls[i] != was.controls[i] ||
                       name == "fcs/fuel-system/debug/total-fuel-supply-consumed-lbs",
                   entry.id + " " + name + ": its sum moved, so that putting it back shows");
-            for (const std::size_t v : {output, i, i + 1}) {
-                check(put.controls[v] == was.controls[v],
-                      entry.id + " " + names[v] + ": put back at " +
-                          std::to_string(put.controls[v]) + ", not " +
-                          std::to_string(was.controls[v]));
+            check(put.controls[i] == was.controls[i],
+                  entry.id + " " + names[i] + ": put back at " + std::to_string(put.controls[i]) +
+                      ", not " + std::to_string(was.controls[i]));
+            if (const auto kind = kinds.find(what); kind != kinds.end()) {
+                ++held[kind->second];
+                // Named with its indices where her values' walk found it
+                // ("fcs[0]/yaw-rate-washout[0]").
+                const auto same = [&name](std::string other) {
+                    for (std::size_t at; (at = other.find("[0]")) != std::string::npos;) {
+                        other.erase(at, 3);
+                    }
+                    return other == name;
+                };
+                const auto output = static_cast<std::size_t>(
+                    std::find_if(names.begin(), names.end(),
+                                 [&](const std::string& n) { return n == name || same(n); }) -
+                    names.begin());
+                check(output < names.size(), entry.id + " " + name + ": its output is kept");
+                check(put.controls[output] == was.controls[output],
+                      entry.id + " " + name + ": its output is put back");
             }
-            ++held;
         }
     }
-    check(held == 10, "ten integrators were held, not " + std::to_string(held));
+    std::printf("  %zu integrators, %zu filters, %zu actuators; %zu values, %zu of them moved\n",
+                held["integrator"], held["filter"], held["actuator"], values, moved_values);
+    check(held["integrator"] == 10 && held["filter"] == 8 && held["actuator"] == 9,
+          "ten integrators, eight filters and nine actuators were held, not " +
+              std::to_string(held["integrator"]) + ", " + std::to_string(held["filter"]) +
+              " and " + std::to_string(held["actuator"]));
 }
 
 // **The F-22A's pedal held until her yaw rate's integrator is past its stop,
@@ -1821,10 +1847,11 @@ GLIDESLOPE_TEST(every_integrator_of_the_flight_controls_put_back_is_exactly_wher
 // seconds, then full the other way for ten, words half a second old that
 // agree exactly.
 // **What must hold**: her sum went past her stop by a tenth at least, and came
-// off it; and the prediction's came off within a tenth of a second of it - a
-// step apart, and 318, 2.6 s early, with the sum put at its output. Past
-// that, swinging at full pedal, the two outputs are up to 0.30 apart (her
-// other filters' histories are not put back), which is said, not held.
+// off it; the prediction's came off within a tenth of a second of it; and from
+// the pedal's change the two outputs are within 0.02 of each other. With the
+// sum put at its output it came off 318 steps early; with the sums put back
+// and her filters and actuators not, on the step before, but the outputs were
+// 0.30 apart.
 GLIDESLOPE_TEST(an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once) {
     constexpr int behind = steps_per_second / 2;
     constexpr int every = steps_per_second / 10;
@@ -1880,6 +1907,8 @@ GLIDESLOPE_TEST(an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_pr
           "flown once, her yaw rate's integrator came off its stop at step " +
               std::to_string(came_off) + ", and in her prediction at " +
               std::to_string(client_came_off));
+    check(apart <= 0.02, "from the pedal's change her yaw rate's integrator was " +
+                             std::to_string(apart) + " from flown once");
 }
 
 // **A copy of the S.23 put back from her state has her flaps where her motor

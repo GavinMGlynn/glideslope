@@ -22,6 +22,20 @@ seven (four boost, her flaps, two sums of fuel), and the F-22A, three (her roll,
 yaw and pitch rates). Not kept are the S.23's outside `fcs/`: her battery's
 drain, her hull's angle to the waves and her autopilots' `<pid>`s.
 
+**And her filters and actuators, all at one step** (#523's full run,
+48000293550). With the integrators alone put back, Ubuntu debug's
+`a_players_f22a_untouched_against_a_server_held_up_every_second_...` failed: an
+update 81 mm off the path her prediction flew, over 60. Here it was 40 to 56 mm
+in eight runs, 1 mm with the integrators left as before, and **it grew**: 0.3 mm
+early on, 57 mm after 26 s. Her integrators went back to the step flown from, and
+her filters and actuators stayed where the newest step had left them. Each
+filter's last input and output, and each actuator's lag, rate limit and
+hysteresis, are kept and put back too: eight filters (the F-22A's four; a washout
+each of the A380's, the B-2's, the F-35B's and the Learjet's) and the F-22A's nine
+actuators. The same flight is now 9 to 11 mm off in its first ten seconds -
+glideslope_cli begins without the server's `GIVEN_STATE` - and 0.5 mm in every ten
+seconds after, for two minutes.
+
 **The sum, not the output** (the review of #523). An integrator's output is
 clipped and its sum is not. The F-22A's guard against winding past the clip acts
 only outside it, so with her pedal held her yaw rate's sum went to 1.61 where
@@ -46,19 +60,24 @@ ends must fly alike.
 | S.23 boost, the four | 0.141 to 0.157 | 0.208 to 0.221 | 0.0038 to 0.0045 |
 | S.23 engines' fuel, lb | 0.282 | 1.429 | 0.003 |
 | S.23 flaps' motor | 0.033 | 0.0002 | 0.0000 |
-| F-22A yaw rate | 0.0154 | 0.0351 | 0.0057 |
-| F-22A roll rate | 0.0692 | 0.0121 | 0.0083 |
-| F-22A pitch rate | 0.0034 | 0.0010 | 0.0018 |
+| F-22A yaw rate | 0.0154 | 0.0351 | 0.0002 |
+| F-22A roll rate | 0.0692 | 0.0121 | 0.0002 |
+| F-22A pitch rate | 0.0034 | 0.0010 | 0.0001 |
 
-  Her flaps' motor's and the F-22A's roll and pitch rates' bounds there hold
-  whether or not their sums are put back; the next test is what holds those.
-- `every_integrator_of_the_flight_controls_put_back_is_exactly_where_it_was`:
-  all ten, output, sum and last input. **Seen red** with the sums not put back
-  ("roll-rate-integrator/sum: put back at -0.012031, not 0.079723"). The S.23's
-  fuel drawn from her supply does not move in it, and is no witness.
+  The F-22A's spools are 0.000 points apart, where they were 2.184. **Seen red**
+  with the filters and actuators not put back: her roll rate's 0.0083 from flown
+  once. Her pitch rate's and the S.23's flaps' bounds there hold either way; the
+  next test is what holds those.
+- `every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was`:
+  ten integrators, eight filters and nine actuators, 72 values, 43 of which
+  move in it. **Seen red** with the integrators' sums not put back
+  ("roll-rate-integrator/sum: put back at -0.012031, not 0.079723"), and with
+  the filters and actuators not ("a380 fcs/yaw-rate-washout/last-input: put back
+  at 0.078963, not -0.031772").
 - `an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once`:
-  off the stop at step 954 flown once and 953 predicted. **Seen red** with the
-  sum put at its output (636), and not put back (1116).
+  off the stop at step 954 both, and 0.0013 apart at most after. **Seen red** with
+  the sum put at its output (636), not put back (1116), and with the filters and
+  actuators not put back (0.303 apart).
 
 **Found by it: a C172P's cruise was 10 cm/s off for the same want.** The
 client-and-server engine-stopped tests (server_engine_prediction.cmake), each
@@ -80,9 +99,6 @@ not put back, "with the engine running ... 789", 1006 and 1088 tenths of a mm/s;
 the server's stop not flown here, 2295, 3732 and 4711 after it. The other 131
 prediction, protocol, take-over, take-back and joining tests run with them, the
 window client's among them, passed.
-
-**Not exact, and named**: other filters' histories are not kept. The F-22A's three are held to 0.015 for that, and her
-pitch rate's is a little farther off than it was.
 
 **Not changed**: `Aircraft::capture` and `restore`, which only the tests use,
 walk her properties the same way and so leave out every integrator but the

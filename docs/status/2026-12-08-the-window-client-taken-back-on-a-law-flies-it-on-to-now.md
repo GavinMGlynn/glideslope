@@ -16,13 +16,15 @@ flown on, and her worst pitch error since.
 
 **Verification** (linux-debug).
 `the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch`
-(client_take_back_converting.cmake): handed to the AI slowing to the hover and
-taken back 60 s in, converting, through a 200 ms round trip: 25 steps flown on,
-her pitch within 0.034 degree of the server's over 583 updates. **Seen red** with
-the steps not flown on: "0 steps were flown on to now, not 12 to 120".
+(client_take_back_converting.cmake), through a 200 ms round trip: handed to the AI
+slowing to the hover, and taken back once under 107.5 m/s
+(`--take-back-when-under`), converting. 25 steps flown on; the clocks' difference,
+once known, 1 step from the one the law implies, held to 12; her pitch within
+0.045 degree of the server's over 590 updates, held to the item's half degree.
+**Seen red** with none flown on: the clocks' difference 23 steps from the law's.
 
-**The pitch is held to the item's half degree, and is not the witness.** It was
-under that without the fix as well, the worst after a take-back at:
+**The clocks are the witness, not the pitch**, which was under half a degree
+without the fix too. The worst after a take-back, 200 ms round trip:
 
 | taken back at | her law's stage | not flown on | flown on |
 | --- | --- | --- | --- |
@@ -30,10 +32,23 @@ under that without the fix as well, the worst after a take-back at:
 | 56 s | converting | 0.308 | 0.146 |
 | 60 s | converting | 0.175 to 0.187 | 0.029 to 0.034 |
 
-**Not explained**: what leaves 0.15 to 0.23 degree where she is taken back as or
-before she begins to convert. Putting on her engines and flight controls as the
-server gave them (`GIVEN_STATE`) did not change it (0.215 and 0.147), and was
-taken out again.
+**Not explained, its own item**: taken back as she begins to convert across a
+**500 ms** round trip, her pitch was 0.62 to 0.76 degree off with the steps flown
+on (under 109 and 107 m/s), and 0.12 to 0.16 between them (108). It is there from
+the first words compared and stays (0.47 degree). Three things were tried, none
+of which changed it: her engines and flight controls put on as the server gave
+them (`GIVEN_STATE`); her filters' histories put back by every replay
+(2026-12-08-every-replay-restores-the-manifold-and-the-integrators.md, kept); and
+the prediction told its clocks' difference from the law, so that the first words
+were placed by it.
+
+**From the review**: the test took her back by the client's own ticks and held the
+steps flown on between 12 and 120; both are replaced as above. Her pitch figure is
+begun again with each prediction.
 
 **Left open, its own item**: taking *over* an F-35B on a law, the window client
 still flies none of the steps since it.
+
+**Run with it** (linux-debug, with the filters and actuators put back): 168
+tests - the repository's own checks, and the prediction, take-over, take-back,
+joining, F-35B, F-22A, protocol and selftest tests - all passed.

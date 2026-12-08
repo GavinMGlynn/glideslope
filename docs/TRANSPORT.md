@@ -151,9 +151,12 @@ Said first, because a transport's limits matter more than its features.
   answered: where none was, its first input sent the stick of the
   aircraft it left.
   Version `1E` is on the same ground, and is the first whose `GIVEN_STATE`
-  carries her flight controls' integrators among its values - the S.23's
-  boost and flaps, the F-22A's roll, yaw and pitch rates: each one's output,
-  and after every other value its sum and its last input - and whose air
+  carries what her flight controls' integrators, filters and actuators carry
+  from step to step - the S.23's boost and flaps, the F-22A's roll, yaw and
+  pitch rates, filters and surfaces: each one's output among its values, and
+  after every other value an integrator's sum and last input, a filter's last
+  input and output, and an actuator's lag input and output, rate-limited
+  output and hysteresis output, in her model's order - and whose air
   takes the ground beneath it blended between the places its lift is made at.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
