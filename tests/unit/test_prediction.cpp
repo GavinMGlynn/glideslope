@@ -1760,9 +1760,12 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
 // hull's and autopilots', are not kept. **Built**: the stick, pedals, throttle
 // and flap lever worked, her state taken three seconds in, and flown on a
 // second with them worked the other way; her state put back, and read.
-// **A witness where it moved in that second**: every integrator's sum but the
-// S.23's fuel drawn from her supply, nought while she flies on her service
-// tanks; and the rest counted.
+// **Every value is a witness**: before it is put back each is put an eighth
+// off where it was, and read there - flown alone, 29 of the 72 do not move
+// (the F-22A's ground modes move only with her weight on her wheels). And
+// **they are what she flies on**: every integrator's sum moved in that second
+// but the S.23's fuel drawn from her supply, nought while she flies on her
+// service tanks.
 GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was) {
     const std::map<std::string, std::string> kinds{{"sum", "integrator"},
                                                    {"last-output", "filter"},
@@ -1791,10 +1794,18 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
         const auto was = aircraft.replay_state();
         fly(steps_per_second, -1.0);
         const auto moved = aircraft.replay_state();
-        aircraft.set_replay_state(was);
-        const auto put = aircraft.replay_state();
         const std::vector<std::string> names = aircraft.replay_properties();
         check(names.size() == was.controls.size(), entry.id + ": a name for every value");
+        auto off = was;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            if (carried.count(names[i].substr(names[i].rfind('/') + 1)) != 0) {
+                off.controls[i] += 0.125;
+            }
+        }
+        aircraft.set_replay_state(off);
+        const auto put_off = aircraft.replay_state();
+        aircraft.set_replay_state(was);
+        const auto put = aircraft.replay_state();
         for (std::size_t i = 0; i < names.size(); ++i) {
             const std::size_t slash = names[i].rfind('/');
             const std::string what = names[i].substr(slash + 1);
@@ -1807,6 +1818,8 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
             check(what != "sum" || moved.controls[i] != was.controls[i] ||
                       name == "fcs/fuel-system/debug/total-fuel-supply-consumed-lbs",
                   entry.id + " " + name + ": its sum moved, so that putting it back shows");
+            check(off.controls[i] != was.controls[i] && put_off.controls[i] == off.controls[i],
+                  entry.id + " " + names[i] + ": put an eighth off where it was, and read there");
             check(put.controls[i] == was.controls[i],
                   entry.id + " " + names[i] + ": put back at " + std::to_string(put.controls[i]) +
                       ", not " + std::to_string(was.controls[i]));
@@ -1836,6 +1849,7 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
           "ten integrators, eight filters and nine actuators were held, not " +
               std::to_string(held["integrator"]) + ", " + std::to_string(held["filter"]) +
               " and " + std::to_string(held["actuator"]));
+    check(values == 72, "72 values carried were held, not " + std::to_string(values));
 }
 
 // **The F-22A's pedal held until her yaw rate's integrator is past its stop,

@@ -373,8 +373,8 @@ struct Motion {
 // her prediction swings (find_replay_nodes). **Not those outside `fcs/`**, all
 // the S.23's: her battery's drain, her hull's angle to the waves and her
 // autopilots' <pid>s.
-// **Not kept**, as JSBSim holds them in members with no setter: a turbine's fuel flow, EGT, oil temperature and EPR, and a piston's
-// temperatures (none of which her power is figured from). None moves the
+// **Not kept**, as JSBSim holds them in members with no setter: a turbine's
+// fuel flow, EGT, oil temperature and EPR, and a piston's temperatures (none of which her power is figured from). None moves the
 // flight more than a step's worth between the server and a client flying the
 // same inputs.
 // **And the fuel in each tank**: not kept, every replay burned again the

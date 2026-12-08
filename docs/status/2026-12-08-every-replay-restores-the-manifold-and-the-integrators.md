@@ -69,11 +69,12 @@ ends must fly alike.
   once. Her pitch rate's and the S.23's flaps' bounds there hold either way; the
   next test is what holds those.
 - `every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was`:
-  ten integrators, eight filters and nine actuators, 72 values, 43 of which
-  move in it. **Seen red** with the integrators' sums not put back
+  ten integrators, eight filters and nine actuators, 72 values, each put an
+  eighth off where it was before it is put back (flown alone, 43 move). **Seen red** with the integrators' sums not put back
   ("roll-rate-integrator/sum: put back at -0.012031, not 0.079723"), and with
   the filters and actuators not ("a380 fcs/yaw-rate-washout/last-input: put back
-  at 0.078963, not -0.031772").
+  at 0.078963, not -0.031772"), and with the F-22A's ground modes alone not
+  ("yaw-ground-mode/lag-input: put an eighth off where it was, and read there").
 - `an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once`:
   off the stop at step 954 both, and 0.0013 apart at most after. **Seen red** with
   the sum put at its output (636), not put back (1116), and with the filters and
