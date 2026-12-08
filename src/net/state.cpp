@@ -338,6 +338,9 @@ bool law_state_is_one(const LawState& m) {
     if (!copy.autopilot) {
         numbers = numbers && copy.autopilot_carries == LawState::AutopilotCarries{};
     }
+    // It flies her wing-borne and converting alone.
+    numbers = numbers && (!copy.autopilot || copy.stage <= law_stage_converting) &&
+              copy.autopilot_carries.numbers[LawState::autopilot_most_bank] >= 0.0;
     if (copy.lever_at_selection) numbers = numbers && a_number(*copy.lever_at_selection);
     if (copy.selector_at_take_back) {
         numbers = numbers && a_number(*copy.selector_at_take_back);

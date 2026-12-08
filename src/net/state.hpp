@@ -343,6 +343,9 @@ struct LawState {
     // flags, in sim::Autopilot::Carried's order.
     static constexpr std::size_t autopilot_numbers = 31;
     static constexpr std::size_t autopilot_flags = 11;
+    // Of those numbers, the most bank she sustains: what it asks is held
+    // between this and its negative, so it is never under nought.
+    static constexpr std::size_t autopilot_most_bank = 6;
     struct AutopilotCarries {
         std::array<double, autopilot_numbers> numbers{};
         std::array<bool, autopilot_flags> flags{};
@@ -382,6 +385,7 @@ struct LawState {
     bool operator==(const LawState&) const = default;
 };
 inline constexpr std::uint8_t law_stages = 4;
+inline constexpr std::uint8_t law_stage_converting = 1;
 inline constexpr std::uint8_t law_stage_hovering = 3;
 
 // Its bytes, `LAW_STATE` first; nothing for a number that is not one, a

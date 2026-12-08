@@ -41,7 +41,10 @@ and left off:
 - `every_number_and_flag_an_autopilot_carries_is_put_on_and_read_back_alone`:
   all 42. **Seen red** with one named twice.
 - `a_law_states_every_number_is_read_exactly_or_refused` walks the new
-  numbers and flags too. **Seen red** with a bit past the eleven let through.
+  numbers and flags too. **Seen red** with a bit past the eleven let
+  through, with an autopilot let fly her jet-borne, and with a most bank
+  under nought let through - which the autopilot would clamp between a
+  greater and a lesser (the review of #526).
 
 **Not claimed.** What an autopilot is asked, its limits, a height captured
 and a mixture's leaner are not told: no STOVL law sets them. In a unit

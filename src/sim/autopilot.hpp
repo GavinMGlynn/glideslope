@@ -157,7 +157,8 @@ public:
     std::optional<double> height_flown_to_ft() const;
 
     // **Its pitch loop's integral**, degrees: the one part of its state a
-    // prediction cannot work out for itself (sim::Transition::Carried).
+    // prediction that engaged its own is told with every word
+    // (sim::Transition::Carried).
     // Engaged a step apart - a selector that reached the server a step later
     // than the clocks' difference places it - two autopilots seeded it
     // apart, and since both are put back to the server's motion at every

@@ -5407,6 +5407,13 @@ GLIDESLOPE_TEST(every_number_and_flag_an_autopilot_carries_is_put_on_and_read_ba
         ++walked;
     }
     check(walked == 42, "31 numbers and 11 flags: " + std::to_string(walked));
+    // The one the wire refuses under nought is the most bank she sustains,
+    // which begins at 25 degrees, and none else does.
+    for (std::size_t i = 0; i < was.numbers.size(); ++i) {
+        check((was.numbers[i] == 25.0) == (i == glideslope::net::LawState::autopilot_most_bank),
+              "the number at " + std::to_string(i) + " engaged is " +
+                  std::to_string(was.numbers[i]));
+    }
 }
 
 // **A client joining an F-35B while her STOVL law flies her predicts her
