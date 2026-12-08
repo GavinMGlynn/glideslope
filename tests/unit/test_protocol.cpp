@@ -243,7 +243,7 @@ GLIDESLOPE_TEST(an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong
     // no `GIVEN_STATE`, and `1C`'s carried no levers, and `1D`'s no integrators -
     // so a peer still on any of them is refused at the envelope rather than
     // read wrong.
-    check(glideslope::net::protocol_version == 0x1E, "this is version 1E");
+    check(glideslope::net::protocol_version == 0x1F, "this is version 1F");
     for (const std::uint8_t before : {std::uint8_t{0x0B}, std::uint8_t{0x0C}, std::uint8_t{0x0D},
                                       std::uint8_t{0x0E}, std::uint8_t{0x0F}, std::uint8_t{0x10},
                                       std::uint8_t{0x11}, std::uint8_t{0x12}, std::uint8_t{0x13},

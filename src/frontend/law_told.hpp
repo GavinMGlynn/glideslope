@@ -53,6 +53,10 @@ inline net::LawState law_said(const sim::Controller::LawState& s, std::uint8_t a
     out.fan_integral = t.fan_integral;
     out.post_integral = t.post_integral;
     out.pitch_integral_deg = t.pitch_integral_deg;
+    if (t.autopilot_carries) {
+        out.autopilot_carries.numbers = t.autopilot_carries->numbers;
+        out.autopilot_carries.flags = t.autopilot_carries->flags;
+    }
     out.lever_at_selection = s.lever_at_selection;
     out.selector_at_take_back = s.selector_at_take_back;
     out.selected_at_take_back = s.selector_at_take_back && s.selected_at_take_back;
@@ -100,6 +104,10 @@ inline sim::Controller::LawState law_heard(const net::LawState& m) {
     t.fan_integral = m.fan_integral;
     t.post_integral = m.post_integral;
     t.pitch_integral_deg = m.pitch_integral_deg;
+    if (m.autopilot) {
+        t.autopilot_carries = sim::Autopilot::Carried{m.autopilot_carries.numbers,
+                                                      m.autopilot_carries.flags};
+    }
     s.lever_at_selection = m.lever_at_selection;
     s.selector_at_take_back = m.selector_at_take_back;
     s.selected_at_take_back = m.selected_at_take_back;

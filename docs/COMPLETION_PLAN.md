@@ -2555,10 +2555,11 @@ What the client with the window does that the command-line client does, and what
       *Verification: the window client taking back a converting F-35B, her
       predicted pitch within half a degree.*
       Done 2026-12-08: 25 steps flown on; 0.045 degree, 200 ms round trip.
-- [ ] **Taken back as she begins to convert across a 500 ms round trip, an
-      F-35B's predicted pitch is 0.62 to 0.76 degree off** (found 2026-12-08),
-      from the first words on, cause unknown. *Verification: the same take-back
-      within half a degree.*
+- [x] **Taken back as she begins to convert across a 500 ms round trip, an
+      F-35B's predicted pitch is 0.62 to 0.76 degree off** (found 2026-12-08):
+      of her law's autopilot only one number was told. *Verification: the same
+      take-back within half a degree.* Done 2026-12-09: all of it is told
+      (protocol 31); 0.04 to 0.05 degree.
 - [x] **The windowed client, taking an F-35B over on a law, flies none of the
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are
@@ -2696,6 +2697,12 @@ The pipeline: its length, its caches and what it costs a pull request.
       *Verification: the set-up's own lines, run over sources naming Azure's,
       Amazon's and a country's mirrors, leave archive.ubuntu.com alone named,
       and fail with the rewrite taken out.* Done 2026-12-09.
+- [ ] **One Ubuntu runner at a third of its usual speed fails a test shard**
+      (2026-12-08, #525's full run 48106004984, linux-debug 3/15): an orbit
+      test took 837 s, usually 243; six others passed their time limits, all
+      of them in time on the run before. *Verification: each Ubuntu test job
+      says its processor and the time stolen from it, and a shard so slowed is
+      told from a test that hangs.*
 - [x] **Rocky's EPEL mirror crawled, and a test shard ran out of time**
       (2026-12-06, #517's full run 47609412662): 20 MB of EPEL's metadata at
       10 kB/s took 35 of its 45 minutes, and dnf's retry never came - slow

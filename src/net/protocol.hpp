@@ -121,7 +121,11 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // `GIVEN_STATE`'s values, which a client of `1D` would refuse the count of; and the ground beneath
 // the air's lift and thermals blended over the lift's lattice, so that both
 // ends fly one air (2026-12-08).
-inline constexpr std::uint8_t protocol_version = 30;
+// Version 31 (`1F`): the same ground, and all that her STOVL law's wing-borne
+// autopilot carries in `LAW_STATE`, not its pitch integral alone, so that a
+// client given her wing-borne or converting flies the server's and not one
+// engaged afresh (2026-12-09).
+inline constexpr std::uint8_t protocol_version = 31;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

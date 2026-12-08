@@ -334,6 +334,10 @@ bool law_state_is_one(const LawState& m) {
     bool numbers = a_number(copy.simulation_time_s) && own_motion_is_one(copy.motion) &&
                    copy.motion.stovl_height_asked_ft != no_stovl_law;
     for (double* v : law_numbers(copy)) numbers = numbers && a_number(*v);
+    for (const double v : copy.autopilot_carries.numbers) numbers = numbers && a_number(v);
+    if (!copy.autopilot) {
+        numbers = numbers && copy.autopilot_carries == LawState::AutopilotCarries{};
+    }
     if (copy.lever_at_selection) numbers = numbers && a_number(*copy.lever_at_selection);
     if (copy.selector_at_take_back) {
         numbers = numbers && a_number(*copy.selector_at_take_back);
@@ -374,6 +378,16 @@ std::optional<std::vector<std::uint8_t>> write_law_state(const LawState& m) {
     w.f64(copy.selector_at_take_back.value_or(0.0));
     if (copy.hover) {
         for (double* v : hover_numbers(*copy.hover)) w.f64(*v);
+    }
+    if (copy.autopilot) {
+        for (const double v : copy.autopilot_carries.numbers) w.f64(v);
+        std::uint16_t carried = 0;
+        for (std::size_t i = 0; i < copy.autopilot_carries.flags.size(); ++i) {
+            if (copy.autopilot_carries.flags[i]) {
+                carried = static_cast<std::uint16_t>(carried | (1U << i));
+            }
+        }
+        w.u16(carried);
     }
     return w.take();
 }
@@ -422,6 +436,16 @@ bool read(std::span<const std::uint8_t> body, LawState& out) {
         h.translating = (flags & flag_translating) != 0;
         for (double* v : hover_numbers(h)) *v = r.f64();
         got.hover = h;
+    }
+    if ((flags & flag_autopilot) != 0) {
+        for (double& v : got.autopilot_carries.numbers) v = r.f64();
+        const std::uint16_t carried = r.u16();
+        if ((carried >> LawState::autopilot_flags) != 0) {
+            return false;
+        }
+        for (std::size_t i = 0; i < got.autopilot_carries.flags.size(); ++i) {
+            got.autopilot_carries.flags[i] = (carried & (1U << i)) != 0;
+        }
     }
     if (!r.done() || !law_state_is_one(got)) {
         return false;
