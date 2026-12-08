@@ -3382,6 +3382,27 @@ add_test(NAME the_client_with_the_window_taking_back_its_f35b_converting_flies_h
 set_tests_properties(the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting)
+# **And an AI's taken over on her law**, jet-borne from a Learjet and
+# converting from an F-35B. See cmake/client_take_over_converting.cmake.
+foreach(_scene converting_from_f35b jet_borne_from_learjet35a)
+    if(_scene STREQUAL "converting_from_f35b")
+        set(_name the_client_with_the_window_in_an_f35b_taking_over_an_ais_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch)
+        set(_port 25079)
+    else()
+        set(_name the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_jet_borne_flies_her_law_on_to_now_and_predicts_her_pitch)
+        set(_port 25077)
+    endif()
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_${_scene})
+    file(MAKE_DIRECTORY ${_work})
+    add_test(NAME ${_name}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DWORK=${_work} -DPORT=${_port}
+            -DSCENE=${_scene} -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+            -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_over_converting.cmake)
+    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
+endforeach()
 # **And joining again, its stick starts at her levers**: given a Learjet
 # 35A on final, gear down, by its server started again, where it had one in
 # the air, gear up, the first input sent is her every lever - and with

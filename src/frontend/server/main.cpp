@@ -6783,6 +6783,12 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                     apply_input(c, *fleet);
                     const auto result = fleet->take_over(c.aircraft, swap.aircraft);
                     if (const auto* now = std::get_if<std::uint8_t>(&result)) {
+                        // **Its own flown by the AI until now**, none of its
+                        // inputs since was applied: counted from the newest
+                        // let go, as at a take-back.
+                        if (c.newest_let_go > c.last_input_applied) {
+                            taken_back_from(c);
+                        }
                         // Every session on the key: they share its aircraft.
                         for (auto& [address, other] : connections) {
                             if (other.who == c.who) {

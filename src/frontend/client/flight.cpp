@@ -362,8 +362,14 @@ void Flight::note_gone_by(const sim::Controls& controls) {
 }
 
 std::size_t Flight::adopt_to_now(const sim::Motion& motion,
-                                 const std::optional<net::LawState>& law) {
-    adopt(motion, law);
+                                 const std::optional<net::LawState>& law,
+                                 const std::optional<net::GivenState>& given,
+                                 const std::optional<sim::Prediction::HeldUntil>& held) {
+    adopt(motion, law, given);
+    // Flown in place of the inputs sent before the take-over, below too.
+    if (held) {
+        held_until_after(*held);
+    }
     if (!law) {
         return 0;
     }

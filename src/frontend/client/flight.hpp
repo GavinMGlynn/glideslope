@@ -214,13 +214,21 @@ public:
     // accelerations settled on her motion (`put_given`).
     void adopt(const sim::Motion& motion, const std::optional<net::LawState>& law,
                const std::optional<net::GivenState>& given = std::nullopt);
-    // **Taken back on a law, and flown to now**: begun on it as above, then
-    // through the inputs of the steps gone by here since the one it was told
+    // **Taken back or over on a law, and flown to now**: begun on it as above,
+    // then through the inputs of the steps gone by here since the one it was told
     // at (frontend::steps_owed_on_law). Begun there and flown no further, her
     // law ran a round trip behind the server's. How many steps were flown on;
     // none without a law, or where the input the server counts from began
     // longer ago than the steps kept.
-    std::size_t adopt_to_now(const sim::Motion& motion, const std::optional<net::LawState>& law);
+    // **Taken over**, she has `given` put on her first, and the steps of the
+    // inputs sent before the take-over are flown on what the server holds her
+    // on until the next (`held`): those inputs were the aircraft left's.
+    std::size_t adopt_to_now(const sim::Motion& motion, const std::optional<net::LawState>& law,
+                             const std::optional<net::GivenState>& given = std::nullopt,
+                             const std::optional<sim::Prediction::HeldUntil>& held = std::nullopt);
+    // **The steps gone by in the flight this one replaces**, another
+    // aeroplane taken over: the same inputs, sent by the same client.
+    void gone_by_from(const Flight& left) { gone_by_ = left.gone_by_; }
     // **A tick on a server not flown here**, the AI having her: its input
     // kept for `adopt_to_now`.
     void let_pass(const sim::Controls& controls) { note_gone_by(controls); }

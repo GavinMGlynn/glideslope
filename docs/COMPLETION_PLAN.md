@@ -2559,10 +2559,11 @@ What the client with the window does that the command-line client does, and what
       F-35B's predicted pitch is 0.62 to 0.76 degree off** (found 2026-12-08),
       from the first words on, cause unknown. *Verification: the same take-back
       within half a degree.*
-- [ ] **The windowed client, taking an F-35B over on a law, flies none of the
+- [x] **The windowed client, taking an F-35B over on a law, flies none of the
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are
       flown on, on what the server holds her on.*
+      Done 2026-12-08: 24 to 28 steps flown on, converting and jet-borne.
 - [x] **Joining again, the window client's stick is set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over, and the old session's inputs are not sent. *Verification:

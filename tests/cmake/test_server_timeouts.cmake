@@ -64,9 +64,10 @@ endforeach()
 # one; 89 and 77 since 2026-12-06: client_join_levers_late.cmake's server,
 # a long one; 90 and 78 since 2026-12-08: server_no_ai.cmake's server, a long
 # one; 91 and 79 since 2026-12-08 too: client_take_back_converting.cmake's
-# server, a long one).
-set(_expect_uses 91)
-set(_expect_long 79)
+# server, a long one; 92 and 80 since 2026-12-09:
+# client_take_over_converting.cmake's server, a long one).
+set(_expect_uses 92)
+set(_expect_long 80)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 
