@@ -224,6 +224,9 @@ public:
     // (`--late-update-after-take-over`): the last update naming the aircraft
     // given up at a take-over is heard again just after it.
     void hear_late_update_after_take_over() { late_after_take_over_ = true; }
+    // For a test: **a take-over asked is sent 0.3 s late**, as one lost and
+    // sent again is, no input being sent meanwhile.
+    void send_take_overs_late() { take_overs_late_ = true; }
     // **For a test, the first asking for her levers ignored**
     // (`--test-spend-requests-first`): the server's whole second of requests
     // spent on nothing just before it, as glideslope_cli's
@@ -532,6 +535,10 @@ private:
     int givens_used_ = 0;
     std::optional<net::GivenState> fresh_given(std::uint8_t number) const;
     std::optional<std::uint8_t> taking_over_;
+    // `send_take_overs_late`: the asking held back, and since when.
+    bool take_overs_late_ = false;
+    std::vector<std::uint8_t> asking_held_;
+    std::optional<double> asking_held_from_s_;
     std::vector<std::uint8_t> refused_;
     std::vector<std::string> learnt_refused_;
     std::vector<std::string> instructions_;

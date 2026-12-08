@@ -2563,7 +2563,7 @@ What the client with the window does that the command-line client does, and what
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are
       flown on, on what the server holds her on.*
-      Done 2026-12-08: 24 to 28 steps flown on, converting and jet-borne.
+      Done 2026-12-08: 24 to 25 steps flown on, converting and jet-borne.
 - [x] **Joining again, the window client's stick is set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over, and the old session's inputs are not sent. *Verification:

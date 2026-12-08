@@ -206,6 +206,9 @@ struct Options {
     // For a test: the last update from before a take-over heard again just
     // after it, as the network reorders them.
     bool late_update_after_take_over = false;
+    // For a test: a take-over asked is sent 0.3 s late, as one lost and sent
+    // again (`--test-take-overs-sent-late`).
+    bool take_overs_sent_late = false;
     // For a test (`--test-stovl-at-once`): STOVL mode selected with the very
     // first input, as by a player who joins holding the selector; and
     // (`--test-spend-requests-first`) the first asking for her levers
@@ -477,6 +480,8 @@ void usage(std::FILE* out) {
         "  --late-update-after-take-over  for a test: hear the last update from\n"
         "                before a take-over again just after it, as a network\n"
         "                reordering them would\n"
+        "  --test-take-overs-sent-late  for a test: send a take-over asked 0.3 s\n"
+        "                late, as one lost and sent again\n"
         "  --test-stovl-at-once  for a test: select STOVL mode with the first\n"
         "                input, and say the pitch trim her law flies her on\n"
         "  --test-spend-requests-first  for a test: spend the server's second\n"
@@ -878,6 +883,8 @@ static int run_program(int argc, char** argv) {
             o.shot_ridden = std::string(args[++i]);
         } else if (a == "--late-update-after-take-over") {
             o.late_update_after_take_over = true;
+        } else if (a == "--test-take-overs-sent-late") {
+            o.take_overs_sent_late = true;
         } else if (a == "--test-stovl-at-once") {
             o.stovl_at_once = true;
         } else if (a == "--test-spend-requests-first") {
@@ -1430,6 +1437,9 @@ static int run_program(int argc, char** argv) {
             // ten seconds is with a server that has nothing to fly, and this
             // flies alone and says so.
             online.emplace(std::move(*session), [&] { return seconds_since_start(); });
+            if (o.take_overs_sent_late) {
+                online->send_take_overs_late();
+            }
             if (o.late_update_after_take_over) {
                 online->hear_late_update_after_take_over();
             }

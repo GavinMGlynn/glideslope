@@ -219,6 +219,16 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
     if (clock_.known()) {
         session_now_s_ = clock_.now(local_s);
     }
+    // For a test, an asking held back (`send_take_overs_late`).
+    if (!asking_held_.empty()) {
+        if (!asking_held_from_s_) {
+            asking_held_from_s_ = local_s;
+        } else if (local_s - *asking_held_from_s_ >= 0.3) {
+            session_.send_message(
+                std::span<const std::uint8_t>(asking_held_.data(), asking_held_.size()));
+            asking_held_.clear();
+        }
+    }
     // **Nothing sent across a take-over**, from its asking until the caller
     // has taken her up (`taken_over`), her levers said and its stick put at
     // them: the server flies the aircraft taken on her own levers until this
@@ -1149,7 +1159,11 @@ bool Online::take_over(std::uint8_t number) {
     swap.aircraft = number;
     swap.to = net::Controller::person;
     const std::vector<std::uint8_t> body = net::write(swap);
-    if (!session_.send_message(std::span<const std::uint8_t>(body.data(), body.size()))) {
+    if (take_overs_late_) {
+        asking_held_ = body;
+        asking_held_from_s_.reset();
+    } else if (!session_.send_message(
+                   std::span<const std::uint8_t>(body.data(), body.size()))) {
         return false;
     }
     taking_over_ = number;
