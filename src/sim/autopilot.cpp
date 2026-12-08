@@ -530,6 +530,39 @@ Autopilot::Autopilot(const Aircraft& aircraft, const Controls& controls)
     }
 }
 
+std::array<double*, 31> Autopilot::carried_numbers() {
+    return {&climb_limit_fpm_, &last_kts_, &kts_per_s_, &turn_allowance_kts_,
+            &bank_command_deg_, &bank_integral_deg_, &sustained_bank_deg_, &turn_energy_ft_,
+            &last_energy_ft_, &energy_fpm_, &pitch_command_deg_, &climb_speed_kts_,
+            &speed_integral_deg_, &sink_integral_fpm_, &unload_s_, &alpha_trend_, &lift_trend_,
+            &last_alpha_, &last_lift_, &most_lift_, &stall_alpha_deg_, &lift_config_,
+            &elevator_trim_, &aileron_trim_, &rudder_integral_, &steady_yaw_rate_degps_,
+            &throttle_integral_, &fade_, &aileron_offset_, &elevator_offset_, &rudder_offset_};
+}
+
+std::array<bool*, 11> Autopilot::carried_flags() {
+    return {&seed_climb_, &holding_speed_, &early_hold_, &spent_, &nose_at_stop_,
+            &was_on_speed_, &unloading_, &unload_released_, &past_the_peak_, &seen_to_stall_,
+            &engaging_};
+}
+
+Autopilot::Carried Autopilot::carried() const {
+    Autopilot copy(*this);
+    Carried out;
+    const auto numbers = copy.carried_numbers();
+    for (std::size_t i = 0; i < numbers.size(); ++i) out.numbers[i] = *numbers[i];
+    const auto flags = copy.carried_flags();
+    for (std::size_t i = 0; i < flags.size(); ++i) out.flags[i] = *flags[i];
+    return out;
+}
+
+void Autopilot::carry(const Carried& carried) {
+    const auto numbers = carried_numbers();
+    for (std::size_t i = 0; i < numbers.size(); ++i) *numbers[i] = carried.numbers[i];
+    const auto flags = carried_flags();
+    for (std::size_t i = 0; i < flags.size(); ++i) *flags[i] = carried.flags[i];
+}
+
 void Autopilot::capture() {
     capture_ft_ = height_flown_to_ft();
 }

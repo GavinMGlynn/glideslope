@@ -152,6 +152,9 @@ Transition::State Transition::state() const {
     out.fan_integral = fan_integral_;
     out.post_integral = post_integral_;
     out.pitch_integral_deg = autopilot_ ? autopilot_->pitch_integral_deg() : 0.0;
+    if (autopilot_) {
+        out.autopilot_carries = autopilot_->carried();
+    }
     out.last = last_;
     if (hover_) {
         out.hover = hover_->state();
@@ -167,6 +170,9 @@ Transition::Transition(const Aircraft& aircraft, const State& state)
     hover_asked_.reset();
     if (state.autopilot && (stage_ == Stage::wing_borne || stage_ == Stage::converting)) {
         autopilot_.emplace(a_, state.last.controls);
+        if (state.autopilot_carries) {
+            autopilot_->carry(*state.autopilot_carries);
+        }
         autopilot_->put_pitch_integral_deg(state.pitch_integral_deg);
     }
     if (stage_ == Stage::hovering && state.hover) {

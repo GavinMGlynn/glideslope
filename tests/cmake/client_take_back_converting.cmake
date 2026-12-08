@@ -5,21 +5,23 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope> -DDATA=<data>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         -DDRIVER=<gpu driver> -DIMPAIR=<glideslope_impair>
+#         -DDELAY=<ms each way> -DUNDER=<m/s>
 #         -P client_take_back_converting.cmake
 #
 # **Built, not hoped for.** The server's plan names an F-35B at her
 # `vertical_landing` loading, light enough to hover, and the player asking for
 # an F-35B is given that loading. The client, through a relay that holds every
-# datagram 100 ms each way, selects STOVL mode with its first input and hands
+# datagram DELAY ms each way, selects STOVL mode with its first input and hands
 # her to the AI 8 s in (`--hand-over-after`), which slows her on to the hover.
-# It takes her back once she is under 107.5 m/s (`--take-back-when-under`, as
+# It takes her back once she is under UNDER m/s (`--take-back-when-under`, as
 # the updates say her speed: an event, not a time), in the middle of her
-# conversion: taken back across this round trip at 109 her law is not yet
-# converting, at 107 it is jet-borne. It flies her 25 s more.
+# conversion. 100 ms each way at 107.5: at 109 her law is not yet converting, at
+# 107 it is jet-borne. 250 ms each way at 107: converting from 109 to 107,
+# jet-borne at 106. It flies her 25 s more.
 #
 # **What must hold**: the server told her law once, converting (stage 1); the
 # client began its prediction on it and flew on; its clocks' difference, once
-# known, is within half the round trip - 12 steps - of the step the law was
+# known, is within half the round trip - 12 steps, or 30 - of the step the law was
 # told at, which her prediction began at; and her predicted pitch was within
 # half a degree of the server's at every one of 300 words and more.
 #
@@ -28,6 +30,10 @@
 # none flown on it is the round trip, 24, however slow the machine. Her pitch
 # was under half a degree without the fix too (docs/status, 2026-12-08).
 #
+# **Across 500 ms the pitch is a witness too**, of her wing-borne autopilot told
+# whole: told its pitch integral alone, 0.65 degree off (docs/status,
+# 2026-12-09).
+#
 # It needs a GPU driver, and the DEM's tiles for the server; without either it
 # reports itself skipped (exit 77), never passed.
 
@@ -35,6 +41,12 @@ cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
+
+if(NOT DELAY OR NOT UNDER)
+    message(FATAL_ERROR "no DELAY and UNDER given")
+endif()
+# Half the round trip, in steps of 1/120 s: DELAY ms.
+math(EXPR _half "${DELAY} * 120 / 1000")
 
 if(DEFINED CACHE)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -70,11 +82,11 @@ execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless
             --players 1 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
             --ready-file "${_ready}"
-    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
+    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0 --loss 0
             --seed 1 --until-input-ends --seconds 1500
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft f35b --test-stovl-at-once --shot "${_shot}" --shot-at 1200
-            --view cockpit --hand-over-after 8 --take-back-when-under 107.5
+            --view cockpit --hand-over-after 8 --take-back-when-under ${UNDER}
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
@@ -113,9 +125,9 @@ if(NOT _out MATCHES "stovl: its clocks' difference, first known, (-?[0-9]+) step
     message(FATAL_ERROR "the client did not say its clocks' difference from the law's:\n${_out}")
 endif()
 set(_off "${CMAKE_MATCH_1}")
-if(_steps EQUAL 0 OR _off LESS -12 OR _off GREATER 12)
+if(_steps EQUAL 0 OR _off LESS -${_half} OR _off GREATER ${_half})
     message(FATAL_ERROR "begun on the law told at ${_at} s, ${_steps} steps were flown on, and its "
-                        "clocks' difference was ${_off} steps from the law's, not within 12: "
+                        "clocks' difference was ${_off} steps from the law's, not within ${_half}: "
                         "her law is not flown on to now\n${_out}")
 endif()
 if(NOT _out MATCHES "stovl: predicted pitch within ([0-9]+)\\.([0-9][0-9][0-9]) degrees of the server's over ([0-9]+) updates compared since begun on its LAW_STATE\n")

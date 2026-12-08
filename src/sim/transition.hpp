@@ -203,13 +203,14 @@ public:
     // Each part carried put on this law where it has that part to take it.
     void carry(const Carried& carried);
 
-    // **Everything this law carries from step to step, but a wing-borne
-    // autopilot's own**: what a client joining her while the law flies her
-    // is told (net::LawState), its own law otherwise made afresh on a model
-    // just loaded - wing-borne with the fan's doors shut, and level where
-    // the server's holds her pilot's bank. A wing-borne autopilot is made
-    // again from the law's last controls with its pitch integral, the one
-    // number of its own a prediction was measured to need (2026-10-16).
+    // **Everything this law carries from step to step, its wing-borne
+    // autopilot's own with it**: what a client joining her while the law
+    // flies her is told (net::LawState), its own law otherwise made afresh on
+    // a model just loaded - wing-borne with the fan's doors shut, and level
+    // where the server's holds her pilot's bank. Without the rest of the
+    // autopilot's, one made again from the law's last controls and its pitch
+    // integral flew her pitch 0.71 degree off across a 500 ms round trip
+    // (2026-12-09).
     struct State {
         Stage stage = Stage::wing_borne;
         // Whether a wing-borne autopilot flies her: wing-borne, or
@@ -229,6 +230,8 @@ public:
         double fan_integral = 0.0;
         double post_integral = 0.0;
         double pitch_integral_deg = 0.0;
+        // And the rest of the wing-borne autopilot's, with one.
+        std::optional<Autopilot::Carried> autopilot_carries;
         Hover::Command last;
         std::optional<Hover::State> hover;
     };

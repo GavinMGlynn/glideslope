@@ -60,6 +60,7 @@
 #include "sim/leaner.hpp"
 #include "sim/plan.hpp"
 
+#include <array>
 #include <optional>
 
 namespace glideslope::sim {
@@ -166,6 +167,20 @@ public:
     // differed, this alone told puts it right.
     double pitch_integral_deg() const { return pitch_integral_deg_; }
     void put_pitch_integral_deg(double deg) { pitch_integral_deg_ = deg; }
+    // **And the rest it carries from step to step**, for a client begun on the
+    // law it flies in (Transition::State): one engaged afresh on the law's last
+    // controls fades out an offset of its own and seeds its integrals again,
+    // and the two fly on apart. Not what its modes ask, nor the limits,
+    // the climb eased and the height captured, which no law sets; nor the
+    // mixture's leaner, which nothing a law flies has; nor the controls it last
+    // gave, which it is engaged on; nor what it only counts.
+    struct Carried {
+        std::array<double, 31> numbers{};
+        std::array<bool, 11> flags{};
+        bool operator==(const Carried&) const = default;
+    };
+    Carried carried() const;
+    void carry(const Carried& carried);
     // Its throttle integral: seeded from the throttle it was engaged on.
     double throttle_integral() const { return throttle_integral_; }
 
@@ -254,6 +269,10 @@ private:
     double rudder_offset_ = 0.0;
     // The mixture, leaned for best power, where the aircraft has a lever to.
     std::optional<MixtureLeaner> leaner_;
+
+    // `Carried`'s, in its order.
+    std::array<double*, 31> carried_numbers();
+    std::array<bool*, 11> carried_flags();
 };
 
 } // namespace glideslope::sim

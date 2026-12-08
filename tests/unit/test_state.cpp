@@ -799,17 +799,35 @@ glideslope::net::LawState law_example(bool hovering) {
     return m;
 }
 
+// Converting, a wing-borne autopilot flying her: each of its numbers its own,
+// and every other flag set.
+glideslope::net::LawState law_converting() {
+    glideslope::net::LawState m = law_example(false);
+    m.stage = 1;
+    m.autopilot = true;
+    m.pitch_integral_deg = 2.5;
+    for (std::size_t i = 0; i < m.autopilot_carries.numbers.size(); ++i) {
+        m.autopilot_carries.numbers[i] = 0.5 + static_cast<double>(i);
+    }
+    for (std::size_t i = 0; i < m.autopilot_carries.flags.size(); ++i) {
+        m.autopilot_carries.flags[i] = i % 2 == 0;
+    }
+    return m;
+}
+
 } // namespace
 
 // **A `LAW_STATE` is read exactly as written, or refused** (docs/TRANSPORT.md,
-// `LAW_STATE`): jet-borne and hovering, each read back equal, at 371 and 427
-// bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
+// `LAW_STATE`): jet-borne, hovering and converting on a wing-borne autopilot,
+// each read back equal, at 371, 427 and 621 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
 // `03`; `80` without `40` (every bit of the flags is a flag); `04`
 // without `02`; `20` without `10`; a hover law where she is jet-borne and
 // none where she hovers; a value after an unset lever or selector flag
-// that is not nought, and -0; a height asked of -1; and a NaN and an infinity in every one of its 42
-// `f64` numbers past the clock (35 of the law, 7 of the hover law) and the
-// clock itself, and in each of the own motion's 12 floats - counted, every
+// that is not nought, and -0; a height asked of -1; each of the autopilot's
+// five bits that are no flag; its part cut off, and after no autopilot; and a
+// NaN and an infinity in every one of its 73
+// `f64` numbers past the clock (35 of the law, 7 of the hover law, 31 of the
+// autopilot) and the clock itself, and in each of the own motion's 12 floats - counted, every
 // one refused, and the space walked stated.
 GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     using glideslope::net::LawState;
@@ -826,6 +844,26 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
               std::string(hovering ? "hovering" : "jet-borne") + " reads back as written");
         check(b.size() == (hovering ? 427u : 371u),
               "its size is " + std::to_string(b.size()));
+    }
+    const LawState converting = law_converting();
+    const std::vector<std::uint8_t> conv = bytes(converting);
+    {
+        LawState got;
+        check(glideslope::net::read(conv, got) && got == converting,
+              "converting reads back as written, its autopilot with it");
+        check(conv.size() == 621u, "its size converting is " + std::to_string(conv.size()));
+        // Each flag alone, so that none is read as another.
+        for (std::size_t i = 0; i < LawState::autopilot_flags; ++i) {
+            LawState one = converting;
+            one.autopilot_carries.flags = {};
+            one.autopilot_carries.flags[i] = true;
+            check(glideslope::net::read(bytes(one), got) && got == one,
+                  "the autopilot's flag " + std::to_string(i) + " alone reads back");
+        }
+        LawState none = converting;
+        none.autopilot = false;
+        check(!glideslope::net::write_law_state(none).has_value(),
+              "an autopilot's numbers without one are not written");
     }
     const std::vector<std::uint8_t> jet = bytes(law_example(false));
     const std::vector<std::uint8_t> hover = bytes(law_example(true));
@@ -911,6 +949,23 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         std::memcpy(&b[80], &minus_one, 4);
         refuse(b, "a height asked of -1");
     }
+    // The autopilot's part: after the law's 35 numbers, its 31 and its flags.
+    const std::size_t autopilot_at = numbers_at + 35 * 8;
+    const std::size_t autopilot_flags_at = autopilot_at + LawState::autopilot_numbers * 8;
+    for (std::size_t bit = LawState::autopilot_flags; bit < 16; ++bit) {
+        auto b = conv;
+        b[autopilot_flags_at + bit / 8] =
+            static_cast<std::uint8_t>(b[autopilot_flags_at + bit / 8] | (1U << (bit % 8)));
+        refuse(b, "the autopilot's bit " + std::to_string(bit) + ", no flag,");
+    }
+    refuse(std::vector<std::uint8_t>(conv.begin(),
+                                     conv.begin() + static_cast<std::ptrdiff_t>(autopilot_at)),
+           "an autopilot whose part is missing");
+    {
+        auto b = conv;
+        b[flags_at] = static_cast<std::uint8_t>(b[flags_at] & ~0x01);
+        refuse(b, "an autopilot's part without 01");
+    }
     // Every f64: the clock, and the law's and the hover law's numbers.
     std::size_t numbers = 0;
     std::vector<std::size_t> f64_at{2};
@@ -920,6 +975,14 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
             auto b = hover;
             std::memcpy(&b[at], &bits, 8);
             refuse(b, "a NaN or infinity at byte " + std::to_string(at));
+        }
+        ++numbers;
+    }
+    for (std::size_t i = 0; i < LawState::autopilot_numbers; ++i) {
+        for (const std::uint64_t bits : {0x7FF8000000000000ull, 0x7FF0000000000000ull}) {
+            auto b = conv;
+            std::memcpy(&b[autopilot_at + 8 * i], &bits, 8);
+            refuse(b, "a NaN or infinity in the autopilot's number " + std::to_string(i));
         }
         ++numbers;
     }
@@ -940,9 +1003,9 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         }
         ++numbers;
     }
-    std::printf("  %zu refusals built, over %zu numbers (43 f64, 12 f32)\n", cases, numbers);
-    check(numbers == 55, "every number walked: " + std::to_string(numbers));
-    check(cases == 6 + 4 + 1 + 55 * 2, "every refusal built: " + std::to_string(cases));
+    std::printf("  %zu refusals built, over %zu numbers (74 f64, 12 f32)\n", cases, numbers);
+    check(numbers == 86, "every number walked: " + std::to_string(numbers));
+    check(cases == 6 + 4 + 1 + 5 + 2 + 86 * 2, "every refusal built: " + std::to_string(cases));
 }
 
 // **A surface's deflection goes on the wire to the nearest half degree, and

@@ -339,6 +339,16 @@ struct LawState {
     double fan_integral = 0.0;
     double post_integral = 0.0;
     double pitch_integral_deg = 0.0;
+    // **The rest her wing-borne autopilot carries**, with one: its numbers and
+    // flags, in sim::Autopilot::Carried's order.
+    static constexpr std::size_t autopilot_numbers = 31;
+    static constexpr std::size_t autopilot_flags = 11;
+    struct AutopilotCarries {
+        std::array<double, autopilot_numbers> numbers{};
+        std::array<bool, autopilot_flags> flags{};
+        bool operator==(const AutopilotCarries&) const = default;
+    };
+    AutopilotCarries autopilot_carries;
     // The lever latched at the selection, until it moves; and taken back or
     // over in STOVL mode, the selector then, held until it moves, and
     // whether she is selected while it is (false where none is held).

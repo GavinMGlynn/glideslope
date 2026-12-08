@@ -275,6 +275,8 @@ set(GLIDESLOPE_UNIT_TESTS
     a_stovl_prediction_moved_by_her_pilot_in_the_hover_put_back_flies_again_to_exactly_where_it_was
     a_stovl_prediction_sets_with_her_stick_what_the_server_sets_in_every_stage_on_every_inceptor
     a_prediction_whose_stovl_law_was_made_a_step_or_two_apart_agrees_with_the_server_converting_jet_borne_and_hovering
+    an_f35bs_law_made_again_from_what_is_told_of_it_gives_the_same_commands_step_for_step
+    every_number_and_flag_an_autopilot_carries_is_put_on_and_read_back_alone
     a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_the_servers_law_state
     a_client_put_right_from_as_far_into_its_input_as_the_server_had_flown_is_off_by_centimetres
     a_prediction_stops_its_engine_on_the_servers_word_and_starts_it_again_on_its_word
@@ -3372,16 +3374,28 @@ set_tests_properties(the_client_with_the_window_in_a_learjet_taking_over_an_ais_
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_selector)
 # **Taken back converting, an F-35B's prediction is begun on the law told and
 # flown on to now.** See cmake/client_take_back_converting.cmake.
-add_test(NAME the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
-    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
-        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
-        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting -DPORT=25071
-        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_back_converting.cmake)
-set_tests_properties(the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting)
+# Across a 200 ms round trip, and 500 ms.
+foreach(_delay 100 250)
+    if(_delay EQUAL 100)
+        set(_name the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch)
+        set(_port 25071)
+        set(_under 107.5)
+    else()
+        set(_name the_client_with_the_window_taking_back_its_f35b_converting_across_a_500_ms_round_trip_predicts_her_pitch)
+        set(_port 25073)
+        set(_under 107)
+    endif()
+    set(_work ${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting_${_delay})
+    file(MAKE_DIRECTORY ${_work})
+    add_test(NAME ${_name}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DWORK=${_work} -DPORT=${_port}
+            -DDELAY=${_delay} -DUNDER=${_under}
+            -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_back_converting.cmake)
+    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
+endforeach()
 # **And an AI's taken over on her law**, jet-borne from a Learjet and
 # converting from an F-35B. See cmake/client_take_over_converting.cmake.
 foreach(_scene converting_from_f35b jet_borne_from_learjet35a)

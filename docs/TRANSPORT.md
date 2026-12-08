@@ -158,6 +158,11 @@ Said first, because a transport's limits matter more than its features.
   input and output, and an actuator's lag input and output, rate-limited
   output and hysteresis output, in her model's order - and whose air
   takes the ground beneath it blended between the places its lift is made at.
+  Version `1F` is on the same ground, and is the first whose `LAW_STATE`
+  carries all that her STOVL law's wing-borne autopilot does from step to
+  step, not its pitch integral alone (below), so that a client given her
+  wing-borne or converting flies the server's autopilot and not one engaged
+  afresh.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -168,7 +173,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `1E` |
+| 4 | 1 | version | `1F` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -215,7 +220,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `1E`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `1F`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1234,11 +1239,14 @@ arrives**, and draws her from the updates meanwhile.
 | `f64` | its throttle integral |
 | `f64` | its fan's share integral |
 | `f64` | its roll posts' integral |
+| | and with the flag `01`, what the wing-borne autopilot carries beside its pitch integral (since `1F`): |
+| `f64` x31 | in order: the most it may climb, holding a speed, ft/min; her airspeed a step ago, knots; that airspeed's smoothed trend, knots a second; what a turn may still spend, knots; the bank asked, degrees; its bank integral, degrees; the most bank she sustains, degrees; her energy at the turn's start, feet; her energy a step ago, feet; its smoothed rate, ft/min; the pitch asked, degrees; the speed asked raised for a nose at its stop, knots; its speed-on-elevator integral, degrees; the sink added while the speed came too slowly, ft/min; how long it has unloaded the wing, seconds; the angle of attack's trend; the lift's trend; the angle of attack a step ago; the lift a step ago; the greatest lift coefficient seen; the angle of attack it came at, degrees; the flaps and gear it was seen with; its elevator trim; its aileron trim; its rudder integral; the yaw rate's slow part, degrees a second; its throttle integral; how much of the engaging offsets is left, 1 to 0; the aileron's offset; the elevator's; the rudder's |
+| `u16` | its flags: `0001` its climb loop is still to be seeded; `0002` it holds the speed, not the height; `0004` it took that up early, before the throttle's stop; `0008` the turn has spent what it may; `0010` the nose is at its highest pitch; `0020` the speed was on the elevator a step ago; `0040` it is unloading the wing; `0080` that unloading was released; `0100` a stall's entry is past the lift's peak; `0200` the wing was seen to stall; `0400` it is still to take its first step |
 
-It is 371 bytes, and 427 hovering. **It does not say** a wing-borne
-autopilot's own state beyond its pitch integral - the client makes one
-afresh from the law's last controls, as a prediction measured needing only
-that (2026-10-16) - nor the controls the law does not move (the mixture, the
+It is 371 bytes, 427 hovering, and 621 with a wing-borne autopilot - which a
+client makes on the law's last controls and puts these on, and whose commands
+are then the server's, bit for bit, on the same aircraft. **It does not say**
+the controls the law does not move (the mixture, the
 brakes, the propeller), nor how far a moving actuator had to go: a client
 puts her lift system where it stands, and the actuators move on at their
 rates from there. Nor is it repeated: a client that has begun on one is put
@@ -1247,7 +1255,8 @@ right from then on by the state updates, as any prediction is.
 A reader refuses a stage past `03`, `04` without `02`, `20` without `10`,
 `80` without `40`, the hover law present when the stage is not `03`
 or missing when it is, a value after an unset `08` or `40` flag that is not
-`0`, every bit of it, an own motion the state update would refuse or whose
+`0`, every bit of it, a bit of the autopilot's flags past `0400`, an own
+motion the state update would refuse or whose
 height asked is -1, and a NaN or infinity anywhere.
 
 ### `GIVEN_STATE`

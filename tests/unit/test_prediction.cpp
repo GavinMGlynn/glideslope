@@ -4,6 +4,7 @@
 #include "frontend/client/pass.hpp"
 #include "frontend/given_told.hpp"
 #include "frontend/held_levers.hpp"
+#include "frontend/law_told.hpp"
 #include "frontend/same_air.hpp"
 #include "sim/aircraft.hpp"
 #include "sim/catalogue.hpp"
@@ -5263,6 +5264,150 @@ Joined join_her(double join_s, bool banked, bool told, int seconds) {
 }
 
 } // namespace
+
+// **A STOVL law made again from what `LAW_STATE` says gives the same commands
+// as the one it was said of, bit for bit**, while a wing-borne autopilot flies
+// her. The F-35B at her vertical-landing loading, wing-borne at 200 KCAS
+// descending from 400 ft to 150 ft, asked for a hover at 5 s; once jet-borne
+// for 5 s asked back to wing-borne flight, and flown 10 s of it. Every half
+// second the autopilot flies her, its law is said (law_said), written, read
+// and heard (law_heard), and a law made from it is stepped beside the first,
+// on the same aircraft, for two seconds: every one of the 16 commands the wire
+// carries equal at each step. The first law alone moves her. Begun wing-borne,
+// converting and after converting back, each counted.
+GLIDESLOPE_TEST(an_f35bs_law_made_again_from_what_is_told_of_it_gives_the_same_commands_step_for_step) {
+    using glideslope::sim::Hover;
+    using glideslope::sim::Transition;
+    const glideslope::sim::PublishedFigures figures = glideslope::sim::read_published_figures(
+        std::string(GLIDESLOPE_TEST_FIGURES_DIR) + "/f35b.xml");
+    Aircraft a(data() / "jsbsim", "f35b");
+    a.load(figures.loadings.at("vertical_landing").loading);
+    a.set_terrain(flat_ground());
+    InitialConditions ic;
+    ic.latitude_deg = -33.9461;
+    ic.longitude_deg = 151.1772;
+    ic.heading_deg = 70.0;
+    ic.altitude_ft = 400.0;
+    ic.terrain_elevation_ft = 0.0;
+    ic.airspeed_kts = 200.0;
+    ic.gear = 0.0;
+    ic.trim = true;
+    a.initialize(ic);
+    a.freeze_fuel(true);
+    Hover::Command flying;
+    flying.controls = glideslope::sim::trimmed_controls(a);
+    Transition law(a, flying);
+    const auto made_again = [&]() {
+        glideslope::sim::Controller::LawState s;
+        s.law = law.state();
+        s.height_asked_ft = 150.0;
+        glideslope::net::OwnMotion motion;
+        motion.x_m = -4646000.5;
+        motion.y_m = 2553000.25;
+        motion.z_m = -3534000.75;
+        motion.attitude = {1.0F, 0.0F, 0.0F, 0.0F};
+        motion.stovl_height_asked_ft = 150.0F;
+        const auto bytes = glideslope::net::write_law_state(
+            glideslope::frontend::law_said(s, 1, 0.0, 0, motion));
+        check(bytes.has_value(), "her law is written");
+        glideslope::net::LawState heard;
+        check(glideslope::net::read(*bytes, heard), "and read");
+        return Transition(a, glideslope::frontend::law_heard(heard).law);
+    };
+    struct Beside {
+        Transition law;
+        int begun = 0;
+        int stage = 0;
+        bool back = false;
+    };
+    std::deque<Beside> beside;
+    constexpr int alongside = 2 * steps_per_second;
+    std::array<int, 3> begun{}; // wing-borne, converting, and after converting back
+    std::size_t compared = 0;
+    std::string first_apart;
+    int apart = 0;
+    int jet_borne_steps = 0;
+    int back_steps = 0;
+    bool back = false;
+    int step = 0;
+    for (; step < 300 * steps_per_second && back_steps < 10 * steps_per_second; ++step) {
+        if (!back && jet_borne_steps >= 5 * steps_per_second) back = true;
+        Transition::Target target;
+        target.hover = !back && step >= 5 * steps_per_second;
+        target.height_ft = 150.0;
+        target.kcas = 200.0;
+        if (step > 0 && step % (steps_per_second / 2) == 0 && law.state().autopilot) {
+            const int stage = static_cast<int>(law.stage());
+            beside.push_back({made_again(), step, stage, back});
+            ++begun[back ? 2U : static_cast<std::size_t>(stage)];
+        }
+        Hover::Command c = law.step(target);
+        const auto told = [](Hover::Command& of) {
+            std::array<double, 16> out{};
+            std::size_t n = 0;
+            for (const double* v : glideslope::frontend::told_controls(of.controls)) out[n++] = *v;
+            for (const double* v : glideslope::frontend::told_lift(of.lift)) out[n++] = *v;
+            return out;
+        };
+        const std::array<double, 16> its = told(c);
+        for (Beside& b : beside) {
+            Hover::Command also = b.law.step(target);
+            const std::array<double, 16> theirs = told(also);
+            for (std::size_t i = 0; i < its.size(); ++i) {
+                ++compared;
+                if (its[i] != theirs[i]) {
+                    if (apart++ == 0) {
+                        first_apart = "command " + std::to_string(i) + " " +
+                                      std::to_string(theirs[i]) + " for " +
+                                      std::to_string(its[i]) + ", " +
+                                      std::to_string(step - b.begun) +
+                                      " steps after it was made in stage " +
+                                      std::to_string(b.stage) + (b.back ? ", back" : "");
+                    }
+                }
+            }
+        }
+        while (!beside.empty() && step - beside.front().begun >= alongside - 1) {
+            beside.pop_front();
+        }
+        a.set_controls(c.controls);
+        a.set_lift_system(c.lift);
+        a.step();
+        if (law.stage() == Transition::Stage::jet_borne && !back) ++jet_borne_steps;
+        if (back && law.state().autopilot) ++back_steps;
+    }
+    std::printf("  %d laws made again wing-borne, %d converting, %d after converting back; %zu "
+                "commands compared, %d apart, over %d s\n",
+                begun[0], begun[1], begun[2], compared, apart, step / steps_per_second);
+    check(begun[0] >= 5 && begun[1] >= 5 && begun[2] >= 5, "each was built");
+    check(apart == 0, std::to_string(apart) + " commands apart, the first: " + first_apart);
+}
+
+// **Each of the 31 numbers and 11 flags an autopilot carries is its own**: one
+// put on alone is read back alone, every other left as it was - none left out
+// for another named twice.
+GLIDESLOPE_TEST(every_number_and_flag_an_autopilot_carries_is_put_on_and_read_back_alone) {
+    using glideslope::sim::Autopilot;
+    Aircraft a(data() / "jsbsim", "f35b");
+    set_up(a, 250.0);
+    Autopilot autopilot(a, glideslope::sim::trimmed_controls(a));
+    const Autopilot::Carried was = autopilot.carried();
+    std::size_t walked = 0;
+    for (std::size_t i = 0; i < was.numbers.size() + was.flags.size(); ++i) {
+        Autopilot::Carried put = was;
+        if (i < was.numbers.size()) {
+            put.numbers[i] = 1000.0 + static_cast<double>(i);
+        } else {
+            put.flags[i - was.numbers.size()] = !was.flags[i - was.numbers.size()];
+        }
+        autopilot.carry(put);
+        check(autopilot.carried() == put, "the one at " + std::to_string(i) + " is put on alone");
+        autopilot.carry(was);
+        check(autopilot.carried() == was, "and back, at " + std::to_string(i));
+        ++walked;
+    }
+    check(walked == 42, "31 numbers and 11 flags: " + std::to_string(walked));
+}
 
 // **A client joining an F-35B while her STOVL law flies her predicts her
 // from the server's law state** (Controller::LawState, told with the first
