@@ -1821,8 +1821,8 @@ GLIDESLOPE_TEST(every_integrator_of_the_flight_controls_put_back_is_exactly_wher
 // seconds, then full the other way for ten, words half a second old that
 // agree exactly.
 // **What must hold**: her sum went past her stop by a tenth at least, and came
-// off it; and the prediction's came off within a tenth of a second of it - 3
-// steps apart, and 312, 2.6 s early, with the sum put at its output. Past
+// off it; and the prediction's came off within a tenth of a second of it - a
+// step apart, and 318, 2.6 s early, with the sum put at its output. Past
 // that, swinging at full pedal, the two outputs are up to 0.30 apart (her
 // other filters' histories are not put back), which is said, not held.
 GLIDESLOPE_TEST(an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once) {
@@ -1847,6 +1847,7 @@ GLIDESLOPE_TEST(an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_pr
     for (int step = 0; step < 15 * steps_per_second; ++step) {
         Controls c;
         c.throttle = entry.start_throttle;
+        c.gear = 0.0; // up, as she is started
         c.rudder = step < 5 * steps_per_second ? 1.0 : -1.0;
         once.set_controls(c);
         once.step();
