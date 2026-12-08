@@ -551,6 +551,15 @@ bool TilesAhead::cell_had(DemCell cell) {
     if (had_.contains(key)) {
         return true;
     }
+    // **Being fetched, or failed within the minute, it is not looked for**:
+    // a look is a file's being there or not, and the lift asks of every
+    // corner about every aircraft at every step.
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (not_yet(key)) {
+            return false;
+        }
+    }
     const DemDataset dataset = coverage_.at(cell);
     if (dataset == DemDataset::none || look_.cached(dataset, cell)) {
         had_[key] = true;
@@ -560,14 +569,18 @@ bool TilesAhead::cell_had(DemCell cell) {
     return false;
 }
 
+bool TilesAhead::not_yet(const std::pair<int, int>& key) const {
+    if (pending_.contains(key)) {
+        return true;
+    }
+    const auto failed = failed_at_.find(key);
+    return failed != failed_at_.end() && now_() - failed->second < std::chrono::minutes(1);
+}
+
 void TilesAhead::ask(DemCell cell) {
     const std::pair<int, int> key{cell.latitude, cell.longitude};
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (pending_.contains(key)) {
-        return;
-    }
-    const auto failed = failed_at_.find(key);
-    if (failed != failed_at_.end() && now_() - failed->second < std::chrono::minutes(1)) {
+    if (not_yet(key)) {
         return;
     }
     pending_[key] = true;

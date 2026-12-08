@@ -332,7 +332,8 @@ private:
 // the cells its interpolation may read - has no tile or has its tile in the
 // cache; one that is not is asked for, and fetched on a thread of its own
 // into the cache, where the Dem then finds it. A fetch that failed is asked
-// for again a minute after, by `now`.
+// for again a minute after, by `now`; until it is answered, and for that
+// minute, the cache is not looked in for it.
 //
 // **The tiles a Dem reads the air's ground from** (DemTiles), never
 // fetched: a tile not in the cache is a DemError at once, and one the Dem
@@ -381,6 +382,8 @@ public:
 
 private:
     void ask(DemCell cell);
+    // Asked for and not answered, or failed within the minute; `mutex_` held.
+    bool not_yet(const std::pair<int, int>& key) const;
     bool cell_had(DemCell cell);
     void fetch_loop();
 
