@@ -3370,6 +3370,18 @@ add_test(NAME the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_ho
 set_tests_properties(the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_hovering_keeps_her_in_stovl_mode
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 2400 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_over_selector)
+# **Taken back converting, an F-35B's prediction is begun on the law told and
+# flown on to now.** See cmake/client_take_back_converting.cmake.
+add_test(NAME the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting -DPORT=25071
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_back_converting.cmake)
+set_tests_properties(the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting)
 # **And joining again, its stick starts at her levers**: given a Learjet
 # 35A on final, gear down, by its server started again, where it had one in
 # the air, gear up, the first input sent is her every lever - and with

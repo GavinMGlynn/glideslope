@@ -422,7 +422,14 @@ void Online::hear(Flight& flight) {
         if (word.levers) {
             flight.begin_flaps_at(word.levers->flaps_at);
         }
-        flight.adopt(word.motion, word.law);
+        const std::size_t flown_on = flight.adopt_to_now(word.motion, word.law);
+        if (word.law) {
+            std::printf("glideslope: her prediction begun on the server's LAW_STATE at %.3f s: "
+                        "stage %u, %zu steps flown on to now\n",
+                        word.law->simulation_time_s, static_cast<unsigned>(word.law->stage),
+                        flown_on);
+            std::fflush(stdout);
+        }
         if (word.levers) {
             if (const auto at = flight.flaps_at()) {
                 std::printf("glideslope: %s, her prediction's flaps begun at %.4f, "

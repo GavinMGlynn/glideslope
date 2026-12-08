@@ -2730,7 +2730,7 @@ public:
             predicted_at_.push_back({step, flown.location_ecef_m,
                                      std::hypot(flown.uvw_mps[0], flown.uvw_mps[1],
                                                 flown.uvw_mps[2]),
-                                     counted && sequence > 0, pitch_of(flown), air_at_s, difference,
+                                     counted && sequence > 0, glideslope::frontend::pitch_of(flown), air_at_s, difference,
                                      shown_window_.empty()
                                          ? std::nullopt
                                          : std::optional<std::int64_t>(*std::min_element(
@@ -3217,7 +3217,7 @@ public:
                 }
                 // **Her pitch's error**, the same way: what a law that
                 // has wandered in the prediction shows first.
-                const double pitch_error = std::abs(at->pitch_deg - pitch_of(m));
+                const double pitch_error = std::abs(at->pitch_deg - glideslope::frontend::pitch_of(m));
                 worst_pitch_error_deg_ = std::max(worst_pitch_error_deg_, pitch_error);
                 // **The speed's error**: the server's word against what
                 // this client had flown it to, as the distance is.
@@ -3332,7 +3332,7 @@ public:
                         // Windows debug, where it was 0.001; docs/status,
                         // 2026-10-29); a law gone astray is off here too.
                         const double pitch_on_path_error =
-                            std::abs(pitch_on_path_deg - pitch_of(m));
+                            std::abs(pitch_on_path_deg - glideslope::frontend::pitch_of(m));
                         ++pitch_on_path_compared_;
                         if (pitch_on_path_error > worst_pitch_on_path_deg_) {
                             worst_pitch_on_path_deg_ = pitch_on_path_error;
@@ -3361,8 +3361,8 @@ public:
                             << prediction_->recent_clocks_difference().value_or(0) << ' '
                             << (paced_ ? pacing_.pace() : 1.0) << ' ' << speed_error
                             << ' ' << off_path_m << ' ' << steps_off << ' '
-                            << at->pitch_deg - pitch_of(m) << ' '
-                            << nearest->pitch_deg - pitch_of(m) << ' '
+                            << at->pitch_deg - glideslope::frontend::pitch_of(m) << ' '
+                            << nearest->pitch_deg - glideslope::frontend::pitch_of(m) << ' '
                             << state.simulation_time_s << ' ' << (across ? 1 : 0) << '\n';
                 }
                 // **Before and after an engine stopped**, apart.
@@ -4664,7 +4664,7 @@ private:
             predicted_at_.push_back({step, flown.location_ecef_m,
                                      std::hypot(flown.uvw_mps[0], flown.uvw_mps[1],
                                                 flown.uvw_mps[2]),
-                                     false, pitch_of(flown), std::nullopt, std::nullopt,
+                                     false, glideslope::frontend::pitch_of(flown), std::nullopt, std::nullopt,
                                      std::nullopt});
         }
         before_.clear();
@@ -5020,14 +5020,6 @@ private:
         // `offset_lowered_after`).
         std::ptrdiff_t shown_below = 0;
     };
-    // **A motion's pitch**, degrees, from its quaternion (north-east-down to
-    // the body, scalar first) - the same sum for the server's word and this
-    // client's, so that the two are held against each other alike.
-    static double pitch_of(const glideslope::sim::Motion& m) {
-        const auto& q = m.attitude_local;
-        const double s = std::clamp(2.0 * (q[0] * q[2] - q[3] * q[1]), -1.0, 1.0);
-        return std::asin(s) * 180.0 / 3.14159265358979323846;
-    }
     // The worst of her pitch's error, the server's word against this
     // client's, over the updates compared, degrees.
     double worst_pitch_error_deg_ = 0.0;

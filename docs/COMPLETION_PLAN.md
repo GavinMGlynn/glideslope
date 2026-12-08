@@ -2550,10 +2550,15 @@ What the client with the window does that the command-line client does, and what
       degree off** (found 2026-12-04). *Verification: taken back converting
       back, selector off, her predicted pitch within half a degree.* Done
       2026-12-04: nozzle and vanes made kinematics; caught up on the law.
-- [ ] **The windowed client, taken back on a law, flies none of the steps
+- [x] **The windowed client, taken back on a law, flies none of the steps
       since it** (found 2026-12-04): its law starts a round trip behind.
       *Verification: the window client taking back a converting F-35B, her
       predicted pitch within half a degree.*
+      Done 2026-12-08: 25 steps flown on; 0.034 degree.
+- [ ] **The windowed client, taking an F-35B over on a law, flies none of the
+      steps since it** (found 2026-12-08): only a take-back does.
+      *Verification: taking over an AI's F-35B converting, the steps since are
+      flown on, on what the server holds her on.*
 - [x] **Joining again, the window client's stick is set from the new
       aircraft's levers** (found 2026-12-02), as it is joining and at a
       take-over, and the old session's inputs are not sent. *Verification:
