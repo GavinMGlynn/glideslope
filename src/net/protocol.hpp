@@ -116,7 +116,12 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // its stick and her prediction at them without a `WATCH` answered: never
 // answered, its first input sent the stick of the aircraft it left
 // (2026-12-06).
-inline constexpr std::uint8_t protocol_version = 29;
+// Version 30 (`1E`): the same ground, and her flight controls' integrators
+// in `GIVEN_STATE`'s values - the S.23's boost and flaps, the F-22A's rates -
+// which a client of `1D` would refuse the count of; and the ground beneath
+// the air's lift and thermals blended over the lift's lattice, so that both
+// ends fly one air (2026-12-08).
+inline constexpr std::uint8_t protocol_version = 30;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

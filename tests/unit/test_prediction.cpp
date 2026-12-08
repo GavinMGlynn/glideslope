@@ -989,7 +989,6 @@ GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and
         bool put = true;
         try {
             b.set_replay_state(heard);
-            b.put_manifold(heard);
         } catch (const std::invalid_argument&) {
             put = false;
         }
@@ -1020,7 +1019,6 @@ GLIDESLOPE_TEST(every_aircrafts_engines_and_flight_controls_go_over_the_wire_and
         }
         b.set_motion(a.motion());
         b.set_replay_state(r);
-        b.put_manifold(r);
         constexpr int most_runs = 16;
         const int runs = b.settle_accelerations(most_runs);
         most_settled = std::max(most_settled, runs);
@@ -1603,8 +1601,15 @@ constexpr std::array<const char*, 3> moved_by_levers = {
 // down.
 //
 // **What must hold**: the engines apart by no more than a tenth of how far
-// they wound flown once (2 rpm, 0.1 points of a spool, at the least), and
-// each surface within a hundredth of its travel. Measured (linux-release):
+// they wound flown once (2 rpm, 0.1 points of a spool, at the least),
+// each surface within a hundredth of its travel, and **each integrator of her
+// flight controls** where it is flown once, within a tenth of how far it
+// moved (0.001 at the least) - ten, counted: the S.23's four boost
+// controls, her flaps' motor and two sums of fuel, and the F-22A's roll, yaw
+// and pitch rates. **The F-22A's are held to 0.015** instead: her other
+// filters' histories, which nothing puts back, leave them up to 0.0084 off,
+// 0.035 (her yaw rate's) with their sums not put back. Not put back, with her manifold pressure put back, the
+// boost controls wound the S.23's stopped engine 70 rpm apart. Measured (linux-release):
 // see PROJECT_STATUS.md, 2026-10-09. With nothing put back the jets were 17
 // to 27 points apart and the propellers 600 to 1500 rpm - all but the
 // Mosquito's, whose stopped propeller windmills at what the air gives it
@@ -1622,6 +1627,7 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
     const auto catalogue = glideslope::sim::read_catalogue(data());
     std::size_t flown = 0;
     std::size_t engines = 0;
+    std::set<std::string> integrators_held;
     for (const auto& entry : catalogue) {
         int count = 1;
         for (int engine = 0; engine < count; ++engine) {
@@ -1652,6 +1658,16 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
             // How it turned after its first step, against which how far it
             // wound in the flight is measured.
             glideslope::sim::ReplayState began;
+            std::vector<std::string> integrators;
+            for (const std::string& name : once.replay_properties()) {
+                if (once.has_property(name + "/initial-integrator-value")) {
+                    integrators.push_back(name);
+                    integrators_held.insert(entry.id + " " + name);
+                }
+            }
+            std::vector<double> integrator_least(integrators.size(), 1e300);
+            std::vector<double> integrator_most(integrators.size(), -1e300);
+            std::vector<double> integrator_apart(integrators.size(), 0.0);
             double surfaces_apart = 0.0;
             std::string worst_surface;
             for (int step = 0; step < flown_steps; ++step) {
@@ -1670,6 +1686,13 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
                                            static_cast<std::uint32_t>(k + 1), 1,
                                            static_cast<std::uint64_t>(k + 1));
                     ++words;
+                }
+                for (std::size_t i = 0; i < integrators.size(); ++i) {
+                    const double hers = once.property(integrators[i]);
+                    integrator_least[i] = std::min(integrator_least[i], hers);
+                    integrator_most[i] = std::max(integrator_most[i], hers);
+                    integrator_apart[i] = std::max(
+                        integrator_apart[i], std::abs(hers - predicted.property(integrators[i])));
                 }
                 for (const char* surface : moved_by_levers) {
                     const double apart =
@@ -1699,6 +1722,19 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
                   which + ": put right, its spools were " + std::to_string(apart.spool) +
                       " points from flown once, over the " + std::to_string(spool_bound) +
                       " bound");
+            for (std::size_t i = 0; i < integrators.size(); ++i) {
+                const double moved = integrator_most[i] - integrator_least[i];
+                if (engine == 0) {
+                    std::printf("    %s moved %.5f flown once; put right, apart by %.5f\n",
+                                integrators[i].c_str(), moved, integrator_apart[i]);
+                }
+                const double bound =
+                    entry.id == "f22" ? 0.015 : std::max(0.001, share * moved);
+                check(integrator_apart[i] <= bound,
+                      which + ": put right, " + integrators[i] + " was " +
+                          std::to_string(integrator_apart[i]) + " from flown once, where it " +
+                          "moved " + std::to_string(moved));
+            }
             check(surfaces_apart <= surface_bound,
                   which + ": put right, " + worst_surface + " was " +
                       std::to_string(surfaces_apart) + " from flown once, over " +
@@ -1706,6 +1742,11 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
             ++flown;
         }
     }
+    for (const std::string& name : integrators_held) {
+        std::printf("  integrator: %s\n", name.c_str());
+    }
+    check(integrators_held.size() == 10, "ten integrators were held, not " +
+                                             std::to_string(integrators_held.size()));
     check(catalogue.size() == 16 && engines == 35 && flown == engines,
           "every engine of every aircraft was stopped: " + std::to_string(flown) + " of " +
               std::to_string(engines) + " engines, in " + std::to_string(catalogue.size()) +

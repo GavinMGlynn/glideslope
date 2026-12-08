@@ -2642,20 +2642,6 @@ void Aircraft::set_motion(const Motion& m) {
     }
 }
 
-void Aircraft::put_manifold(const ReplayState& state) {
-    const auto propulsion = exec_->GetPropulsion();
-    if (state.manifold_pa.size() != propulsion->GetNumEngines()) {
-        throw std::invalid_argument("the replay state is of another model");
-    }
-    for (unsigned i = 0; i < propulsion->GetNumEngines(); ++i) {
-        if (const auto piston =
-                std::dynamic_pointer_cast<JSBSim::FGPiston>(propulsion->GetEngine(i));
-            piston && !std::isnan(state.manifold_pa[i])) {
-            (*piston).*piston_manifold() = state.manifold_pa[i];
-        }
-    }
-}
-
 int Aircraft::settle_accelerations(int most_runs) {
     const Motion m = motion();
     double before = value("aero/alphadot-rad_sec");
@@ -2687,6 +2673,27 @@ void Aircraft::find_replay_nodes() {
                 keep(name, node);
             }
         });
+    }
+    // **Every integrator of her flight controls**: JSBSim keeps its sum in a
+    // member, sets it through a property beneath its output, and so gives
+    // its output a child, which the walk above takes for a branch and not a
+    // value. Left out, the S.23's four boost controls and the F-22A's roll,
+    // yaw and pitch rates were wound on again by every replay
+    // (docs/status, 2026-12-08). Each is an <integrator>, whose output is its
+    // sum: a <pid> with a proportional term would not be put back by this,
+    // and no model has one here (a test names them all).
+    const std::function<void(SGPropertyNode*)> integrators = [&](SGPropertyNode* node) {
+        for (int i = 0; i < node->nChildren(); ++i) {
+            SGPropertyNode* child = node->getChild(i);
+            if (SGPropertyNode* sum = child->getChild("initial-integrator-value")) {
+                keep(child->getPath().substr(base->getPath().size() + 1), child);
+                replay_integrators_.emplace_back(child, sum);
+            }
+            integrators(child);
+        }
+    };
+    if (SGPropertyNode* fcs = base->getNode("fcs")) {
+        integrators(fcs);
     }
     // **The lift system's commands are kept**: they are set only while
     // her flight-control laws fly it, and left as they were given
@@ -2784,9 +2791,19 @@ void Aircraft::set_replay_state(const ReplayState& state) {
         } else if (const auto turboprop = std::dynamic_pointer_cast<JSBSim::FGTurboProp>(e)) {
             turboprop->SetPhase(static_cast<JSBSim::FGTurboProp::phaseType>(state.phase[i]));
         }
+        // **With the integrators that answer it** (below): the S.23's boost
+        // controls trim her throttles on it, and it put back without them
+        // wound her stopped engine down 70 rpm apart from flown once.
+        if (const auto piston = std::dynamic_pointer_cast<JSBSim::FGPiston>(e);
+            piston && !std::isnan(state.manifold_pa[i])) {
+            (*piston).*piston_manifold() = state.manifold_pa[i];
+        }
     }
     for (std::size_t i = 0; i < replay_nodes_.size(); ++i) {
         replay_nodes_[i]->setDoubleValue(state.controls[i]);
+    }
+    for (const auto& [output, sum] : replay_integrators_) {
+        sum->setDoubleValue(output->getDoubleValue());
     }
     // And the motor winding her flaps, from where they were put back: left
     // where the newest step had it, every replay wound the S.23's flaps on

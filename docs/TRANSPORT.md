@@ -150,6 +150,10 @@ Said first, because a transport's limits matter more than its features.
   her again puts its stick and her prediction at them without a `WATCH`
   answered: where none was, its first input sent the stick of the
   aircraft it left.
+  Version `1E` is on the same ground, and is the first whose `GIVEN_STATE`
+  carries her flight controls' integrators among its values - the S.23's
+  boost and flaps, the F-22A's roll, yaw and pitch rates - and whose air
+  takes the ground beneath it blended between the places its lift is made at.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -160,7 +164,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `1D` |
+| 4 | 1 | version | `1E` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -207,7 +211,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `1D`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `1E`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1280,7 +1284,7 @@ them: her client begins her on its own, and says so, rather than waiting for
 ever.
 
 **In parts.** Her flight controls' values are her model's - forty for a
-Cessna, a hundred and sixty for the S.23 - and more than one message holds,
+Cessna, about a hundred and seventy for the S.23 - and more than one message holds,
 so the server sends as many parts as they need, in order, each a message of
 its own. Every part says the aircraft, the step, which part it is and of
 how many, how many values there are in all, and which run of them it

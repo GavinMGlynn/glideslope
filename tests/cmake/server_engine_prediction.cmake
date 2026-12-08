@@ -23,9 +23,9 @@
 #
 # **What must hold**: the client stopped one engine for the server's word,
 # compared 300 updates after, and its median error **in speed, where it
-# was** after the stop is under 10 cm a second and no more than half again
-# what it was before - put right no more with it stopped than with it
-# running.
+# was** is under 5 cm a second before the stop, and after it no more than
+# half again that or 2 cm a second, whichever is more - put right no more
+# with it stopped than with it running, to 2 cm a second.
 #
 # **Where it was, not when.** Each server's word is held against the speed
 # of the step this client had flown nearest to where the word puts her, not
@@ -200,21 +200,26 @@ if(_placed_after LESS 270)
                         "were placed where it was (${_at_an_end} nearest at an end), not 270:\n"
                         "${_said}")
 endif()
-# **Under 10 cm a second after**: 0.0054 m/s here, 0.0088 with the server
-# stopped by fits and starts; an engine run on 0.332 to 0.358, 0.379 stopped, and
-# 0.228 slowed - the least of them two and a quarter times this.
-if(_after_placed GREATER 1000)
-    message(FATAL_ERROR "with the engine stopped the median speed error where it was was "
-                        "${_after_placed} tenths of a mm/s, not under 10 cm/s:\n${_said}")
+# **Before it, under 5 cm a second**: 0.0010 to 0.0036 m/s here, on time,
+# slowed and held up. Until every replay put back a piston's manifold
+# pressure (2026-12-08) it was 0.079 to 0.111: the throttle's changes, the
+# engine's lag behind them begun again from the newest step at every word.
+if(_before_placed GREATER 500)
+    message(FATAL_ERROR "with the engine running the median speed error where it was was "
+                        "${_before_placed} tenths of a mm/s, not under 5 cm/s:\n${_said}")
 endif()
-# **And no more than half again before**: before is the throttle's changes,
-# flown a step or two apart, 0.06 to 0.10 m/s; an engine run on slowed was
-# 0.228 against 0.076.
-math(EXPR _before_most "${_before_placed} * 3 / 2")
-if(_after_placed GREATER _before_most)
+# **After it, no more than half again before, or 2 cm a second where that is
+# less**: before is now so near nought that a few mm/s after, which is what
+# it was (0.0027 to 0.0076) and is (0.0037 to 0.0055), is several times it.
+# An engine run on is 0.228 to 0.471, eleven times 2 cm at the least.
+math(EXPR _after_most "${_before_placed} * 3 / 2")
+if(_after_most LESS 200)
+    set(_after_most 200)
+endif()
+if(_after_placed GREATER _after_most)
     message(FATAL_ERROR "with the engine stopped the median speed error where it was was "
-                        "${_after_placed} tenths of a mm/s, more than half again the "
-                        "${_before_placed} before it:\n${_said}")
+                        "${_after_placed} tenths of a mm/s, over ${_after_most}: half again the "
+                        "${_before_placed} before it, or 2 cm/s:\n${_said}")
 endif()
 # **Slowed, the median distances, not the speed**: both under 5 cm, the
 # bound the header names for a server at 0.6 of real time.

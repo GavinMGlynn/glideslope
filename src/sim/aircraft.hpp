@@ -360,15 +360,16 @@ struct Motion {
 //
 // **Kept**: each engine's propeller or rotor rpm; a turbine's N1 and N2, and
 // a turbine's or turboprop's phase (off, starting, running...); a piston's
-// manifold pressure before its boost, which JSBSim lags (carried, and put
-// back by put_manifold alone); and every
+// manifold pressure before its boost, which JSBSim lags; and every
 // readable and writable value of the flight controls (`fcs/`, but for the
 // commands, which the controls set) and the gear's position - which holds
 // each kinematic actuator's position (flaps, speedbrakes, gear), read back by
-// JSBSim from its output at every step. **And a flap motor's integrator**
-// (the S.23's), which JSBSim does not read back from its output: put where
-// her flaps are as they are put back (Aircraft::set_replay_state). Its
-// value past a stop, a step's winding or two, is not kept.
+// JSBSim from its output at every step. **And every integrator of them**
+// (the S.23's four boost controls and her flaps' motor; the F-22A's roll, yaw
+// and pitch rates), which JSBSim does not read back from its output: its sum
+// is put where its output is as that is put back (Aircraft::
+// set_replay_state). Its value past a stop, a step's winding or two, and the
+// half step its last input adds, are not kept.
 // **Not kept**, as JSBSim holds them in members with no setter: a lag
 // filter's or an actuator's own history (its lag, rate limit, hysteresis);
 // a turbine's fuel flow, EGT, oil temperature and EPR, and a piston's
@@ -391,10 +392,9 @@ struct ReplayState {
     // A turbine's or turboprop's phase as JSBSim numbers it; -1 for another.
     std::vector<int> phase;
     // **A piston's manifold pressure before its boost**, pascals, which
-    // JSBSim lags behind the throttle; NaN for another engine. Carried for
-    // a take-over and put on by Aircraft::put_manifold alone, not by
-    // set_replay_state: a C172P taken over began at the manifold pressure
-    // of the aircraft left's throttle (docs/status, 2026-12-05).
+    // JSBSim lags behind the throttle; NaN for another engine. A C172P
+    // taken over without it began at the manifold pressure of the aircraft
+    // left's throttle (docs/status, 2026-12-05).
     std::vector<double> manifold_pa;
     // The flight controls' values, in Aircraft::replay_properties' order.
     std::vector<double> controls;
@@ -773,13 +773,6 @@ public:
     // a state of another model (a different number of engines or values).
     ReplayState replay_state() const;
     void set_replay_state(const ReplayState& state);
-    // **A piston's manifold pressure put back** (ReplayState::manifold_pa),
-    // which set_replay_state leaves alone: put back at every word, an S.23's
-    // engines stopped on the server wound down 70 rpm apart from flown once,
-    // where 2 rpm without (an_engine_stopped_..._in_every_aircraft), the
-    // cause not found. Put on an aircraft taken over (`GIVEN_STATE`), where
-    // the aircraft left's was a throttle's worth out.
-    void put_manifold(const ReplayState& state);
     // **Her accelerations made her motion's own**: JSBSim reads her rate of
     // change of angle of attack and sideslip (`aero/alphadot-rad_sec`) from
     // the accelerations of the run before, so a motion set (`set_motion`)
@@ -868,6 +861,9 @@ private:
     PropertyNodes nodes_;
     // ReplayState's flight-control nodes, found once, and their names.
     std::vector<SGPropertyNode*> replay_nodes_;
+    // Her integrators, of `replay_nodes_`: each one's output and what sets its
+    // sum.
+    std::vector<std::pair<SGPropertyNode*, SGPropertyNode*>> replay_integrators_;
     // number_names' nodes and names, found on first asking.
     mutable std::vector<SGPropertyNode*> number_nodes_;
     mutable std::vector<std::string> number_names_;
