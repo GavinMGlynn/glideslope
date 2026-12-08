@@ -1196,6 +1196,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_ground_lifts_lattice_is_the_same_whatever_was_made_before
     a_minutes_flight_over_hills_makes_two_of_the_ground_lifts_transforms_a_cell
     a_place_whose_ground_is_not_had_lifts_nothing_is_not_kept_and_lifts_once_it_is_had
+    ground_arriving_in_flight_comes_in_over_seconds_and_steps_the_wind_no_more_than_flight_does
     a_reports_cloud_is_drawn_as_decks_at_its_heights_and_cover
     a_decks_pattern_covers_as_much_of_the_sky_as_its_eighths_say
     a_reports_visibility_and_precipitation_are_drawn_as_it_gives_them
@@ -4123,7 +4124,7 @@ add_test(NAME a_client_joining_over_hills_with_no_tiles_cached_flies_the_servers
         -DSTUB=$<TARGET_FILE:glideslope_http_stub>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_tiles_arrive -DPORT=24879 -DSAME_M=0.25
-        -DLIFT_SHARE=0.4
+        -DLIFT_SHARE=0.4 -DSTEP_MPS=0.05
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_tiles_arrive.cmake)
 set_tests_properties(a_client_joining_over_hills_with_no_tiles_cached_flies_the_servers_ground_lift_within_the_seas_bound_once_they_arrive
     PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE FIXTURES_REQUIRED downloads)

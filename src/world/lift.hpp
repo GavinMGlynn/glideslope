@@ -154,24 +154,40 @@ struct GroundNotHad : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// **How long ground that arrives in flight takes to come in**, seconds of the
+// session's clock: a place's share of the lift grows from nought to all of it
+// over this, from when its ground was last found not had. In one step it was
+// a bump, 0.17 m/s over the hills north of Sydney (docs/status, 2026-12-08).
+inline constexpr double ground_arrives_over_s = 5.0;
+
 // **The ground's lift, cheaply enough to be flown again**: terrain_updraught
 // over a lattice of places fixed on the Earth, each place's terrain along the
 // wind transformed once and kept, and the transforms of the four about a
 // place blended by how near it is to each - linearly, as is the vertical wind
-// they make - over the ground beneath it. A place's transform is made the
-// first time it is wanted, 256 heights of the ground and a transform; after
-// that the lift is one sum over the wavenumbers. **Pure in place**: what was
+// they make - over the ground beneath, blended from theirs the same way. A
+// place's transform is made the first time it is wanted, 256 heights of the
+// ground and a transform; after that the lift is one sum over the
+// wavenumbers. **Pure in place**, but for ground arriving (below): what was
 // made before, and in what order, changes nothing - a client flying a step
 // again meets what the server met there. Made for one thread.
 //
 // **A place whose ground is not had** - the ground throws a
 // std::runtime_error: GroundNotHad, a DEM tile not yet fetched, or a fetch
-// that failed - lifts nothing, nor does anywhere it is one of the four
-// about, and **is not kept**: it is made when it is next wanted, and once its
-// ground is had it lifts as it would have. So the step never waits on the
-// network where the ground does not (GroundNotHad), and two machines differ
-// only while one has a tile the other has not yet: by the lift there, no
-// more, until it arrives. The ground beneath not had, nothing lifts.
+// that failed - lifts nothing, and **is not kept**: it is made when it is
+// next wanted. So the step never waits on the network where the ground does
+// not (GroundNotHad), and two machines differ only while one has a tile the
+// other has not yet, and for ground_arrives_over_s after.
+//
+// **Its ground had, it comes in over ground_arrives_over_s**, not in a step:
+// its share is how long it is, on the session's clock, since it was last
+// found not had. The four about a place are blended by their shares as well
+// as their nearness, so the lift steps neither as a tile arrives nor as an
+// aircraft flies to or from where one is missing. A step flown again from
+// before the tile arrived meets what it met: nothing. Ground never found
+// missing is all there from the first, to the last bit. **The clock moving is
+// the fade moving**: a client joining across half a second's round trip has
+// its estimate of the session's clock moved by as much at the server's first
+// word, and a tile arriving just then comes in a tenth at once.
 class GroundLift {
 public:
     using Ground = std::function<double(double latitude_deg, double longitude_deg)>;
@@ -179,14 +195,18 @@ public:
 
     // The vertical wind the terrain makes at a place, `height_msl_m` above
     // the sea, in a wind blowing towards north and east at those speeds, in
-    // air of `buoyancy_frequency`; none in a wind under 1 m/s.
+    // air of `buoyancy_frequency`, at `time_s` on the session's clock; none in
+    // a wind under 1 m/s.
     double updraught(double latitude_deg, double longitude_deg, double height_msl_m,
-                     double wind_north_mps, double wind_east_mps, double buoyancy_frequency);
+                     double wind_north_mps, double wind_east_mps, double buoyancy_frequency,
+                     double time_s);
 
-    // The ground beneath a place, as it was given.
-    double ground(double latitude_deg, double longitude_deg) const {
-        return ground_(latitude_deg, longitude_deg);
-    }
+    // The ground beneath a place at `time_s`, blended from the four places
+    // about it - the ground at the place itself would step where it alone is
+    // had, or is not - or `otherwise_m` where it is not
+    // had, coming in from one to the other as the lift does.
+    double beneath(double latitude_deg, double longitude_deg, double otherwise_m,
+                   double time_s);
 
     // How many places' transforms have been made, all told: what the lift
     // has cost beyond its sums.
@@ -201,9 +221,15 @@ public:
 private:
     struct Place {
         TerrainSpectrum spectrum;
+        double ground_m = 0.0;
     };
+    // When each place's ground was last found not had, by row and column.
+    using Missing = std::map<std::pair<long, long>, double>;
+    void missing_at(Missing& missing, long row, long column, double time_s);
+    // How much of a place has come in at `time_s`, 0 to 1.
+    static double share(const Missing& missing, long row, long column, double time_s);
     // The place's transform, or null when its ground is not had.
-    const Place* place(std::size_t direction, long row, long column);
+    const Place* place(std::size_t direction, long row, long column, double time_s);
 
     Ground ground_;
     // Each wind's direction, north and east, and its places by row and column.
@@ -211,8 +237,11 @@ private:
         double north = 0.0;
         double east = 0.0;
         std::map<std::pair<long, long>, Place> places;
+        Missing missing;
     };
     std::vector<Direction> directions_;
+    // The same for the ground at each place alone (beneath).
+    Missing beneath_missing_;
     std::size_t kept_ = 0;
     std::size_t made_ = 0;
     std::size_t not_had_ = 0;

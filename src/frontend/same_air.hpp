@@ -263,6 +263,9 @@ public:
               const world::StationSlots& stations);
     // Steps noted; nought, none.
     std::size_t steps() const { return steps_; }
+    // How much the wind changed in the last step noted; nought after the
+    // first.
+    double last_wind_step_mps() const { return last_wind_step_mps_; }
     // "air flown: N steps, the wind changing by at most W m/s in one, at step
     // K, where the first's share was R; most of it X's at the first (F of
     // it), Y's at the last (S of it), the first's share at least L" - where
@@ -271,6 +274,7 @@ public:
 
 private:
     std::optional<std::array<double, 3>> last_wind_;
+    double last_wind_step_mps_ = 0.0;
     double worst_wind_step_mps_ = 0.0;
     std::size_t worst_at_step_ = 0;
     double first_share_at_worst_ = 0.0;

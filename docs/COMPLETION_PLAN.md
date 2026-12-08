@@ -1789,7 +1789,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       of them her jet-borne law's state drifting, which no word carries, not
       placement. *Verification: each passes in seven nights in a row and
       moves back, or its own cause is named and fixed.* The 2026-11-29
-      nightly failed the lost-datagram join again (pitch 0.517°, shard 8 of 10).
+      nightly failed the lost-datagram join again (pitch 0.517°, shard 8 of
+      10), and the 2026-12-06 one (0.643°, shard 11 of 12).
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
@@ -2579,7 +2580,9 @@ What the client with the window does that the command-line client does, and what
       built here 2026-12-08 (0.171 m/s, 0.006 with it cached): a terrain tile
       arriving mid-flight, and the ground's lift with it in one step.
       *Verification: a tile arriving mid-flight, made on purpose, steps the
-      wind no more than the bound; the nightly passing for a week.*
+      wind no more than the bound; the nightly passing for a week.* Mended
+      2026-12-08: the lift comes in over five seconds, 0.0014 m/s a step at
+      worst where it was 0.485. Missing: the week of nightlies.
 - [x] **A take-over's first correction was once 0.88 m** (found 2026-12-08,
       main's macOS release run 47711164639): the Learjet's levers told and
       sent right, her prediction off by about the 0.87 m she flies in one

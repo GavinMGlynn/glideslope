@@ -617,11 +617,15 @@ std::string connect_wreck_file;
 // whatever the server flies, as a client that fetched its own would fly the
 // wrong air - to show what the server's weather is worth; or whether it
 // flies the server's weather over no ground (`--no-ground-lift`), with no
-// lift from the hills, to show what the ground's lift is worth.
+// lift from the hills, to show what the ground's lift is worth; or has its
+// air's ground only once it has flown so many steps of its own aircraft
+// (`--test-ground-held-steps N`), however soon its tiles came: ground
+// arriving in flight, made on purpose.
 struct ConnectAir {
     std::filesystem::path data;
     bool own_air = false;
     bool no_ground_lift = false;
+    std::size_t ground_held_steps = 0;
 };
 ConnectAir connect_air;
 
@@ -821,6 +825,10 @@ void print_usage(std::FILE* out) {
         "                            --no-ground-lift (with --predict) flies the\n"
         "                            server's weather over no ground: no lift from\n"
         "                            the hills, to show what the ground's is worth\n"
+        "                            --test-ground-held-steps N (with --predict) has\n"
+        "                            the ground under its air only once its own has\n"
+        "                            flown N steps, for a test: a tile that arrives\n"
+        "                            in flight\n"
         "                            --until-compared N (with --predict) stays until\n"
         "                            N updates are compared\n"
         "                            --until-compared-on-law N the same, counted once\n"
@@ -2561,7 +2569,27 @@ public:
                              aircraft_->property("atmosphere/wind-down-fps") * mps_per_fps},
                             aircraft_->property("position/lat-geod-deg"),
                             aircraft_->property("position/long-gc-deg"), *air_->stations());
+            // **As its ground arrives**: the worst step of the wind from the
+            // first flown with every tile had, until it is all in and a
+            // second more.
+            if (arrived_at_step_ &&
+                air_flown_.steps() - *arrived_at_step_ <= arriving_steps) {
+                worst_arriving_mps_ =
+                    std::max(worst_arriving_mps_, air_flown_.last_wind_step_mps());
+                ++steps_arriving_;
+            } else if (!arrived_at_step_ && air_ground_had()) {
+                arrived_at_step_ = air_flown_.steps();
+            }
         }
+    }
+    // Every tile the air has asked for, fetched, and none held for a test.
+    bool air_ground_had() const {
+        if (!connect_stovl_ground || !connect_stovl_ground->air_tiles ||
+            connect_air.no_ground_lift || air_flown_.steps() < connect_air.ground_held_steps) {
+            return false;
+        }
+        const glideslope::world::TilesAhead& tiles = *connect_stovl_ground->air_tiles;
+        return tiles.fetched() > 0 && tiles.waiting() == 0;
     }
 
     // False, with why, for a weather refused (frontend::HeardAir::heard).
@@ -2595,6 +2623,15 @@ public:
             if (ground && !connect_air.no_ground_lift) {
                 beneath = glideslope::frontend::air_ground(ground->collision, ground->air_tiles,
                                                    ground->geoid.get());
+                if (connect_air.ground_held_steps > 0) {
+                    beneath = [this, had = std::move(beneath)](double lat, double lon) {
+                        const double height = had(lat, lon);
+                        if (air_flown_.steps() < connect_air.ground_held_steps) {
+                            throw glideslope::world::GroundNotHad("held for a test");
+                        }
+                        return height;
+                    };
+                }
             }
             air_.emplace(ground ? ground->geoid.get() : geoid_for_air_.get(), beneath, [this] {
                 double t = session_now_s_;
@@ -4047,6 +4084,13 @@ public:
                               *ground_had_at_s_, *ground_had_at_s_ - *first_compared_at_s_);
                 lines.emplace_back(line);
             }
+            if (arrived_at_step_) {
+                std::snprintf(line, sizeof line,
+                              "the air's ground arrived after step %zu: in the %zu steps from "
+                              "it the wind changed by at most %.5f m/s in one",
+                              *arrived_at_step_, steps_arriving_, worst_arriving_mps_);
+                lines.emplace_back(line);
+            }
             const auto median_of = [](std::vector<double> v) {
                 std::sort(v.begin(), v.end());
                 return v.empty() ? 0.0 : v[v.size() / 2];
@@ -5020,12 +5064,7 @@ private:
     std::size_t off_path_ground_had_across_ = 0;
     std::size_t off_path_ground_had_at_an_end_ = 0;
     void note_ground_had(double session_s) {
-        if (ground_had_at_s_ || !connect_stovl_ground || !connect_stovl_ground->air_tiles ||
-            connect_air.no_ground_lift) {
-            return;
-        }
-        const glideslope::world::TilesAhead& tiles = *connect_stovl_ground->air_tiles;
-        if (tiles.fetched() > 0 && tiles.waiting() == 0) {
+        if (!ground_had_at_s_ && air_ground_had()) {
             ground_had_at_s_ = session_s;
         }
     }
@@ -5126,6 +5165,12 @@ private:
     std::optional<double> air_asked_at_s_;
     // The air flown (note_air).
     glideslope::frontend::AirFlown air_flown_;
+    // The steps the ground takes to come in, and a second.
+    static constexpr auto arriving_steps =
+        static_cast<std::size_t>(120.0 * (glideslope::world::ground_arrives_over_s + 1.0));
+    std::optional<std::size_t> arrived_at_step_;
+    std::size_t steps_arriving_ = 0;
+    double worst_arriving_mps_ = 0.0;
     double worst_error_at_s_ = 0.0;
     std::size_t corrections_ = 0;
     std::size_t snapped_ = 0;
@@ -7591,6 +7636,12 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--no-ground-lift") {
                     connect_air.no_ground_lift = true;
+                    continue;
+                }
+                if (args[i] == "--test-ground-held-steps" && i + 1 < args.size()) {
+                    connect_air.ground_held_steps =
+                        static_cast<std::size_t>(std::stoul(std::string(args[i + 1])));
+                    ++i;
                     continue;
                 }
                 if (args[i] == "--track" && i + 1 < args.size()) {

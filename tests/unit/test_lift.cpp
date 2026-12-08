@@ -785,7 +785,7 @@ GLIDESLOPE_TEST(the_ground_lifts_lattice_is_its_exact_lift_at_each_of_its_places
             for (const double above : {30.0, 150.0, 600.0, 2500.0}) {
                 const double height = hills(lat, lon) + above;
                 const double cheap =
-                    lattice.updraught(lat, lon, height, wind_north, wind_east, stability);
+                    lattice.updraught(lat, lon, height, wind_north, wind_east, stability, 0.0);
                 const double exact = exact_lift(lat, lon, height);
                 // Not to the last bit: a place's latitude over the lattice's
                 // spacing may fall a bit short of its row, and the place
@@ -821,7 +821,7 @@ GLIDESLOPE_TEST(between_its_places_the_ground_lifts_lattice_is_within_3_percent_
             for (const double above : {30.0, 150.0, 600.0, 2500.0}) {
                 const double height = hills(lat, lon) + above;
                 const double cheap =
-                    lattice.updraught(lat, lon, height, wind_north, wind_east, stability);
+                    lattice.updraught(lat, lon, height, wind_north, wind_east, stability, 0.0);
                 const double exact = exact_lift(lat, lon, height);
                 most = std::max(most, std::abs(exact));
                 if (std::abs(cheap - exact) > worst) {
@@ -857,13 +857,13 @@ GLIDESLOPE_TEST(the_ground_lifts_lattice_is_the_same_whatever_was_made_before) {
     std::vector<double> ahead;
     for (const auto& [lat, lon] : places) {
         ahead.push_back(forward.updraught(lat, lon, hills(lat, lon) + 100.0, wind_north,
-                                          wind_east, stability));
+                                          wind_east, stability, 0.0));
     }
     std::size_t same = 0;
     for (std::size_t i = places.size(); i-- > 0;) {
         const auto [lat, lon] = places[i];
         same += backward.updraught(lat, lon, hills(lat, lon) + 100.0, wind_north, wind_east,
-                                   stability) == ahead[i]
+                                   stability, 0.0) == ahead[i]
                     ? 1u
                     : 0u;
     }
@@ -877,12 +877,12 @@ GLIDESLOPE_TEST(the_ground_lifts_lattice_is_the_same_whatever_was_made_before) {
     std::size_t wanted = 0;
     for (long r = 0; forward.transforms_made() <= GroundLift::most_kept + 8; ++r) {
         const double lat = -33.0 + static_cast<double>(r) * ground_lift_lattice_deg;
-        forward.updraught(lat, 151.0, 500.0, wind_north, wind_east, stability);
+        forward.updraught(lat, 151.0, 500.0, wind_north, wind_east, stability, 0.0);
         ++wanted;
     }
     const std::size_t before = forward.transforms_made();
     const double again = forward.updraught(lat0, lon0, hills(lat0, lon0) + 100.0, wind_north,
-                                           wind_east, stability);
+                                           wind_east, stability, 0.0);
     check(forward.transforms_made() > before,
           "the first place's transforms had been let go, and were made again");
     check(again == ahead[0], "made again, the lift is the same: " + std::to_string(again) +
@@ -914,7 +914,7 @@ GLIDESLOPE_TEST(a_minutes_flight_over_hills_makes_two_of_the_ground_lifts_transf
         }
         for (int again = 0; again < 3; ++again) {
             lattice.updraught(lat, lon, hills(lat, lon) + 300.0, wind_north, wind_east,
-                              stability);
+                              stability, 0.0);
         }
     }
     const double lattice_s =
@@ -962,18 +962,137 @@ GLIDESLOPE_TEST(a_place_whose_ground_is_not_had_lifts_nothing_is_not_kept_and_li
         const double lon = 151.2301;
         const double height = hills(lat, lon) + 150.0;
         const std::string why = failed ? "a fetch that failed" : "a tile being fetched";
-        check(lattice.updraught(lat, lon, height, wind_north, wind_east, stability) == 0.0,
+        check(lattice.updraught(lat, lon, height, wind_north, wind_east, stability, 0.0) == 0.0,
               "with " + why + " the place lifts nothing");
         check(lattice.transforms_made() == 0 && lattice.not_had() > 0 && asked_while_not > 0,
               "and nothing is kept: " + std::to_string(lattice.transforms_made()) +
                   " transforms made, " + std::to_string(lattice.not_had()) + " not had");
-        check(lattice.updraught(lat, lon, height, wind_north, wind_east, stability) == 0.0,
+        check(lattice.updraught(lat, lon, height, wind_north, wind_east, stability, 0.0) == 0.0,
               "asked again before it is had, it still lifts nothing");
         had = true;
-        const double now = lattice.updraught(lat, lon, height, wind_north, wind_east, stability);
-        const double always = whole.updraught(lat, lon, height, wind_north, wind_east, stability);
+        check(lattice.updraught(lat, lon, height, wind_north, wind_east, stability, 0.0) == 0.0,
+              "had, a step flown again from before meets nothing, as it did");
+        const double now = lattice.updraught(lat, lon, height, wind_north, wind_east, stability,
+                                             glideslope::world::ground_arrives_over_s);
+        const double always = whole.updraught(lat, lon, height, wind_north, wind_east, stability, 0.0);
         check(now == always && std::abs(now) > 0.05,
               "had, after " + why + ", it lifts as a lattice that always had it: " +
                   std::to_string(now) + " against " + std::to_string(always) + " m/s");
     }
+}
+
+// **Built, not hoped for**: the tile arrives at a step of the flight that the
+// test names, with the aircraft where it lifts and where it does not, or
+// never, and she flies into its edge.
+GLIDESLOPE_TEST(ground_arriving_in_flight_comes_in_over_seconds_and_steps_the_wind_no_more_than_flight_does) {
+    using glideslope::world::GroundLift;
+    using glideslope::world::GroundNotHad;
+    using glideslope::world::ground_arrives_over_s;
+    constexpr double never = 1e9;
+    constexpr double latitude = -33.43; // on the hills' side, north and south
+    constexpr double bound_mps = 0.05; // server_stations.cmake's
+    constexpr double otherwise_m = 6.0;
+    struct Case {
+        const char* name;
+        double north, east; // the wind
+        double edge_deg;
+        double arrives_s;
+    };
+    // A minute at 60 m/s east from 151.22 ends at 151.2588. A tile's edge is
+    // on the lattice, as every DEM tile's is, or between its places.
+    const Case cases[] = {
+        {"a tile within the wind's reach", wind_north, wind_east, 151.25, 20.0},
+        {"a tile she is over", wind_north, wind_east, 151.23, 30.0},
+        {"a tile she is over, the wind along its edge", 20.6, 0.0, 151.23, 30.0},
+        {"a tile that never comes, the wind along its edge", 20.6, 0.0, 151.24, never},
+        {"a tile that never comes, its edge on the lattice", 20.6, 0.0, 151.2375, never},
+        {"no tile missing", wind_north, wind_east, 152.5, never},
+    };
+    std::size_t flown = 0;
+    for (const Case& c : cases) {
+        double now_s = 0.0;
+        bool arrived = false;
+        const auto ground = [&](double lat, double lon) {
+            if (!arrived && lon >= c.edge_deg) {
+                throw GroundNotHad("the tile is being fetched");
+            }
+            return hills(lat, lon);
+        };
+        GroundLift lattice(ground);
+        GroundLift whole(hills);
+        const double cosine = std::cos(33.45 * pi / 180.0);
+        const auto lift = [&](GroundLift& g, int step) {
+            const double t = step / 120.0;
+            const double lon = 151.22 + 60.0 * t / (111319.49 * cosine);
+            return g.updraught(latitude, lon, 700.0, c.north, c.east, stability, t);
+        };
+        const auto under = [&](GroundLift& g, int step) {
+            const double t = step / 120.0;
+            const double lon = 151.22 + 60.0 * t / (111319.49 * cosine);
+            return g.beneath(latitude, lon, otherwise_m, t);
+        };
+        double worst = 0.0;
+        double worst_whole = 0.0;
+        double worst_under = 0.0;
+        double worst_under_whole = 0.0;
+        double most_missed = 0.0;
+        std::size_t same_after = 0;
+        std::size_t after = 0;
+        std::size_t again_same = 0;
+        std::vector<double> met;
+        std::vector<double> stood;
+        for (int step = 0; step < 60 * 120; ++step) {
+            now_s = step / 120.0;
+            if (!arrived && now_s >= c.arrives_s) {
+                arrived = true;
+                // The last quarter second flown again, as a client does.
+                for (int back = step - 30; back < step; ++back) {
+                    again_same += lift(lattice, back) == met[static_cast<std::size_t>(back)] &&
+                                          under(lattice, back) ==
+                                              stood[static_cast<std::size_t>(back)]
+                                      ? 1u
+                                      : 0u;
+                }
+            }
+            const double w = lift(lattice, step);
+            const double u = under(lattice, step);
+            const double all = lift(whole, step);
+            const double all_under = under(whole, step);
+            if (step > 0) {
+                worst = std::max(worst, std::abs(w - met.back()));
+                worst_under = std::max(worst_under, std::abs(u - stood.back()));
+                worst_whole = std::max(worst_whole, std::abs(all - lift(whole, step - 1)));
+                worst_under_whole =
+                    std::max(worst_under_whole, std::abs(all_under - under(whole, step - 1)));
+            }
+            most_missed = std::max(most_missed, std::abs(all - w));
+            if (arrived ? now_s >= c.arrives_s + ground_arrives_over_s + 0.02
+                        : c.edge_deg > 152.0) {
+                ++after;
+                same_after += w == all && u == all_under ? 1u : 0u;
+            }
+            met.push_back(w);
+            stood.push_back(u);
+            ++flown;
+        }
+        std::printf("%s: the lift at most %.4f m/s off, stepping at most %.5f m/s (%.5f always "
+                    "had), the ground beneath at most %.3f m (%.3f)\n",
+                    c.name, most_missed, worst, worst_whole, worst_under, worst_under_whole);
+        const std::string name = c.name;
+        check(worst <= bound_mps, name + ": the lift stepped " + std::to_string(worst) + " m/s");
+        // 600 m over five seconds is 1 m a step, and over a cell flown across
+        // in 3.2 s, 1.6 m.
+        check(worst_under <= 2.0,
+              name + ": the ground beneath stepped " + std::to_string(worst_under) + " m");
+        check(c.edge_deg > 152.0 || most_missed > 2.0 * bound_mps,
+              name + ": the missing lift, " + std::to_string(most_missed) +
+                  " m/s, would not show a step: this tests nothing");
+        check(same_after == after && (c.arrives_s == never || after > 1000),
+              name + ": once in, the same to the last bit at " + std::to_string(same_after) +
+                  " of " + std::to_string(after) + " steps");
+        check(c.arrives_s == never || again_same == 30,
+              name + ": " + std::to_string(again_same) +
+                  " of 30 steps flown again as it arrived met what they had");
+    }
+    check(flown == 6u * 7200u, "six flights of 7,200 steps, " + std::to_string(flown));
 }

@@ -5,7 +5,8 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DSTUB=<glideslope_http_stub>
 #         -DDATA=<data dir> -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
-#         -DSAME_M=<m> -DLIFT_SHARE=<n> -P server_tiles_arrive.cmake
+#         -DSAME_M=<m> -DLIFT_SHARE=<n> -DSTEP_MPS=<m/s>
+#         -P server_tiles_arrive.cmake
 #
 # **The hills north of the Hawkesbury in a 50 kt southerly**, as
 # server_ground_lift.cmake flies them: the Cessna at 1,200 ft, two predicting
@@ -26,6 +27,12 @@
 #   tile arrived (`--until-compared-on-ground`), however long it takes - an
 #   event, not a time; the time the tile took, and when on the session's
 #   clock it had it, are said;
+# - **it arrives in flight**: the first client's air has its ground only once
+#   600 steps of its own aircraft are flown (`--test-ground-held-steps`), and
+#   from then, over the five seconds the lift comes in and one more, the wind
+#   it flies changes by no more than STEP_MPS in one step, the bound of
+#   server_stations.cmake. In one step the lift was a bump, which the nightly
+#   of 2026-12-06 met;
 # - once it was had, the first client's median error **off the path it
 #   flew** is within SAME_M, the sea's bound (server_weather.cmake), and
 #   less than LIFT_SHARE of the second client's, which flies the same air
@@ -82,7 +89,8 @@ if(DEFINED STUB_PORT_FILE)
         COMMAND "${CMAKE_COMMAND}" -E env "GLIDESLOPE_CACHE=${EMPTY_CACHE}"
                 "GLIDESLOPE_DEM_SOURCE=http://127.0.0.1:${_stub}"
                 "${CLIENT}" connect "127.0.0.1:${_relay_fetching}" "${KEY}" 280 --after 1
-                --predict --gear up --until-compared-on-ground 300 --heard "${_fetching}"
+                --predict --gear up --until-compared-on-ground 300
+                --test-ground-held-steps 600 --heard "${_fetching}"
         COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_liftless}" "${KEY}" 25 --after 1
                 --predict --gear up --no-ground-lift --heard "${_liftless}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
@@ -232,6 +240,24 @@ set(_median_liftless ${CMAKE_MATCH_1})
 if(CMAKE_MATCH_2 LESS 300)
     message(FATAL_ERROR "the liftless client compared ${CMAKE_MATCH_2} updates, fewer than "
                         "the 300 a flight of 20 s gives:\n${_liftless}")
+endif()
+# **The lift comes in over seconds, not in a step** (world::GroundLift).
+if(NOT _fetching MATCHES
+       "the air's ground arrived after step ([0-9]+): in the ([0-9]+) steps from it the wind changed by at most ([0-9.]+) m/s in one\n")
+    message(FATAL_ERROR "the fetching client did not say how its ground arrived:\n${_fetching}")
+endif()
+set(_arrived_after ${CMAKE_MATCH_1})
+set(_arriving ${CMAKE_MATCH_2})
+set(_wind_step ${CMAKE_MATCH_3})
+message(STATUS "the ground arrived after step ${_arrived_after}; in the ${_arriving} steps from it "
+               "the wind changed by at most ${_wind_step} m/s in one")
+if(_arrived_after LESS 600 OR _arriving LESS 720)
+    judged_red("the ground arrived after step ${_arrived_after} and ${_arriving} steps were "
+               "flown from it, not 600 and 720: it did not arrive in flight")
+endif()
+if(_wind_step GREATER STEP_MPS)
+    judged_red("as the ground arrived the wind changed by ${_wind_step} m/s in one step, more "
+               "than ${STEP_MPS}")
 endif()
 message(STATUS "the tile took ${_fetched_in} s to fetch, and was had at ${_had_at} s on the "
                "session's clock, ${_had_after} s after the first update compared; the "
