@@ -32,8 +32,10 @@ and left off:
   within a quarter of a degree. Taken back once her law has been converting
   her for 1.5 s, her first input on time or 0.7, 1.4 or 3 s late: 0.051 to
   0.081, and **seen red** with the autopilot told left off, 0.509 to 0.904.
-  21 more, up to 2.6 s late, with it: 0.035 to 0.096. The same test across
-  200 ms was no witness of this (0.034 left off, taken back at 107.5 m/s).
+  21 more, up to 2.6 s late, with it: 0.035 to 0.096.
+- The same test across 200 ms, at the same event and bound: 0.020, 25 steps
+  flown on, its clocks 1 step from the law's. **Seen red** with none flown on:
+  23 steps, over its 12. It is no witness of the autopilot (0.085 left off).
 - `an_f35bs_law_made_again_from_what_is_told_of_it_gives_the_same_commands_step_for_step`:
   a law said, written, read and made again every half second, and stepped
   beside the first on the same aircraft for two: 10 begun wing-borne, 16
@@ -57,8 +59,10 @@ law has been converting her for a time (`--test-converting-file`), and the
 client takes her back on it (`--take-back-once`, for `--take-back-when-under`).
 Both tests of a take-back converting use it.
 
-**One flight in 75 was still wrong, and why is not known.** Over those settings,
-all with the autopilot told, one - taken back 0.5 s into converting, her law made
+**One flight in 75 was still wrong, and why is not known.** All were across
+500 ms with the autopilot told, her first input up to 3 s late: 25 taken back
+1.5 s into converting, as the test does, 41 at 0.3 to 2.5 s otherwise, and 9 one
+to three seconds after she was under 108 m/s. None of the 25 was wrong. One - taken back 0.5 s into converting, her law made
 at step 585 - was 1.954 degrees off, 0.270 m off at the median for the rest of
 the flight; the others were within 0.10 degree and 0.004 m. The same settings
 again gave 0.065, and 45 flights with both laws traced did not show it. It is an
