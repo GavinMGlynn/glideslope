@@ -213,6 +213,10 @@ struct Options {
     bool nothing_to_fly = false;
     // Written once the aircraft are flying, for a test that joins late.
     std::string ready_file;
+    // For a test (`--test-converting-file S FILE`): written once a player's
+    // STOVL law has been converting her for this long on the session's clock.
+    std::string converting_file;
+    double converting_for_s = 0.0;
     // For a test that counts a hand-over in steps (`--steps-after-hand-over`):
     // stop once the AI has flown an aircraft in a player's slot for this many
     // steps, and write `stopped_file` as the run ends, for its clients to
@@ -428,6 +432,9 @@ void print_usage(std::FILE* out) {
         "                     rather than on the machine's speed\n"
         "  --ready-file FILE  write FILE once the aircraft are built and flying -\n"
         "                     for a test that must join a session under way\n"
+        "  --test-converting-file S FILE  write FILE once a player's STOVL law has\n"
+        "                     been converting her for S seconds of the session's\n"
+        "                     clock, for a test that takes her back then\n"
         "  --no-take-over     players may not take over an AI's aircraft (they\n"
         "                     may, unless told this)\n"
         "  --on-leave WHAT    what becomes of an aircraft when the person flying\n"
@@ -690,6 +697,16 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
         } else if (a == "--ready-file") {
             if (!next(value)) return std::nullopt;
             o.ready_file = std::string(value);
+        } else if (a == "--test-converting-file") {
+            if (!next(value)) return std::nullopt;
+            const auto n = number(value);
+            if (!n || !(*n >= 0.0) || !std::isfinite(*n)) {
+                why = "--test-converting-file wants seconds converting, and a file";
+                return std::nullopt;
+            }
+            o.converting_for_s = *n;
+            if (!next(value)) return std::nullopt;
+            o.converting_file = std::string(value);
         } else if (a == "--steps-after-hand-over") {
             if (!next(value)) return std::nullopt;
             const auto n = whole(value);
@@ -7381,6 +7398,10 @@ int run(const Options& o) {
     }
 
     const auto began = std::chrono::steady_clock::now();
+    // `--test-converting-file`: the steps a player's law has been converting
+    // her, and whether the file is written.
+    std::int64_t converting_steps = 0;
+    bool converting_said = o.converting_file.empty();
     // `--test-stopped-once`, until it has been.
     bool test_stopped = o.test_stopped_at_s < 0.0;
     // `--test-held-up`: when next, and how many times so far.
@@ -7616,6 +7637,21 @@ int run(const Options& o) {
                     std::printf("%s\n", line.c_str());
                     std::fflush(stdout);
                     happened.add(up_s, line);
+                }
+                if (!converting_said) {
+                    const bool converting = std::any_of(
+                        connections.begin(), connections.end(), [&](const auto& connection) {
+                            const auto law = fleet->law_of(connection.second.aircraft);
+                            return law && law->law.stage ==
+                                              glideslope::sim::Transition::Stage::converting;
+                        });
+                    converting_steps = converting ? converting_steps + 1 : 0;
+                    if (converting && static_cast<double>(converting_steps) >=
+                                          o.converting_for_s *
+                                              glideslope::sim::steps_per_second) {
+                        converting_said = true;
+                        std::ofstream(o.converting_file) << "converting\n";
+                    }
                 }
                 // **Her turn on final**: the longest waiting first, one a
                 // step, so that the next is judged with her in the sky.
