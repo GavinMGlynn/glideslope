@@ -190,6 +190,7 @@ endif()
 math(EXPR _after_placed "${CMAKE_MATCH_1} * 10000 + ${CMAKE_MATCH_2}")
 set(_placed_after "${CMAKE_MATCH_3}")
 math(EXPR _before_placed "${CMAKE_MATCH_4} * 10000 + ${CMAKE_MATCH_5}")
+set(_placed_before "${CMAKE_MATCH_6}")
 set(_steps_off_after "${CMAKE_MATCH_7}")
 set(_steps_off_before "${CMAKE_MATCH_8}")
 set(_at_an_end "${CMAKE_MATCH_9}")
@@ -199,6 +200,12 @@ if(_placed_after LESS 270)
     message(FATAL_ERROR "only ${_placed_after} of ${_compared} updates after the engine stopped "
                         "were placed where it was (${_at_an_end} nearest at an end), not 270:\n"
                         "${_said}")
+endif()
+# **And at least 100 before the stop**, so that its median is one: the
+# client flies 20 simulated seconds first, 400 updates or so.
+if(_placed_before LESS 100)
+    message(FATAL_ERROR "only ${_placed_before} updates before the engine stopped were placed "
+                        "where it was, not 100:\n${_said}")
 endif()
 # **Before it, under 5 cm a second**: 0.0010 to 0.0036 m/s here, on time,
 # slowed and held up. Until every replay put back a piston's manifold

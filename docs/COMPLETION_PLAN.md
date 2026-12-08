@@ -2521,7 +2521,7 @@ What the client with the window does that the command-line client does, and what
       server wound down 70 rpm apart, over the 63.5 bound, cause unknown.
       *Verification: the S.23 engine-stopped figure explained, or in bound.*
       Done 2026-12-08: her boost controls' integrators were wound on by every
-      replay. Put back too: 1.97 rpm.
+      replay. Put back too: 1.5 rpm.
 - [x] **`most_message_bytes` counts the sealing** (found 2026-12-05): it
       said 1,218 bytes where a sealed reliable body has 1,193, so a message
       the limits test passed could be refused by the socket. It is 1,193 now,

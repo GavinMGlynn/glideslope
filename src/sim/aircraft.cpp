@@ -34,6 +34,9 @@
 #include <models/FGPropagate.h>
 #include <models/FGPropulsion.h>
 #include <models/atmosphere/FGWinds.h>
+#include <models/flight_control/FGPID.h>
+// After it: it uses FGFCSComponent and does not declare it.
+#include <models/FGFCSChannel.h>
 #include <models/propulsion/FGEngine.h>
 #include <models/propulsion/FGPiston.h>
 #include <models/propulsion/FGPropeller.h>
@@ -73,6 +76,25 @@ struct PistonManifold {
     friend double JSBSim::FGPiston::*piston_manifold() { return Member; }
 };
 template struct PistonManifold<&JSBSim::FGPiston::TMAP>;
+
+// **And an integrator's sum and last input** (FGPID's `I_out_total` and
+// `Input_prev`), reached the same way, through her flight controls' channels
+// (FGFCS's `SystemChannels`): the sum has a setter and no getter, and the
+// last input neither.
+double JSBSim::FGPID::*integrator_sum();
+double JSBSim::FGPID::*integrator_last_input();
+std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*fcs_channels();
+template <double JSBSim::FGPID::*Sum, double JSBSim::FGPID::*LastInput>
+struct IntegratorMembers {
+    friend double JSBSim::FGPID::*integrator_sum() { return Sum; }
+    friend double JSBSim::FGPID::*integrator_last_input() { return LastInput; }
+};
+template struct IntegratorMembers<&JSBSim::FGPID::I_out_total, &JSBSim::FGPID::Input_prev>;
+template <std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*Channels>
+struct FcsChannels {
+    friend std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*fcs_channels() { return Channels; }
+};
+template struct FcsChannels<&JSBSim::FGFCS::SystemChannels>;
 
 // The lift system's commands (Aircraft::set_lift_system), in LiftSystem's
 // order: STOVL mode, the nozzle, the fan's vane box, the fan's share, the
@@ -2674,26 +2696,26 @@ void Aircraft::find_replay_nodes() {
             }
         });
     }
-    // **Every integrator of her flight controls**: JSBSim keeps its sum in a
-    // member, sets it through a property beneath its output, and so gives
-    // its output a child, which the walk above takes for a branch and not a
-    // value. Left out, the S.23's four boost controls and the F-22A's roll,
-    // yaw and pitch rates were wound on again by every replay
-    // (docs/status, 2026-12-08). Each is an <integrator>, whose output is its
-    // sum: a <pid> with a proportional term would not be put back by this,
-    // and no model has one here (a test names them all).
-    const std::function<void(SGPropertyNode*)> integrators = [&](SGPropertyNode* node) {
-        for (int i = 0; i < node->nChildren(); ++i) {
-            SGPropertyNode* child = node->getChild(i);
-            if (SGPropertyNode* sum = child->getChild("initial-integrator-value")) {
-                keep(child->getPath().substr(base->getPath().size() + 1), child);
-                replay_integrators_.emplace_back(child, sum);
+    // **Every integrator of her flight controls**: JSBSim ties what sets its
+    // sum beneath its output, and so gives its output a child, which the walk
+    // above takes for a branch and not a value. Left out, the S.23's four
+    // boost controls and the F-22A's roll, yaw and pitch rates were wound on
+    // again by every replay (docs/status, 2026-12-08). Its output is kept as
+    // a value here, and its sum and last input from the component itself
+    // (`replay_integrators_`): clipped, its output is not its sum - the
+    // F-22A's yaw rate's winds on past its stop with her pedal held.
+    for (JSBSim::FGFCSChannel* channel : (*exec_->GetFCS()).*fcs_channels()) {
+        for (unsigned i = 0; i < channel->GetNumComponents(); ++i) {
+            auto* integrator = dynamic_cast<JSBSim::FGPID*>(channel->GetComponent(i));
+            if (integrator == nullptr || integrator->GetName().rfind("fcs/", 0) != 0) {
+                continue;
             }
-            integrators(child);
+            const std::string name = integrator->GetName();
+            if (SGPropertyNode* output = base->getNode(name.c_str())) {
+                keep(name, output);
+                replay_integrators_.emplace_back(name, integrator);
+            }
         }
-    };
-    if (SGPropertyNode* fcs = base->getNode("fcs")) {
-        integrators(fcs);
     }
     // **The lift system's commands are kept**: they are set only while
     // her flight-control laws fly it, and left as they were given
@@ -2712,6 +2734,11 @@ void Aircraft::find_replay_nodes() {
     if (SGPropertyNode* gear = base->getNode("gear/gear-pos-norm");
         gear != nullptr && gear->getAttribute(SGPropertyNode::WRITE)) {
         keep("gear/gear-pos-norm", gear);
+    }
+    // After the nodes' own, two values an integrator.
+    for (const auto& [name, integrator] : replay_integrators_) {
+        replay_names_.push_back(name + "/sum");
+        replay_names_.push_back(name + "/last-input");
     }
 }
 
@@ -2743,9 +2770,13 @@ ReplayState Aircraft::replay_state() const {
             out.phase.push_back(-1);
         }
     }
-    out.controls.reserve(replay_nodes_.size());
+    out.controls.reserve(replay_names_.size());
     for (const SGPropertyNode* node : replay_nodes_) {
         out.controls.push_back(node->getDoubleValue());
+    }
+    for (const auto& [name, integrator] : replay_integrators_) {
+        out.controls.push_back(integrator->*integrator_sum());
+        out.controls.push_back(integrator->*integrator_last_input());
     }
     for (unsigned i = 0; i < propulsion->GetNumTanks(); ++i) {
         out.tank_lbs.push_back(propulsion->GetTank(i)->GetContents());
@@ -2759,7 +2790,7 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     const std::size_t engines = propulsion->GetNumEngines();
     if (state.thruster_rpm.size() != engines || state.n1.size() != engines ||
         state.n2.size() != engines || state.phase.size() != engines ||
-        state.manifold_pa.size() != engines || state.controls.size() != replay_nodes_.size() ||
+        state.manifold_pa.size() != engines || state.controls.size() != replay_names_.size() ||
         state.tank_lbs.size() != propulsion->GetNumTanks()) {
         throw std::invalid_argument("the replay state is of another model");
     }
@@ -2802,14 +2833,15 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     for (std::size_t i = 0; i < replay_nodes_.size(); ++i) {
         replay_nodes_[i]->setDoubleValue(state.controls[i]);
     }
-    for (const auto& [output, sum] : replay_integrators_) {
-        sum->setDoubleValue(output->getDoubleValue());
+    // **And her integrators**, the motor winding the S.23's flaps among them:
+    // left where the newest step had it, every replay wound her flaps on again
+    // from there - 0.13 of their travel ahead of the server's in two seconds
+    // of corrections.
+    for (std::size_t i = 0; i < replay_integrators_.size(); ++i) {
+        JSBSim::FGPID* integrator = replay_integrators_[i].second;
+        integrator->*integrator_sum() = state.controls[replay_nodes_.size() + 2 * i];
+        integrator->*integrator_last_input() = state.controls[replay_nodes_.size() + 2 * i + 1];
     }
-    // And the motor winding her flaps, from where they were put back: left
-    // where the newest step had it, every replay wound the S.23's flaps on
-    // again from there - 0.13 of their travel ahead of the server's in two
-    // seconds of corrections.
-    wind_flap_integrator_to_flaps();
     for (unsigned i = 0; i < propulsion->GetNumTanks(); ++i) {
         propulsion->GetTank(i)->SetContents(state.tank_lbs[i]);
     }

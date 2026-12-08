@@ -14,11 +14,19 @@ manifold left alone too, the two wandered together and nearly cancelled (2.0
 rpm); with it put back they did not. Her flaps' motor had the same fault,
 mended alone on 2026-11-30.
 
-**What changed.** `Aircraft::replay_state` keeps every integrator's output, and
-`set_replay_state` puts its sum back with it, and each piston's manifold
-pressure always (`put_manifold` is gone). Two aircraft have integrators: the
-S.23, seven (four boost, her flaps, two sums of fuel), and the F-22A, three
-(her roll, yaw and pitch rates).
+**What changed.** `Aircraft::replay_state` keeps every integrator of her flight
+controls - its output, its sum and its last input, read from JSBSim's own
+members - and `set_replay_state` puts them back, and each piston's manifold
+pressure always (`put_manifold` is gone). Two aircraft have them: the S.23,
+seven (four boost, her flaps, two sums of fuel), and the F-22A, three (her roll,
+yaw and pitch rates). Not kept are the S.23's outside `fcs/`: her battery's
+drain, her hull's angle to the waves and her autopilots' `<pid>`s.
+
+**The sum, not the output** (the review of #523). An integrator's output is
+clipped and its sum is not. The F-22A's guard against winding past the clip acts
+only outside it, so with her pedal held her yaw rate's sum went to 1.65 where
+her stop is 0.436. First written, this change put the sum at the output, and
+pedalled the other way her prediction came off the stop 2.6 s early.
 
 **Protocol 30 (`1E`)**: those values go in `GIVEN_STATE` too, which a client of
 29 would refuse the count of. It also marks the air of the same day's change
@@ -29,18 +37,28 @@ ends must fly alike.
 **Verification** (linux-debug).
 
 - `an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_right_as_it_does_flown_once_in_every_aircraft`,
-  35 engines of 16 aircraft: the S.23's 1.96 to 1.97 rpm apart. The test now
+  35 engines of 16 aircraft: the S.23's 1.5 rpm apart (1.97 with the sums put at their outputs). The test now
   holds every integrator, and counts ten. **Seen red** with the manifold
   put back and the integrators' sums not: 70.008 rpm.
 
 | integrator, engine 0 stopped | moved, flown once | apart, sums not put back | apart now |
 | --- | --- | --- | --- |
-| S.23 boost, the four | 0.141 to 0.157 | 0.208 to 0.221 | 0.0036 |
-| S.23 engines' fuel, lb | 0.282 | 1.429 | 0.005 |
-| S.23 flaps' motor | 0.033 | 0.0002 | 0.0001 |
-| F-22A yaw rate | 0.0154 | 0.0351 | 0.0059 |
-| F-22A roll rate | 0.0692 | 0.0121 | 0.0084 |
+| S.23 boost, the four | 0.141 to 0.157 | 0.208 to 0.221 | 0.0038 to 0.0045 |
+| S.23 engines' fuel, lb | 0.282 | 1.429 | 0.003 |
+| S.23 flaps' motor | 0.033 | 0.0002 | 0.0000 |
+| F-22A yaw rate | 0.0154 | 0.0351 | 0.0057 |
+| F-22A roll rate | 0.0692 | 0.0121 | 0.0083 |
 | F-22A pitch rate | 0.0034 | 0.0010 | 0.0018 |
+
+  Her flaps' motor's and the F-22A's roll and pitch rates' bounds there hold
+  whether or not their sums are put back; the next test is what holds those.
+- `every_integrator_of_the_flight_controls_put_back_is_exactly_where_it_was`:
+  all ten, output, sum and last input. **Seen red** with the sums not put back
+  ("roll-rate-integrator/sum: put back at -0.012031, not 0.079723"). The S.23's
+  fuel drawn from her supply does not move in it, and is no witness.
+- `an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once`:
+  off the stop at step 948 flown once and 951 predicted. **Seen red** with the
+  sum put at its output (636), and not put back (1116).
 
 **Found by it: a C172P's cruise was 10 cm/s off for the same want.** The
 client-and-server engine-stopped tests (server_engine_prediction.cmake), each
@@ -63,11 +81,12 @@ the server's stop not flown here, 2295, 3732 and 4711 after it. The other 131
 prediction, protocol, take-over, take-back and joining tests run with them, the
 window client's among them, passed.
 
-**Not exact, and named**: an integrator's value past its stop and its last
-input's half step are not kept, nor are other filters' histories, which JSBSim
-gives no way to set. The F-22A's three are held to 0.015 for that, and her
+**Not exact, and named**: other filters' histories are not kept. The F-22A's three are held to 0.015 for that, and her
 pitch rate's is a little farther off than it was.
 
 **Not changed**: `Aircraft::capture` and `restore`, which only the tests use,
 walk her properties the same way and so leave out every integrator but the
 flaps' (read in the code, not measured).
+
+**After the review's fixes**: the 94 prediction, take-over, take-back, joining,
+protocol and engine-stopped tests named for them, linux-debug: 94 of 94 passed.
