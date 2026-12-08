@@ -22,24 +22,31 @@ runs:
         # already in apt's cache.
         sudo systemctl stop apt-daily.timer apt-daily-upgrade.timer \
                             unattended-upgrades.service 2>/dev/null || true
-        # **Not Azure's mirror.** On 2026-12-04 it served five test shards
-        # their 49 MB at about 31 kB/s - 22 to 36 minutes of a 60-minute job,
-        # which then ran out (jobs 144703034223, 144762977728, 144807791194,
-        # 144807791180, 144807791232). It trickles rather than stalls, so the
-        # watch below never fires (actions/runner-images#15142, #14823,
-        # #12949). The image points apt at azure.archive.ubuntu.com, in the
-        # deb822 file on 26.04, sources.list before it, or the mirror list a
-        # mirror+file: source reads; archive.ubuntu.com is the same archive.
-        # Whatever still names Azure afterwards fails the step, so a new
-        # image's new place for it is found at once, not by a slow day.
+        # **No cloud's mirror, only archive.ubuntu.com.** On 2026-12-04 Azure's
+        # served five test shards their 49 MB at about 31 kB/s - 22 to 36
+        # minutes of a 60-minute job, which then ran out (jobs 144703034223,
+        # 144762977728, 144807791194, 144807791180, 144807791232). On
+        # 2026-12-08 five more were pointed at Amazon's (us-west-2.ec2 and
+        # us-east-1.ec2): two had their packages at 22 and 33 kB/s and three
+        # never had them, when every job fetching from archive.ubuntu.com had
+        # its 54 MB in about a minute or less (run 48089874140). Azure's
+        # trickled, so the watch below never fired; Amazon's also stalled, and
+        # it fired three times in each of three jobs, to no use: each retry
+        # asked the same mirror (actions/runner-images#15142, #14823, #12949). The image names its mirror in the deb822 file on 26.04,
+        # sources.list before it, or the mirror list a mirror+file: source
+        # reads; archive.ubuntu.com is the same archive. Any
+        # *.archive.ubuntu.com still named afterwards fails the step; a mirror
+        # of another name is neither moved nor found.
         apt_sources="/etc/apt/sources.list /etc/apt/sources.list.d /etc/apt/apt-mirrors.txt"
-        for f in $(sudo grep -rls 'azure\.archive\.ubuntu\.com' $apt_sources 2>/dev/null); do
-          sudo sed -i -E 's#(https?)://azure\.archive\.ubuntu\.com/#\1://archive.ubuntu.com/#g' "$f"
-          echo "apt's mirror moved off Azure in $f"
+        apt_mirror='://[A-Za-z0-9.-]+\.archive\.ubuntu\.com'
+        for f in $(sudo grep -rlsE "$apt_mirror" $apt_sources 2>/dev/null); do
+          echo "apt's mirror moved to archive.ubuntu.com in $f, from" \
+               $(sudo grep -ohE "$apt_mirror" "$f" | sort -u)
+          sudo sed -i -E "s#$apt_mirror#://archive.ubuntu.com#g" "$f"
         done
-        if sudo grep -rqs 'azure\.archive\.ubuntu\.com' $apt_sources; then
-          echo "::error::apt still names azure.archive.ubuntu.com"
-          sudo grep -rns 'azure\.archive\.ubuntu\.com' $apt_sources
+        if sudo grep -rqsE "$apt_mirror" $apt_sources; then
+          echo "::error::apt still names a mirror under archive.ubuntu.com"
+          sudo grep -rnsE "$apt_mirror" $apt_sources
           exit 1
         fi
         APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
