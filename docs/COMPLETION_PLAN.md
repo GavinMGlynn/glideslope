@@ -2690,6 +2690,12 @@ The pipeline: its length, its caches and what it costs a pull request.
       minutes. Ubuntu jobs now fetch from archive.ubuntu.com. *Verification:
       every Ubuntu job of a full run says its mirror moved, its set-up under
       five minutes; the step fails if Azure is still named.* Done 2026-12-04.
+- [x] **Amazon's Ubuntu mirrors crawled too, and five test shards were lost**
+      (2026-12-08, #525's full run 48089874140): the move off Azure's mirror
+      named Azure alone. Every `*.archive.ubuntu.com` mirror is now left.
+      *Verification: the set-up's own lines, run over sources naming Azure's,
+      Amazon's and a country's mirrors, leave archive.ubuntu.com alone named,
+      and fail with the rewrite taken out.* Done 2026-12-09.
 - [x] **Rocky's EPEL mirror crawled, and a test shard ran out of time**
       (2026-12-06, #517's full run 47609412662): 20 MB of EPEL's metadata at
       10 kB/s took 35 of its 45 minutes, and dnf's retry never came - slow
