@@ -33,7 +33,9 @@
 #
 # **Across 500 ms the pitch is a witness too**, of her wing-borne autopilot told
 # whole: without the rest told, 0.51 to 0.90 degree off, however late her law
-# was made; with it, 0.04 to 0.10 (docs/status, 2026-12-09).
+# was made; with it, 0.04 to 0.10 (docs/status, 2026-12-09). One flight in 75,
+# taken back 0.5 s into converting, was 1.95 off with it too, its cause not found
+# (COMPLETION_PLAN.md): a red here so far off may be that, and is evidence.
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either it
 # reports itself skipped (exit 77), never passed.
