@@ -24,7 +24,7 @@ drain, her hull's angle to the waves and her autopilots' `<pid>`s.
 
 **The sum, not the output** (the review of #523). An integrator's output is
 clipped and its sum is not. The F-22A's guard against winding past the clip acts
-only outside it, so with her pedal held her yaw rate's sum went to 1.65 where
+only outside it, so with her pedal held her yaw rate's sum went to 1.61 where
 her stop is 0.436. First written, this change put the sum at the output, and
 pedalled the other way her prediction came off the stop 2.6 s early.
 
@@ -57,7 +57,7 @@ ends must fly alike.
   ("roll-rate-integrator/sum: put back at -0.012031, not 0.079723"). The S.23's
   fuel drawn from her supply does not move in it, and is no witness.
 - `an_f22as_yaw_integrator_wound_past_its_stop_comes_off_it_in_a_prediction_as_flown_once`:
-  off the stop at step 948 flown once and 951 predicted. **Seen red** with the
+  off the stop at step 954 flown once and 953 predicted. **Seen red** with the
   sum put at its output (636), and not put back (1116).
 
 **Found by it: a C172P's cruise was 10 cm/s off for the same want.** The
@@ -90,3 +90,8 @@ flaps' (read in the code, not measured).
 
 **After the review's fixes**: the 94 prediction, take-over, take-back, joining,
 protocol and engine-stopped tests named for them, linux-debug: 94 of 94 passed.
+
+**On the full run** (48000293550): Rocky 9's, Ubuntu's and Windows' tests failed
+`every_set_of_controls_a_test_makes_from_nothing_states_its_gear_or_is_named_as_never_flown`:
+the new F-22A test did not state her gear. It is up now, as she is started, and
+the figures above are with it up.
