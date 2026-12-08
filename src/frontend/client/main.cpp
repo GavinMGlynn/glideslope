@@ -248,6 +248,11 @@ struct Options {
     // (`--take-over-when-hovering`) - and the shot waits for ten seconds of
     // flight after the take-over.
     bool take_over_when_hovering = false;
+    // For a test: --take-over-after waits too until the aircraft ridden in
+    // has slowed under this many metres a second, as the updates say it, and
+    // the shot for 25 s of flight after the take-over
+    // (`--take-over-when-under MPS`); below nought, it does not.
+    double take_over_when_under_mps = -1.0;
     // On a server, hand its own aircraft to the AI this many seconds of
     // flight in, and take it back this many in, as A does; below nought, never.
     double hand_over_after_s = -1.0;
@@ -466,6 +471,9 @@ void usage(std::FILE* out) {
         "  --take-over-when-hovering  for a test: --take-over-after waits too\n"
         "                for the aircraft ridden in to hover three seconds, and\n"
         "                the shot for ten seconds of flight after the take-over\n"
+        "  --take-over-when-under MPS  for a test: --take-over-after waits too\n"
+        "                for the aircraft ridden in to slow under MPS metres a\n"
+        "                second, and the shot for 25 s of flight after the take-over\n"
         "  --late-update-after-take-over  for a test: hear the last update from\n"
         "                before a take-over again just after it, as a network\n"
         "                reordering them would\n"
@@ -898,6 +906,8 @@ static int run_program(int argc, char** argv) {
             o.take_over_as_gear_goes_up = true;
         } else if (a == "--take-over-when-hovering") {
             o.take_over_when_hovering = true;
+        } else if (a == "--take-over-when-under" && has_value) {
+            o.take_over_when_under_mps = std::strtod(std::string(args[++i]).c_str(), nullptr);
         } else if (a == "--watches-before-take-over" && has_value) {
             o.watches_before_take_over =
                 std::clamp(std::atoi(std::string(args[++i]).c_str()), 0, 100);
@@ -2831,8 +2841,21 @@ static int run_program(int argc, char** argv) {
                     her_hovering = her_hovering_from_s >= 0.0 && heard_s &&
                                    *heard_s - her_hovering_from_s >= 3.0;
                 }
+                // **Her slowed** (`--take-over-when-under`), as the last
+                // frame drew her.
+                bool her_slowed = o.take_over_when_under_mps < 0.0;
+                if (!her_slowed) {
+                    const auto her = std::find_if(
+                        others_now.begin(), others_now.end(),
+                        [&](const glideslope::client::Other& other) {
+                            return other.number == online->watching();
+                        });
+                    her_slowed = her != others_now.end() && !her->wrecked &&
+                                 std::hypot(her->north_mps, her->east_mps, her->down_mps) <
+                                     o.take_over_when_under_mps;
+                }
                 if (take_overs_asked < o.take_over_after_s.size() && her_gear_going_up &&
-                    her_hovering &&
+                    her_hovering && her_slowed &&
                     static_cast<double>(ticks) >=
                         o.take_over_after_s[take_overs_asked] *
                             glideslope::sim::steps_per_second &&
@@ -3253,9 +3276,13 @@ static int run_program(int argc, char** argv) {
                         start.latitude_deg = g.latitude_deg;
                         start.longitude_deg = g.longitude_deg;
                         start.height_m = g.height_m;
-                        flight = std::make_unique<glideslope::client::Flight>(
+                        auto hers = std::make_unique<glideslope::client::Flight>(
                             glideslope::platform::data_directory(),
                             glideslope::platform::cache_directory(), start);
+                        if (!taken->again) {
+                            hers->gone_by_from(*flight);
+                        }
+                        flight = std::move(hers);
                         own_loading_told.reset();
                         if (o.nan_at >= 0) {
                             flight->give_nan_at(o.nan_at);
@@ -3298,6 +3325,11 @@ static int run_program(int argc, char** argv) {
                     if (!taken->again && taken->levers) {
                         glideslope::sim::Controls hers = online->last_sent();
                         glideslope::frontend::keep_held(*taken->levers, hers);
+                        // **And her own STOVL selector**, which the server
+                        // holds her on and her levers do not say: on the
+                        // aircraft left's, off, a law flown on to now began
+                        // to convert her back, and was made again.
+                        hers.stovl = glideslope::frontend::selector_told(taken->law);
                         held = glideslope::sim::Prediction::HeldUntil{
                             online->sequence(), glideslope::sim::Controls::from_list(
                                                     glideslope::net::as_sent(hers.as_list()))};
@@ -3321,12 +3353,21 @@ static int run_program(int argc, char** argv) {
                         if (flaps_put) {
                             flight->begin_flaps_at(*flaps_put);
                         }
-                        flight->adopt(taken->motion, taken->law, taken->given);
-                        // Held steps matter only to a replay; a prediction
-                        // begun here replays nothing yet, so this is kept
-                        // for the replays that follow, not for this one.
-                        if (held) {
-                            flight->held_until_after(*held);
+                        // **Taken over, flown on to now** through the steps
+                        // gone by since the law was told, on what the server
+                        // holds her on. Joined again, the steps gone by were
+                        // another session's.
+                        if (taken->again) {
+                            flight->adopt(taken->motion, taken->law, taken->given);
+                        } else {
+                            flown_on = flight->adopt_to_now(taken->motion, taken->law,
+                                                            taken->given, held);
+                            std::printf("glideslope: taken over, her prediction begun on the "
+                                        "server's LAW_STATE at %.3f s: stage %u, %zu steps flown "
+                                        "on to now\n",
+                                        taken->law->simulation_time_s,
+                                        static_cast<unsigned>(taken->law->stage), flown_on);
+                            std::fflush(stdout);
                         }
                     } else if (predicted_before && !taken->again) {
                         // **Flown on to now from their step**, with their
@@ -3533,6 +3574,13 @@ static int run_program(int argc, char** argv) {
                 if (shot_now && o.take_back_when_under_mps >= 0.0 &&
                     (taken_back_at_tick < 0 ||
                      ticks < taken_back_at_tick + 25 * glideslope::sim::steps_per_second) &&
+                    ticks < o.shot_at + 900 * glideslope::sim::steps_per_second) {
+                    shot_now = false;
+                }
+                // **And taken over once slowed**, the same 25 s.
+                if (shot_now && o.take_over_when_under_mps >= 0.0 &&
+                    (taken_over_at_tick < 0 ||
+                     ticks < taken_over_at_tick + 25 * glideslope::sim::steps_per_second) &&
                     ticks < o.shot_at + 900 * glideslope::sim::steps_per_second) {
                     shot_now = false;
                 }
