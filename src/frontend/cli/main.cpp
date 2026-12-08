@@ -619,7 +619,7 @@ std::string connect_wreck_file;
 // flies the server's weather over no ground (`--no-ground-lift`), with no
 // lift from the hills, to show what the ground's lift is worth; or has its
 // air's ground only once it has flown so many steps of its own aircraft
-// (`--test-ground-held-steps N`), however soon its tiles came: ground
+// (`--test-ground-held-steps N`) and its tiles have come: ground
 // arriving in flight, made on purpose.
 struct ConnectAir {
     std::filesystem::path data;
@@ -2578,6 +2578,8 @@ public:
                     std::max(worst_arriving_mps_, air_flown_.last_wind_step_mps());
                 ++steps_arriving_;
             } else if (!arrived_at_step_ && air_ground_had()) {
+                // From here, and not before, the next step flies on it where
+                // it is held for a test: none flown on it goes uncounted.
                 arrived_at_step_ = air_flown_.steps();
             }
         }
@@ -2626,7 +2628,7 @@ public:
                 if (connect_air.ground_held_steps > 0) {
                     beneath = [this, had = std::move(beneath)](double lat, double lon) {
                         const double height = had(lat, lon);
-                        if (air_flown_.steps() < connect_air.ground_held_steps) {
+                        if (!arrived_at_step_) {
                             throw glideslope::world::GroundNotHad("held for a test");
                         }
                         return height;
@@ -7978,6 +7980,11 @@ static int run_program(int argc, char** argv) {
             }
             if (connect_nan_at_s >= 0.0 && !predict) {
                 std::fprintf(stderr, "glideslope_cli: --test-nan-at needs --predict\n");
+                return 2;
+            }
+            if (connect_air.ground_held_steps > 0 && !predict) {
+                std::fprintf(stderr,
+                             "glideslope_cli: --test-ground-held-steps needs --predict\n");
                 return 2;
             }
             // Before any thread is started, which takes its floating-point

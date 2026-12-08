@@ -48,3 +48,13 @@ across a 500 ms round trip has its estimate of that clock moved by 0.50 s at
 the server's first word on an input of its own; a tile arriving just before
 comes in a tenth of the way at once: 0.053 and 0.036 m/s in two runs over
 these hills in 50 kt. Once, at the join.
+
+**From the review of #522.** The client test's hold ended on its step count
+alone, so a tile landing later than step 600 could be flown on for a step
+before it was counted, and the step missed: the hold now ends only once the
+steps are flown and the tile is counted as fetched. All four places about her
+are looked for where one missing used to end the looking; with every place
+missing and thermals that is 72 us a step here (sanitized), and
+`world::TilesAhead` no longer looks on the disk for a tile it is fetching, or
+that failed within the minute. `--test-ground-held-steps` without `--predict`
+is refused.
