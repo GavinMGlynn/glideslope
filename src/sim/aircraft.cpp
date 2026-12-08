@@ -34,6 +34,8 @@
 #include <models/FGPropagate.h>
 #include <models/FGPropulsion.h>
 #include <models/atmosphere/FGWinds.h>
+#include <models/flight_control/FGActuator.h>
+#include <models/flight_control/FGFilter.h>
 #include <models/flight_control/FGPID.h>
 // After it: it uses FGFCSComponent and does not declare it.
 #include <models/FGFCSChannel.h>
@@ -77,19 +79,44 @@ struct PistonManifold {
 };
 template struct PistonManifold<&JSBSim::FGPiston::TMAP>;
 
-// **And an integrator's sum and last input** (FGPID's `I_out_total` and
-// `Input_prev`), reached the same way, through her flight controls' channels
-// (FGFCS's `SystemChannels`): the sum has a setter and no getter, and the
-// last input neither.
-double JSBSim::FGPID::*integrator_sum();
-double JSBSim::FGPID::*integrator_last_input();
-std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*fcs_channels();
-template <double JSBSim::FGPID::*Sum, double JSBSim::FGPID::*LastInput>
-struct IntegratorMembers {
-    friend double JSBSim::FGPID::*integrator_sum() { return Sum; }
-    friend double JSBSim::FGPID::*integrator_last_input() { return LastInput; }
+// **And what the flight controls' components carry from step to step**, reached
+// the same way, through their channels (FGFCS's `SystemChannels`): an
+// integrator's sum and last input, a filter's last input and output, and an
+// actuator's lag, rate limit and hysteresis. Only the sum has a setter, and
+// none a getter. Each has an empty type to ask for it by.
+struct IntegratorSum {};
+struct IntegratorLastInput {};
+struct FilterLastInput {};
+struct FilterLastOutput {};
+struct ActuatorLagInput {};
+struct ActuatorLagOutput {};
+struct ActuatorRateLimited {};
+struct ActuatorHysteresis {};
+double JSBSim::FGPID::*history_member(const IntegratorSum&);
+double JSBSim::FGPID::*history_member(const IntegratorLastInput&);
+double JSBSim::FGFilter::*history_member(const FilterLastInput&);
+double JSBSim::FGFilter::*history_member(const FilterLastOutput&);
+double JSBSim::FGActuator::*history_member(const ActuatorLagInput&);
+double JSBSim::FGActuator::*history_member(const ActuatorLagOutput&);
+double JSBSim::FGActuator::*history_member(const ActuatorRateLimited&);
+double JSBSim::FGActuator::*history_member(const ActuatorHysteresis&);
+template <class Tag, class Of, double Of::*Member>
+struct HandOut {
+    friend double Of::*history_member(const Tag&) { return Member; }
 };
-template struct IntegratorMembers<&JSBSim::FGPID::I_out_total, &JSBSim::FGPID::Input_prev>;
+template struct HandOut<IntegratorSum, JSBSim::FGPID, &JSBSim::FGPID::I_out_total>;
+template struct HandOut<IntegratorLastInput, JSBSim::FGPID, &JSBSim::FGPID::Input_prev>;
+template struct HandOut<FilterLastInput, JSBSim::FGFilter, &JSBSim::FGFilter::PreviousInput1>;
+template struct HandOut<FilterLastOutput, JSBSim::FGFilter, &JSBSim::FGFilter::PreviousOutput1>;
+template struct HandOut<ActuatorLagInput, JSBSim::FGActuator,
+                        &JSBSim::FGActuator::PreviousLagInput>;
+template struct HandOut<ActuatorLagOutput, JSBSim::FGActuator,
+                        &JSBSim::FGActuator::PreviousLagOutput>;
+template struct HandOut<ActuatorRateLimited, JSBSim::FGActuator,
+                        &JSBSim::FGActuator::PreviousRateLimOutput>;
+template struct HandOut<ActuatorHysteresis, JSBSim::FGActuator,
+                        &JSBSim::FGActuator::PreviousHystOutput>;
+std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*fcs_channels();
 template <std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*Channels>
 struct FcsChannels {
     friend std::vector<JSBSim::FGFCSChannel*> JSBSim::FGFCS::*fcs_channels() { return Channels; }
@@ -2696,24 +2723,49 @@ void Aircraft::find_replay_nodes() {
             }
         });
     }
-    // **Every integrator of her flight controls**: JSBSim ties what sets its
-    // sum beneath its output, and so gives its output a child, which the walk
-    // above takes for a branch and not a value. Left out, the S.23's four
-    // boost controls and the F-22A's roll, yaw and pitch rates were wound on
-    // again by every replay (docs/status, 2026-12-08). Its output is kept as
-    // a value here, and its sum and last input from the component itself
-    // (`replay_integrators_`): clipped, its output is not its sum - the
-    // F-22A's yaw rate's winds on past its stop with her pedal held.
+    // **Every integrator, filter and actuator of her flight controls**, whole:
+    // what each carries from step to step (`replay_histories_`), and its
+    // output, which the walk above takes for a branch and not a value where
+    // JSBSim ties a property beneath it (an integrator's start, an actuator's
+    // malfunctions). **All of them or none**: left out, the S.23's boost
+    // controls were wound on again by every replay; and the F-22A's
+    // integrators alone put back, her filters and actuators left where the
+    // newest step had them, her prediction against a server held up
+    // swung wider for as long as she flew (docs/status, 2026-12-08).
     for (JSBSim::FGFCSChannel* channel : (*exec_->GetFCS()).*fcs_channels()) {
         for (unsigned i = 0; i < channel->GetNumComponents(); ++i) {
-            auto* integrator = dynamic_cast<JSBSim::FGPID*>(channel->GetComponent(i));
-            if (integrator == nullptr || integrator->GetName().rfind("fcs/", 0) != 0) {
+            JSBSim::FGFCSComponent* component = channel->GetComponent(i);
+            std::string name = component->GetName();
+            if (name.find('/') == std::string::npos) {
+                name = "fcs/" + exec_->GetPropertyManager()->mkPropertyName(name, true);
+            }
+            if (name.rfind("fcs/", 0) != 0) {
                 continue;
             }
-            const std::string name = integrator->GetName();
-            if (SGPropertyNode* output = base->getNode(name.c_str())) {
+            const auto carries = [&, this](const char* what, double& value) {
+                replay_histories_.emplace_back(name + "/" + what, &value);
+            };
+            const std::size_t before = replay_histories_.size();
+            if (auto* integrator = dynamic_cast<JSBSim::FGPID*>(component)) {
+                carries("sum", integrator->*history_member(IntegratorSum{}));
+                carries("last-input", integrator->*history_member(IntegratorLastInput{}));
+            } else if (auto* filter = dynamic_cast<JSBSim::FGFilter*>(component)) {
+                carries("last-input", filter->*history_member(FilterLastInput{}));
+                carries("last-output", filter->*history_member(FilterLastOutput{}));
+            } else if (auto* actuator = dynamic_cast<JSBSim::FGActuator*>(component)) {
+                carries("lag-input", actuator->*history_member(ActuatorLagInput{}));
+                carries("lag-output", actuator->*history_member(ActuatorLagOutput{}));
+                carries("rate-limited", actuator->*history_member(ActuatorRateLimited{}));
+                carries("hysteresis", actuator->*history_member(ActuatorHysteresis{}));
+            }
+            if (replay_histories_.size() == before) {
+                continue;
+            }
+            SGPropertyNode* output = base->getNode(name.c_str());
+            if (output != nullptr && output->getAttribute(SGPropertyNode::WRITE) &&
+                std::find(replay_nodes_.begin(), replay_nodes_.end(), output) ==
+                    replay_nodes_.end()) {
                 keep(name, output);
-                replay_integrators_.emplace_back(name, integrator);
             }
         }
     }
@@ -2735,10 +2787,9 @@ void Aircraft::find_replay_nodes() {
         gear != nullptr && gear->getAttribute(SGPropertyNode::WRITE)) {
         keep("gear/gear-pos-norm", gear);
     }
-    // After the nodes' own, two values an integrator.
-    for (const auto& [name, integrator] : replay_integrators_) {
-        replay_names_.push_back(name + "/sum");
-        replay_names_.push_back(name + "/last-input");
+    // After the nodes' own.
+    for (const auto& [name, value] : replay_histories_) {
+        replay_names_.push_back(name);
     }
 }
 
@@ -2774,9 +2825,8 @@ ReplayState Aircraft::replay_state() const {
     for (const SGPropertyNode* node : replay_nodes_) {
         out.controls.push_back(node->getDoubleValue());
     }
-    for (const auto& [name, integrator] : replay_integrators_) {
-        out.controls.push_back(integrator->*integrator_sum());
-        out.controls.push_back(integrator->*integrator_last_input());
+    for (const auto& [name, value] : replay_histories_) {
+        out.controls.push_back(*value);
     }
     for (unsigned i = 0; i < propulsion->GetNumTanks(); ++i) {
         out.tank_lbs.push_back(propulsion->GetTank(i)->GetContents());
@@ -2833,14 +2883,12 @@ void Aircraft::set_replay_state(const ReplayState& state) {
     for (std::size_t i = 0; i < replay_nodes_.size(); ++i) {
         replay_nodes_[i]->setDoubleValue(state.controls[i]);
     }
-    // **And her integrators**, the motor winding the S.23's flaps among them:
-    // left where the newest step had it, every replay wound her flaps on again
-    // from there - 0.13 of their travel ahead of the server's in two seconds
-    // of corrections.
-    for (std::size_t i = 0; i < replay_integrators_.size(); ++i) {
-        JSBSim::FGPID* integrator = replay_integrators_[i].second;
-        integrator->*integrator_sum() = state.controls[replay_nodes_.size() + 2 * i];
-        integrator->*integrator_last_input() = state.controls[replay_nodes_.size() + 2 * i + 1];
+    // **And what her integrators, filters and actuators carry**, the motor
+    // winding the S.23's flaps among them: left where the newest step had it,
+    // every replay wound her flaps on again from there - 0.13 of their travel
+    // ahead of the server's in two seconds of corrections.
+    for (std::size_t i = 0; i < replay_histories_.size(); ++i) {
+        *replay_histories_[i].second = state.controls[replay_nodes_.size() + i];
     }
     for (unsigned i = 0; i < propulsion->GetNumTanks(); ++i) {
         propulsion->GetTank(i)->SetContents(state.tank_lbs[i]);

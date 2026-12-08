@@ -10,23 +10,23 @@
 # **Built, not hoped for.** The server's plan names an F-35B at her
 # `vertical_landing` loading, light enough to hover, and the player asking for
 # an F-35B is given that loading. The client, through a relay that holds every
-# datagram 100 ms each way, selects STOVL mode with its first input, hands her
-# to the AI 8 s in (`--hand-over-after`), which slows her on to the hover, and
-# takes her back 60 s in (`--take-back-after`, on the session's clock), as she
-# converts: told her law 63.2 s in, in stage 1, where it is stage 0 at 55 s and
-# stage 2 at 67 s. It flies her 25 s more.
+# datagram 100 ms each way, selects STOVL mode with its first input and hands
+# her to the AI 8 s in (`--hand-over-after`), which slows her on to the hover.
+# It takes her back once she is under 107.5 m/s (`--take-back-when-under`, as
+# the updates say her speed: an event, not a time), in the middle of her
+# conversion: at 109 her law is not yet converting, at 107 it is jet-borne. It
+# flies her 25 s more.
 #
 # **What must hold**: the server told her law once, converting (stage 1); the
-# client began its prediction on it and flew on from it the steps gone by here
-# since - 12 at least, where the round trip is 24, and a second's at most; and
-# her predicted pitch was within half a degree of the server's at every one of
-# 300 words and more.
+# client began its prediction on it and flew on; its clocks' difference, once
+# known, is within half the round trip - 12 steps - of the step the law was
+# told at, which her prediction began at; and her predicted pitch was within
+# half a degree of the server's at every one of 300 words and more.
 #
-# **The steps are the witness, not the pitch.** With none flown on, her law a
-# round trip behind the server's, her pitch was 0.185 degree off here, and
-# 0.308 taken back 4 s sooner; flown on, 0.03 and 0.146. How far off it is
-# depends on the second she is taken back, so no bound between them is safe on
-# a slow machine (docs/status, 2026-12-08).
+# **The clocks are the witness, not the pitch.** Flown on to now, an input sent
+# now is flown on the server at the step it is here: 0 to 4 steps apart. With
+# none flown on it is the round trip, 24, however slow the machine. Her pitch
+# was under half a degree without the fix too (docs/status, 2026-12-08).
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either it
 # reports itself skipped (exit 77), never passed.
@@ -73,8 +73,8 @@ execute_process(
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0
             --seed 1 --until-input-ends --seconds 1500
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
-            --aircraft f35b --test-stovl-at-once --shot "${_shot}" --shot-at 10200
-            --view cockpit --hand-over-after 8 --take-back-after 60
+            --aircraft f35b --test-stovl-at-once --shot "${_shot}" --shot-at 1200
+            --view cockpit --hand-over-after 8 --take-back-when-under 107.5
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
@@ -109,9 +109,14 @@ if(NOT _out MATCHES "her prediction begun on the server's LAW_STATE at ([0-9.]+)
 endif()
 set(_at "${CMAKE_MATCH_1}")
 set(_steps "${CMAKE_MATCH_2}")
-if(_steps LESS 12 OR _steps GREATER 120)
-    message(FATAL_ERROR "begun on the law told at ${_at} s, ${_steps} steps were flown on to now, "
-                        "not 12 to 120: the round trip is 24\n${_out}")
+if(NOT _out MATCHES "stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's\n")
+    message(FATAL_ERROR "the client did not say its clocks' difference from the law's:\n${_out}")
+endif()
+set(_off "${CMAKE_MATCH_1}")
+if(_steps EQUAL 0 OR _off LESS -12 OR _off GREATER 12)
+    message(FATAL_ERROR "begun on the law told at ${_at} s, ${_steps} steps were flown on, and its "
+                        "clocks' difference was ${_off} steps from the law's, not within 12: "
+                        "her law is not flown on to now\n${_out}")
 endif()
 if(NOT _out MATCHES "stovl: predicted pitch within ([0-9]+)\\.([0-9][0-9][0-9]) degrees of the server's over ([0-9]+) updates compared since begun on its LAW_STATE\n")
     message(FATAL_ERROR "the client did not say her pitch against the server's:\n${_out}")
@@ -125,5 +130,6 @@ if(_mdeg GREATER 500)
     message(FATAL_ERROR "her predicted pitch was ${_mdeg} thousandths of a degree off the server's, "
                         "over 500:\n${_out}")
 endif()
-message(STATUS "taken back converting at ${_at} s, ${_steps} steps flown on to now; her predicted "
+message(STATUS "taken back converting at ${_at} s, ${_steps} steps flown on, its clocks ${_off} "
+               "steps from the law's; her predicted "
                "pitch within ${_mdeg} thousandths of a degree over ${_compared} updates")

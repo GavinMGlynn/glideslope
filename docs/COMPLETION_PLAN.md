@@ -2554,7 +2554,11 @@ What the client with the window does that the command-line client does, and what
       since it** (found 2026-12-04): its law starts a round trip behind.
       *Verification: the window client taking back a converting F-35B, her
       predicted pitch within half a degree.*
-      Done 2026-12-08: 25 steps flown on; 0.034 degree.
+      Done 2026-12-08: 25 steps flown on; 0.045 degree, 200 ms round trip.
+- [ ] **Taken back as she begins to convert across a 500 ms round trip, an
+      F-35B's predicted pitch is 0.62 to 0.76 degree off** (found 2026-12-08),
+      from the first words on, cause unknown. *Verification: the same take-back
+      within half a degree.*
 - [ ] **The windowed client, taking an F-35B over on a law, flies none of the
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are

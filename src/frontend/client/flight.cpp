@@ -261,6 +261,7 @@ void Flight::adopt(const sim::Motion& motion) {
     }
     loss_counted_ = false;
     predicted_at_.clear();
+    pitch_on_law_.reset();
     // A prediction begun again numbers its steps from nought: its clocks'
     // difference is held anew, at the pace flown now.
     pacing_.hold();
@@ -363,11 +364,12 @@ void Flight::note_gone_by(const sim::Controls& controls) {
 std::size_t Flight::adopt_to_now(const sim::Motion& motion,
                                  const std::optional<net::LawState>& law) {
     adopt(motion, law);
-    pitch_on_law_.reset();
     if (!law) {
         return 0;
     }
     pitch_on_law_.emplace();
+    pitch_on_law_->law_steps =
+        static_cast<std::int64_t>(frontend::server_steps_of(law->simulation_time_s));
     const auto began = std::find_if(gone_by_.begin(), gone_by_.end(), [&](const GoneBy& g) {
         return g.sequence == law->last_input_applied;
     });
@@ -418,6 +420,7 @@ std::size_t Flight::adopt(const sim::Motion& motion, std::uint64_t server_steps,
         given ? std::optional<sim::ReplayState>(frontend::given_heard(*given)) : std::nullopt);
     // Where the aircraft left behind was flown is not this one's error.
     predicted_at_.clear();
+    pitch_on_law_.reset();
     (void)let_go_if_lost(motion);
     return flown;
 }
@@ -518,6 +521,10 @@ frontend::Held Flight::compare(const sim::Motion& motion, std::uint64_t at_step,
     if (p->counted) {
         prediction_errors_m_.push_back(frontend::apart_m(p->where, motion));
         if (pitch_on_law_) {
+            if (const auto difference = prediction_->clocks_difference();
+                difference && pitch_on_law_->compared == 0) {
+                pitch_on_law_->clocks_off = *difference - pitch_on_law_->law_steps;
+            }
             ++pitch_on_law_->compared;
             pitch_on_law_->worst_deg = std::max(
                 pitch_on_law_->worst_deg, std::abs(p->pitch_deg - frontend::pitch_of(motion)));
