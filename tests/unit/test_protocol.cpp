@@ -240,17 +240,17 @@ GLIDESLOPE_TEST(an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong
     // no tanks, and `18`'s watched controls not where her flaps are, and
     // `19`'s said them as her model's normalised flap position, and `1A`'s
     // `LAW_STATE` did not say whether she is held selected, and `1B` knew
-    // no `GIVEN_STATE`, and `1C`'s carried no levers -
+    // no `GIVEN_STATE`, and `1C`'s carried no levers, and `1D`'s no integrators -
     // so a peer still on any of them is refused at the envelope rather than
     // read wrong.
-    check(glideslope::net::protocol_version == 0x1D, "this is version 1D");
+    check(glideslope::net::protocol_version == 0x1E, "this is version 1E");
     for (const std::uint8_t before : {std::uint8_t{0x0B}, std::uint8_t{0x0C}, std::uint8_t{0x0D},
                                       std::uint8_t{0x0E}, std::uint8_t{0x0F}, std::uint8_t{0x10},
                                       std::uint8_t{0x11}, std::uint8_t{0x12}, std::uint8_t{0x13},
                                       std::uint8_t{0x14}, std::uint8_t{0x15},
                                       std::uint8_t{0x16}, std::uint8_t{0x17},
                                       std::uint8_t{0x18}, std::uint8_t{0x19},
-                                      std::uint8_t{0x1A}, std::uint8_t{0x1B}, std::uint8_t{0x1C}}) {
+                                      std::uint8_t{0x1A}, std::uint8_t{0x1B}, std::uint8_t{0x1C}, std::uint8_t{0x1D}}) {
         std::vector<std::uint8_t> was = wire;
         was[4] = before;
         char hex[4];

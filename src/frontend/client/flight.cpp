@@ -324,9 +324,7 @@ std::uint32_t Flight::sent(std::uint32_t sequence, std::uint64_t steps_owed) {
 
 bool Flight::put_given(const net::GivenState& given) {
     try {
-        const sim::ReplayState heard = frontend::given_heard(given);
-        aircraft_->set_replay_state(heard);
-        aircraft_->put_manifold(heard);
+        aircraft_->set_replay_state(frontend::given_heard(given));
     } catch (const std::invalid_argument& e) {
         std::printf("glideslope: her engines and flight controls as given were not put on "
                     "her: %s\n",
