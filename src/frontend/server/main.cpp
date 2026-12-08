@@ -1276,8 +1276,16 @@ struct Connection {
     // (sim::Prediction).
     std::int64_t steps_into_input = 0;
     // **The newest input heard and let go** - the AI flying her - for a
-    // take-back to count from (`taken_back_from`).
+    // take-back or a take-over to count from (`counted_from_let_go`), and how
+    // many steps have been flown since it was let go.
     std::uint32_t newest_let_go = 0;
+    std::int64_t steps_since_let_go = 0;
+    void let_go_input(std::uint32_t sequence) {
+        if (sequence > newest_let_go) {
+            newest_let_go = sequence;
+            steps_since_let_go = 0;
+        }
+    }
     // The controls last flown from one of its inputs, for `--test-say-controls`.
     std::optional<glideslope::net::ControlList> controls_flown;
     // **The inputs heard and not yet applied**, oldest first, each flown
@@ -6309,22 +6317,26 @@ void apply_input(Connection& c, Fleet& fleet) {
         c.last_input_applied = newest->sequence;
         c.steps_into_input = 0;
     } else if (newest) {
-        c.newest_let_go = std::max(c.newest_let_go, newest->sequence);
+        c.let_go_input(newest->sequence);
     }
 }
 
-// **Taken back, the steps counted from the newest input heard**, though
+// **Taken back, or another taken over, the steps counted from the newest
+// input heard**, though
 // the AI flew her and none was applied: counted from the last applied
 // before the hand-over, the count - two bytes on the wire - stopped at
 // 65,535 steps, 546 s, and a client catching up from it on the law told
 // flew up to its four seconds of steps more than the server had
 // (glideslope_cli's `start`, 2026-12-04). Its client has that input's
-// step, and the server's word is placed from it.
-void taken_back_from(Connection& c) {
+// step, and the server's word is placed from it. **As many steps as have been
+// flown since it was let go**: a client sends none while it asks to take
+// another over, and one whose asking was lost and sent again, counted from
+// nought, flew on by as much more than the server had.
+void counted_from_let_go(Connection& c) {
     if (c.newest_let_go > c.last_input_applied) {
         c.last_input_applied = c.newest_let_go;
+        c.steps_into_input = c.steps_since_let_go;
     }
-    c.steps_into_input = 0;
 }
 
 // **The inputs due by step `stepped`**: the newest of them flown from it,
@@ -6334,7 +6346,7 @@ void taken_back_from(Connection& c) {
 void apply_due(Connection& c, Fleet& fleet, std::int64_t stepped, bool say) {
     const auto due = c.inputs_heard.due_by(stepped);
     if (due && !fleet.fly(c.aircraft, glideslope::sim::Controls::from_list(due->controls))) {
-        c.newest_let_go = std::max(c.newest_let_go, due->sequence);
+        c.let_go_input(due->sequence);
     } else if (due) {
         c.last_input_applied = due->sequence;
         c.steps_into_input = 0;
@@ -6786,9 +6798,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                         // **Its own flown by the AI until now**, none of its
                         // inputs since was applied: counted from the newest
                         // let go, as at a take-back.
-                        if (c.newest_let_go > c.last_input_applied) {
-                            taken_back_from(c);
-                        }
+                        counted_from_let_go(c);
                         // Every session on the key: they share its aircraft.
                         for (auto& [address, other] : connections) {
                             if (other.who == c.who) {
@@ -6868,7 +6878,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                     apply_input(c, *fleet);
                     if (fleet->hand(c.aircraft, swap.to == glideslope::net::Controller::ai) &&
                         swap.to == glideslope::net::Controller::person) {
-                        taken_back_from(c);
+                        counted_from_let_go(c);
                     }
                 } else if (fleet != nullptr && c.aircraft != glideslope::net::no_aircraft &&
                            glideslope::net::read(
@@ -7731,6 +7741,7 @@ int run(const Options& o) {
                 }
                 for (auto& connection : connections) {
                     ++connection.second.steps_into_input;
+                    ++connection.second.steps_since_let_go;
                 }
             }
             owed.took(n);

@@ -22,7 +22,9 @@
 # Learjet the client builds her flight afresh, the steps gone by taken from the
 # flight it replaces; from an F-35B loaded as she is it keeps its own - and that
 # one it has handed to the AI, 20 s in, so that the server had applied none of
-# its inputs since: it counts from the newest it let go.
+# its inputs since: it counts from the newest it let go. Its asking is sent 0.3 s
+# late, as one lost and sent again, and it sends no input meanwhile: the count is
+# how long ago that input was let go, 36 steps and more.
 #
 # **What must hold**: the server told her law once, at the scene's stage; the
 # client began its prediction on it and flew on; its clocks' difference, once
@@ -47,7 +49,7 @@ if(DEFINED CACHE)
 endif()
 if(SCENE STREQUAL "converting_from_f35b")
     set(_from f35b)
-    set(_first --hand-over-after 20)
+    set(_first --hand-over-after 20 --test-take-overs-sent-late)
     set(_under 104)
     set(_stage 1)
 elseif(SCENE STREQUAL "jet_borne_from_learjet35a")
@@ -117,6 +119,11 @@ endif()
 
 if(NOT _out MATCHES "glideslope: took over aircraft ([0-9]+), the f35b")
     message(FATAL_ERROR "the client did not take the AI's F-35B over:\n${_out}\n${_err}")
+endif()
+
+# **Its own handed to the AI first**, where the scene says so.
+if(_first AND NOT _err MATCHES "aircraft [0-9]+ handed to the AI\n")
+    message(FATAL_ERROR "the client's own was not handed to the AI first:\n${_err}")
 endif()
 
 # **Taken over at the scene's stage.**
