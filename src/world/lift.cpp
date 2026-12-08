@@ -4,7 +4,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <map>
 #include <stdexcept>
+#include <utility>
 
 namespace glideslope::world {
 
@@ -383,7 +385,78 @@ double terrain_updraught(const TerrainAlong& terrain, double height_msl_m,
                              buoyancy_frequency);
 }
 
-const GroundLift::Place* GroundLift::place(std::size_t direction, long row, long column) {
+namespace {
+
+// The four places of the lattice about a point, and how near it is to each.
+struct About {
+    long row = 0;
+    long column = 0;
+    std::array<double, 4> weight{};
+};
+
+About about(double latitude_deg, double longitude_deg) {
+    const double rows = latitude_deg / ground_lift_lattice_deg;
+    const double columns = longitude_deg / ground_lift_lattice_deg;
+    const double row_below = std::floor(rows);
+    const double column_below = std::floor(columns);
+    const double fn = rows - row_below;
+    const double fe = columns - column_below;
+    return {static_cast<long>(row_below), static_cast<long>(column_below),
+            {(1.0 - fn) * (1.0 - fe), (1.0 - fn) * fe, fn * (1.0 - fe), fn * fe}};
+}
+
+} // namespace
+
+void GroundLift::missing_at(Missing& missing, long row, long column, double time_s) {
+    ++not_had_;
+    // A step flown again is earlier than one already found missing.
+    const auto [at, fresh] = missing.try_emplace({row, column}, time_s);
+    if (!fresh) {
+        at->second = std::max(at->second, time_s);
+    }
+    // Bounded: those not found missing for a minute are in, or far behind.
+    if (missing.size() > most_kept) {
+        std::erase_if(missing, [&](const auto& m) { return m.second < time_s - 60.0; });
+    }
+}
+
+double GroundLift::share(const Missing& missing, long row, long column, double time_s) {
+    const auto found = missing.find({row, column});
+    return found == missing.end()
+               ? 1.0
+               : std::clamp((time_s - found->second) / ground_arrives_over_s, 0.0, 1.0);
+}
+
+double GroundLift::beneath(double latitude_deg, double longitude_deg, double otherwise_m,
+                           double time_s) {
+    const About at = about(latitude_deg, longitude_deg);
+    double in = 0.0;
+    double corners_m = 0.0;
+    bool all = true;
+    for (int c = 0; c < 4; ++c) {
+        const long row = at.row + c / 2;
+        const long column = at.column + c % 2;
+        try {
+            const double ground_m = ground_(static_cast<double>(row) * ground_lift_lattice_deg,
+                                            static_cast<double>(column) * ground_lift_lattice_deg);
+            const double s = share(beneath_missing_, row, column, time_s);
+            const double w = at.weight[static_cast<std::size_t>(c)] * s;
+            all = all && s >= 1.0;
+            in += w;
+            corners_m += w * ground_m;
+        } catch (const std::runtime_error&) {
+            missing_at(beneath_missing_, row, column, time_s);
+            all = false;
+        }
+    }
+    if (!(in > 0.0)) {
+        return otherwise_m;
+    }
+    return all ? corners_m : corners_m + (1.0 - in) * otherwise_m;
+}
+
+const GroundLift::Place* GroundLift::place(std::size_t direction, long row, long column,
+                                           double time_s) {
     Direction& d = directions_[direction];
     const auto found = d.places.find({row, column});
     if (found != d.places.end()) {
@@ -402,14 +475,19 @@ const GroundLift::Place* GroundLift::place(std::size_t direction, long row, long
     const double north = d.north;
     const double east = d.east;
     Place p;
+    const auto along = [&](double along_m) {
+        return ground_(latitude + north * along_m / metres_per_degree,
+                       longitude + east * along_m / (metres_per_degree * cosine));
+    };
     try {
-        p.spectrum = terrain_spectrum([&](double along_m) {
-            return ground_(latitude + north * along_m / metres_per_degree,
-                           longitude + east * along_m / (metres_per_degree * cosine));
-        });
+        // The farthest downwind first: not had, it is found so in one look,
+        // not after 255, at every step until it is.
+        static_cast<void>(along((terrain_samples / 2 - 1) * terrain_sample_spacing_m));
+        p.spectrum = terrain_spectrum(along);
+        p.ground_m = along(0.0);
     } catch (const std::runtime_error&) {
         // Not kept: made again when next wanted, its ground had by then or not.
-        ++not_had_;
+        missing_at(d.missing, row, column, time_s);
         return nullptr;
     }
     ++kept_;
@@ -419,7 +497,7 @@ const GroundLift::Place* GroundLift::place(std::size_t direction, long row, long
 
 double GroundLift::updraught(double latitude_deg, double longitude_deg, double height_msl_m,
                              double wind_north_mps, double wind_east_mps,
-                             double buoyancy_frequency) {
+                             double buoyancy_frequency, double time_s) {
     const double speed = std::hypot(wind_north_mps, wind_east_mps);
     if (speed < 1.0) {
         return 0.0;
@@ -432,41 +510,48 @@ double GroundLift::updraught(double latitude_deg, double longitude_deg, double h
         ++direction;
     }
     if (direction == directions_.size()) {
-        directions_.push_back({north, east, {}});
+        directions_.push_back({north, east, {}, {}});
     }
 
-    // The four places about it, and how near it is to each.
-    const double rows = latitude_deg / ground_lift_lattice_deg;
-    const double columns = longitude_deg / ground_lift_lattice_deg;
-    const double row_below = std::floor(rows);
-    const double column_below = std::floor(columns);
-    const double fn = rows - row_below;
-    const double fe = columns - column_below;
-    const auto row = static_cast<long>(row_below);
-    const auto column = static_cast<long>(column_below);
-    const Place* corner[4] = {};
-    const double weight[4] = {(1.0 - fn) * (1.0 - fe), (1.0 - fn) * fe, fn * (1.0 - fe),
-                              fn * fe};
-    double reference = 0.0;
+    const About at = about(latitude_deg, longitude_deg);
+    std::array<bool, 4> had{};
     for (int c = 0; c < 4; ++c) {
         // Made one at a time: a place made may let go of those before.
-        if (place(direction, row + c / 2, column + c % 2) == nullptr) {
-            return 0.0;
-        }
+        had[static_cast<std::size_t>(c)] =
+            place(direction, at.row + c / 2, at.column + c % 2, time_s) != nullptr;
     }
-    for (int c = 0; c < 4; ++c) {
-        corner[c] = place(direction, row + c / 2, column + c % 2);
-        if (corner[c] == nullptr) {
-            return 0.0;
+    // Each place's weight: how near it is, and how much of it has come in. One
+    // with none weighs nothing, whatever it points at.
+    static const Place nothing{};
+    std::array<const Place*, 4> corner{&nothing, &nothing, &nothing, &nothing};
+    std::array<double, 4> weight{};
+    double in = 0.0;
+    double reference = 0.0;
+    double corners_m = 0.0;
+    bool all = true;
+    for (std::size_t c = 0; c < 4; ++c) {
+        const long row = at.row + static_cast<long>(c / 2);
+        const long column = at.column + static_cast<long>(c % 2);
+        const Place* p = had[c] ? place(direction, row, column, time_s) : nullptr;
+        if (p == nullptr) {
+            all = false;
+            continue;
         }
-        reference += weight[c] * corner[c]->spectrum.reference_m;
+        const double s = share(directions_[direction].missing, row, column, time_s);
+        all = all && s >= 1.0;
+        corner[c] = p;
+        weight[c] = at.weight[c] * s;
+        in += weight[c];
+        reference += weight[c] * p->spectrum.reference_m;
+        corners_m += weight[c] * p->ground_m;
     }
-    double beneath = 0.0;
-    try {
-        beneath = ground_(latitude_deg, longitude_deg);
-    } catch (const std::runtime_error&) {
-        ++not_had_;
+    if (!(in > 0.0)) {
         return 0.0;
+    }
+    if (!all) {
+        // The median and the ground beneath of those in, as they are in.
+        reference /= in;
+        corners_m /= in;
     }
     return updraught_of(
         [&](std::size_t k, double& re, double& im) {
@@ -475,7 +560,7 @@ double GroundLift::updraught(double latitude_deg, double longitude_deg, double h
             im = weight[0] * corner[0]->spectrum.im[k] + weight[1] * corner[1]->spectrum.im[k] +
                  weight[2] * corner[2]->spectrum.im[k] + weight[3] * corner[3]->spectrum.im[k];
         },
-        reference, beneath, height_msl_m, speed, buoyancy_frequency);
+        reference, corners_m, height_msl_m, speed, buoyancy_frequency);
 }
 
 } // namespace glideslope::world

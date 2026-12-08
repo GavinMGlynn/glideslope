@@ -672,7 +672,10 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
     if (thermals) {
         // The ground not had, the station's elevation.
         double beneath = report.surface.elevation_m;
-        if (ground) {
+        if (ground && ground_lift != nullptr) {
+            // Coming in as the lift does, when it arrives in flight.
+            beneath = ground_lift->beneath(latitude_deg, longitude_deg, beneath, time_s);
+        } else if (ground) {
             try {
                 beneath = ground(latitude_deg, longitude_deg);
             } catch (const std::runtime_error&) {
@@ -693,7 +696,7 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
         mean.wind_down_mps -=
             ground_lift->updraught(latitude_deg, longitude_deg, height_msl_m,
                                    lift.wind_north_mps, lift.wind_east_mps,
-                                   lift.buoyancy_frequency);
+                                   lift.buoyancy_frequency, time_s);
     } else if (ground && across >= 1.0) {
         const double north = lift.wind_north_mps / across;
         const double east = lift.wind_east_mps / across;

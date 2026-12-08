@@ -440,6 +440,7 @@ void AirFlown::note(const std::array<double, 3>& wind, double latitude_deg,
                            wind[2] - (*last_wind_)[2]);
     }
     last_wind_ = wind;
+    last_wind_step_mps_ = std::max(0.0, moved);
     std::vector<std::pair<double, double>> places;
     std::vector<std::string> names;
     for (const auto& slot : stations.slots()) {
