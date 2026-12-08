@@ -2630,6 +2630,8 @@ static int run_program(int argc, char** argv) {
                     if (o.trace) {
                         std::printf("%s\n", flight->trace().c_str());
                     }
+                } else if (flight) {
+                    flight->let_pass(flown);
                 }
                 ++ticks;
             };
@@ -4190,6 +4192,12 @@ static int run_program(int argc, char** argv) {
                 // **Its prediction error**, as glideslope_cli measures and
                 // says it, so that the two clients are held to one bound.
                 {
+                    if (const auto& pitch = flight->pitch_on_law()) {
+                        std::printf("glideslope: stovl: predicted pitch within %.3f degrees of "
+                                    "the server's over %zu updates compared since begun on its "
+                                    "LAW_STATE\n",
+                                    pitch->worst_deg, pitch->compared);
+                    }
                     std::vector<double> errors = flight->prediction_errors_m();
                     std::sort(errors.begin(), errors.end());
                     // **With its 95th percentile and how many were a metre

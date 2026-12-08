@@ -34,6 +34,7 @@
 #include "sim/fixed_step.hpp"
 #include "sim/prediction.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -68,6 +69,15 @@ const typename Path::value_type* flown_at(const Path& path, std::optional<std::u
         }
     }
     return nullptr;
+}
+
+// **A motion's pitch**, degrees, from its quaternion (north-east-down to the
+// body, scalar first) - the same sum for the server's word and a client's, so
+// that the two are held against each other alike.
+inline double pitch_of(const sim::Motion& m) {
+    const auto& q = m.attitude_local;
+    const double s = std::clamp(2.0 * (q[0] * q[2] - q[3] * q[1]), -1.0, 1.0);
+    return std::asin(s) * 180.0 / 3.14159265358979323846;
 }
 
 // How far apart, metres, where the client had flown and where the server said.

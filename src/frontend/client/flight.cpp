@@ -353,6 +353,45 @@ void Flight::adopt(const sim::Motion& motion, const std::optional<net::LawState>
     }
 }
 
+void Flight::note_gone_by(const sim::Controls& controls) {
+    gone_by_.push_back({sequence_, controls});
+    while (gone_by_.size() > sim::most_unacknowledged) {
+        gone_by_.pop_front();
+    }
+}
+
+std::size_t Flight::adopt_to_now(const sim::Motion& motion,
+                                 const std::optional<net::LawState>& law) {
+    adopt(motion, law);
+    pitch_on_law_.reset();
+    if (!law) {
+        return 0;
+    }
+    pitch_on_law_.emplace();
+    const auto began = std::find_if(gone_by_.begin(), gone_by_.end(), [&](const GoneBy& g) {
+        return g.sequence == law->last_input_applied;
+    });
+    // Not among them, or the oldest of as many as are kept: where it began
+    // is not known.
+    if (began == gone_by_.end() ||
+        (began == gone_by_.begin() && gone_by_.size() >= sim::most_unacknowledged)) {
+        return 0;
+    }
+    const auto size = static_cast<long long>(gone_by_.size());
+    const std::optional<long long> owed = frontend::steps_owed_on_law(
+        size, began - gone_by_.begin(), law->motion.steps_into_input, size);
+    const auto flown = static_cast<std::size_t>(owed.value_or(0));
+    for (std::size_t i = gone_by_.size() - flown; i < gone_by_.size(); ++i) {
+        const std::uint64_t step = prediction_->steps();
+        prediction_->step(gone_by_[i].sequence, gone_by_[i].controls);
+        // Kept, as every step flown is, for the words about them; not
+        // counted in the error.
+        const sim::Motion now = aircraft_->motion();
+        predicted_at_.push_back({step, now.location_ecef_m, false, frontend::pitch_of(now)});
+    }
+    return flown;
+}
+
 void Flight::pace_by_clocks(double local_s, std::optional<double> rate) {
     if (!prediction_) {
         return;
@@ -478,6 +517,11 @@ frontend::Held Flight::compare(const sim::Motion& motion, std::uint64_t at_step,
     }
     if (p->counted) {
         prediction_errors_m_.push_back(frontend::apart_m(p->where, motion));
+        if (pitch_on_law_) {
+            ++pitch_on_law_->compared;
+            pitch_on_law_->worst_deg = std::max(
+                pitch_on_law_->worst_deg, std::abs(p->pitch_deg - frontend::pitch_of(motion)));
+        }
     }
     return frontend::Held::compared;
 }
@@ -499,7 +543,9 @@ void Flight::step(const sim::Controls& controls) {
             nan_at_ = -1;
         }
         prediction_->step(sequence_, fed);
-        predicted_at_.push_back({step, aircraft_->motion().location_ecef_m, counted});
+        note_gone_by(controls);
+        const sim::Motion now = aircraft_->motion();
+        predicted_at_.push_back({step, now.location_ecef_m, counted, frontend::pitch_of(now)});
         if (predicted_at_.size() > sim::most_unacknowledged) {
             predicted_at_.pop_front();
         }

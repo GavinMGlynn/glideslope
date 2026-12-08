@@ -197,6 +197,24 @@ public:
     // accelerations settled on her motion (`put_given`).
     void adopt(const sim::Motion& motion, const std::optional<net::LawState>& law,
                const std::optional<net::GivenState>& given = std::nullopt);
+    // **Taken back on a law, and flown to now**: begun on it as above, then
+    // through the inputs of the steps gone by here since the one it was told
+    // at (frontend::steps_owed_on_law). Begun there and flown no further, her
+    // law ran a round trip behind the server's. How many steps were flown on;
+    // none without a law, or where the input the server counts from began
+    // longer ago than the steps kept.
+    std::size_t adopt_to_now(const sim::Motion& motion, const std::optional<net::LawState>& law);
+    // **A tick on a server not flown here**, the AI having her: its input
+    // kept for `adopt_to_now`.
+    void let_pass(const sim::Controls& controls) { note_gone_by(controls); }
+    // **Her pitch against the server's since `adopt_to_now` last began her on
+    // a law**: the words compared, and the worst, degrees. Nothing if it has
+    // not.
+    struct PitchOnLaw {
+        std::size_t compared = 0;
+        double worst_deg = 0.0;
+    };
+    const std::optional<PitchOnLaw>& pitch_on_law() const { return pitch_on_law_; }
     // **Another aircraft taken over while this one was predicted**, as the
     // server had it at `server_steps`: flown on to now through the inputs
     // since, by the prediction's clocks' difference, which is kept
@@ -575,8 +593,19 @@ private:
         std::uint64_t step = 0;
         std::array<double, 3> where{};
         bool counted = false;
+        double pitch_deg = 0.0; // frontend::pitch_of
     };
     std::deque<Predicted> predicted_at_;
+    // **The input of each step gone by on a server, whoever flew her**
+    // (`step`, `let_pass`), the newest last, as many as a prediction keeps:
+    // what one begun on a law told is flown to now on.
+    struct GoneBy {
+        std::uint32_t sequence = 0;
+        sim::Controls controls;
+    };
+    std::deque<GoneBy> gone_by_;
+    void note_gone_by(const sim::Controls& controls);
+    std::optional<PitchOnLaw> pitch_on_law_;
     std::vector<double> prediction_errors_m_;
     sim::Pacing pacing_;
     std::uint32_t sequence_ = 0;
