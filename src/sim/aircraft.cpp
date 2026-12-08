@@ -2723,8 +2723,10 @@ void Aircraft::find_replay_nodes() {
             }
         });
     }
-    // **Every integrator, filter and actuator of her flight controls**, whole:
-    // what each carries from step to step (`replay_histories_`), and its
+    // **Every integrator, filter and actuator of her flight controls**:
+    // what each carries from step to step (`replay_histories_`) - not a
+    // second-order filter's or an Adams-Bashforth 3 integrator's values of
+    // two steps ago, nor a delay's line, which none of the models has - and its
     // output, which the walk above takes for a branch and not a value where
     // JSBSim ties a property beneath it (an integrator's start, an actuator's
     // malfunctions). **All of them or none**: left out, the S.23's boost

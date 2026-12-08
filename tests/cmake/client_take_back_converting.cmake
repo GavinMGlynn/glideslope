@@ -14,8 +14,8 @@
 # her to the AI 8 s in (`--hand-over-after`), which slows her on to the hover.
 # It takes her back once she is under 107.5 m/s (`--take-back-when-under`, as
 # the updates say her speed: an event, not a time), in the middle of her
-# conversion: at 109 her law is not yet converting, at 107 it is jet-borne. It
-# flies her 25 s more.
+# conversion: taken back across this round trip at 109 her law is not yet
+# converting, at 107 it is jet-borne. It flies her 25 s more.
 #
 # **What must hold**: the server told her law once, converting (stage 1); the
 # client began its prediction on it and flew on; its clocks' difference, once

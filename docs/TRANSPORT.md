@@ -1257,7 +1257,8 @@ height asked is -1, and a NaN or infinity anywhere.
 What a prediction flies on from besides her motion: each engine's propeller
 or rotor rpm, a turbine's spools and phase, a piston's manifold pressure
 (which lags its throttle), every value of her flight controls - each
-actuator's and kinematic's position, each filter's and integrator's output
+actuator's and kinematic's position, each filter's and integrator's output,
+and since `1E` what each of those carries from step to step beside its output
 - and each tank's contents. A client taking her over has another aircraft's
 in its model, and began her prediction from them: a Cessna's propeller,
 manifold and actuators where the aircraft it left had them, which put her
@@ -1324,7 +1325,10 @@ another.
 
 The values are in the order her model's flight controls are read by both
 ends from the same model files: a client of another model than the server
-names cannot use them, and says so. A part is 18 bytes and eight for each
+names cannot use them, and says so. **After all of those** (since `1E`), in
+the order of her model's channels and their components: an integrator's sum
+and last input; a filter's last input and last output; an actuator's lag input
+and output, rate-limited output and hysteresis output. A part is 18 bytes and eight for each
 value it carries, and the first 109 more (81 before `1D`), 34 for each
 engine and eight for each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
 the 1,218 above, counting no sealing, is not.
@@ -1337,10 +1341,10 @@ a client taking her over to send the stick of the aircraft it left
 (2026-12-06). A client joining for the first time still asks them by
 `WATCH`, as before.
 
-**It does not say** what JSBSim keeps in members it gives no way to set: an
-actuator's own lag, rate limit and hysteresis history, a filter's past
-inputs, a turbine's fuel flow and temperatures, a piston's temperatures -
-none of which her power is figured from - nor her accelerations, which a
+**It does not say** a turbine's fuel flow and temperatures or a piston's
+temperatures - none of which her power is figured from - nor a second-order
+filter's inputs and outputs of two steps ago or a delay's line, which no
+aircraft's flight controls here have; nor her accelerations, which a
 client settles on her motion itself. Nor is it repeated: a client that has
 begun on one is put right from then on by the state updates.
 

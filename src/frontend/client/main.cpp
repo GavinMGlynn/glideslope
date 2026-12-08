@@ -3523,11 +3523,6 @@ static int run_program(int argc, char** argv) {
                     (online->taking_over() || online->asking_levers())) {
                     shot_now = false;
                 }
-                // **Asked to, the shot waits for ten seconds of flight after
-                // a take-over asked when she hovers**
-                // (`--take-over-when-hovering`): the hover is waited for, so
-                // fifteen minutes of the flight past its tick bound it -
-                // more than twice the slowest machine's wait for it.
                 // **Taken back once slowed, 25 s of it flown** before the shot
                 // (`--take-back-when-under`): words enough to compare. Fifteen
                 // minutes past the shot's tick it is drawn as things are.
@@ -3541,6 +3536,11 @@ static int run_program(int argc, char** argv) {
                     ticks < o.shot_at + 900 * glideslope::sim::steps_per_second) {
                     shot_now = false;
                 }
+                // **Asked to, the shot waits for ten seconds of flight after
+                // a take-over asked when she hovers**
+                // (`--take-over-when-hovering`): the hover is waited for, so
+                // fifteen minutes of the flight past its tick bound it -
+                // more than twice the slowest machine's wait for it.
                 if (shot_now && o.take_over_when_hovering &&
                     (taken_over_at_tick < 0 ||
                      ticks <

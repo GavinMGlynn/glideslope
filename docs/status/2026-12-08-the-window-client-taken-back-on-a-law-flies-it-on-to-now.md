@@ -34,7 +34,9 @@ without the fix too. The worst after a take-back, 200 ms round trip:
 
 **Not explained, its own item**: taken back as she begins to convert across a
 **500 ms** round trip, her pitch was 0.62 to 0.76 degree off with the steps flown
-on (under 109 and 107 m/s), and 0.12 to 0.16 between them (108). It is there from
+on (under 109 and 107 m/s), and 0.12 to 0.16 between them (108). Across the
+longer round trip she has slowed further by the time the server gives her back:
+under 109 her law is told converting there, and not yet across 200 ms. It is there from
 the first words compared and stays (0.47 degree). Three things were tried, none
 of which changed it: her engines and flight controls put on as the server gave
 them (`GIVEN_STATE`); her filters' histories put back by every replay
