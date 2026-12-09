@@ -2283,15 +2283,11 @@ What the client with the window does that the command-line client does, and what
       flies the forecast's 10 m wind over the station, and the log says so.
       *Verification: a report whose wind is missing is handled and said, from a
       recorded METAR, and the live test passes on one.*
-- [ ] **macOS debug's test-cost table is out of date.** 110 of its tests
-      are unmeasured and each counts 60 s. That held a night's shards at
-      33.7 of their 33.75 minutes until they went from nine to ten.
-      The table is measured again (twelve runs, all seven sweep days) and a
-      test checks every test is measured or named with its reason; two
-      tests newer than those runs are listed as awaiting measurement, to be
-      measured by the next full run (`tests/ci_costs/macos-debug.known`).
-      *Verification: the table is measured again from a night's run, and
-      none of macOS debug's tests are unmeasured.*
+- [x] **macOS debug's test-cost table is out of date.** 110 of its tests
+      were unmeasured, each counted at 60 s. *Verification: the table is
+      measured again from a night's run, and none of macOS debug's tests are
+      unmeasured.* Done 2026-12-09: the last 17 measured from `main`'s full run
+      (48196435226); none unmeasured. A test fails if one measured is dropped.
 - [x] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
       looked for `<retractable>1</retractable>`, and her model writes it with
       spaces. Both wheels-up tests now ask the loaded model.
