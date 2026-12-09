@@ -33,7 +33,9 @@ capture holds: whether it holds the speed, whether it took that up early, the
 climb it holds back to, and the throttle integral. That is 9 bytes; a full
 update is 1,160 bytes sealed, of the 1,232 a datagram holds. The client puts
 them on its autopilot before it flies the steps since again. `LAW_STATE` and
-`GIVEN_STATE`, which carry the same own motion, are 9 bytes longer too.
+`GIVEN_STATE`, which carry the same own motion, are 9 bytes longer too. A
+`GIVEN_STATE` is cut into parts by its own count of that motion's bytes, which
+first went over a part's 1,024 by 8; it now counts by the motion's own size.
 
 Moving the threshold, or giving it a margin, would only move the hair.
 

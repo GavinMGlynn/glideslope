@@ -1342,7 +1342,7 @@ names cannot use them, and says so. **After all of those** (since `1E`), in
 the order of her model's channels and their components: an integrator's sum
 and last input; a filter's last input and last output; an actuator's lag input
 and output, rate-limited output and hysteresis output. A part is 18 bytes and eight for each
-value it carries, and the first 109 more (81 before `1D`), 34 for each
+value it carries, and the first 118 more (109 before `20`, 81 before `1D`), 34 for each
 engine and eight for each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
 the 1,218 above, counting no sealing, is not.
 

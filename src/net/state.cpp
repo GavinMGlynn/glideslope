@@ -497,10 +497,10 @@ constexpr std::size_t given_header_bytes = 1 + 1 + 8 + 1 + 1 + 2 + 2 + 2;
 // number, which the header says (since protocol 29).
 constexpr std::size_t given_levers_bytes = watched_bytes - 2;
 std::size_t first_block_bytes(std::size_t engines, std::size_t tanks) {
-    // The last input, the own motion (three f64, ten f32, a u16, an f32, a
-    // u8 and an f32), the engines' count and each engine's, the tanks'.
+    // The last input, the own motion (but for the state update's flag before
+    // it), the engines' count and each engine's, the tanks'.
     // And her levers (since protocol 29).
-    return 4 + (24 + 40 + 2 + 4 + 1 + 4) + 1 + engines * (1 + 1 + 4 * 8) + 1 + tanks * 8 +
+    return 4 + (own_motion_bytes - 1) + 1 + engines * (1 + 1 + 4 * 8) + 1 + tanks * 8 +
            given_levers_bytes;
 }
 
