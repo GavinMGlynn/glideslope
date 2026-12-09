@@ -1,6 +1,7 @@
 #include "online.hpp"
 
 #include "frontend/held_levers.hpp"
+#include "frontend/law_told.hpp"
 #include "frontend/own_words.hpp"
 #include "frontend/same_air.hpp"
 #include "frontend/test_pilot.hpp"
@@ -939,7 +940,7 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             word.steps_into = state.yours->steps_into_input;
             word.server_steps = server_steps;
             word.stovl_height_asked_ft = net::stovl_height_asked(*state.yours);
-            word.stovl_carried.pitch_integral_deg = net::stovl_pitch_integral(*state.yours);
+            word.stovl_carried = frontend::carried_told(*state.yours);
             if (own != state.aircraft.end() &&
                 own->condition == net::Condition::engine_stopped) {
                 word.engine_stopped = static_cast<int>(own->stopped_engine);

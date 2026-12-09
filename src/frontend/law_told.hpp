@@ -27,6 +27,28 @@ inline std::array<double*, 7> told_lift(sim::LiftSystem& l) {
     return {&l.stovl, &l.nozzle_deg, &l.fan_deg, &l.fan, &l.roll_post, &l.nozzle_yaw, &l.split};
 }
 
+// **What of her law every word carries** (sim::Transition::Carried), put in
+// the own motion and taken out of it: both of its parts or neither.
+inline void say_carried(const sim::Transition::Carried& carried, net::OwnMotion& out) {
+    if (!carried.pitch_integral_deg || !carried.speed_held) {
+        return;
+    }
+    out.stovl_pitch_integral_deg = static_cast<float>(*carried.pitch_integral_deg);
+    out.stovl_speed_held = {carried.speed_held->holding, carried.speed_held->early,
+                            static_cast<float>(carried.speed_held->climb_limit_fpm),
+                            static_cast<float>(carried.speed_held->throttle_integral)};
+}
+inline sim::Transition::Carried carried_told(const net::OwnMotion& m) {
+    sim::Transition::Carried out;
+    out.pitch_integral_deg = net::stovl_pitch_integral(m);
+    if (out.pitch_integral_deg) {
+        const net::OwnMotion::SpeedHeld& held = m.stovl_speed_held;
+        out.speed_held = {held.holding, held.early, static_cast<double>(held.climb_limit_fpm),
+                          static_cast<double>(held.throttle_integral)};
+    }
+    return out;
+}
+
 inline net::LawState law_said(const sim::Controller::LawState& s, std::uint8_t aircraft,
                               double simulation_time_s, std::uint32_t last_input_applied,
                               const net::OwnMotion& motion) {

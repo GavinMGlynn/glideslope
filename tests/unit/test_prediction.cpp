@@ -43,6 +43,18 @@ using glideslope::test::check;
 
 namespace {
 
+// What of her STOVL law a word carries, through the wire's own rounding.
+glideslope::sim::Transition::Carried as_the_wire_carries(
+    const glideslope::sim::Transition::Carried& carried) {
+    glideslope::net::OwnMotion m;
+    glideslope::frontend::say_carried(carried, m);
+    return glideslope::frontend::carried_told(m);
+}
+
+} // namespace
+
+namespace {
+
 constexpr int steps_per_second = 120;
 
 std::filesystem::path data() {
@@ -4226,11 +4238,7 @@ GLIDESLOPE_TEST(a_prediction_whose_stovl_law_was_made_a_step_or_two_apart_from_t
                     if (server.transition()) {
                         p.height_ft = static_cast<double>(
                             static_cast<float>(server.stovl_height_asked_ft()));
-                        const Transition::Carried c = server.transition()->carried();
-                        if (c.pitch_integral_deg) {
-                            p.carried.pitch_integral_deg = static_cast<double>(
-                                static_cast<float>(*c.pitch_integral_deg));
-                        }
+                        p.carried = as_the_wire_carries(server.transition()->carried());
                     }
                     post.push_back(p);
                 }
@@ -4861,6 +4869,18 @@ GLIDESLOPE_TEST(every_input_a_prediction_is_given_not_finite_trips_its_guard_and
             (void)p.reconcile(good, 0, 0, 0, std::nullopt, carried);
             tripped_on(p, "the server's word's stovl pitch_integral_deg", "pitch integral");
         }
+        for (const bool climb : {true, false}) {
+            Prediction p(a);
+            glideslope::sim::Transition::Carried carried;
+            carried.speed_held.emplace();
+            (climb ? carried.speed_held->climb_limit_fpm
+                   : carried.speed_held->throttle_integral) = v;
+            (void)p.reconcile(good, 0, 0, 0, std::nullopt, carried);
+            tripped_on(p,
+                       climb ? "the server's word's stovl climb_limit_fpm"
+                             : "the server's word's stovl throttle_integral",
+                       climb ? "climb limit" : "throttle integral");
+        }
         {
             Prediction p(a);
             Controls held;
@@ -4890,7 +4910,7 @@ GLIDESLOPE_TEST(every_input_a_prediction_is_given_not_finite_trips_its_guard_and
                        "snapshot property");
         }
     }
-    const std::size_t space = 2 * Controls::control_count + 2 * 2 * 13 + 2 * 6;
+    const std::size_t space = 2 * Controls::control_count + 2 * 2 * 13 + 2 * 8;
     check(walked == space && tripped == space,
           "the space walked " + std::to_string(walked) + " of " + std::to_string(space) +
               ", tripped and named " + std::to_string(tripped));
@@ -4900,7 +4920,7 @@ namespace {
 
 // **A prediction and the server, her law made a step or two apart, flown
 // through every stage of it** with what a real server's word carries - the
-// height asked and the wing-borne autopilot's pitch integral, rounded as the
+// height asked and the wing-borne autopilot's pitch integral and speed held, rounded as the
 // wire rounds them - and nothing more: the F-35B at her vertical-landing
 // loading, trimmed level at 150 ft and 200 KCAS heading 070 over flat
 // ground, STOVL mode from `selected_frame`, the server's selector placed
@@ -5022,11 +5042,7 @@ LawApart law_apart(int selected_frame, int late) {
             if (const Transition* t = server.transition()) {
                 p.height_ft =
                     static_cast<double>(static_cast<float>(server.stovl_height_asked_ft()));
-                const Transition::Carried c = t->carried();
-                if (c.pitch_integral_deg) {
-                    p.carried.pitch_integral_deg =
-                        static_cast<double>(static_cast<float>(*c.pitch_integral_deg));
-                }
+                p.carried = as_the_wire_carries(t->carried());
                 p.stage = static_cast<int>(t->stage());
             }
             post.push_back(p);
@@ -5226,11 +5242,7 @@ Joined join_her(double join_s, bool banked, bool told, int seconds) {
                 if (const Transition* t = server.transition()) {
                     p.height_ft = static_cast<double>(
                         static_cast<float>(server.stovl_height_asked_ft()));
-                    const Transition::Carried c = t->carried();
-                    if (c.pitch_integral_deg) {
-                        p.carried.pitch_integral_deg =
-                            static_cast<double>(static_cast<float>(*c.pitch_integral_deg));
-                    }
+                    p.carried = as_the_wire_carries(t->carried());
                     if (first && told) {
                         p.law = server.law_state();
                     }
@@ -5459,4 +5471,191 @@ GLIDESLOPE_TEST(a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_
         }
     }
     check(cases == 2, "mid-bank and hovering, told: " + std::to_string(cases));
+}
+
+// **A speed capture one end alone took up is put right by the next word**
+// (docs/status, 2026-12-09-stovl-capture-told). Her law's wing-borne autopilot,
+// slowing towards the speed asked, takes up its capture as her speed's trend
+// passes a knot a second, and opens its throttle. Taken back across 500 ms,
+// one F-35B in 400 was off for the rest of her flight: traced, her trend
+// passed on the server by 0.0001 and fell short on her client by 0.003.
+//
+// Built here by telling the client her law with its trend nudged, so that
+// the two decide apart every time, both ways about: **the server alone**,
+// told 35 steps before the server takes it up, the trend 0.3 short; and **the
+// client alone**, told 30 steps into converting, the trend 0.5 past, where the
+// server does not take it up again. The F-35B at her vertical-landing
+// loading, from 3,000 ft and 300 KCAS, her selector moved at step 500, the
+// client hearing a word each 5 steps, 60 steps late. Flown as a word carries
+// it, and, so that the parting is seen to be built, without the speed held.
+// The errors are those from 5 s after, for 10 s. Measured: told, 0.01 degree
+// and half a millimetre at the median; not told, 0.57 and 0.72 degree, 0.14
+// and 0.22 m.
+GLIDESLOPE_TEST(a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_right_by_the_servers_words) {
+    using glideslope::sim::apply;
+    using glideslope::sim::Controller;
+    using glideslope::sim::Motion;
+    using glideslope::sim::Transition;
+    const auto figures = glideslope::sim::read_published_figures(
+        std::string(GLIDESLOPE_TEST_FIGURES_DIR) + "/f35b.xml");
+    const auto start = [&](Aircraft& a) {
+        a.load(figures.loadings.at("vertical_landing").loading);
+        a.set_terrain(flat_ground());
+        InitialConditions ic;
+        ic.latitude_deg = -33.98;
+        ic.longitude_deg = 151.1772;
+        ic.heading_deg = 0.0;
+        ic.altitude_ft = 3000.0;
+        ic.terrain_elevation_ft = 0.0;
+        ic.airspeed_kts = 300.0;
+        ic.gear = 0.0;
+        ic.trim = true;
+        a.initialize(ic);
+    };
+    constexpr int selected = 500;
+    constexpr int flown = 1800; // after the law is told
+    constexpr int late = 60;
+    constexpr int settled = 600;
+    constexpr int told_after = 30; // steps into converting
+    constexpr std::size_t trend = 2; // of Autopilot::Carried's numbers
+
+    Aircraft server_aircraft(data() / "jsbsim", "f35b");
+    start(server_aircraft);
+    const Controls trimmed = glideslope::sim::trimmed_controls(server_aircraft);
+    Controller server(server_aircraft, trimmed);
+    const auto input = [&](int step) {
+        Controls c = trimmed;
+        c.stovl = step >= selected ? 1.0 : 0.0;
+        return c;
+    };
+    // The server after each of its steps.
+    struct At {
+        Motion motion;
+        std::optional<double> height_ft;
+        Transition::Carried carried;
+        std::optional<Controller::LawState> law;
+        double pitch_deg = 0.0;
+        bool holding = false;
+    };
+    std::vector<At> at;
+    std::optional<int> converts;
+    std::optional<int> takes_up;
+    std::optional<glideslope::sim::ReplayState> selected_her;
+    const auto holding = [](const Transition* t) {
+        const auto held = t != nullptr ? t->carried().speed_held : std::nullopt;
+        return held && held->holding;
+    };
+    for (int step = 0; !converts || step <= *converts + told_after + flown; ++step) {
+        check(step < 20000, "she never converts");
+        server.set_pilot(input(step));
+        apply(server_aircraft, server);
+        server_aircraft.step();
+        At now;
+        now.motion = server_aircraft.motion();
+        now.pitch_deg = server_aircraft.state().pitch_deg;
+        if (const Transition* t = server.transition()) {
+            now.height_ft =
+                static_cast<double>(static_cast<float>(server.stovl_height_asked_ft()));
+            now.carried = as_the_wire_carries(t->carried());
+            now.law = server.law_state();
+            now.holding = holding(t);
+            if (!converts && t->stage() == Transition::Stage::converting) {
+                converts = step;
+            }
+            // The last it takes up before she converts.
+            if (!converts && now.holding && !at.back().holding) {
+                takes_up = step;
+            }
+        }
+        if (step == selected) {
+            selected_her = server_aircraft.replay_state();
+        }
+        at.push_back(now);
+    }
+    check(takes_up.has_value(), "the server's takes up its capture before she converts");
+
+    struct Flight {
+        double worst_pitch_deg = 0.0;
+        double median_m = 0.0;
+        int here_alone = 0;   // steps the client's held her speed and the server's did not
+        int server_alone = 0; // and the other way about
+        std::size_t words = 0;
+    };
+    const auto fly = [&](int from, double nudge, bool told) {
+        const At& begun = at[static_cast<std::size_t>(from)];
+        Aircraft a(data() / "jsbsim", "f35b");
+        start(a);
+        a.set_replay_state(*selected_her);
+        Prediction client(a);
+        std::optional<Controller::LawState> law = begun.law;
+        check(law && law->law.autopilot_carries, "a wing-borne autopilot flies her when told");
+        law->law.autopilot_carries->numbers[trend] += nudge;
+        (void)client.reconcile(begun.motion, 0, 0, static_cast<std::uint64_t>(from + 1),
+                               begun.height_ft, begun.carried, law);
+        Flight out;
+        std::vector<std::pair<std::array<double, 3>, double>> here;
+        std::vector<double> errors_m;
+        for (int i = 0; i < flown; ++i) {
+            client.step(static_cast<std::uint32_t>(i + 1), input(from + 1 + i));
+            here.emplace_back(a.motion().location_ecef_m, a.state().pitch_deg);
+            const bool held_here = holding(client.laws()->transition());
+            const bool held_there = at[static_cast<std::size_t>(from + 1 + i)].holding;
+            out.here_alone += held_here && !held_there ? 1 : 0;
+            out.server_alone += held_there && !held_here ? 1 : 0;
+            const int word = i - late;
+            if (word < 0 || word % 5 != 4) {
+                continue;
+            }
+            const At& said = at[static_cast<std::size_t>(from + 1 + word)];
+            Transition::Carried carried = said.carried;
+            if (!told) {
+                carried.speed_held.reset();
+            }
+            (void)client.reconcile(said.motion, static_cast<std::uint32_t>(word + 1), 1,
+                                   static_cast<std::uint64_t>(word + 1), said.height_ft, carried);
+            if (word < settled) {
+                continue;
+            }
+            const auto& [where, pitch_deg] = here[static_cast<std::size_t>(word)];
+            errors_m.push_back(std::hypot(where[0] - said.motion.location_ecef_m[0],
+                                          where[1] - said.motion.location_ecef_m[1],
+                                          where[2] - said.motion.location_ecef_m[2]));
+            out.worst_pitch_deg =
+                std::max(out.worst_pitch_deg, std::abs(pitch_deg - said.pitch_deg));
+        }
+        std::sort(errors_m.begin(), errors_m.end());
+        out.words = errors_m.size();
+        out.median_m = errors_m[errors_m.size() / 2];
+        return out;
+    };
+
+    int flights = 0;
+    for (const bool servers : {true, false}) {
+        const int from = servers ? *takes_up - 35 : *converts + told_after;
+        for (const bool told : {true, false}) {
+            const Flight f = fly(from, servers ? 0.3 : -0.5, told);
+            const std::string which = std::string(servers ? "the server" : "the client") +
+                                      " alone taking it up, the speed held " +
+                                      (told ? "told" : "not told");
+            std::printf("  %s: held by the server alone %d steps and here alone %d; from 5 s on, "
+                        "her pitch %.3f degrees off at worst and the median %.4f m, over %zu "
+                        "words\n",
+                        which.c_str(), f.server_alone, f.here_alone, f.worst_pitch_deg, f.median_m,
+                        f.words);
+            check((servers ? f.server_alone : f.here_alone) >= 30,
+                  which + ": the two ends parted");
+            check(f.words >= 220, which + ": words compared: " + std::to_string(f.words));
+            if (told) {
+                check(f.worst_pitch_deg <= 0.05 && f.median_m <= 0.003,
+                      which + ": " + std::to_string(f.worst_pitch_deg) + " degrees and " +
+                          std::to_string(f.median_m) + " m off");
+            } else {
+                check(f.worst_pitch_deg >= 0.3 && f.median_m >= 0.05,
+                      which + ": the fault is not built: " + std::to_string(f.worst_pitch_deg) +
+                          " degrees and " + std::to_string(f.median_m) + " m off");
+            }
+            ++flights;
+        }
+    }
+    check(flights == 4, "each end alone, told and not: " + std::to_string(flights));
 }

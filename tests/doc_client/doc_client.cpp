@@ -97,11 +97,13 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // engines and flight controls (`GIVEN_STATE`) - a kind this client ignores -
 // and on 2026-12-06 to 1D, when that came to carry her levers too,
 // and on 2026-12-08 to 1E, when it came to carry her integrators, and on
-// 2026-12-09 to 1F, when `LAW_STATE` came to carry her wing-borne autopilot:
-// the document gives the envelope's version as `1F`. A test
+// 2026-12-09 to 1F, when `LAW_STATE` came to carry her wing-borne autopilot,
+// and the same day to 20, when the own motion came to carry what that
+// autopilot's speed capture holds:
+// the document gives the envelope's version as `20`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x1F;
+constexpr std::uint8_t kVersion = 0x20;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -646,6 +648,10 @@ std::optional<StateUpdate> read_state(std::span<const std::uint8_t> pt) {
         // And its wing-borne autopilot's pitch integral, after a flag.
         if (r.u8() > 0x01) r.fail();
         static_cast<void>(r.f32());
+        // And, added on 2026-12-09 (version 20), its speed capture: its
+        // flags, the climb it holds back to and its throttle integral.
+        if (r.u8() > 0x03) r.fail();
+        for (int j = 0; j < 2; ++j) static_cast<void>(r.f32());
     }
     // Added when TRANSPORT.md added it (2026-09-25): the controls of the
     // aircraft this client watches, after a flag. It watches none.

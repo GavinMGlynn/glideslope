@@ -31,14 +31,33 @@ bool a_pitch_integral(const OwnMotion& m) {
            (a_number(*m.stovl_pitch_integral_deg) && m.stovl_height_asked_ft != no_stovl_law);
 }
 
+// Whether every bit of a float is nought, as none is written.
+bool every_bit_nought(float v) {
+    std::uint32_t bits = 0;
+    std::memcpy(&bits, &v, sizeof bits);
+    return bits == 0;
+}
+
+// A speed held that is one: numbers, and nothing of one without the pitch
+// integral it is told with.
+bool a_speed_held(const OwnMotion& m) {
+    const OwnMotion::SpeedHeld& h = m.stovl_speed_held;
+    if (!m.stovl_pitch_integral_deg) {
+        return !h.holding && !h.early && every_bit_nought(h.climb_limit_fpm) &&
+               every_bit_nought(h.throttle_integral);
+    }
+    return a_number(h.climb_limit_fpm) && a_number(h.throttle_integral);
+}
+
 // **An own motion that is one**: every number a number, the height asked
-// one, and a pitch integral only with a law.
+// one, a pitch integral only with a law, and a speed held only with that.
 bool own_motion_is_one(const OwnMotion& m) {
     bool numbers = a_number(m.x_m) && a_number(m.y_m) && a_number(m.z_m);
     for (const float v : m.attitude) numbers = numbers && a_number(v);
     for (const float v : m.uvw_mps) numbers = numbers && a_number(v);
     for (const float v : m.pqr_radps) numbers = numbers && a_number(v);
-    return numbers && a_height_asked(m.stovl_height_asked_ft) && a_pitch_integral(m);
+    return numbers && a_height_asked(m.stovl_height_asked_ft) && a_pitch_integral(m) &&
+           a_speed_held(m);
 }
 
 // A client's own motion as a state update carries it (and `LAW_STATE`).
@@ -61,6 +80,10 @@ void write_own_motion(Writer& w, const OwnMotion& m) {
     // is read writes back to the same bytes.
     w.u8(m.stovl_pitch_integral_deg ? 1 : 0);
     w.f32(m.stovl_pitch_integral_deg.value_or(0.0F));
+    const OwnMotion::SpeedHeld& held = m.stovl_speed_held;
+    w.u8(static_cast<std::uint8_t>((held.holding ? 1 : 0) | (held.early ? 2 : 0)));
+    w.f32(held.climb_limit_fpm);
+    w.f32(held.throttle_integral);
 }
 
 bool read_own_motion(Reader& r, OwnMotion& m) {
@@ -80,18 +103,19 @@ bool read_own_motion(Reader& r, OwnMotion& m) {
     m.stovl_height_asked_ft = r.f32();
     const std::uint8_t has_integral = r.u8();
     const float integral = r.f32();
-    if (!r.ok() || has_integral > 1) {
+    const std::uint8_t held = r.u8();
+    m.stovl_speed_held.climb_limit_fpm = r.f32();
+    m.stovl_speed_held.throttle_integral = r.f32();
+    if (!r.ok() || has_integral > 1 || held > 3) {
         return false;
     }
+    m.stovl_speed_held.holding = (held & 1U) != 0;
+    m.stovl_speed_held.early = (held & 2U) != 0;
     if (has_integral == 1) {
         m.stovl_pitch_integral_deg = integral;
-    } else {
+    } else if (!every_bit_nought(integral)) {
         // None is written as nought, every bit of it.
-        std::uint32_t bits = 0;
-        std::memcpy(&bits, &integral, sizeof bits);
-        if (bits != 0) {
-            return false;
-        }
+        return false;
     }
     return own_motion_is_one(m);
 }

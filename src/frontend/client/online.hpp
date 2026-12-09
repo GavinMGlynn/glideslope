@@ -606,7 +606,8 @@ private:
         // The height the server's STOVL law was asked to hold, where one
         // flies her (net::OwnMotion, sim::Prediction::reconcile).
         std::optional<double> stovl_height_asked_ft;
-        // And its autopilot's pitch integral (sim::Transition::Carried).
+        // And its autopilot's pitch integral and speed held
+        // (sim::Transition::Carried).
         sim::Transition::Carried stovl_carried;
         // The server's word that one of its engines has stopped, and which.
         std::optional<int> engine_stopped;

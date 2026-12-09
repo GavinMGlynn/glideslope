@@ -2560,10 +2560,12 @@ What the client with the window does that the command-line client does, and what
       of her law's autopilot only one number was told. *Verification: the same
       take-back within half a degree.* Done 2026-12-09: all of it is told
       (protocol 31); 0.04 to 0.10 degree taken back 1.5 s into converting.
-- [ ] **One take-back of a converting F-35B in 75 was predicted 1.95 degrees
-      off** (found 2026-12-09, across 500 ms, 0.5 s into converting): cause
-      unknown, and not seen in 45 traced flights since. *Verification: the
-      cause is found and built in a test, which is seen red without its fix.*
+- [x] **One take-back of a converting F-35B in 75 was predicted 1.95 degrees
+      off** (found 2026-12-09, across 500 ms, 0.5 s into converting).
+      *Verification: the cause is found and built in a test, which is seen red
+      without its fix.* Done 2026-12-09: traced in one flight of 400, her
+      autopilot's throttle choice went one way on the server and the other on
+      her client; every update now tells it (protocol 32). 0.01 degree.
 - [x] **The windowed client, taking an F-35B over on a law, flies none of the
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are

@@ -125,7 +125,10 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // autopilot carries in `LAW_STATE`, not its pitch integral alone, so that a
 // client given her wing-borne or converting flies the server's and not one
 // engaged afresh (2026-12-09).
-inline constexpr std::uint8_t protocol_version = 31;
+// Version 32 (`20`): the same ground, and what her STOVL law's wing-borne
+// autopilot's speed capture holds in every state update's own motion, so that
+// a capture one end took up and the other did not is put right (2026-12-09).
+inline constexpr std::uint8_t protocol_version = 32;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

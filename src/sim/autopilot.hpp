@@ -156,18 +156,42 @@ public:
     // a vertical speed.
     std::optional<double> height_flown_to_ft() const;
 
-    // **Its pitch loop's integral**, degrees: the one part of its state a
-    // prediction that engaged its own is told with every word
-    // (sim::Transition::Carried).
+    // **Its pitch loop's integral**, degrees: told with every word to a
+    // prediction that engaged its own (sim::Transition::Carried).
     // Engaged a step apart - a selector that reached the server a step later
     // than the clocks' difference places it - two autopilots seeded it
     // apart, and since both are put back to the server's motion at every
     // word they integrate alike from then on, so the difference stayed:
     // 21 mm at the median and 2.9 degrees of pitch at worst, flown in one
     // process (PROJECT_STATUS.md, 2026-10-16). Of its 56 numbers that
-    // differed, this alone told puts it right.
+    // differed, this alone told puts that right.
     double pitch_integral_deg() const { return pitch_integral_deg_; }
     void put_pitch_integral_deg(double deg) { pitch_integral_deg_ = deg; }
+    // **And what its speed capture holds** (`holding_speed_`, autopilot.cpp),
+    // told with it: whether it holds the speed, whether early, the climb it
+    // holds back to, ft/min, and the throttle integral it winds. The capture
+    // latches as her speed's trend passes a knot a second, and the server's
+    // and a prediction's trends differ in its third figure: one latched and
+    // opened its throttle, the other did not, and nothing in the motion says
+    // so - 1.22 degrees of pitch off at worst and 0.14 m at the median, for
+    // the rest of the flight, in one take-back of 400
+    // (docs/status, 2026-12-09-stovl-capture-told).
+    struct SpeedHeld {
+        bool holding = false;
+        bool early = false;
+        double climb_limit_fpm = 0.0;
+        double throttle_integral = 0.0;
+        bool operator==(const SpeedHeld&) const = default;
+    };
+    SpeedHeld speed_held() const {
+        return {holding_speed_, early_hold_, climb_limit_fpm_, throttle_integral_};
+    }
+    void put_speed_held(const SpeedHeld& held) {
+        holding_speed_ = held.holding;
+        early_hold_ = held.early;
+        climb_limit_fpm_ = held.climb_limit_fpm;
+        throttle_integral_ = held.throttle_integral;
+    }
     // **And the rest it carries from step to step**, for a client begun on the
     // law it flies in (Transition::State): one engaged afresh on the law's last
     // controls fades out an offset of its own and seeds its integrals again,

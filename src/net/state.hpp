@@ -183,6 +183,20 @@ struct OwnMotion {
     // at the median, nearly 3 degrees of pitch (PROJECT_STATUS.md,
     // 2026-10-16). Since version 13.
     std::optional<float> stovl_pitch_integral_deg;
+    // **And what that autopilot's speed capture holds**
+    // (sim::Autopilot::SpeedHeld), told with the pitch integral and only with
+    // it: whether it holds the speed, whether early, the climb it holds back
+    // to, ft/min, and its throttle integral. Latched on a hair of her speed's
+    // trend, one end's held and the other's not, and nothing put them
+    // together again. Since version 32.
+    struct SpeedHeld {
+        bool holding = false;
+        bool early = false;
+        float climb_limit_fpm = 0.0F;
+        float throttle_integral = 0.0F;
+        bool operator==(const SpeedHeld&) const = default;
+    };
+    SpeedHeld stovl_speed_held;
 
     bool operator==(const OwnMotion&) const = default;
 };
@@ -205,8 +219,9 @@ inline std::optional<double> stovl_pitch_integral(const OwnMotion& m) {
 }
 
 // The flag and the motion after it: three doubles, ten floats, the steps,
-// the height asked, and the pitch integral's flag and value.
-inline constexpr std::size_t own_motion_bytes = 1 + 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4;
+// the height asked, the pitch integral's flag and value, and the speed held:
+// its two flags in a byte, and two floats.
+inline constexpr std::size_t own_motion_bytes = 1 + 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4 + 1 + 2 * 4;
 
 // **The controls of the aircraft this client is watching** (`WATCH`), which
 // only its own state update carries: riding along in another aircraft shows

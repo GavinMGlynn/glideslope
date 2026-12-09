@@ -3470,13 +3470,12 @@ public:
         prediction_->hear_wrecked(own != state.aircraft.end() &&
                                   own->condition == glideslope::net::Condition::wrecked);
         // And the height her STOVL law was asked to hold there, and its
-        // autopilot's pitch integral, put on this client's law where one
+        // autopilot's pitch integral and speed held, put on this client's law where one
         // flies her (sim::Prediction) - from the word as it was placed.
         const glideslope::sim::Prediction::Correction c = prediction_->reconcile_placed(
             m, state.last_input_applied, settled->at_step,
             glideslope::net::stovl_height_asked(*state.yours),
-            glideslope::sim::Transition::Carried{
-                glideslope::net::stovl_pitch_integral(*state.yours)});
+            glideslope::frontend::carried_told(*state.yours));
         if (prediction_->lost()) {
             joined_let_go_ += joined_put_right ? 1 : 0;
             let_go(prediction_->newest());
@@ -4598,8 +4597,7 @@ private:
                     law->simulation_time_s *
                     static_cast<double>(glideslope::sim::steps_per_second))),
                 glideslope::net::stovl_height_asked(law->motion),
-                glideslope::sim::Transition::Carried{
-                    glideslope::net::stovl_pitch_integral(law->motion)},
+                glideslope::frontend::carried_told(law->motion),
                 glideslope::frontend::law_heard(*law));
         }
         // From where the server said it was to where it is now: every step
