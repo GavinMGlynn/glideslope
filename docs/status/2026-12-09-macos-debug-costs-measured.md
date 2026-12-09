@@ -19,5 +19,7 @@ with its reason, and 0 awaiting measurement. The 58th is that test itself,
 which Linux alone registers. Seen red with one measured test taken out of the
 table.
 
-A test added from now on is listed as awaiting measurement until the table is
-measured again: macOS debug runs on no pull request.
+Those are the tests of `main` at b6a46b11, the code that run ran. A test newer
+than it is listed as awaiting measurement until the table is measured again,
+since macOS debug runs on no pull request. The speed capture's two
+(2026-12-09-stovl-capture-told) land with this and are the first.

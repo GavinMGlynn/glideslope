@@ -190,9 +190,9 @@ GLIDESLOPE_TEST(every_single_byte_change_to_a_state_packet_is_read_or_refused) {
 }
 
 // **A number that is not one is refused, in every field that holds one.** The
-// clock, the nine numbers of an aircraft, and the fifteen of the client's own
-// motion - twenty-five fields - against a NaN and both infinities:
-// seventy-five cases, counted. Each is refused by the writer; a reader given
+// clock, the nine numbers of an aircraft, and the seventeen of the client's own
+// motion - twenty-seven fields - against a NaN and both infinities:
+// eighty-one cases, counted. Each is refused by the writer; a reader given
 // one anyway refuses it too, in every field but an aircraft's three
 // velocities, which since version 15 are sixteenths of a metre a second on
 // the wire and cannot hold one: 72 of the 81 read, the 9 named.
@@ -426,9 +426,21 @@ GLIDESLOPE_TEST(a_state_packets_stovl_height_asked_is_none_at_minus_one_and_refu
               "and -1 alone is no law: " + std::to_string(ft));
         ++walked;
     }
-    // The height asked is the four bytes before the pitch integral's five,
-    // and those the watched controls' flag.
+    // The height asked is the four bytes before the pitch integral's five, the
+    // speed held's nine, and the watched controls' flag. A good height put
+    // there is read, so what is refused below is the height and not the place.
     const auto good = *write_state(with(450.25F));
+    {
+        auto bytes = good;
+        const float ft = 100.0F;
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &ft, sizeof(bits));
+        for (std::size_t i = 0; i < 4; ++i) {
+            bytes[bytes.size() - 19 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
+        }
+        const auto back = read_state(all_of(bytes));
+        check(back && *back == with(ft), "a good height put in the bytes is read as that height");
+    }
     for (const float ft : refused) {
         check(!write_state(with(ft)).has_value(),
               "a height asked of " + std::to_string(ft) + " refuses being written");
@@ -436,7 +448,7 @@ GLIDESLOPE_TEST(a_state_packets_stovl_height_asked_is_none_at_minus_one_and_refu
         std::uint32_t bits = 0;
         std::memcpy(&bits, &ft, sizeof(bits));
         for (std::size_t i = 0; i < 4; ++i) {
-            bytes[bytes.size() - 10 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
+            bytes[bytes.size() - 19 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
         }
         check(!read_state(all_of(bytes)).has_value(),
               "and being read: " + std::to_string(ft));

@@ -164,7 +164,9 @@ public:
     // (Transition::Carried): the wing-borne autopilot's pitch integral, put
     // on the law put back with the height, where that law has an autopilot
     // to take it. Seeded a step apart - the selector placed a step off - it
-    // stayed apart, 21 mm at the median, as the height did.
+    // stayed apart, 21 mm at the median, as the height did. And with it what
+    // that autopilot's speed capture holds (Autopilot::SpeedHeld), which one
+    // end alone may take up.
     //
     // **And, joining her while a law flies her, the whole of that law**
     // (`stovl_law`, Controller::LawState, the server's at the same step):

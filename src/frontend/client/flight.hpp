@@ -343,8 +343,8 @@ public:
     // (sim::Prediction); `wrecked`, that the aircraft is a wreck, held
     // where the server holds it and not flown (sim::Prediction::hear_wrecked);
     // `stovl_height_asked_ft`, the height the server's STOVL law was asked to
-    // hold, and `stovl_carried`, its autopilot's pitch integral, put on this
-    // client's where one flies her (sim::Prediction).
+    // hold, and `stovl_carried`, its autopilot's pitch integral and speed
+    // held, put on this client's where one flies her (sim::Prediction).
     // **A prediction gone to a number not finite is let go of**
     // (sim::Prediction::lost): said once for each thing it went to, and the
     // server's motion taken back as on a fresh start (adopt). Whether it was.
