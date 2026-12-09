@@ -2287,7 +2287,7 @@ What the client with the window does that the command-line client does, and what
       were unmeasured, each counted at 60 s. *Verification: the table is
       measured again from a night's run, and none of macOS debug's tests are
       unmeasured.* Done 2026-12-09: the last 17 measured from `main`'s full run
-      (48196435226); none unmeasured. A test fails if one measured is dropped.
+      (48196435226); none of that run's is unmeasured.
 - [x] **The wheels-up slide test counts the Mosquito as fixed-gear.** It
       looked for `<retractable>1</retractable>`, and her model writes it with
       spaces. Both wheels-up tests now ask the loaded model.
