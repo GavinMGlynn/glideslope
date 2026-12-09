@@ -4865,15 +4865,12 @@ public:
             // (sim::Transition::Carried), seeded a step apart when her
             // selector reached the server a step off and kept apart by the
             // same motion: 21 mm at the median, nearly 3 degrees of pitch
-            // (PROJECT_STATUS, 2026-10-16).
+            // (PROJECT_STATUS, 2026-10-16). And what its speed capture holds,
+            // which a hair of her speed's trend decides.
             if (a.controller && a.controller->transition()) {
                 out.stovl_height_asked_ft = static_cast<float>(
                     std::max(0.0, a.controller->stovl_height_asked_ft()));
-                const glideslope::sim::Transition::Carried carried =
-                    a.controller->transition()->carried();
-                if (carried.pitch_integral_deg) {
-                    out.stovl_pitch_integral_deg = static_cast<float>(*carried.pitch_integral_deg);
-                }
+                glideslope::frontend::say_carried(a.controller->transition()->carried(), out);
             }
             return out;
         }

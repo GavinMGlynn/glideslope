@@ -349,7 +349,7 @@ void Flight::adopt(const sim::Motion& motion, const std::optional<net::LawState>
             static_cast<std::uint64_t>(std::llround(
                 law->simulation_time_s * static_cast<double>(sim::steps_per_second))),
             net::stovl_height_asked(law->motion),
-            sim::Transition::Carried{net::stovl_pitch_integral(law->motion)},
+            frontend::carried_told(law->motion),
             frontend::law_heard(*law));
     }
 }

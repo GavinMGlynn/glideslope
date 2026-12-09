@@ -183,13 +183,16 @@ public:
     // side from her as that side sees her when the law is made, a step apart
     // when the selector reached the server a step off, and kept apart by
     // both being put back to the same motion. Measured, of the law's state
-    // only the wing-borne autopilot's pitch integral needed telling
-    // (PROJECT_STATUS.md, 2026-10-16). None only when no wing-borne
+    // the wing-borne autopilot's pitch integral needed telling
+    // (PROJECT_STATUS.md, 2026-10-16), and what its speed capture holds
+    // (Autopilot::SpeedHeld), which a hair of her speed's trend decides. Both
+    // or neither: none only when no wing-borne
     // autopilot is flying her: no law, or a law flying her jet-borne,
     // hovering, or converting back from jet-borne - whose laws' own
     // integrals are not carried.
     struct Carried {
         std::optional<double> pitch_integral_deg;
+        std::optional<Autopilot::SpeedHeld> speed_held;
         bool operator==(const Carried&) const = default;
     };
     Carried carried() const;

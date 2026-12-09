@@ -124,6 +124,7 @@ Transition::Carried Transition::carried() const {
     Carried out;
     if (autopilot_) {
         out.pitch_integral_deg = autopilot_->pitch_integral_deg();
+        out.speed_held = autopilot_->speed_held();
     }
     return out;
 }
@@ -131,6 +132,9 @@ Transition::Carried Transition::carried() const {
 void Transition::carry(const Carried& carried) {
     if (autopilot_ && carried.pitch_integral_deg) {
         autopilot_->put_pitch_integral_deg(*carried.pitch_integral_deg);
+    }
+    if (autopilot_ && carried.speed_held) {
+        autopilot_->put_speed_held(*carried.speed_held);
     }
 }
 

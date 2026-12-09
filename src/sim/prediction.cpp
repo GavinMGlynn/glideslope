@@ -338,7 +338,7 @@ Prediction::Correction Prediction::reconcile_placed(const Motion& server,
     began_.erase(began_.begin(), began_.lower_bound(last_applied));
     sent_.erase(sent_.begin(), sent_.lower_bound(last_applied));
     // The server's word is an input too: its motion, and the STOVL law's
-    // height asked and pitch integral where it carries them.
+    // height asked, pitch integral and speed held where it carries them.
     if (!lost_) {
         if (const auto bad = first_not_finite(server)) {
             lost_ = Lost{"the server's word's " + *bad, flying_step_};
@@ -347,6 +347,12 @@ Prediction::Correction Prediction::reconcile_placed(const Motion& server,
         } else if (stovl_carried.pitch_integral_deg &&
                    !std::isfinite(*stovl_carried.pitch_integral_deg)) {
             lost_ = Lost{"the server's word's stovl pitch_integral_deg", flying_step_};
+        } else if (stovl_carried.speed_held &&
+                   !std::isfinite(stovl_carried.speed_held->climb_limit_fpm)) {
+            lost_ = Lost{"the server's word's stovl climb_limit_fpm", flying_step_};
+        } else if (stovl_carried.speed_held &&
+                   !std::isfinite(stovl_carried.speed_held->throttle_integral)) {
+            lost_ = Lost{"the server's word's stovl throttle_integral", flying_step_};
         }
     }
     if (lost_) {

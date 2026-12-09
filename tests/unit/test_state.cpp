@@ -195,7 +195,7 @@ GLIDESLOPE_TEST(every_single_byte_change_to_a_state_packet_is_read_or_refused) {
 // seventy-five cases, counted. Each is refused by the writer; a reader given
 // one anyway refuses it too, in every field but an aircraft's three
 // velocities, which since version 15 are sixteenths of a metre a second on
-// the wire and cannot hold one: 66 of the 75 read, the 9 named.
+// the wire and cannot hold one: 72 of the 81 read, the 9 named.
 GLIDESLOPE_TEST(a_state_packet_refuses_a_nan_and_an_infinity_in_every_field) {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const double up = std::numeric_limits<double>::infinity();
@@ -214,18 +214,20 @@ GLIDESLOPE_TEST(a_state_packet_refuses_a_nan_and_an_infinity_in_every_field) {
         m.pqr_radps = {0.01F, -0.02F, 0.03F};
         m.stovl_height_asked_ft = 450.0F;
         m.stovl_pitch_integral_deg = 2.5F;
+        m.stovl_speed_held = {true, true, 20.5F, 0.375F};
         s.yours = m;
         return s;
     };
 
     // Setting one field of a packet, by number, so the walk can say how many
     // fields there are and check it covered them.
-    const std::size_t fields = 25; // the clock; an aircraft's three positions,
+    const std::size_t fields = 27; // the clock; an aircraft's three positions,
                                    // three velocities and three angles; and the
                                    // own motion's three positions, four
                                    // quaternion terms, three velocities, three
-                                   // rates, the height its STOVL law asks and
-                                   // its autopilot's pitch integral
+                                   // rates, the height its STOVL law asks,
+                                   // its autopilot's pitch integral, and its
+                                   // speed held's climb and throttle integral
     std::size_t walked = 0;
     std::size_t not_on_the_wire = 0;
     for (const double bad : wrong) {
@@ -253,7 +255,9 @@ GLIDESLOPE_TEST(a_state_packet_refuses_a_nan_and_an_infinity_in_every_field) {
             case 20: case 21: case 22: m.pqr_radps[field - 20] = f; break;
             case 23: m.stovl_height_asked_ft = f; break;
             case 24: m.stovl_pitch_integral_deg = f; break;
-            default: check(false, "a field that is not one of the twenty-five"); break;
+            case 25: m.stovl_speed_held.climb_limit_fpm = f; break;
+            case 26: m.stovl_speed_held.throttle_integral = f; break;
+            default: check(false, "a field that is not one of the twenty-seven"); break;
             }
             check(!write_state(s).has_value(),
                   "field " + std::to_string(field) + " refuses being written");
@@ -296,6 +300,10 @@ GLIDESLOPE_TEST(a_state_packet_refuses_a_nan_and_an_infinity_in_every_field) {
                     // Past the height asked and the pitch integral's flag.
                     at += 3 * 8 + 10 * 4 + 2 + 4 + 1;
                     is_float = true;
+                } else if (field >= 25) {
+                    // Past the pitch integral and the speed held's flags.
+                    at += 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4 + 1 + (field - 25) * 4;
+                    is_float = true;
                 } else {
                     at += 3 * 8 + (field - 13) * 4;
                     is_float = true;
@@ -323,9 +331,9 @@ GLIDESLOPE_TEST(a_state_packet_refuses_a_nan_and_an_infinity_in_every_field) {
     }
     check(walked == wrong.size() * fields,
           "all " + std::to_string(wrong.size() * fields) + " cases were walked");
-    check(walked == 75, "seventy-five cases, not " + std::to_string(walked));
+    check(walked == 81, "eighty-one cases, not " + std::to_string(walked));
     check(not_on_the_wire == 9,
-          "the reader was given 66 of them: the velocities' 9 cannot be written, not " +
+          "the reader was given 72 of them: the velocities' 9 cannot be written, not " +
               std::to_string(not_on_the_wire));
 }
 
@@ -350,18 +358,22 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_clients_own_motion) {
           "and is " + std::to_string(glideslope::net::state_bytes(3, true)) + " bytes, not " +
               std::to_string(with->size()));
     // How far into its newest input the server had flown it, little-endian;
-    // then the height its STOVL law asks, an f32; and last the pitch
-    // integral's flag and value, nought with none - just before the watched
-    // controls' flag (since version 13).
-    check((*with)[with->size() - 12] == 0x34 && (*with)[with->size() - 11] == 0x12,
+    // then the height its STOVL law asks, an f32; then the pitch
+    // integral's flag and value, nought with none (since version 13); and
+    // last the speed held, nought with none (since version 32) - just before
+    // the watched controls' flag.
+    check((*with)[with->size() - 21] == 0x34 && (*with)[with->size() - 20] == 0x12,
           "the steps into the input follow the rates, least first");
-    check((*with)[with->size() - 10] == 0x00 && (*with)[with->size() - 9] == 0x00 &&
-              (*with)[with->size() - 8] == 0xC0 && (*with)[with->size() - 7] == 0x3F,
+    check((*with)[with->size() - 19] == 0x00 && (*with)[with->size() - 18] == 0x00 &&
+              (*with)[with->size() - 17] == 0xC0 && (*with)[with->size() - 16] == 0x3F,
           "the height asked follows them, an f32, least first");
-    check((*with)[with->size() - 6] == 0x00 && (*with)[with->size() - 5] == 0x00 &&
-              (*with)[with->size() - 4] == 0x00 && (*with)[with->size() - 3] == 0x00 &&
-              (*with)[with->size() - 2] == 0x00,
+    check((*with)[with->size() - 15] == 0x00 && (*with)[with->size() - 14] == 0x00 &&
+              (*with)[with->size() - 13] == 0x00 && (*with)[with->size() - 12] == 0x00 &&
+              (*with)[with->size() - 11] == 0x00,
           "and no pitch integral is its flag, 00, and four bytes of nought");
+    check(std::all_of(with->end() - 10, with->end() - 1,
+                      [](std::uint8_t b) { return b == 0x00; }),
+          "and no speed held is nine bytes of nought");
     const auto back = read_state(all_of(*with));
     check(back.has_value() && *back == s, "and is read back the same");
 
@@ -466,8 +478,9 @@ GLIDESLOPE_TEST(a_state_packets_stovl_pitch_integral_rides_with_a_flag_and_is_re
     }
     std::size_t refused = 0;
     const auto none = *write_state(with(450.0F, std::nullopt));
-    // The flag is the fifth byte from the watched controls' flag.
-    const std::size_t flag_at = none.size() - 6;
+    // The flag, its value's four bytes, the speed held's nine, and the watched
+    // controls' flag.
+    const std::size_t flag_at = none.size() - 15;
     check(none[flag_at] == 0x00, "with none the flag is 00");
     for (int flag = 2; flag < 256; ++flag) {
         auto bytes = none;
@@ -819,7 +832,7 @@ glideslope::net::LawState law_converting() {
 
 // **A `LAW_STATE` is read exactly as written, or refused** (docs/TRANSPORT.md,
 // `LAW_STATE`): jet-borne, hovering and converting on a wing-borne autopilot,
-// each read back equal, at 371, 427 and 621 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
+// each read back equal, at 380, 436 and 630 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
 // `03`; `80` without `40` (every bit of the flags is a flag); `04`
 // without `02`; `20` without `10`; a hover law where she is jet-borne and
 // none where she hovers; a value after an unset lever or selector flag
@@ -828,7 +841,7 @@ glideslope::net::LawState law_converting() {
 // nought; and a
 // NaN and an infinity in every one of its 73
 // `f64` numbers past the clock (35 of the law, 7 of the hover law, 31 of the
-// autopilot) and the clock itself, and in each of the own motion's 12 floats - counted, every
+// autopilot) and the clock itself, and in each of the own motion's 14 floats - counted, every
 // one refused, and the space walked stated.
 GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     using glideslope::net::LawState;
@@ -843,7 +856,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         LawState got;
         check(glideslope::net::read(b, got) && got == m,
               std::string(hovering ? "hovering" : "jet-borne") + " reads back as written");
-        check(b.size() == (hovering ? 427u : 371u),
+        check(b.size() == (hovering ? 436u : 380u),
               "its size is " + std::to_string(b.size()));
     }
     const LawState converting = law_converting();
@@ -852,7 +865,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         LawState got;
         check(glideslope::net::read(conv, got) && got == converting,
               "converting reads back as written, its autopilot with it");
-        check(conv.size() == 621u, "its size converting is " + std::to_string(conv.size()));
+        check(conv.size() == 630u, "its size converting is " + std::to_string(conv.size()));
         // Each flag alone, so that none is read as another.
         for (std::size_t i = 0; i < LawState::autopilot_flags; ++i) {
             LawState one = converting;
@@ -868,9 +881,9 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     }
     const std::vector<std::uint8_t> jet = bytes(law_example(false));
     const std::vector<std::uint8_t> hover = bytes(law_example(true));
-    constexpr std::size_t stage_at = 89;
-    constexpr std::size_t flags_at = 90;
-    constexpr std::size_t numbers_at = 91;
+    constexpr std::size_t stage_at = 98;
+    constexpr std::size_t flags_at = 99;
+    constexpr std::size_t numbers_at = 100;
     std::size_t cases = 0;
     const auto refuse = [&](std::vector<std::uint8_t> b, const std::string& what) {
         check(refused(std::move(b)), what + " is refused");
@@ -1002,8 +1015,9 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         }
         ++numbers;
     }
-    // Every float of the own motion: ten, the height asked and the pitch
-    // integral (written with its flag set, so that it is read).
+    // Every float of the own motion: ten, the height asked, the pitch
+    // integral (written with its flag set, so that it is read) and the speed
+    // held's two.
     LawState with_integral = law_example(true);
     with_integral.motion.stovl_pitch_integral_deg = 2.0F;
     const std::vector<std::uint8_t> withi = bytes(with_integral);
@@ -1011,6 +1025,8 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     for (std::size_t i = 0; i < 10; ++i) f32_at.push_back(38 + 4 * i);
     f32_at.push_back(80);
     f32_at.push_back(85);
+    f32_at.push_back(90);
+    f32_at.push_back(94);
     for (const std::size_t at : f32_at) {
         for (const std::uint32_t bits : {0x7FC00000u, 0x7F800000u}) {
             auto b = withi;
@@ -1019,9 +1035,83 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         }
         ++numbers;
     }
-    std::printf("  %zu refusals built, over %zu numbers (74 f64, 12 f32)\n", cases, numbers);
-    check(numbers == 86, "every number walked: " + std::to_string(numbers));
-    check(cases == 6 + 4 + 1 + 5 + 4 + 86 * 2, "every refusal built: " + std::to_string(cases));
+    std::printf("  %zu refusals built, over %zu numbers (74 f64, 14 f32)\n", cases, numbers);
+    check(numbers == 88, "every number walked: " + std::to_string(numbers));
+    check(cases == 6 + 4 + 1 + 5 + 4 + 88 * 2, "every refusal built: " + std::to_string(cases));
+}
+
+// **What her autopilot's speed capture holds rides with its pitch integral,
+// read exactly or refused** (docs/TRANSPORT.md, "State updates"; since `20`).
+// Each of its two flags' four settings, with numbers either side of nought,
+// read back equal (4); every byte but those four refused (252); and, with no
+// pitch integral, any of it not nought refused by the reader - its three
+// other flags, and 1 and -0 in each number (7) - and by the writer (4).
+GLIDESLOPE_TEST(a_state_packets_stovl_speed_held_rides_with_the_pitch_integral_and_is_read_exactly_or_refused) {
+    using SpeedHeld = glideslope::net::OwnMotion::SpeedHeld;
+    const auto with = [](std::optional<float> integral, const SpeedHeld& held) {
+        StatePacket s = a_packet(1);
+        glideslope::net::OwnMotion m;
+        m.attitude = {1.0F, 0.0F, 0.0F, 0.0F};
+        m.stovl_height_asked_ft = 450.0F;
+        m.stovl_pitch_integral_deg = integral;
+        m.stovl_speed_held = held;
+        s.yours = m;
+        return s;
+    };
+    std::size_t kept = 0;
+    for (const bool holding : {false, true}) {
+        for (const bool early : {false, true}) {
+            const StatePacket s = with(
+                2.5F, {holding, early, holding ? 45.59F : -1200.25F, early ? 0.3785F : 0.0F});
+            const auto bytes = write_state(s);
+            check(bytes.has_value(), "a speed held is written");
+            const auto back = read_state(all_of(*bytes));
+            check(back && *back == s, "and read back the same");
+            ++kept;
+        }
+    }
+    // Its byte, two floats, and the watched controls' flag.
+    const auto put = [](std::vector<std::uint8_t> bytes, std::size_t at, float v) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &v, sizeof bits);
+        for (std::size_t i = 0; i < 4; ++i) {
+            bytes[at + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
+        }
+        return bytes;
+    };
+    const std::vector<std::uint8_t> some = *write_state(with(2.5F, {}));
+    const std::size_t held_at = some.size() - 10;
+    std::size_t refused = 0;
+    for (int flags = 4; flags < 256; ++flags) {
+        auto bytes = some;
+        bytes[held_at] = static_cast<std::uint8_t>(flags);
+        refused += read_state(all_of(bytes)) ? 0u : 1u;
+    }
+    check(refused == 252, "every byte past 03 is refused: " + std::to_string(refused));
+    const std::vector<std::uint8_t> none = *write_state(with(std::nullopt, {}));
+    for (int flags = 1; flags < 4; ++flags) {
+        auto bytes = none;
+        bytes[held_at] = static_cast<std::uint8_t>(flags);
+        check(!read_state(all_of(bytes)), "a flag with no pitch integral is refused");
+        ++refused;
+    }
+    for (const std::size_t at : {held_at + 1, held_at + 5}) {
+        for (const float v : {1.0F, -0.0F}) {
+            check(!read_state(all_of(put(none, at, v))),
+                  "a number with no pitch integral is refused");
+            ++refused;
+        }
+    }
+    for (const SpeedHeld& held : {SpeedHeld{true, false, 0.0F, 0.0F},
+                                  SpeedHeld{false, true, 0.0F, 0.0F},
+                                  SpeedHeld{false, false, 1.0F, 0.0F},
+                                  SpeedHeld{false, false, 0.0F, 1.0F}}) {
+        check(!write_state(with(std::nullopt, held)), "nor is it written");
+        ++refused;
+    }
+    check(kept == 4 && refused == 263,
+          "four kept and 263 refused, not " + std::to_string(kept) + " and " +
+              std::to_string(refused));
 }
 
 // **A surface's deflection goes on the wire to the nearest half degree, and
