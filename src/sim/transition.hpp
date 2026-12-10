@@ -83,7 +83,9 @@ public:
     //                distance to it along her heading, so that she slows to
     //                a stop over it;
     //   hovering     the hover law holds over it, not over where she
-    //                stopped.
+    //                stopped: she comes to a hover where she stops, is
+    //                moved to it at her translational rate command's
+    //                speed, and is held over it within `held_within_ft`.
     //
     // Without one she hovers where she stops, as before.
     //
@@ -134,6 +136,9 @@ public:
         std::optional<Inceptors> pilot;
     };
     static constexpr double steer_within_ft = 2000.0;
+    // How near a point she is moved to in the hover before the hover law
+    // holds her over it.
+    static constexpr double held_within_ft = 100.0;
 
     // **How far ahead of a point she must be asked for a hover over it** to
     // stop over it, from `kcas` wing-borne: the distance she stops in at her

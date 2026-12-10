@@ -2634,13 +2634,15 @@ The language model that plans: its routes, its recordings and what it is told.
       aircraft passes it within 100 m; recorded and played back.* Done
       2026-12-10: Haiku 4.5 marked the Opera House, passed 1 m from it;
       every recording made again.
-- [ ] **An F-35B planned to climb out at 250 kt is wrecked after take-off.**
+- [x] **An F-35B planned to climb out at 250 kt is wrecked after take-off.**
       Sonnet 5.5's plan (07, `takeoff 500`, a waypoint at 2,000 ft and
       250 kt, then `land_vertically` on Centennial Park) was taken by the
       planner and flown into the ground soon after she climbed out, and
       again each time she flew again. Found 2026-12-10 recording again.
       *Verification: that plan, flown by the server, lands her on its point,
-      or the planner refuses it saying why.*
+      or the planner refuses it saying why.* Done 2026-12-11: stopping 3.2 km
+      past the point, she was pulled back to it at 115 kt into the ground;
+      now she is moved back at her 30 kt hover speed, and lands on it.
 - [ ] **The window copilot test's copilot never answered once** (Windows
       release): asked, then nothing in five minutes, the aircraft on the
       ground. *Verification: the cause named, and a month of CI runs without

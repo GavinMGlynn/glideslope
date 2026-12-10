@@ -394,7 +394,10 @@ Since 2026-12-10 both models know a vertical landing:
 an F-35B may be planned, or routed by her copilot, to land vertically on a
 point, at a weight she hovers at (protocol 33). Sonnet 5.5, asked to land her
 in the middle of Centennial Park, planned it, and the server landed her on
-its point. No copilot's answer with one is recorded yet.
+its point. No copilot's answer with one is recorded yet. Since 2026-12-11 a
+point she cannot stop short of is flown past and come back to in the hover
+at her 30 kt hover speed: Sonnet's plan to climb out at 250 kt to a waypoint
+3.3 km short of it had flown her into the ground, pulled back at 115 kt.
 Since 2026-12-10 both models know `flyover`, a waypoint flown over rather
 than by (protocol 34): Haiku 4.5's copilot, told to fly over the Opera House
 and turn there, marked it, and the Cessna passed 1 m from it.

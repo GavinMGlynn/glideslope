@@ -1,0 +1,11 @@
+# Claude Sonnet 5.5's plan for an F-35B at Sydney told to "take off, fly to
+# Centennial Park and land vertically in the middle of the park" (2026-12-10):
+# a climb-out at 250 kt to a waypoint 3.3 km short of the point, nearer than
+# she stops in from that speed. The AI flew her into the ground each time,
+# pulling her back to the point at 115 kt from 3.2 km past it.
+aircraft f35b
+loading vertical_landing
+runway 07 -33.943699 151.164001 16 74 2530
+takeoff 500
+waypoint BONDI_JCT -33.9150 151.2050 2000 250
+land_vertically CENTENNIAL -33.8978 151.2330 30
