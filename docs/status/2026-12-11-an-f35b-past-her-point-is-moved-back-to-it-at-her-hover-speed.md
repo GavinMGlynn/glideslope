@@ -29,10 +29,15 @@ planner takes it as given; nothing is refused.
   (`Transition::held_within_ft`), and the hover law's place loop takes her
   the last of the way. Without this, moved at the speed she stops in, her
   hold was re-placed where she was at every step and she never settled.
+- **Each part of that move keeps within its own limit**: 30 kt ahead, 30 kt
+  aft, 20 kt to the side, with its direction kept. Asked 30 kt along the
+  bearing, she was moved 30 kt sideways to a point abeam. That code had
+  never run before, because the hold sat on the point from the start.
 - **`glideslope_cli fly-plan` no longer reads past a plan's waypoints.** A
   vertical landing's point is one more waypoint than the plan wrote
   (`Controller::to_its_point`), and AddressSanitizer stopped fly-plan there
-  (a heap-use-after-free). It was found flying this plan.
+  (a heap-use-after-free). It was found flying this plan. Its last line now
+  names the point she is flying to, not "the end".
 
 A turn to face a far point before moving to it was tried as well. It was
 taken out: without it she still lands, moved back at 30 kt aft, so no test
@@ -53,8 +58,13 @@ showed it was needed.
     from a committed recording, and was searched as the others were.
 - `the_cli_flies_a_plan_on_past_its_last_waypoint_to_its_vertical_landing`
   flies the same plan (tests/data/plans/) for a minute with fly-plan: past
-  BONDI_JCT and on.
-- The 47 tests on hovers, vertical landings and the transition law pass,
+  BONDI_JCT and on to CENTENNIAL.
+- `the_f35b_moved_to_a_point_in_the_hover_keeps_within_her_speed_limits_ahead_aft_and_to_the_side`
+  (tests/unit/test_figures.cpp) hovers her at 150 ft and asks her over a
+  point 1,500 ft away on each of 4 of 4 sides. At most she went 30.8 kt
+  ahead, 30.7 aft and 20.1 to the side, each within 2 kt of its limit, and
+  she was held over the point within 10 ft in 69-84 s.
+- The 48 tests on hovers, vertical landings and the transition law pass,
   among them:
   - `a_client_taking_over_an_ai_f35b_hovering_predicts_her_from_the_servers_law_state`;
   - the planner's own Centennial Park landing: 0.0 m, 3.0 ft/s, as before.
@@ -64,8 +74,11 @@ showed it was needed.
 - With transition.cpp as on main, the new server test failed, the aircraft
   a wreck ("hit the ground", then "struck the ground" each time she flew
   again).
-- With cli/main.cpp as on main, the fly-plan test failed:
-  AddressSanitizer, heap-use-after-free.
+- With cli/main.cpp as on main, the fly-plan test failed in linux-debug,
+  the sanitized build: AddressSanitizer, heap-use-after-free. A build
+  without the sanitizer may read past the end and still pass.
+- Without the scaling to each limit, the unit test failed: 29.8 kt to the
+  side, for the point 90 degrees off her nose.
 - Without the 100 ft hold, the take-over test failed. The AI's F-35B hovered
   over its point but never stayed under 0.5 m/s for the 3 s the take-over
   waits for. After 313 s she ran out of fuel and fell.

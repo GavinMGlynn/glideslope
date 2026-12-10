@@ -410,8 +410,17 @@ Hover::Command Transition::step(const Target& target) {
             } else {
                 const double bearing = std::atan2(east, north);
                 const double psi = hover_->heading_deg() * rad_per_deg;
-                asked.ahead_kt = v_kt * std::cos(bearing - psi);
-                asked.right_kt = v_kt * std::sin(bearing - psi);
+                const double ahead_kt = v_kt * std::cos(bearing - psi);
+                const double right_kt = v_kt * std::sin(bearing - psi);
+                // Each part within her translational rate command's limit
+                // that way - ahead, aft, or to the side - its direction kept.
+                const double scale =
+                    std::min({1.0,
+                              (ahead_kt >= 0.0 ? trc_kt_ : trc_aft_kt_) /
+                                  std::max(std::abs(ahead_kt), 1e-9),
+                              trc_side_kt_ / std::max(std::abs(right_kt), 1e-9)});
+                asked.ahead_kt = ahead_kt * scale;
+                asked.right_kt = right_kt * scale;
             }
         }
         if (target.pilot) {
