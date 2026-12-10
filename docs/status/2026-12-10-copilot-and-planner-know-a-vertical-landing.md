@@ -24,14 +24,15 @@ a copilot's question with a landing" stays open.
   aircraft f35b
   loading vertical_landing
   runway 07 -33.943699 151.164001 16 74 2530
-  takeoff 1000
-  waypoint APPROACH -33.9100 151.2000 1500 200
+  takeoff 500
+  waypoint BOTANY_NORTH -33.9150 151.2050 2000 220
   land_vertically CENTENNIAL_PARK -33.8980 151.2330 10
   ```
 
   The point is about 70 m from the park's centre (33.8985 S, 151.2335 E); the
   test allows 500 m. The server flew her at 37,530 lb. She took off from 07,
-  hovered over the point and landed **0.0 m from it at 3.0 ft/s**.
+  hovered over the point and landed **0.0 m from it at 3.0 ft/s**, 58.1 s
+  after her hover over it began (10 s asked).
 - **A copilot's route, on the server.** With a route of one waypoint over Bondi
   and then `land_vertically` on Centennial Park, the F-35B at her
   vertical-landing loading lands 0.0 m from the point at 3.0 ft/s, 78 s after
@@ -112,6 +113,11 @@ The existing unit flight (a plan converting straight towards its pad) still
 touches 0.0 ft from it, 110 s after she first reached the hover.
 
 ## Limits
+
+- The hover over the point has been flown only in still air. Its count restarts
+  if she drifts more than 20 ft from the point before her let-down begins, so
+  air that never held her within that for the plan's seconds would keep her
+  hovering. No flight in wind has tried it.
 
 - The point's ground is not checked. A model may put her down on water or on a
   slope, as a player's own STOVL landing may (THREATS.md).
