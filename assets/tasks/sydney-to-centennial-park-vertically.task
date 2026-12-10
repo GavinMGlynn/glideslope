@@ -1,0 +1,8 @@
+# A flight from the ground that ends in a vertical landing on a named place:
+# what the planner's vertical-landing tests ask a model
+# (tests/cmake/planned_vertical_landing.cmake). An F-35B at Sydney; the model
+# is told she can land vertically at a loading light enough to hover, and
+# where the place is is the model's to know.
+aircraft f35b
+airport YSSY
+task take off, fly to Centennial Park and land vertically in the middle of the park

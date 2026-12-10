@@ -628,6 +628,12 @@ public:
     // hover law's (sim/hover.cpp).
     static constexpr double land_below_ft = 20.0;
     static constexpr double vertical_hover_ft = 150.0;
+    // How near a plan's vertical landing point she hovers before its hover
+    // is counted, and so before she is let down (`over_point_since_s_`).
+    static constexpr double over_point_within_ft = 10.0;
+    // **Over a plan's vertical landing point since**, on her clock: none
+    // until her hover is over it.
+    std::optional<double> over_point_since_s() const { return over_point_since_s_; }
     static constexpr double stick_climb_fps = 10.0;
     static constexpr double stick_sink_fps = 6.0;
     // Within this of her lever's detent, the lever is at it; and the lever
@@ -664,6 +670,14 @@ private:
     LiftSystem held_lift_;
     double stovl_height_ft_ = 0.0;
     std::optional<double> hovering_since_s_;
+    // **Over a plan's vertical landing point since**, on her clock: the
+    // plan's hover is counted from here, not from her hover's beginning,
+    // which may be far short of it - she comes to a stop where her
+    // conversion stops her, and is moved over the point in the hover. None
+    // until she hovers within `over_point_within_ft` of it, and again once
+    // she is more than twice that from it. Flown by the AI alone; nothing
+    // a client is told.
+    std::optional<double> over_point_since_s_;
     // Taken back in STOVL mode, the selector then, held until it moves;
     // and while it is, whether she is selected - with the selector on,
     // selected (2026-12-04); off, as her law was last asked at the

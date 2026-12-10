@@ -330,6 +330,7 @@ std::optional<Controls> Controller::fly_lift_system() {
     const bool hovering = stovl_->stage() == Transition::Stage::hovering;
     if (!hovering) {
         hovering_since_s_.reset();
+        over_point_since_s_.reset();
     } else if (!hovering_since_s_) {
         hovering_since_s_ = a_.state().sim_time_s;
     }
@@ -357,8 +358,27 @@ std::optional<Controls> Controller::fly_lift_system() {
             // the hover holds it, not the height she was at when it began.
             stovl_height_ft_ = target.height_ft;
             target.over = Transition::Point{v.latitude_deg, v.longitude_deg};
-            target.land = hovering_since_s_ &&
-                          a_.state().sim_time_s - *hovering_since_s_ >= v.hover_s;
+            // **Her hover counted over the point**, not from where her
+            // conversion stopped her: from a take-off and a waypoint off
+            // her line to it, she came to a hover 1.3 km short, was moved
+            // over it in the hover, and - the hover counted from its
+            // beginning - let down 75.7 m from it (2026-12-10).
+            const AircraftState now = a_.state();
+            const double from_ft =
+                distance_m(now.latitude_deg, now.longitude_deg, v.latitude_deg,
+                           v.longitude_deg) /
+                0.3048;
+            // Once let down she is let down: drifting off it then does not
+            // send her back up to her hover height.
+            const bool letting_down = over_point_since_s_ &&
+                                      now.sim_time_s - *over_point_since_s_ >= v.hover_s;
+            if (!hovering || (!letting_down && from_ft > 2.0 * over_point_within_ft)) {
+                over_point_since_s_.reset();
+            } else if (!over_point_since_s_ && from_ft <= over_point_within_ft) {
+                over_point_since_s_ = now.sim_time_s;
+            }
+            target.land = over_point_since_s_ &&
+                          now.sim_time_s - *over_point_since_s_ >= v.hover_s;
         } else {
             // Holding the hover she was handed in.
             target.height_ft = stovl_height_ft_;
@@ -508,6 +528,7 @@ void Controller::take_law(const LawState& told) {
     selected_at_take_back_ = told.selected_at_take_back;
     selector_was_ = true;
     hovering_since_s_.reset();
+    over_point_since_s_.reset();
 }
 
 double lever_travel(double lever, double detent) {

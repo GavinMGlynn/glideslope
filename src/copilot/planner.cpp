@@ -144,6 +144,28 @@ std::string planning_request(const PlanRequest& r) {
             }
         }
     }
+    // **A vertical landing, told only an aircraft that hovers**: one with
+    // no lift system is told nothing of it, so that what every other
+    // aircraft is asked - and every recording of it - is as it was.
+    if (r.hover_most_lbs > 0.0 && !r.hover_loadings.empty()) {
+        out += "\nIt can land vertically, on a point rather than a runway, at a loading light "
+               "enough to hover - at most " +
+               whole(r.hover_most_lbs) + " lb; flown at its own it is too heavy. A plan that "
+               "lands vertically names one as its second line, right after `aircraft`:\n\n"
+               "  loading NAME\n\n"
+               "Those it may name:";
+        for (std::size_t i = 0; i < r.hover_loadings.size(); ++i) {
+            out += std::string(i == 0 ? " " : ", ") + r.hover_loadings[i].first + ", " +
+                   whole(r.hover_loadings[i].second) + " lb";
+        }
+        out += ". To end the flight landing vertically, only when the pilot asks for it, the "
+               "plan's last line is\n\n"
+               "  land_vertically NAME LATITUDE LONGITUDE HOVER_S\n\n"
+               "instead of `land`: the point to land on, where the pilot asked. After the last "
+               "waypoint the autopilot flies on to it, slows to a hover over it, hovers there "
+               "HOVER_S seconds, from 0 to 600, and lets down onto it, so no orbit before it may "
+               "go round for ever, and no waypoint is put on the point itself.\n";
+    }
     out += "\nThe pilot says: " + r.command + "\n";
     return out;
 }
@@ -195,6 +217,33 @@ std::string refusal(const PlanRequest& r, const sim::FlightPlan& plan) {
             return w.name + " is " + whole(away / 1000.0) + " km from the runway, more than " +
                    whole(farthest_m / 1000.0);
         }
+    }
+    // **Her loading, one she was told she hovers at, and a vertical landing
+    // only at it**: a model is told of no other loading, and one it names
+    // is held to what it was told - and flown, where the server flies her
+    // (frontend/server, add_planned).
+    std::optional<double> weight_lbs;
+    if (!plan.loading.empty()) {
+        const auto told_of = std::find_if(
+            r.hover_loadings.begin(), r.hover_loadings.end(),
+            [&](const auto& l) { return l.first == plan.loading; });
+        if (told_of == r.hover_loadings.end()) {
+            return "the loading " + plan.loading + " is not one it was told it may name";
+        }
+        weight_lbs = told_of->second;
+    }
+    if (plan.vertical_landing && r.hover_most_lbs > 0.0 && !weight_lbs) {
+        std::string names;
+        for (const auto& l : r.hover_loadings) {
+            names += (names.empty() ? "" : ", ") + l.first;
+        }
+        return "a plan that lands vertically names a loading it hovers at, `loading NAME`: " +
+               names;
+    }
+    if (std::string why = vertical_landing_refusal(r.hover_most_lbs, weight_lbs, plan,
+                                                   from->latitude_deg, from->longitude_deg);
+        !why.empty()) {
+        return why;
     }
     // **A landing is held to what a copilot's is**, on the runways it was
     // told it may land on: those with an elevation, as it was told them.

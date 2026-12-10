@@ -739,7 +739,12 @@ only on a runway of the server's own collision ground within 100 m and 5
 degrees of the one named, and on the server's numbers for it, so a route
 cannot put an aircraft down on a made-up runway in a field or at a made-up
 elevation; finding those ends walks every runway the server has, once per
-route read. What it cannot stop is a route that is flyable
+route read. **A vertical landing** (since version `21`) is flown only by an
+aircraft with a lift system at a weight she hovers at, as the server weighs
+her - one too heavy would sink into the ground slowed to a hover - and on a
+point within 200 km; **its point's ground is not checked**: it may be put
+down on water, a roof's height of terrain the DEM does not hold, or a
+slope, as a player's own STOVL landing may. What it cannot stop is a route that is flyable
 and foolish - over
 the sea until the fuel runs out, say - which is no more than a player
 flying their own aircraft badly. It is a request, held to eight a second as

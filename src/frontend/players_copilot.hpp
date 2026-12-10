@@ -154,8 +154,11 @@ public:
     // due and changes the route. Never waits for the model.
     // `wet_runways` is where the weather the client flies wets the runways
     // (frontend::wet_runways): a landing there needs the wet runway.
+    // `weight_lbs` is what she weighs as the client has her, none where it
+    // does not: a vertical landing is held to it (copilot::Situation).
     std::optional<net::CopilotRoute> look(double simulation_s, const net::AircraftState& own,
-                                          std::optional<world::WetRunways> wet_runways);
+                                          std::optional<world::WetRunways> wet_runways,
+                                          std::optional<double> weight_lbs = std::nullopt);
 
     // What has happened since last asked, a line each, for the log.
     std::vector<std::string> said();
@@ -174,7 +177,8 @@ private:
     copilot::Situation situation(double simulation_s, const net::AircraftState& own,
                                  const std::string& event, std::vector<sim::Waypoint> route,
                                  const std::shared_ptr<Ground>& ground,
-                                 std::optional<world::WetRunways> wet_runways);
+                                 std::optional<world::WetRunways> wet_runways,
+                                 std::optional<double> weight_lbs);
 
     PlayersCopilotOptions o_;
     std::unique_ptr<copilot::Copilot> helper_;

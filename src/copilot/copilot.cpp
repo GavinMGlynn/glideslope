@@ -221,6 +221,28 @@ std::string situation_text(const Brief& b, const Situation& now) {
                    "\n";
         }
     }
+    // **A vertical landing, told only an aircraft that hovers**, as the
+    // planner tells it (planner.cpp): one with no lift system is told
+    // nothing of it, so that what every other aircraft is asked is as it was.
+    if (b.hover_most_lbs > 0.0) {
+        if (now.weight_lbs && *now.weight_lbs <= b.hover_most_lbs) {
+            out += "\nIt can land vertically now, on a point rather than a runway: it weighs " +
+                   whole(*now.weight_lbs) + " lb, and hovers at up to " + whole(b.hover_most_lbs) +
+                   " lb. To end the route landing vertically, only when the pilot asks for it, "
+                   "its last line is\n\n"
+                   "  land_vertically NAME LATITUDE LONGITUDE HOVER_S\n\n"
+                   "instead of `land`: the point to land on, where the pilot asked. After the "
+                   "last waypoint the autopilot flies on to it, slows to a hover over it, hovers "
+                   "there HOVER_S seconds, from 0 to 600, and lets down onto it - only with the "
+                   "engine running, so no orbit before it may go round for ever, and no "
+                   "waypoint is put on the point itself.\n";
+        } else if (now.weight_lbs) {
+            out += "\nIt cannot land vertically now: it weighs " + whole(*now.weight_lbs) +
+                   " lb, and hovers at no more than " + whole(b.hover_most_lbs) + " lb.\n";
+        } else {
+            out += "\nIt is not landed vertically: what it weighs is not known here.\n";
+        }
+    }
     return out;
 }
 
@@ -256,17 +278,18 @@ Change read_change(const Brief& b, const Situation& now, const std::string& answ
             out.glide_kts = kts;
         } else if (word == "waypoint" || word == "orbit") {
             route += lines[i] + "\n";
-        } else if (word == "land") {
+        } else if (word == "land" || word == "land_vertically") {
             if (i + 1 != lines.size()) {
-                throw sim::FlightPlanError("`land` is the last line of a route: `" + lines[i] +
-                                           "`");
+                throw sim::FlightPlanError("`" + word + "` is the last line of a route: `" +
+                                           lines[i] + "`");
             }
             route += lines[i] + "\n";
         } else if (word == "keep") {
             throw sim::FlightPlanError("`keep` is an answer alone, not part of a route");
         } else {
             throw sim::FlightPlanError("`" + lines[i] +
-                                       "` is none of keep, glide, waypoint, orbit or land");
+                                       "` is none of keep, glide, waypoint, orbit, land or "
+                                       "land_vertically");
         }
     }
     // The route as a plan flown from where the aircraft is: the plan's own
@@ -295,6 +318,11 @@ Change read_change(const Brief& b, const Situation& now, const std::string& answ
     }
     if (out.plan.landing && !a_route_word(out.plan.landing->name)) {
         throw sim::FlightPlanError("the name `" + out.plan.landing->name + "` is not " +
+                                   std::to_string(most_waypoint_name_bytes) +
+                                   " letters, digits and underscores or fewer");
+    }
+    if (out.plan.vertical_landing && !a_route_word(out.plan.vertical_landing->name)) {
+        throw sim::FlightPlanError("the name `" + out.plan.vertical_landing->name + "` is not " +
                                    std::to_string(most_waypoint_name_bytes) +
                                    " letters, digits and underscores or fewer");
     }
@@ -374,6 +402,13 @@ std::string change_refusal(const Brief& b, const Situation& now, const Change& c
     // **A landing is on a runway it was told of**, flown under power, by an
     // aircraft with an approach speed to fly it at, and reached: no orbit
     // before it goes round for ever.
+    if (change.plan.vertical_landing) {
+        if (change.glide_kts) {
+            return "a glide does not land vertically: it ends over its field";
+        }
+        return vertical_landing_refusal(b.hover_most_lbs, now.weight_lbs, change.plan,
+                                        now.latitude_deg, now.longitude_deg);
+    }
     if (change.plan.landing) {
         if (change.glide_kts) {
             return "a glide does not land: it ends over its field";
@@ -381,6 +416,38 @@ std::string change_refusal(const Brief& b, const Situation& now, const Change& c
         return landing_refusal(b.approach_kts, b.landing_need_m, b.wet_landing_need_m,
                                b.landing_distance_m, b.reverse_thrust, now.wet_runways,
                                change.plan, now.fields);
+    }
+    return {};
+}
+
+std::string vertical_landing_refusal(double hover_most_lbs, std::optional<double> weight_lbs,
+                                     const sim::FlightPlan& plan, double from_lat_deg,
+                                     double from_lon_deg) {
+    const auto& pad = plan.vertical_landing;
+    if (!pad) {
+        return {};
+    }
+    if (hover_most_lbs <= 0.0) {
+        return "the aircraft has no lift system, and cannot land vertically";
+    }
+    if (!weight_lbs) {
+        return "what she weighs is not known, so a vertical landing cannot be checked for her";
+    }
+    if (*weight_lbs > hover_most_lbs) {
+        return "she weighs " + whole(*weight_lbs) + " lb, more than the " +
+               whole(hover_most_lbs) + " lb she hovers at, so she cannot land vertically";
+    }
+    for (const sim::Waypoint& w : plan.waypoints) {
+        if (w.orbit && w.orbit->turns == 0) {
+            return "the orbit " + w.name + " goes round for ever, so the vertical landing "
+                   "after it is never flown";
+        }
+    }
+    const double away =
+        sim::distance_m(from_lat_deg, from_lon_deg, pad->latitude_deg, pad->longitude_deg);
+    if (away > vertical_landing_farthest_m) {
+        return "the vertical landing " + pad->name + " is " + whole(away / 1000.0) +
+               " km away, more than " + whole(vertical_landing_farthest_m / 1000.0);
     }
     return {};
 }

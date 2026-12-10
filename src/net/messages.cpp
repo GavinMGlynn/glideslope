@@ -864,6 +864,13 @@ std::vector<std::uint8_t> write(const CopilotRoute& m) {
         w.f64(m.landing->heading_deg);
         w.f64(m.landing->length_m);
     }
+    w.u8(m.vertical_landing ? 1u : 0u);
+    if (m.vertical_landing) {
+        w.text(m.vertical_landing->name);
+        w.f64(m.vertical_landing->latitude_deg);
+        w.f64(m.vertical_landing->longitude_deg);
+        w.f64(m.vertical_landing->hover_s);
+    }
     return w.take();
 }
 
@@ -948,6 +955,22 @@ bool read(std::span<const std::uint8_t> body, CopilotRoute& out) {
         l.heading_deg = r.f64();
         l.length_m = r.f64();
         got.landing = std::move(l);
+    }
+    // **A vertical landing, never with a landing**: a route ends one way.
+    const std::uint8_t vertical = r.u8();
+    if (!r.ok() || vertical > 1 || (vertical == 1 && got.landing)) {
+        return false;
+    }
+    if (vertical == 1) {
+        RouteVerticalLanding v;
+        v.name = r.text(most_waypoint_name_bytes);
+        if (!r.ok() || !a_route_name(v.name)) {
+            return false;
+        }
+        v.latitude_deg = r.f64();
+        v.longitude_deg = r.f64();
+        v.hover_s = r.f64();
+        got.vertical_landing = std::move(v);
     }
     if (!r.done()) {
         return false;

@@ -18,10 +18,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -2840,6 +2843,43 @@ std::optional<FigureLoading> named_loading(const std::filesystem::path& data,
         return std::nullopt;
     }
     return found->second;
+}
+
+std::optional<double> hover_most_lbs(const std::filesystem::path& data, const std::string& model) {
+    const std::filesystem::path file =
+        data / "jsbsim" / "aircraft" / model / (model + ".xml");
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("cannot read " + file.string());
+    }
+    const std::string text{std::istreambuf_iterator<char>(in), {}};
+    // `<property value="39837">fcs/stovl-hover-most-lbs</property>`, as
+    // the model's script writes it, and nothing else.
+    static const std::regex property(
+        R"re(<property\s+value\s*=\s*"([-+0-9.eE]+)"\s*>\s*fcs/stovl-hover-most-lbs\s*</property>)re");
+    std::smatch m;
+    if (!std::regex_search(text, m, property)) {
+        return std::nullopt;
+    }
+    return std::stod(m[1].str());
+}
+
+std::vector<std::pair<std::string, double>> hover_loadings(const std::filesystem::path& data,
+                                                           const std::string& model) {
+    std::vector<std::pair<std::string, double>> out;
+    const std::optional<double> most = hover_most_lbs(data, model);
+    const std::filesystem::path file = data / "figures" / (model + ".xml");
+    if (!most || !std::filesystem::exists(file)) {
+        return out;
+    }
+    for (const auto& [name, loading] : read_published_figures(file).loadings) {
+        if (!name.empty() && loading.total_lbs <= *most) {
+            out.emplace_back(name, loading.total_lbs);
+        }
+    }
+    std::sort(out.begin(), out.end(),
+              [](const auto& a, const auto& b) { return a.second < b.second; });
+    return out;
 }
 
 double glide_slowest_kts(const std::filesystem::path& data, const std::string& model) {

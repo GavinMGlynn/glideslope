@@ -358,6 +358,20 @@ void refuse_what_it_cannot_fly(const std::filesystem::path& data, const FlightPl
 std::optional<FigureLoading> named_loading(const std::filesystem::path& data,
                                            const std::string& model, const std::string& name);
 
+// **The most `model` may weigh to hover**, lb: her model's own
+// `fcs/stovl-hover-most-lbs` (tools/make_f35b.py), the weight past which her
+// transition law asks no hover of her (sim::Controller) - read from her
+// model's file, as data, not by loading her. None for a model with no lift
+// system, which has none: nothing but an aeroplane that hovers may be asked
+// to land vertically (copilot::vertical_landing_refusal).
+std::optional<double> hover_most_lbs(const std::filesystem::path& data, const std::string& model);
+
+// **Her loadings light enough to hover**, by name and what each weighs,
+// lightest first: those her figures file names at or under hover_most_lbs.
+// None for a model with no lift system, or with no figures file.
+std::vector<std::pair<std::string, double>> hover_loadings(const std::filesystem::path& data,
+                                                           const std::string& model);
+
 // Reads an aircraft's figures file. Throws std::runtime_error if it cannot be
 // read, names a flight that does not exist or a loading it does not have, or
 // leaves out a range.

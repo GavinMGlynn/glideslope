@@ -188,10 +188,12 @@ copilot::Situation PlayersCopilot::situation(double simulation_s, const net::Air
                                              const std::string& event,
                                              std::vector<sim::Waypoint> route,
                                              const std::shared_ptr<Ground>& ground,
-                                             std::optional<world::WetRunways> wet_runways) {
+                                             std::optional<world::WetRunways> wet_runways,
+                                             std::optional<double> weight_lbs) {
     const world::Geodetic at = world::to_geodetic({own.x_m, own.y_m, own.z_m});
     copilot::Situation now;
     now.wet_runways = wet_runways;
+    now.weight_lbs = weight_lbs;
     now.seconds = simulation_s;
     now.latitude_deg = at.latitude_deg;
     now.longitude_deg = at.longitude_deg;
@@ -234,7 +236,8 @@ copilot::Situation PlayersCopilot::situation(double simulation_s, const net::Air
 
 std::optional<net::CopilotRoute> PlayersCopilot::look(double simulation_s,
                                                       const net::AircraftState& own,
-                                                      std::optional<world::WetRunways> wet_runways) {
+                                                      std::optional<world::WetRunways> wet_runways,
+                                                      std::optional<double> weight_lbs) {
     if (gone_) {
         return std::nullopt;
     }
@@ -275,7 +278,7 @@ std::optional<net::CopilotRoute> PlayersCopilot::look(double simulation_s,
         // future each, for one is not to be read from two threads - and
         // what making it threw taken as the question not answered.
         if (helper_->ask([this, simulation_s, own, event, route = std::move(route),
-                          ground = ground_, wet_runways]() mutable {
+                          ground = ground_, wet_runways, weight_lbs]() mutable {
                 const world::FetchesGivenUp given_up(going_);
                 std::shared_ptr<Ground> had;
                 try {
@@ -283,7 +286,8 @@ std::optional<net::CopilotRoute> PlayersCopilot::look(double simulation_s,
                 } catch (const std::exception& e) {
                     throw GroundNotHad(e.what());
                 }
-                return situation(simulation_s, own, event, std::move(route), had, wet_runways);
+                return situation(simulation_s, own, event, std::move(route), had, wet_runways,
+                                 weight_lbs);
             })) {
             said_.push_back("asked its copilot, " + event);
             asked_about_ = event;
@@ -375,6 +379,11 @@ std::optional<net::CopilotRoute> PlayersCopilot::look(double simulation_s,
         route.landing = net::RouteLanding{l->name, l->threshold_lat_deg, l->threshold_lon_deg,
                                           l->elevation_ft, l->heading_deg, l->length_m};
         names += ", landing on " + l->name;
+    }
+    if (const auto& v = change->plan.vertical_landing) {
+        route.vertical_landing =
+            net::RouteVerticalLanding{v->name, v->latitude_deg, v->longitude_deg, v->hover_s};
+        names += ", landing vertically on " + v->name;
     }
     route_ = change->plan.waypoints;
     said_.push_back("its copilot answered with a route of " +

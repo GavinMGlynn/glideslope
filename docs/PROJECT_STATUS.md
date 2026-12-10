@@ -390,6 +390,11 @@ since 2026-10-31 every runway a model is shown says its condition, the
 metres it has to land on and what the aircraft needs there. The five that
 publish no landing distance are refused a runway shorter than their
 measured landing (since 2026-11-02, the F-22A's included: 7,300 ft since 2026-11-03).
+Since 2026-12-10 both models know a vertical landing:
+an F-35B may be planned, or routed by her copilot, to land vertically on a
+point, at a weight she hovers at (protocol 33). Sonnet 5.5, asked to land her
+in the middle of Centennial Park, planned it, and the server landed her on
+its point. No copilot's answer with one is recorded yet.
 Everything a model answered is recorded,
 and CI flies it again with no key.
 
