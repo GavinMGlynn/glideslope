@@ -2,11 +2,13 @@
 # one runway fly again one after the other, not onto each other for ever.
 #
 #   cmake -DSERVER=<glideslope_server> -DDATA=<data dir> -DCACHE=<downloads dir>
-#         -DRECORDINGS=<dir of cbd-orbit-*.jsonl> -DSTEPS=<steps to fly>
+#         -DRECORDINGS=<dir of 16r-cbd-orbit-*.jsonl> -DSTEPS=<steps to fly>
 #         -P server_planned_together.cmake
 #
 # **The situation is built, not waited for.** Both recordings take off from
-# 16R. Told to space their take-offs 0 s apart (`--ai-spacing 0`), the server
+# 16R: 16r-cbd-orbit-*.jsonl, each the cbd-orbit recording's request with the
+# answer its model gave when it chose 16R, written in by hand (each line's
+# "note" says so) - asked again on 2026-12-11, the two chose 34L and 07. Told to space their take-offs 0 s apart (`--ai-spacing 0`), the server
 # stands both on the one threshold at once, and they collide on the first
 # step - which this checks happened: two wrecks, each "collided". A planned
 # aircraft flies again from its threshold, so before the fix both flew again
@@ -27,9 +29,9 @@ set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 2 --ai-spacing 0
             --ai-planner 1=openai:gpt-5.4-mini-2026-03-17
-            --ai-playback "1=${RECORDINGS}/cbd-orbit-openai.jsonl"
+            --ai-playback "1=${RECORDINGS}/16r-cbd-orbit-openai.jsonl"
             --ai-planner 2=anthropic:claude-haiku-4-5-20251001
-            --ai-playback "2=${RECORDINGS}/cbd-orbit-anthropic.jsonl"
+            --ai-playback "2=${RECORDINGS}/16r-cbd-orbit-anthropic.jsonl"
             --steps ${STEPS}
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}" "cannot download|no network")

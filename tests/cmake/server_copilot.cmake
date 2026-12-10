@@ -6,7 +6,7 @@
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         (-DPLAYBACK=<recording> | -DRECORD=<recording>
 #          | -DROUTE=<route file> -DEXPECT=<regex> [-DFOR=another|wreck|no_speeds] [-DPLAN=<plan>])
-#         [-DENGINE_AT=<s>] [-DTAKE_BACK_AT=<s>|looking]
+#         [-DENGINE_AT=<s>] [-DTAKE_BACK_AT=<s>|looking] [-DLAND=ON]
 #         [-DPROVIDER=openai|anthropic -DMODEL=<model>]
 #         -P server_copilot.cmake
 #
@@ -26,6 +26,18 @@
 # is asked again, "the engine has stopped", and must answer with a glide the
 # server flies: its last half-minute line nearer the glide's waypoint than
 # its first after the failure, at the glide's airspeed within 5 kt.
+#
+# **With LAND**, she starts 8 nm out on runway 25's extended centreline at
+# Sydney airport, over the sea at 2,000 ft, with no AI aircraft; it is asked
+# instead to land on runway 25 there, and must
+# answer with a route ending in a landing (`land`) the server flies: the
+# server hands her to her landing at its gate, on final to the route's
+# runway, and she touches down on it and stops, nothing wrecked. The client
+# stays 1000 s of the session's clock after sending it: at 600 s, the
+# route's waypoint flown at the 60 kt Claude Haiku 4.5 asked, she had just
+# passed the gate 4 nm out, and she touched down 900 s in. Started off Bondi,
+# Claude Haiku 4.5's route took her north of the airport and back out to its
+# final's gate 6 nm out: she was not on the runway in 900 s.
 #
 # **With TAKE_BACK_AT**, the player takes the aircraft back that many seconds
 # after joining - or, with TAKE_BACK_AT=looking, as soon as its copilot, asked
@@ -112,6 +124,7 @@ if(FOR STREQUAL "no_speeds")
 endif()
 
 set(_plan)
+set(_ai 1)
 if(DEFINED PLAN)
     set(_plan --plan "${PLAN}")
 endif()
@@ -123,8 +136,21 @@ if(DEFINED ROUTE)
         list(APPEND _asking --route-when-wrecked --dive-after 1)
     endif()
 else()
-    set(_asking --copilot c172p "fly to Manly at 3,000 ft, then orbit over Manly beach"
-                --copilot-provider ${PROVIDER} --copilot-stay 60)
+    if(LAND)
+        set(_asking --copilot c172p "join a six-mile final for runway 25 at Sydney airport and land"
+                    --copilot-provider ${PROVIDER} --copilot-stay 1000)
+        # Started 8 nm out on runway 25's extended centreline, over the sea,
+        # at 2,000 ft and 90 kt, and no AI aircraft (its waypoint is the
+        # plan's, which needs one, and nobody's).
+        file(WRITE "${WORK}/land.plan" "aircraft c172p\n"
+                                       "start -33.9007 151.3447 2000 254 90\n"
+                                       "waypoint OFFSHORE -33.8500 151.3500 2000 90\n")
+        set(_plan --plan "${WORK}/land.plan")
+        set(_ai 0)
+    else()
+        set(_asking --copilot c172p "fly to Manly at 3,000 ft, then orbit over Manly beach"
+                    --copilot-provider ${PROVIDER} --copilot-stay 60)
+    endif()
     if(DEFINED ENGINE_AT)
         list(APPEND _asking --copilot-answers 2 --copilot-stay 100)
         list(APPEND _plan --fail-engine-at ${ENGINE_AT})
@@ -152,7 +178,7 @@ else()
 endif()
 
 # The client first and the server last, so that what the server prints is
-# what comes out of the pipeline. SECONDS, 300, is only the most the client
+# what comes out of the pipeline. SECONDS, 1200, is only the most the client
 # waits: it leaves on the session's clock. With FOR=another, another player
 # first, flying its own aircraft, whose number the route is sent for.
 set(_other)
@@ -166,9 +192,9 @@ if(FOR STREQUAL "another")
 endif()
 execute_process(
     ${_other}
-    COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300 --after 1
+    COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 1200 --after 1
             --predict --gear up --copilot-at 5 ${_asking} --heard "${_heard}"
-    COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 1300 --until-empty --ai ${_ai} --headless
             --data "${DATA}" --timeout 30 --store "${_store}" ${_plan} ${_players}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err)
 port_listened("${_served}" "${_err}")
@@ -344,4 +370,33 @@ if(DEFINED ENGINE_AT)
     endif()
     message(STATUS "the engine stopped, and the player's copilot glided it at ${_glide} kt: "
                    "${_first}; then ${_last}")
+endif()
+
+# **A landing the copilot's route ends in, flown**: the aircraft touched
+# down on a runway and stopped on it, by her landing, and nothing wrecked.
+# (A player's aircraft handed to her landing at its gate is not said, as an
+# AI's is: the server announces it to the clients for an AI's alone.)
+if(LAND)
+    if(NOT _served MATCHES "aircraft ([0-9]+), [^\n]*, touched ([^\n]+)")
+        message(FATAL_ERROR "she never touched down:\n${_said}\n${_served}")
+    endif()
+    set(_n "${CMAKE_MATCH_1}")
+    set(_runway "${CMAKE_MATCH_2}")
+    if(NOT _served MATCHES "aircraft ${_n}: the learnt landing touched down on ${_runway} at ([0-9]+) ft/min, ([-+][0-9.]+) m across the centreline, and stopped ([0-9]+) m along")
+        message(FATAL_ERROR "she was never landed on ${_runway} and stopped:\n${_served}")
+    endif()
+    set(_fpm "${CMAKE_MATCH_1}")
+    set(_across "${CMAKE_MATCH_2}")
+    set(_along "${CMAKE_MATCH_3}")
+    # Each waypoint said passed at a distance measured: her approach is
+    # flown by a navigator of its own, counted from 0, and a waypoint of it
+    # was said passed "inf m off" (2026-12-11).
+    if(_served MATCHES "passed [A-Za-z0-9_]+ inf m off")
+        message(FATAL_ERROR "a waypoint was said passed at no distance measured:\n${_served}")
+    endif()
+    if(_served MATCHES "aircraft ${_n},[^\n]*wreck")
+        message(FATAL_ERROR "the aircraft was wrecked:\n${_served}")
+    endif()
+    message(STATUS "the player's copilot landed her on ${_runway}: touched down at ${_fpm} "
+                   "ft/min, ${_across} m across the centreline, stopped ${_along} m along")
 endif()
