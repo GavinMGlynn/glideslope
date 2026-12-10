@@ -131,7 +131,10 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // Version 33 (`21`): the same ground, and a `COPILOT_ROUTE` that may end in
 // a vertical landing on a point, which a server of `20` would refuse to read
 // (2026-12-10).
-inline constexpr std::uint8_t protocol_version = 33;
+// Version 34 (`22`): the same ground, and a `COPILOT_ROUTE` whose waypoint
+// may be flown over rather than by - its kind 2, which a server of `21` would
+// refuse to read (2026-12-10).
+inline constexpr std::uint8_t protocol_version = 34;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

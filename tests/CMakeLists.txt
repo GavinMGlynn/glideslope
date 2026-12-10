@@ -129,7 +129,8 @@ add_executable(glideslope_tests
     unit/test_sound.cpp
     unit/test_lessons_screen.cpp
     ${PROJECT_SOURCE_DIR}/src/frontend/lessons_screen.cpp
-    ${PROJECT_SOURCE_DIR}/src/frontend/briefs.cpp)
+    ${PROJECT_SOURCE_DIR}/src/frontend/briefs.cpp
+    ${PROJECT_SOURCE_DIR}/src/frontend/route_file.cpp)
 target_link_libraries(glideslope_tests PRIVATE glideslope_sim glideslope_net glideslope_world glideslope_platform
                                                glideslope_copilot
                                                glideslope_input glideslope_audio glideslope_model CesiumImage)
@@ -1109,10 +1110,12 @@ set(GLIDESLOPE_UNIT_TESTS
     the_runways_a_plan_may_land_on_are_the_nearest_airports_whole_and_no_more_than_the_caps
     a_task_file_names_its_aircraft_airport_and_words_and_anything_else_is_refused
     a_copilots_answer_is_read_as_keep_or_a_route_and_refused_wherever_it_cannot_be_flown
+    a_waypoint_the_copilot_marks_flyover_is_flown_over_and_sent_and_shown_back_so
     a_copilots_route_may_end_in_a_landing_on_a_runway_it_was_told_of_and_on_no_other
     a_plan_or_route_outside_the_speeds_its_aircraft_holds_clean_is_refused_and_the_model_told_them
     every_refusal_the_document_names_for_a_copilot_route_is_refused
     a_copilots_route_ending_in_a_vertical_landing_reads_back_and_its_numbers_must_be_numbers
+    a_copilots_route_waypoint_flown_over_reads_back_flown_over
     every_refusal_the_document_names_for_a_learnt_landing_refusal_is_refused
     every_refusal_the_document_names_for_a_traffic_instruction_is_refused
     every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused
@@ -5273,13 +5276,15 @@ endforeach()
 
 # **The copilot flies with you**: a Cessna flown by the AI over the DEM, a
 # language model asked as the flight goes whether its route should change -
-# along a coast as told, and through an engine failure. Asked now, with its
+# along a coast as told, through an engine failure, and over a landmark it
+# turns at. Asked now, with its
 # owner's key and only with GLIDESLOPE_LIVE_MODEL=1 set (labelled live), it
 # is recorded; played back from the recording committed in data/copilot, it
 # needs no key and CI flies it. See cmake/cli_copilot_flown.cmake.
 # Each scenario is asked of the model that flew it as told: Claude Haiku
 # 4.5 and GPT-5.4 mini each flew straight to Cronulla, not along the coast.
-foreach(_triple coast:openai:gpt-5.5-2026-04-23 engine:anthropic:claude-haiku-4-5-20251001)
+foreach(_triple coast:openai:gpt-5.5-2026-04-23 engine:anthropic:claude-haiku-4-5-20251001
+                flyover:anthropic:claude-haiku-4-5-20251001)
     string(REPLACE ":" ";" _triple "${_triple}")
     list(GET _triple 0 _scenario)
     list(GET _triple 1 _provider)
@@ -5287,6 +5292,8 @@ foreach(_triple coast:openai:gpt-5.5-2026-04-23 engine:anthropic:claude-haiku-4-
     set(_what "the_copilot_follows_the_coast_as_told")
     if(_scenario STREQUAL "engine")
         set(_what "the_copilot_glides_to_a_runway_when_the_engine_stops")
+    elseif(_scenario STREQUAL "flyover")
+        set(_what "the_copilot_told_to_fly_over_a_landmark_and_turn_there_marks_it_and_it_is_flown_over")
     endif()
     set(_dir ${CMAKE_CURRENT_BINARY_DIR}/copilot_flown/${_scenario}-${_provider})
     add_test(NAME ${_what}_asking_${_provider}_now

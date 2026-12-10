@@ -395,6 +395,9 @@ an F-35B may be planned, or routed by her copilot, to land vertically on a
 point, at a weight she hovers at (protocol 33). Sonnet 5.5, asked to land her
 in the middle of Centennial Park, planned it, and the server landed her on
 its point. No copilot's answer with one is recorded yet.
+Since 2026-12-10 both models know `flyover`, a waypoint flown over rather
+than by (protocol 34): Haiku 4.5's copilot, told to fly over the Opera House
+and turn there, marked it, and the Cessna passed 1 m from it.
 Everything a model answered is recorded,
 and CI flies it again with no key.
 

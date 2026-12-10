@@ -1,7 +1,5 @@
 #include "frontend/route_file.hpp"
 
-#include "sim/plan.hpp"
-
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -10,19 +8,9 @@
 
 namespace glideslope::frontend {
 
-net::CopilotRoute route_from_file(const std::string& file) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) {
-        throw std::runtime_error("cannot read " + file);
-    }
-    std::string text{std::istreambuf_iterator<char>(in), {}};
+net::CopilotRoute route_of(const sim::FlightPlan& plan, std::optional<double> glide_kts) {
     net::CopilotRoute route;
-    if (text.rfind("glide ", 0) == 0) {
-        const auto end = text.find('\n');
-        route.glide_kts = std::strtod(text.substr(6, end - 6).c_str(), nullptr);
-        text = end == std::string::npos ? std::string() : text.substr(end + 1);
-    }
-    const sim::FlightPlan plan = sim::parse_flight_plan("aircraft any\nstart 0 0 0 0 1\n" + text);
+    route.glide_kts = glide_kts;
     for (const sim::Waypoint& w : plan.waypoints) {
         net::RouteWaypoint p;
         p.name = w.name;
@@ -30,6 +18,7 @@ net::CopilotRoute route_from_file(const std::string& file) {
         p.longitude_deg = w.longitude_deg;
         p.altitude_ft = w.altitude_ft;
         p.airspeed_kts = w.airspeed_kts;
+        p.fly_over = w.fly_over;
         if (w.orbit) {
             p.orbit = net::RouteWaypoint::Orbit{
                 w.orbit->radius_m, static_cast<std::uint8_t>(w.orbit->turns), w.orbit->right};
@@ -45,6 +34,22 @@ net::CopilotRoute route_from_file(const std::string& file) {
             net::RouteVerticalLanding{v->name, v->latitude_deg, v->longitude_deg, v->hover_s};
     }
     return route;
+}
+
+net::CopilotRoute route_from_file(const std::string& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("cannot read " + file);
+    }
+    std::string text{std::istreambuf_iterator<char>(in), {}};
+    std::optional<double> glide_kts;
+    if (text.rfind("glide ", 0) == 0) {
+        const auto end = text.find('\n');
+        glide_kts = std::strtod(text.substr(6, end - 6).c_str(), nullptr);
+        text = end == std::string::npos ? std::string() : text.substr(end + 1);
+    }
+    const sim::FlightPlan plan = sim::parse_flight_plan("aircraft any\nstart 0 0 0 0 1\n" + text);
+    return route_of(plan, glide_kts);
 }
 
 } // namespace glideslope::frontend

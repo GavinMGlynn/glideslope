@@ -32,6 +32,8 @@ std::string waypoint_line(const sim::Waypoint& w) {
     out += whole(w.altitude_ft) + " " + whole(w.airspeed_kts);
     if (w.orbit) {
         out += " " + std::to_string(w.orbit->turns) + (w.orbit->right ? " right" : " left");
+    } else if (w.fly_over) {
+        out += " flyover";
     }
     return out;
 }
@@ -123,12 +125,15 @@ std::string copilot_instructions() {
            "the aircraft is now and replacing the old one:\n"
            "\n"
            "  glide AIRSPEED_KT\n"
-           "  waypoint NAME LATITUDE LONGITUDE ALTITUDE_FT AIRSPEED_KT\n"
+           "  waypoint NAME LATITUDE LONGITUDE ALTITUDE_FT AIRSPEED_KT [flyover]\n"
            "  orbit NAME LATITUDE LONGITUDE RADIUS_M ALTITUDE_FT AIRSPEED_KT TURNS left|right\n"
            "  land NAME LATITUDE LONGITUDE ELEVATION_FT HEADING_DEG LENGTH_M\n"
            "\n"
-           "- Waypoints are flown in order. A waypoint is flown to and passed. An orbit is flown "
-           "to and then round, TURNS times (whole; 0 means round and round until told "
+           "- Waypoints are flown in order. A waypoint is flown to and passed: flown by, unless it "
+           "is marked `flyover` - the turn to the next begins short of it and cuts the corner, "
+           "passing it as far off as the turn is wide. Marked `flyover`, it is flown over and "
+           "turned from after: mark so a place the pilot asked to fly over or to turn at. An orbit "
+           "is flown to and then round, TURNS times (whole; 0 means round and round until told "
            "otherwise), turning left or right, at RADIUS_M metres from its centre - no tighter "
            "than the aircraft can turn at its airspeed, as given.\n"
            "- To follow something on the ground - a coast, a river, a road - put waypoints along "

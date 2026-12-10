@@ -848,7 +848,8 @@ std::vector<std::uint8_t> write(const CopilotRoute& m) {
         w.f64(p.longitude_deg);
         w.f64(p.altitude_ft);
         w.f64(p.airspeed_kts);
-        w.u8(p.orbit ? 1u : 0u);
+        // Its kind: 0 flown by, 1 an orbit, 2 flown over.
+        w.u8(p.orbit ? 1u : p.fly_over ? 2u : 0u);
         if (p.orbit) {
             w.f64(p.orbit->radius_m);
             w.u8(p.orbit->turns);
@@ -923,9 +924,10 @@ bool read(std::span<const std::uint8_t> body, CopilotRoute& out) {
         p.altitude_ft = r.f64();
         p.airspeed_kts = r.f64();
         const std::uint8_t orbit = r.u8();
-        if (!r.ok() || orbit > 1) {
+        if (!r.ok() || orbit > 2) {
             return false;
         }
+        p.fly_over = orbit == 2;
         if (orbit == 1) {
             RouteWaypoint::Orbit o;
             o.radius_m = r.f64();

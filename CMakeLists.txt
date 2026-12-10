@@ -440,6 +440,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
         src/frontend/lessons_screen.cpp
         src/frontend/fetchers_left.cpp
         src/frontend/players_copilot.cpp
+        src/frontend/route_file.cpp
         src/frontend/same_air.cpp
         src/frontend/shown.cpp)
     target_link_libraries(glideslope PRIVATE glideslope_gfx glideslope_input glideslope_audio glideslope_net glideslope_sim glideslope_world

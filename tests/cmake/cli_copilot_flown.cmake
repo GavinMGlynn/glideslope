@@ -3,7 +3,7 @@
 # (glideslope_cli fly-copilot).
 #
 #   cmake -DCLI=<glideslope_cli> -DDATA=<data dir> -DCACHE=<downloads dir>
-#         -DWORK=<scratch> -DSCENARIO=coast|engine -DPROVIDER=openai|anthropic
+#         -DWORK=<scratch> -DSCENARIO=coast|engine|flyover -DPROVIDER=openai|anthropic
 #         [-DMODEL=<model>] (-DPLAYBACK=<recording> | -DRECORD=<recording>)
 #         -P cli_copilot_flown.cmake
 #
@@ -22,6 +22,14 @@
 # ground there, holding the glide's airspeed the copilot asked for within 5 kt
 # from 45 s after the glide began, and come down to 300 ft above the ground within 3 km of
 # one - over the airport, not short of it.
+#
+# **flyover**: off Bondi at 1,500 ft heading for the city, told to fly over
+# the Sydney Opera House, turn there and fly to Manly and orbit over its
+# beach - a turn of about 100 degrees, which flown by cuts the corner by some
+# hundreds of metres at 100 kt. The copilot's route must mark a waypoint
+# `flyover` (said "flown over"), that waypoint be passed within 100 m, and
+# the aircraft come within 100 m of the Opera House itself (33.8568 S,
+# 151.2153 E).
 #
 # In each, nothing wrecked, and the copilot asked more than once.
 #
@@ -53,8 +61,12 @@ elseif(SCENARIO STREQUAL "engine")
     set(_flight -33.891 151.285 4500 180 100
         "follow the coast south to Cronulla at 4,500 ft"
         --engine-fails-at 90 --minutes 12)
+elseif(SCENARIO STREQUAL "flyover")
+    set(_flight -33.891 151.285 1500 300 100
+        "fly over the Sydney Opera House, turn there and fly to Manly, then orbit over Manly beach"
+        --over -33.8568 151.2153 --minutes 10)
 else()
-    message(FATAL_ERROR "SCENARIO is coast or engine, not \"${SCENARIO}\"")
+    message(FATAL_ERROR "SCENARIO is coast, engine or flyover, not \"${SCENARIO}\"")
 endif()
 
 set(_how)
@@ -112,6 +124,25 @@ if(SCENARIO STREQUAL "coast")
     endif()
     message(STATUS "came to Cronulla with the coast within 1 km in ${_seen} of ${_looks} looks, "
                    "and never more than ${_farthest} m from it")
+elseif(SCENARIO STREQUAL "flyover")
+    if(NOT _out MATCHES "answered, [0-9]+ s in: a route of [0-9]+,[^\n]* ([A-Za-z0-9_]+) \\(flown over\\)")
+        message(FATAL_ERROR "no route of the copilot's marks a waypoint flown over:\n${_out}")
+    endif()
+    set(_marked "${CMAKE_MATCH_1}")
+    if(NOT _out MATCHES "passed ${_marked} ([0-9]+) m off")
+        message(FATAL_ERROR "${_marked}, marked flown over, was never passed:\n${_out}")
+    endif()
+    set(_passed "${CMAKE_MATCH_1}")
+    if(NOT _out MATCHES "nearest the landmark ([0-9]+) m from it, ([0-9]+) s in")
+        message(FATAL_ERROR "the landmark was not measured:\n${_out}")
+    endif()
+    set(_nearest "${CMAKE_MATCH_1}")
+    if(_passed GREATER 100 OR _nearest GREATER 100)
+        message(FATAL_ERROR "${_marked}, marked flown over, was passed ${_passed} m off, and the "
+                            "Opera House ${_nearest} m off (each within 100 m):\n${_out}")
+    endif()
+    message(STATUS "the copilot marked ${_marked} flown over; passed ${_passed} m off it, and "
+                   "${_nearest} m from the Opera House")
 else()
     if(NOT _out MATCHES "gliding at ([0-9]+) to ([0-9]+) kt from 45 s after the glide began")
         message(FATAL_ERROR "no glide was held:\n${_out}")

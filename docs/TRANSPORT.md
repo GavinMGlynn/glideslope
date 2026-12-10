@@ -169,6 +169,8 @@ Said first, because a transport's limits matter more than its features.
   `GIVEN_STATE`.
   Version `21` is on the same ground, and is the first whose
   `COPILOT_ROUTE` may end in a vertical landing on a point (below).
+  Version `22` is on the same ground, and is the first whose
+  `COPILOT_ROUTE` waypoint may be flown over rather than by (below).
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -179,7 +181,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `21` |
+| 4 | 1 | version | `22` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -226,7 +228,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `21`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `22`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1021,8 +1023,8 @@ client (the project owner, 2026-09-30; `REQUIREMENTS.md` section 5). The
 player's client asks a language model with the player's own key and sends
 only what came of it: waypoints and orbits, a glide airspeed for an
 engine that has stopped, and since `0A` a runway to land on after the last
-waypoint, or since `21` a point to land on vertically. **The key is never
-sent.**
+waypoint, or since `21` a point to land on vertically; since `22` a
+waypoint may be flown over rather than by. **The key is never sent.**
 
 **It is an input, not an order.** The server honours it only for that
 client's own aircraft, and a wreck's not at all. It reads the route as a
@@ -1066,7 +1068,7 @@ any hand-over is, and the client stops predicting it.
 | `f64` | its longitude, degrees |
 | `f64` | its altitude, feet above mean sea level |
 | `f64` | its airspeed, knots calibrated |
-| `u8` | `01` if it is an orbit, `00` if it is flown to and passed |
+| `u8` | its kind: `00` flown to and passed by, its turn to the next begun short of it; `01` an orbit; `02` (since `22`) flown over, and only then turned from |
 | | and only for an orbit: |
 | `f64` | its radius, metres |
 | `u8` | how many times round, `00` for round and round |
@@ -1088,14 +1090,15 @@ any hand-over is, and the client stops predicting it.
 
 At its limits this is 1,012 bytes: 12 before the waypoints, 77 for each of
 twelve orbits with 32-byte names - a text's two-byte length, 32 bytes, four
-`f64`s, the flag, the radius, the turns and the direction - 75 for the
+`f64`s, the kind, the radius, the turns and the direction - 75 for the
 landing flag and a landing with a 32-byte name, and the vertical landing's
 flag, `00`; ending in a vertical landing instead, 996 bytes. A count of none
 or more than 12, a name - a waypoint's, the landing's or the vertical
 landing's - longer than 32 bytes, empty or with any byte but `A`-`Z`,
 `a`-`z`, `0`-`9` and `_` - a newline would add a plan's line, a `#` comment
-one out, and an escape reach the operator's terminal - a flag other than
-`00` or `01` in any of its five places, a vertical landing with a landing,
+one out, and an escape reach the operator's terminal - a waypoint's kind
+other than `00`, `01` or `02`, a flag other than `00` or `01` in any of its
+four other places, a vertical landing with a landing,
 and a glide airspeed other than nought with the flag `00` are refused.
 
 ### `TAKE_OVER_REFUSED`

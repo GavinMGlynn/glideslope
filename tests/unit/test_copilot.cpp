@@ -5,6 +5,7 @@
 #include "copilot/planner.hpp"
 #include "copilot/provider.hpp"
 #include "frontend/briefs.hpp"
+#include "frontend/route_file.hpp"
 #include "sim/catalogue.hpp"
 #include "sim/controller.hpp"
 #include "sim/figures.hpp"
@@ -19,12 +20,14 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <thread>
@@ -995,6 +998,66 @@ glideslope::copilot::Situation off_bondi(bool engine_running) {
 }
 
 } // namespace
+
+// **A waypoint the copilot marks `flyover` is flown over**: both models are
+// told the word and what it does; an answer with it is read with that
+// waypoint flown over and the others flown by; it is sent so (the one way a
+// plan becomes a `COPILOT_ROUTE`, frontend::route_of) and read back so; and
+// the route being flown, told back to the copilot, says it. A route with no
+// waypoint flown over is told back as before. Each of the 3 waypoints'
+// kinds is checked, counted.
+GLIDESLOPE_TEST(a_waypoint_the_copilot_marks_flyover_is_flown_over_and_sent_and_shown_back_so) {
+    check(glideslope::copilot::copilot_instructions().find(
+              "waypoint NAME LATITUDE LONGITUDE ALTITUDE_FT AIRSPEED_KT [flyover]") !=
+                  std::string::npos &&
+              glideslope::copilot::copilot_instructions().find("Marked `flyover`, it is flown over") !=
+                  std::string::npos,
+          "the copilot is told of `flyover` and what it does");
+    check(glideslope::copilot::planning_instructions().find(
+              "waypoint NAME LATITUDE LONGITUDE ALTITUDE_FT AIRSPEED_KT [flyover]") !=
+                  std::string::npos &&
+              glideslope::copilot::planning_instructions().find(
+                  "Marked `flyover`, it is flown over") != std::string::npos,
+          "and so is the planner");
+
+    const auto brief = cessna_brief();
+    const auto running = off_bondi(true);
+    const auto change = glideslope::copilot::read_change(
+        brief, running,
+        "waypoint BONDI -33.8910 151.2770 1500 100\n"
+        "waypoint OPERA_HOUSE -33.8568 151.2153 1500 100 flyover\n"
+        "orbit MANLY -33.7970 151.2880 1500 1500 100 0 right\n");
+    check(glideslope::copilot::change_refusal(brief, running, change).empty(),
+          "a route with a waypoint flown over may be flown");
+    const std::vector<bool> over{false, true, false};
+    const glideslope::net::CopilotRoute sent = glideslope::frontend::route_of(change.plan);
+    const std::vector<std::uint8_t> body = glideslope::net::write(sent);
+    glideslope::net::CopilotRoute got;
+    check(glideslope::net::read(std::span<const std::uint8_t>(body.data(), body.size()), got) &&
+              got.waypoints.size() == 3,
+          "the route is sent and read back");
+    std::size_t kinds = 0;
+    for (std::size_t i = 0; i < over.size() && i < change.plan.waypoints.size() &&
+                            i < got.waypoints.size();
+         ++i) {
+        check(change.plan.waypoints[i].fly_over == over[i] && got.waypoints[i].fly_over == over[i],
+              change.plan.waypoints[i].name + (over[i] ? " is" : " is not") + " flown over, read "
+                  "and sent");
+        ++kinds;
+    }
+    check(kinds == 3, "all 3 waypoints' kinds were checked, not " + std::to_string(kinds));
+
+    auto flying = running;
+    flying.route = change.plan.waypoints;
+    const std::string told = glideslope::copilot::situation_text(brief, flying);
+    check(told.find("waypoint OPERA_HOUSE -33.8568 151.2153 1500 100 flyover\n") !=
+                  std::string::npos &&
+              told.find("waypoint BONDI -33.8910 151.2770 1500 100\n") != std::string::npos,
+          "the route being flown is told back with the waypoint flown over marked:\n" + told);
+    flying.route[1].fly_over = false;
+    check(glideslope::copilot::situation_text(brief, flying).find("flyover") == std::string::npos,
+          "and a route with none flown over says nothing of it");
+}
 
 GLIDESLOPE_TEST(a_copilots_answer_is_read_as_keep_or_a_route_and_refused_wherever_it_cannot_be_flown) {
     const auto brief = cessna_brief();

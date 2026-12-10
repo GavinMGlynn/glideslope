@@ -715,6 +715,7 @@ void print_usage(std::FILE* out) {
         "  fly-copilot AIRCRAFT LAT LON FEET HEADING KNOTS TASK\n"
         "       [--provider openai|anthropic] [--model M] [--record FILE | --playback FILE]\n"
         "       [--minutes M] [--thinking S] [--engine-fails-at S] [--to LAT LON]\n"
+        "       [--over LAT LON]\n"
         "                            fly AIRCRAFT from LAT LON at FEET with the AI\n"
         "                            and a language model as its copilot, told TASK\n"
         "                            and asked as the flight goes whether its route\n"

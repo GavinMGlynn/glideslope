@@ -1,5 +1,6 @@
 #include "frontend/briefs.hpp"
 #include "frontend/players_copilot.hpp"
+#include "frontend/route_file.hpp"
 
 #include "copilot/provider.hpp"
 #include "platform/paths.hpp"
@@ -357,32 +358,15 @@ std::optional<net::CopilotRoute> PlayersCopilot::look(double simulation_s,
         said_.push_back("its copilot answered: keep");
         return std::nullopt;
     }
-    net::CopilotRoute route;
-    route.glide_kts = change->glide_kts;
+    const net::CopilotRoute route = route_of(change->plan, change->glide_kts);
     std::string names;
     for (const sim::Waypoint& w : change->plan.waypoints) {
-        net::RouteWaypoint p;
-        p.name = w.name;
-        p.latitude_deg = w.latitude_deg;
-        p.longitude_deg = w.longitude_deg;
-        p.altitude_ft = w.altitude_ft;
-        p.airspeed_kts = w.airspeed_kts;
-        if (w.orbit) {
-            p.orbit = net::RouteWaypoint::Orbit{w.orbit->radius_m,
-                                                static_cast<std::uint8_t>(w.orbit->turns),
-                                                w.orbit->right};
-        }
-        route.waypoints.push_back(std::move(p));
         names += " " + w.name;
     }
     if (const auto& l = change->plan.landing) {
-        route.landing = net::RouteLanding{l->name, l->threshold_lat_deg, l->threshold_lon_deg,
-                                          l->elevation_ft, l->heading_deg, l->length_m};
         names += ", landing on " + l->name;
     }
     if (const auto& v = change->plan.vertical_landing) {
-        route.vertical_landing =
-            net::RouteVerticalLanding{v->name, v->latitude_deg, v->longitude_deg, v->hover_s};
         names += ", landing vertically on " + v->name;
     }
     route_ = change->plan.waypoints;
