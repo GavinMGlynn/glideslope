@@ -44,7 +44,7 @@ a copilot's question with a landing" stays open.
   - only the F-35B is told of a vertical landing, by both the planner and the
     copilot (16 of 16 walked). Her copilot is told she may, she may not, or
     her weight is not known;
-  - 8 ways a plan's vertical landing is refused and 9 ways a route's is, each
+  - 8 ways a plan's vertical landing is refused and 11 ways a route's is, each
     told back;
   - the route message reads back, each of its 3 new numbers refuses NaN and
     both infinities (9 tried), 4 new malformed routes are refused (19 in all),
@@ -69,6 +69,8 @@ recordings, are unchanged.
   `combat` (39,750 lb). It is told that a plan landing vertically names one as
   its second line, and how `land_vertically` is written.
 - The copilot is told what she weighs and whether she can land vertically now.
+  An answer that is no route is told `land_vertically` among the lines it may
+  be only by her; every other aircraft is told back as before.
 
 **The checks** (`copilot::vertical_landing_refusal`), shared by the copilot and
 the planner. A vertical landing is refused:
