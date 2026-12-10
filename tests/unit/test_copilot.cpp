@@ -1050,7 +1050,7 @@ GLIDESLOPE_TEST(a_copilots_answer_is_read_as_keep_or_a_route_and_refused_whereve
     };
     const std::vector<Refusal> refusals{
         {&running, "", "empty"},
-        {&running, "turn left now", "none of keep, glide, waypoint, orbit or land"},
+        {&running, "turn left now", "none of keep, glide, waypoint, orbit, land or land_vertically"},
         {&running, "keep\nwaypoint A -33.80 151.30 2000 100", "an answer alone"},
         {&stopped, "waypoint A -33.80 151.30 2000 68\nglide 68", "the first line"},
         {&stopped, "glide sixty\nwaypoint A -33.80 151.30 2000 68", "the first line"},
@@ -2512,4 +2512,267 @@ GLIDESLOPE_TEST(every_aircraft_is_told_each_runways_condition_landing_length_and
     const std::size_t space = (aircraft + 1) * conditions * lengths;
     check(walked == space, std::to_string(walked) + " of " + std::to_string(space) +
                                " runways told as their landings are judged");
+}
+
+// **Only an aircraft with a lift system has a weight she hovers at, and it
+// is her model's own**: every aircraft in the catalogue, loaded, has a lift
+// system exactly where sim::hover_most_lbs reads one from her model's file,
+// and there it is her model's `fcs/stovl-hover-most-lbs` to the pound; her
+// loadings at or under it, lightest first, are the ones her figures name
+// that light (sim::hover_loadings) - the F-35B's `vertical_landing` and
+// `combat` - and every other aircraft has none. All sixteen, counted.
+GLIDESLOPE_TEST(only_an_aircraft_with_a_lift_system_has_a_weight_she_hovers_at_and_it_is_her_models_own) {
+    const auto data = std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR).parent_path();
+    std::size_t walked = 0;
+    std::size_t hovering = 0;
+    for (const glideslope::sim::CatalogueEntry& e : glideslope::sim::read_catalogue(data)) {
+        const glideslope::sim::Aircraft a(data / "jsbsim", e.model);
+        const std::optional<double> most = glideslope::sim::hover_most_lbs(data, e.model);
+        const auto light = glideslope::sim::hover_loadings(data, e.model);
+        check(most.has_value() == a.has_lift_system(),
+              e.id + ": a hover weight read " + (most ? "" : "not ") + "where her model has " +
+                  (a.has_lift_system() ? "a" : "no") + " lift system");
+        if (most) {
+            ++hovering;
+            check(*most == a.property("fcs/stovl-hover-most-lbs"),
+                  e.id + ": her hover weight read, " + std::to_string(*most) +
+                      " lb, is her model's " +
+                      std::to_string(a.property("fcs/stovl-hover-most-lbs")));
+            check(light.size() == 2 && light[0].first == "vertical_landing" &&
+                      light[0].second == 37530.0 && light[1].first == "combat" &&
+                      light[1].second == 39750.0 && light[1].second <= *most,
+                  e.id + ": her loadings light enough to hover are vertical_landing and combat, "
+                         "lightest first");
+        } else {
+            check(light.empty(), e.id + ": no loading of hers is said to hover");
+        }
+        ++walked;
+    }
+    check(walked == 16 && hovering == 1,
+          "all 16 aircraft walked, 1 with a lift system: " + std::to_string(walked) + " and " +
+              std::to_string(hovering));
+}
+
+namespace {
+
+// The F-35B's request, from her data, at Sydney: the runways the Cessna's
+// planner test is given, and her own speeds and loadings.
+glideslope::copilot::PlanRequest f35b_at_sydney(const std::string& command) {
+    const auto data = std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR).parent_path();
+    glideslope::copilot::PlanRequest r =
+        glideslope::frontend::plan_request_for(data, "f35b", std::nullopt);
+    const glideslope::copilot::PlanRequest cessna = sydney(command);
+    r.command = command;
+    r.airport = cessna.airport;
+    r.runways = cessna.runways;
+    return r;
+}
+
+// An airspeed every plan and route may fly her at: between her slowest and
+// fastest, whole.
+double f35b_plannable_kts(const glideslope::copilot::PlanRequest& r) {
+    return std::round(0.5 * (glideslope::copilot::slowest_planned_kts(r) +
+                             glideslope::copilot::fastest_planned_kts(r)));
+}
+
+} // namespace
+
+// **Only an aircraft that hovers is told of a vertical landing**, by the
+// planner and the copilot alike: every aircraft's request and situation,
+// from its own data, says `land_vertically` exactly where she has a lift
+// system - so that what every other aircraft is asked, and every recording
+// of it, is as it was. The F-35B's request names the loadings she hovers
+// at, with what each weighs; her copilot is told she may land vertically at
+// a weight she hovers at, that she cannot past it, and that she is not where
+// her weight is not known - three ways, each read. All sixteen, counted.
+GLIDESLOPE_TEST(only_an_aircraft_that_hovers_is_told_of_a_vertical_landing_by_the_planner_and_the_copilot) {
+    const auto data = std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR).parent_path();
+    std::size_t walked = 0;
+    for (const glideslope::sim::CatalogueEntry& e : glideslope::sim::read_catalogue(data)) {
+        auto request = glideslope::frontend::plan_request_for(data, e.id, std::nullopt);
+        const auto cessna = sydney("take off and land vertically in Centennial Park");
+        request.command = cessna.command;
+        request.airport = cessna.airport;
+        request.runways = cessna.runways;
+        const std::string asked = glideslope::copilot::planning_request(request);
+        auto brief = glideslope::frontend::brief_for(data, e.id);
+        brief.task = "land vertically in Centennial Park";
+        auto now = off_bondi(true);
+        now.weight_lbs = 37530.0;
+        const std::string told = glideslope::copilot::situation_text(brief, now);
+        const bool hovers = e.id == "f35b";
+        check((asked.find("land_vertically") != std::string::npos) == hovers &&
+                  (told.find("land_vertically") != std::string::npos) == hovers,
+              e.id + (hovers ? " is" : " is not") + " told of a vertical landing:\n" + asked +
+                  "\n" + told);
+        if (hovers) {
+            check(asked.find("vertical_landing, 37530 lb, combat, 39750 lb") != std::string::npos &&
+                      asked.find("loading NAME") != std::string::npos,
+                  "the F-35B's planner is told the loadings she hovers at:\n" + asked);
+            check(told.find("It can land vertically now") != std::string::npos &&
+                      told.find("it weighs 37530 lb, and hovers at up to 39837 lb") !=
+                          std::string::npos,
+                  "her copilot is told she may land vertically at 37,530 lb:\n" + told);
+            now.weight_lbs = 45000.0;
+            const std::string heavy = glideslope::copilot::situation_text(brief, now);
+            check(heavy.find("It cannot land vertically now: it weighs 45000 lb") !=
+                          std::string::npos &&
+                      heavy.find("land_vertically") == std::string::npos,
+                  "and that she cannot at 45,000 lb:\n" + heavy);
+            now.weight_lbs.reset();
+            const std::string unknown = glideslope::copilot::situation_text(brief, now);
+            check(unknown.find("It is not landed vertically: what it weighs is not known") !=
+                          std::string::npos &&
+                      unknown.find("land_vertically") == std::string::npos,
+                  "and that she is not with her weight unknown:\n" + unknown);
+        }
+        ++walked;
+    }
+    check(walked == 16, "all 16 aircraft walked: " + std::to_string(walked));
+}
+
+// **A plan from the ground may end landing vertically, at a loading she
+// hovers at, and in no other way**: the F-35B's plan naming
+// `vertical_landing` and ending on a point in Centennial Park is taken first
+// time; and every way such a plan is refused is told back to the model and
+// the plan that may be flown then taken - no loading, a loading she was not
+// told of, an orbit for ever before it, a point past 200 km, the line not
+// last, a landing too, and a Cessna, which has no lift system, landing
+// vertically or naming a loading. Eight refusals, counted.
+GLIDESLOPE_TEST(a_plan_from_the_ground_may_end_landing_vertically_only_at_a_loading_she_hovers_at) {
+    const auto request = f35b_at_sydney("take off and land vertically in Centennial Park");
+    const std::string kts = std::to_string(static_cast<int>(f35b_plannable_kts(request)));
+    const std::string head = "aircraft f35b\nloading vertical_landing\n"
+                             "runway 34L -33.964298 151.181000 14 348 3962\ntakeoff 1000\n";
+    const std::string to_park = "waypoint MOORE_PARK -33.8950 151.2200 1500 " + kts + "\n";
+    const std::string pad = "land_vertically CENTENNIAL_PARK -33.8980 151.2330 30\n";
+    const std::string good = head + to_park + pad;
+    Scripted first_time({good});
+    const auto planned = glideslope::copilot::plan_from_words(first_time, request);
+    check(planned.attempts == 1 && planned.plan.vertical_landing &&
+              planned.plan.vertical_landing->name == "CENTENNIAL_PARK" &&
+              planned.plan.vertical_landing->hover_s == 30.0 &&
+              planned.plan.loading == "vertical_landing",
+          "a plan landing vertically at a loading she hovers at is taken, first time");
+
+    const auto cessna = sydney("take off and land vertically in Centennial Park");
+    const std::string cessna_head = "aircraft c172p\n"
+                                    "runway 34L -33.964298 151.181000 14 348 3962\n"
+                                    "takeoff 800\n";
+    const std::string cessna_leg = "waypoint MOORE_PARK -33.8950 151.2200 1500 90\n";
+    struct Refusal {
+        const glideslope::copilot::PlanRequest* request;
+        std::string plan;
+        std::string then;
+        std::string says;
+    };
+    const std::string unloaded = "aircraft f35b\n"
+                                 "runway 34L -33.964298 151.181000 14 348 3962\ntakeoff 1000\n";
+    const std::vector<Refusal> refusals{
+        {&request, unloaded + to_park + pad, good, "names a loading it hovers at"},
+        {&request,
+         "aircraft f35b\nloading full\nrunway 34L -33.964298 151.181000 14 348 3962\n"
+         "takeoff 1000\n" + to_park + pad,
+         good, "the loading full is not one it was told"},
+        {&request,
+         head + "orbit ROUND -33.8950 151.2200 10000 1500 " + kts + " 0 left\n" + pad, good,
+         "goes round for ever"},
+        {&request, head + to_park + "land_vertically FAR -35.9 151.2 30\n", good,
+         "km away, more than 200"},
+        {&request, head + pad + to_park, good, "`land_vertically` is the last line"},
+        {&request, head + to_park + pad + "land YSSY_16R -33.929401 151.171997 8 168 3962\n",
+         good, "`land_vertically` is the last line"},
+        {&cessna, cessna_head + cessna_leg + pad, cessna_head + cessna_leg, "no lift system"},
+        {&cessna,
+         "aircraft c172p\nloading vertical_landing\n"
+         "runway 34L -33.964298 151.181000 14 348 3962\ntakeoff 800\n" + cessna_leg,
+         cessna_head + cessna_leg, "not one it was told"},
+    };
+    std::size_t covered = 0;
+    for (const Refusal& r : refusals) {
+        Scripted model({r.plan, r.then});
+        const auto then = glideslope::copilot::plan_from_words(model, *r.request);
+        check(then.attempts == 2 && then.refused.size() == 1 &&
+                  then.refused[0].find(r.says) != std::string::npos,
+              "\"" + r.plan + "\" is refused, saying \"" + r.says + "\": " +
+                  (then.refused.empty() ? std::string("it was taken") : then.refused[0]));
+        check(model.conversations.size() == 2 &&
+                  model.conversations[1][2].text.find(r.says) != std::string::npos,
+              "and the refusal is told back to the model: " + r.says);
+        ++covered;
+    }
+    check(covered == 8 && refusals.size() == 8,
+          "all 8 ways a plan's vertical landing is refused were tried");
+}
+
+// **A copilot's route may end landing vertically while she weighs what she
+// hovers at, and in no other way**: the F-35B at 37,530 lb given a route
+// ending on a point in Centennial Park flies it; and every way such a route
+// is refused - too heavy to hover, her weight unknown, a glide, her engine
+// stopped with no glide, an orbit for ever before it, a point past 200 km,
+// the line not last, a name with a hyphen, and a Cessna, with no lift
+// system - says why. Nine refusals, counted.
+GLIDESLOPE_TEST(a_copilots_route_may_end_landing_vertically_only_while_she_weighs_what_she_hovers_at) {
+    const auto data = std::filesystem::path(GLIDESLOPE_TEST_DATA_DIR).parent_path();
+    auto brief = glideslope::frontend::brief_for(data, "f35b");
+    brief.task = "land vertically in Centennial Park";
+    const std::string kts = std::to_string(static_cast<int>(std::round(
+        0.5 * (glideslope::copilot::slowest_routed_kts(brief) +
+               glideslope::copilot::fastest_routed_kts(brief)))));
+    auto light = off_bondi(true);
+    light.weight_lbs = 37530.0;
+    const std::string to_park = "waypoint MOORE_PARK -33.8950 151.2200 2000 " + kts + "\n";
+    const std::string pad = "land_vertically CENTENNIAL_PARK -33.8980 151.2330 30\n";
+    const auto change = glideslope::copilot::read_change(brief, light, to_park + pad);
+    check(change.plan.vertical_landing && change.plan.vertical_landing->name == "CENTENNIAL_PARK" &&
+              glideslope::copilot::change_refusal(brief, light, change).empty(),
+          "a route ending landing vertically at 37,530 lb is flown");
+
+    auto heavy = light;
+    heavy.weight_lbs = 45000.0;
+    auto unknown = light;
+    unknown.weight_lbs.reset();
+    auto stopped = off_bondi(false);
+    stopped.weight_lbs = 37530.0;
+    const auto cessna = cessna_brief();
+    const auto verdict = [&](const glideslope::copilot::Brief& b,
+                             const glideslope::copilot::Situation& now, const std::string& answer) {
+        try {
+            const auto c = glideslope::copilot::read_change(b, now, answer);
+            return glideslope::copilot::change_refusal(b, now, c);
+        } catch (const glideslope::sim::FlightPlanError& e) {
+            return std::string(e.what());
+        }
+    };
+    struct Refusal {
+        const glideslope::copilot::Brief* brief;
+        const glideslope::copilot::Situation* now;
+        std::string answer;
+        std::string says;
+    };
+    const std::vector<Refusal> refusals{
+        {&brief, &heavy, to_park + pad, "more than the 39837 lb she hovers at"},
+        {&brief, &unknown, to_park + pad, "what she weighs is not known"},
+        {&brief, &stopped, "glide 190\n" + to_park + pad, "a glide does not land vertically"},
+        {&brief, &stopped, to_park + pad, "must begin with `glide"},
+        {&brief, &light,
+         "orbit ROUND -33.8950 151.2200 10000 2000 " + kts + " 0 left\n" + pad,
+         "goes round for ever"},
+        {&brief, &light, to_park + "land_vertically FAR -35.9 151.2 30\n", "km away, more than 200"},
+        {&brief, &light, pad + to_park, "`land_vertically` is the last line"},
+        {&brief, &light, to_park + "land_vertically CENTENNIAL-PARK -33.8980 151.2330 30\n",
+         "letters, digits and underscores"},
+        {&cessna, &light, "waypoint MOORE_PARK -33.8950 151.2200 2000 90\n" + pad,
+         "no lift system"},
+    };
+    std::size_t covered = 0;
+    for (const Refusal& r : refusals) {
+        const std::string why = verdict(*r.brief, *r.now, r.answer);
+        check(why.find(r.says) != std::string::npos,
+              "\"" + r.answer + "\" is refused, saying \"" + r.says + "\": " +
+                  (why.empty() ? "it was taken" : why));
+        ++covered;
+    }
+    check(covered == 9 && refusals.size() == 9,
+          "all 9 ways a route's vertical landing is refused were tried");
 }

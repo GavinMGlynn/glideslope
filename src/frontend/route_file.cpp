@@ -40,6 +40,10 @@ net::CopilotRoute route_from_file(const std::string& file) {
         route.landing = net::RouteLanding{l->name, l->threshold_lat_deg, l->threshold_lon_deg,
                                           l->elevation_ft, l->heading_deg, l->length_m};
     }
+    if (const auto& v = plan.vertical_landing) {
+        route.vertical_landing =
+            net::RouteVerticalLanding{v->name, v->latitude_deg, v->longitude_deg, v->hover_s};
+    }
     return route;
 }
 

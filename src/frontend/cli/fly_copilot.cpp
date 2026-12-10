@@ -266,6 +266,7 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
         now.vertical_speed_fpm = aircraft.property("velocities/h-dot-fps") * 60.0;
         now.engine_running = engine_running;
         now.gliding_kts = gliding;
+        now.weight_lbs = aircraft.property("inertia/weight-lbs");
         if (const sim::Navigator* n = controller.navigator(); n && !n->finished()) {
             now.route.assign(as_written.begin() + static_cast<std::ptrdiff_t>(n->next()),
                              as_written.end());

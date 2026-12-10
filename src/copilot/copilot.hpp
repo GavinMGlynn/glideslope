@@ -90,6 +90,11 @@ struct Brief {
     // (world::landing_distance_factor). Not told the model: its checks.
     double landing_distance_m = 0.0;
     bool reverse_thrust = false;
+    // **The most she may weigh to hover**, lb (sim::hover_most_lbs): 0 for
+    // an aircraft with no lift system, which is told nothing of a vertical
+    // landing. With one, she is told she may land vertically while the
+    // Situation's weight is at or under it (vertical_landing_refusal).
+    double hover_most_lbs = 0.0;
     std::string task; // what the pilot said, "follow the coast north to Palm Beach"
 };
 
@@ -147,6 +152,10 @@ struct Situation {
     // the weather flown says (frontend::wet_runways), or nowhere: a landing
     // on one needs the Brief's wet need, or more (landing_refusal).
     std::optional<world::WetRunways> wet_runways;
+    // **What she weighs now**, lb, where it is known: what a vertical
+    // landing is held to (Brief::hover_most_lbs). None, and she is told she
+    // is not landed vertically, and a route that does is refused.
+    std::optional<double> weight_lbs;
     // Why it is asked now: "the pilot has asked", "the engine has stopped",
     // "a routine look".
     std::string event;
@@ -205,6 +214,19 @@ std::string landing_refusal(double approach_kts, double need_m, double wet_need_
                             const std::optional<world::WetRunways>& wet,
                             const sim::FlightPlan& plan,
                             const std::vector<world::RunwayEnd>& fields);
+
+// **Why `plan`'s vertical landing may not be flown** (`land_vertically`),
+// or empty if it may, or if it has none: the checks a copilot's route and a
+// planner's plan are both held to - an aircraft with a lift system
+// (`hover_most_lbs` over 0, sim::hover_most_lbs), at a weight she hovers at
+// (`weight_lbs` known and at or under it: past it her transition law asks no
+// hover of her, sim::Controller), no orbit before it flown for ever, and its
+// point within `farthest_m` of `from_lat`, `from_lon` - the aircraft, or the
+// runway a plan takes off from. A copilot's glide is refused it first.
+inline constexpr double vertical_landing_farthest_m = 200000.0;
+std::string vertical_landing_refusal(double hover_most_lbs, std::optional<double> weight_lbs,
+                                     const sim::FlightPlan& plan, double from_lat_deg,
+                                     double from_lon_deg);
 
 // **What a runway is told to be, after its line**, so that a model sees
 // what landing_refusal judges before it is refused: the runway's condition

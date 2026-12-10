@@ -37,6 +37,7 @@ copilot::Brief brief_for(const std::filesystem::path& data, const std::string& c
     b.wet_landing_need_m = sim::wet_landing_need_m(data, entry.model);
     b.landing_distance_m = sim::landing_distance_m(data, entry.model);
     b.reverse_thrust = entry.reverse_idle_kts.has_value();
+    b.hover_most_lbs = sim::hover_most_lbs(data, entry.model).value_or(0.0);
     return b;
 }
 
@@ -127,6 +128,8 @@ copilot::PlanRequest plan_request_for(const std::filesystem::path& data,
     r.landing_distance_m = b.landing_distance_m;
     r.reverse_thrust = b.reverse_thrust;
     r.wet_runways = wet;
+    r.hover_most_lbs = b.hover_most_lbs;
+    r.hover_loadings = sim::hover_loadings(data, sim::find_aircraft(data, catalogue_id).model);
     return r;
 }
 

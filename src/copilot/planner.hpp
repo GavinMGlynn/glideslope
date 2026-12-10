@@ -17,6 +17,9 @@
 //     waypoint within 200 km of it;
 //   - no orbit tighter than the aircraft turns at its airspeed, which the
 //     plan's own reading refuses (sim::least_orbit_radius_m);
+//   - `loading`, only one of the loadings it was told she hovers at, and
+//     `land_vertically`, last, only for an aircraft with a lift system, at
+//     one of them (copilot::vertical_landing_refusal);
 //   - `land`, last, only on one of the runways it was told it may land on,
 //     by an aircraft with an approach speed, and after no orbit flown for
 //     ever: the checks a copilot's route's landing is held to
@@ -31,6 +34,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace glideslope::copilot {
@@ -66,6 +70,14 @@ struct PlanRequest {
     // them - nearest first, any one of which the plan may end on (`land`).
     // None, and it is told of none, and a plan that lands is refused.
     std::vector<world::RunwayEnd> fields;
+    // **Whether she may be planned to land vertically** (`land_vertically`):
+    // the most she may weigh to hover, lb (sim::hover_most_lbs), 0 for an
+    // aircraft with no lift system, which is told nothing of a vertical
+    // landing; and her loadings at or under it, by name and weight, lightest
+    // first (sim::hover_loadings), one of which a plan that lands vertically
+    // names (`loading NAME`) - flown at her own, she is too heavy to hover.
+    double hover_most_lbs = 0.0;
+    std::vector<std::pair<std::string, double>> hover_loadings;
 };
 
 inline constexpr int most_attempts = 3;

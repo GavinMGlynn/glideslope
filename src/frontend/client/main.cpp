@@ -2930,7 +2930,9 @@ static int run_program(int argc, char** argv) {
                         if (auto route = copilot->look(
                                 heard_s, own,
                                 glideslope::frontend::wet_runways(
-                                    flight ? flight->weather_report() : nullptr))) {
+                                    flight ? flight->weather_report() : nullptr),
+                                flight ? std::optional<double>(flight->weight_lbs())
+                                       : std::nullopt)) {
                             const glideslope::net::RouteWaypoint& first = route->waypoints.front();
                             route_to = glideslope::sim::Waypoint{};
                             route_to->name = first.name;

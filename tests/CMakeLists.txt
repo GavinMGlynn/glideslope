@@ -1112,6 +1112,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_copilots_route_may_end_in_a_landing_on_a_runway_it_was_told_of_and_on_no_other
     a_plan_or_route_outside_the_speeds_its_aircraft_holds_clean_is_refused_and_the_model_told_them
     every_refusal_the_document_names_for_a_copilot_route_is_refused
+    a_copilots_route_ending_in_a_vertical_landing_reads_back_and_its_numbers_must_be_numbers
     every_refusal_the_document_names_for_a_learnt_landing_refusal_is_refused
     every_refusal_the_document_names_for_a_traffic_instruction_is_refused
     every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused
@@ -1127,6 +1128,10 @@ set(GLIDESLOPE_UNIT_TESTS
     every_aircraft_is_refused_a_runway_shorter_than_it_needs_to_land_on_and_given_a_longer_one
     the_five_with_no_published_landing_distance_are_refused_a_runway_shorter_than_a_measured_one
     the_f35b_is_held_to_her_rolling_figure_on_a_runway_and_refused_no_vertical_landing_for_length
+    only_an_aircraft_with_a_lift_system_has_a_weight_she_hovers_at_and_it_is_her_models_own
+    only_an_aircraft_that_hovers_is_told_of_a_vertical_landing_by_the_planner_and_the_copilot
+    a_plan_from_the_ground_may_end_landing_vertically_only_at_a_loading_she_hovers_at
+    a_copilots_route_may_end_landing_vertically_only_while_she_weighs_what_she_hovers_at
     a_session_whose_metar_reports_rain_refuses_a_runway_long_enough_dry_but_short_wet
     a_planner_under_the_stations_around_it_is_told_the_runway_its_nearest_station_reports_wet
     a_copilot_under_the_stations_around_it_is_told_the_runway_its_nearest_station_reports_wet
@@ -4889,6 +4894,26 @@ add_test(NAME a_copilots_route_landing_on_no_runway_the_server_has_is_refused
 set_tests_properties(a_copilots_route_landing_on_no_runway_the_server_has_is_refused
     PROPERTIES SKIP_RETURN_CODE 77)
 
+# **A copilot's route that ends in a vertical landing is flown to a hover
+# over its point and landed there**, an F-35B at her vertical-landing
+# loading; **and at her model's own, too heavy to hover, it is refused.**
+# See cmake/server_route_vertical_landing.cmake.
+add_test(NAME a_copilots_route_ending_in_a_vertical_landing_is_flown_to_a_hover_over_its_point_and_landed_there
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DSTEPS=72000
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/route_vertical_landing -DLOADING=vertical_landing
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_route_vertical_landing.cmake)
+set_tests_properties(a_copilots_route_ending_in_a_vertical_landing_is_flown_to_a_hover_over_its_point_and_landed_there
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
+add_test(NAME a_copilots_route_ending_in_a_vertical_landing_is_refused_an_f35b_too_heavy_to_hover
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DSTEPS=10
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/route_vertical_landing_heavy
+        "-DREFUSED=she weighs [0-9]+ lb, more than the 39837 lb she hovers at"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_route_vertical_landing.cmake)
+set_tests_properties(a_copilots_route_ending_in_a_vertical_landing_is_refused_an_f35b_too_heavy_to_hover
+    PROPERTIES SKIP_RETURN_CODE 77)
+
 # **The pre-commit hook refuses what it says it refuses**, and nothing else.
 # See cmake/githooks.cmake.
 add_test(NAME the_pre_commit_hook_refuses_an_unfinished_commit_and_nothing_else
@@ -5698,6 +5723,37 @@ foreach(_how as_recorded asking_anthropic_now)
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 1800)
     if(_how STREQUAL "asking_anthropic_now")
         set_tests_properties(a_flight_planned_from_the_ground_to_a_landing_is_landed_by_the_ai_${_how}
+            PROPERTIES LABELS live)
+    endif()
+    file(MAKE_DIRECTORY ${_dir})
+endforeach()
+
+# **A flight planned from the ground to a vertical landing on a named place
+# is landed there by the AI**: an F-35B at Sydney told to land vertically in
+# the middle of Centennial Park, whose centre is 33.8985 S, 151.2335 E; the
+# model's point held within 500 m of it, her loading one she hovers at, and
+# she landed within 30 ft of the point after the hover it asked. Played back
+# from its recording with no key, and asked now (live, recorded) only with
+# GLIDESLOPE_LIVE_MODEL=1. See cmake/planned_vertical_landing.cmake.
+foreach(_how as_recorded asking_anthropic_now)
+    set(_dir ${CMAKE_CURRENT_BINARY_DIR}/planned_vertical_landing_${_how})
+    if(_how STREQUAL "as_recorded")
+        set(_answers -DPLAYBACK=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/centennial-park-vertically-anthropic.jsonl)
+    else()
+        set(_answers -DRECORD=${_dir}/centennial-park-vertically-anthropic.jsonl)
+    endif()
+    add_test(NAME an_f35b_planned_from_the_ground_to_land_vertically_on_a_named_place_is_landed_there_${_how}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DCLI=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DWORK=${_dir}
+            -DTASK=${GLIDESLOPE_DATA_DIR}/tasks/sydney-to-centennial-park-vertically.task
+            -DPROVIDER=anthropic -DMODEL=claude-sonnet-5-5 -DSTEPS=150000
+            -DPLACE_LAT=-33.8985 -DPLACE_LON=151.2335 -DPLACE_M=500 ${_answers}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/planned_vertical_landing.cmake)
+    set_tests_properties(an_f35b_planned_from_the_ground_to_land_vertically_on_a_named_place_is_landed_there_${_how}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 1800)
+    if(_how STREQUAL "asking_anthropic_now")
+        set_tests_properties(an_f35b_planned_from_the_ground_to_land_vertically_on_a_named_place_is_landed_there_${_how}
             PROPERTIES LABELS live)
     endif()
     file(MAKE_DIRECTORY ${_dir})

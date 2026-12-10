@@ -385,6 +385,18 @@ struct RouteLanding {
     double length_m = 0.0;
 };
 
+// **The point a route ends on landing vertically** (protocol version 33),
+// as a plan's `land_vertically` is: flown on to after the last waypoint, a
+// hover over it `hover_s` seconds, and let down onto it. The server flies it
+// only for an aircraft with a lift system at a weight she hovers at
+// (copilot::vertical_landing_refusal), and never with a `RouteLanding` too.
+struct RouteVerticalLanding {
+    std::string name; // letters, digits and underscores, as a waypoint's
+    double latitude_deg = 0.0;
+    double longitude_deg = 0.0;
+    double hover_s = 0.0; // 0 to 600, as a plan's (sim::parse_flight_plan)
+};
+
 struct CopilotRoute {
     std::uint8_t aircraft = 0;
     // The airspeed to glide at, for an engine that has stopped; none flies
@@ -393,6 +405,8 @@ struct CopilotRoute {
     std::vector<RouteWaypoint> waypoints; // 1 to most_route_waypoints
     // Landed on after the last waypoint, or none.
     std::optional<RouteLanding> landing;
+    // Or landed on vertically after it, or none; never both.
+    std::optional<RouteVerticalLanding> vertical_landing;
 };
 
 // **The most of each variable-length thing a message may carry.** A reader

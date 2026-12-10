@@ -2310,6 +2310,15 @@ private:
 
 class Predicting {
 public:
+    // **What she weighs**, lb, as her prediction has her, for her copilot
+    // (PlayersCopilot::look); none before her prediction is built.
+    std::optional<double> weight_lbs() const {
+        if (!aircraft_) {
+            return std::nullopt;
+        }
+        return aircraft_->property("inertia/weight-lbs");
+    }
+
     // **A STOVL landing flown through a server** (`--stovl-land`): the
     // pilot's controls - for her first `stovl_selected_from` inputs the
     // power a server holds for a player who has not touched anything (0.6,
@@ -6141,7 +6150,9 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                                 say_heard("its copilot " + told_by);
                             }
                         }
-                        const auto route = cc.seat->look(now_s, a, nearest.wet);
+                        const auto route = cc.seat->look(
+                            now_s, a, nearest.wet,
+                            predicting ? predicting->weight_lbs() : std::nullopt);
                         for (const std::string& line : cc.seat->said()) {
                             say_heard(line);
                         }

@@ -27,12 +27,15 @@ namespace glideslope::frontend {
 // cruise, and the runway it needs to land, dry and wet - 1.15 times the dry
 // (sim::wet_landing_factor, 14 CFR 121.195(d)) - and its unfactored landing
 // distance and reverse thrust, which size a landing on a runway reported
-// contaminated (copilot::landing_refusal). The task is left for the
-// caller. Throws as they do.
+// contaminated (copilot::landing_refusal), and the most she may weigh to
+// hover (sim::hover_most_lbs; 0 with no lift system), which a vertical
+// landing is held to. The task is left for the caller. Throws as they do.
 copilot::Brief brief_for(const std::filesystem::path& data, const std::string& catalogue_id);
 
-// The same, as a planner's request; the command, airport and runways are
-// left for the caller; `wet`, where its runways are wet, is the planner's.
+// The same, as a planner's request, with her loadings light enough to hover
+// (sim::hover_loadings), one of which a plan landing vertically names; the
+// command, airport and runways are left for the caller; `wet`, where its
+// runways are wet, is the planner's.
 copilot::PlanRequest plan_request_for(const std::filesystem::path& data,
                                       const std::string& catalogue_id,
                                       std::optional<world::WetRunways> wet);

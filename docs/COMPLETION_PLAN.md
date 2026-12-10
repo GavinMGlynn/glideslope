@@ -2618,12 +2618,14 @@ What the client with the window does that the command-line client does, and what
 
 The language model that plans: its routes, its recordings and what it is told.
 
-- [ ] **The copilot and planner do not know a vertical landing.** A plan
-      may end in `land_vertically` since 2026-10-14 and the AI flies it in
-      the F-35B, but neither model is told of it, so asked to land her on a
-      pad neither can. *Verification: asked to land the F-35B vertically at
-      a named point, the planner's plan ends in one and she is landed there;
-      recorded and played back.*
+- [x] **The copilot and planner know a vertical landing.** Both are told
+      `land_vertically` for an aircraft with a lift system, at a weight she
+      hovers at, and a copilot's route may carry one (protocol 33).
+      *Verification: asked to land the F-35B vertically at a named point, the
+      planner's plan ends in one and she is landed there; recorded and played
+      back.* Done 2026-12-10: Sonnet 5.5's plan for Centennial Park, landed
+      0.0 m from its point. Found on the way and fixed: her hover was counted
+      before she was over the point (she let down 75.7 m off).
 - [ ] **The copilot marks the waypoints it means to fly over.** A plan's
       waypoint may now say it is flown over rather than by, but the copilot
       and the planner never say it, so a route's landmark is passed as far

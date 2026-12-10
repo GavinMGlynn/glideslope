@@ -142,7 +142,15 @@ CopilotRoute a_route() {
 
 bool same_route(const CopilotRoute& a, const CopilotRoute& b) {
     if (a.aircraft != b.aircraft || a.glide_kts != b.glide_kts ||
-        a.waypoints.size() != b.waypoints.size() || a.landing.has_value() != b.landing.has_value()) {
+        a.waypoints.size() != b.waypoints.size() || a.landing.has_value() != b.landing.has_value() ||
+        a.vertical_landing.has_value() != b.vertical_landing.has_value()) {
+        return false;
+    }
+    if (a.vertical_landing &&
+        (a.vertical_landing->name != b.vertical_landing->name ||
+         a.vertical_landing->latitude_deg != b.vertical_landing->latitude_deg ||
+         a.vertical_landing->longitude_deg != b.vertical_landing->longitude_deg ||
+         a.vertical_landing->hover_s != b.vertical_landing->hover_s)) {
         return false;
     }
     if (a.landing && (a.landing->name != b.landing->name ||
@@ -1618,9 +1626,10 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_weather_is_refused) {
 // anything but letters, digits and underscores - a newline, which would
 // smuggle in plan lines, a `#`, which would comment one out, an escape, which
 // would reach the operator's terminal, and a space - a flag that is neither
-// `00` nor `01` in each of its four places, a glide airspeed that is not
-// nought with no glide, and a landing's name empty or with a space. And the
-// one they are all changed from reads.
+// `00` nor `01` in each of its five places, a glide airspeed that is not
+// nought with no glide, a landing's name empty or with a space, and since
+// `21` a vertical landing's name empty or with a space, and a vertical
+// landing with a landing. And the one they are all changed from reads.
 GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused) {
     const auto reads = [](const std::vector<std::uint8_t>& body) {
         CopilotRoute got;
@@ -1665,17 +1674,32 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
     with("a landing with an empty name", [](CopilotRoute& r) {
         r.landing = glideslope::net::RouteLanding{"", -33.9, 151.2, 8.0, 168.0, 3962.0};
     });
+    // **A vertical landing** (since `21`): named as a waypoint is, and never
+    // with a landing - a route ends one way.
+    with("a vertical landing named with a space", [](CopilotRoute& r) {
+        r.vertical_landing = glideslope::net::RouteVerticalLanding{"A PAD", -33.9, 151.2, 30.0};
+    });
+    with("a vertical landing with an empty name", [](CopilotRoute& r) {
+        r.vertical_landing = glideslope::net::RouteVerticalLanding{"", -33.9, 151.2, 30.0};
+    });
+    with("a vertical landing and a landing", [](CopilotRoute& r) {
+        r.landing = glideslope::net::RouteLanding{"YSSY_16R", -33.9, 151.2, 8.0, 168.0, 3962.0};
+        r.vertical_landing = glideslope::net::RouteVerticalLanding{"PAD", -33.9, 151.2, 30.0};
+    });
     // The flags, by their place: the glide's is byte 2; the first waypoint's
-    // orbit flag follows its name and four f64s; the last byte but one is
-    // the second's direction, and the last the landing's flag.
+    // orbit flag follows its name and four f64s; the last byte but two is
+    // the second's direction, the last but one the landing's flag, and the
+    // last the vertical landing's.
     const std::vector<std::uint8_t> bytes = glideslope::net::write(good);
     const std::size_t glide_flag = 2;
     const std::size_t first_orbit_flag = 12 + 2 + plain.name.size() + 4 * 8;
     for (const auto& [what, at] :
          std::vector<std::pair<std::string, std::size_t>>{{"a glide flag of 2", glide_flag},
                                                           {"an orbit flag of 2", first_orbit_flag},
-                                                          {"a direction of 2", bytes.size() - 2},
-                                                          {"a landing flag of 2", bytes.size() - 1}}) {
+                                                          {"a direction of 2", bytes.size() - 3},
+                                                          {"a landing flag of 2", bytes.size() - 2},
+                                                          {"a vertical landing flag of 2",
+                                                           bytes.size() - 1}}) {
         std::vector<std::uint8_t> b = bytes;
         check(b[at] <= 1, what + ": the byte changed is a flag");
         b[at] = 2;
@@ -1693,7 +1717,7 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
         check(!reads(body), "a route with " + what + " is refused");
         ++walked;
     }
-    check(walked == 15 && refused.size() == 15, "all 15 refusals were tried, not " +
+    check(walked == 19 && refused.size() == 19, "all 19 refusals were tried, not " +
                                                     std::to_string(walked));
 }
 
@@ -2252,4 +2276,68 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_runway_conditions_is_refuse
     check(refused == 17 && read_back == 4,
           "seventeen refused and four read: " + std::to_string(refused) + " and " +
               std::to_string(read_back));
+}
+
+// **A copilot's route may end in a vertical landing** (since protocol `21`):
+// its point's name, latitude, longitude and hover read back as they were
+// written, with every waypoint before it; and each of its three numbers that
+// is not one - a NaN, or either infinity - makes the route unreadable, as
+// every other number in a message does. Nine numbers tried, counted.
+GLIDESLOPE_TEST(a_copilots_route_ending_in_a_vertical_landing_reads_back_and_its_numbers_must_be_numbers) {
+    CopilotRoute route = a_route();
+    route.glide_kts.reset();
+    route.landing.reset();
+    route.vertical_landing =
+        glideslope::net::RouteVerticalLanding{"CENTENNIAL_PARK", -33.898, 151.233, 30.0};
+    const std::vector<std::uint8_t> body = glideslope::net::write(route);
+    CopilotRoute got;
+    check(glideslope::net::read(std::span<const std::uint8_t>(body.data(), body.size()), got) &&
+              same_route(got, route) && got.vertical_landing &&
+              got.vertical_landing->name == "CENTENNIAL_PARK" &&
+              got.vertical_landing->latitude_deg == -33.898 &&
+              got.vertical_landing->longitude_deg == 151.233 &&
+              got.vertical_landing->hover_s == 30.0 && !got.landing,
+          "a route ending in a vertical landing reads back as it was written");
+    std::size_t tried = 0;
+    for (const double bad : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity(),
+                             -std::numeric_limits<double>::infinity()}) {
+        for (int field = 0; field < 3; ++field) {
+            CopilotRoute r = route;
+            double& v = field == 0   ? r.vertical_landing->latitude_deg
+                        : field == 1 ? r.vertical_landing->longitude_deg
+                                     : r.vertical_landing->hover_s;
+            v = bad;
+            const std::vector<std::uint8_t> b = glideslope::net::write(r);
+            CopilotRoute none;
+            check(!glideslope::net::read(std::span<const std::uint8_t>(b.data(), b.size()), none),
+                  "a vertical landing's number " + std::to_string(field) + " as " +
+                      std::to_string(bad) + " is refused");
+            ++tried;
+        }
+    }
+    check(tried == 9, "all 9 numbers that are not were tried: " + std::to_string(tried));
+    // **At its limits**, as docs/TRANSPORT.md gives it: twelve orbits named
+    // in 32 bytes, and a landing or a vertical landing named so - the
+    // landing the longer, the vertical landing's flag `00` after it.
+    CopilotRoute longest;
+    longest.glide_kts = 68.0;
+    RouteWaypoint orbit;
+    orbit.name = std::string(glideslope::net::most_waypoint_name_bytes, 'W');
+    orbit.orbit = RouteWaypoint::Orbit{};
+    longest.waypoints.assign(glideslope::net::most_route_waypoints, orbit);
+    CopilotRoute landing = longest;
+    landing.landing = glideslope::net::RouteLanding{
+        std::string(glideslope::net::most_waypoint_name_bytes, 'L'), 0.0, 0.0, 0.0, 0.0, 0.0};
+    CopilotRoute vertical = longest;
+    vertical.vertical_landing = glideslope::net::RouteVerticalLanding{
+        std::string(glideslope::net::most_waypoint_name_bytes, 'V'), 0.0, 0.0, 0.0};
+    const std::size_t landing_bytes = glideslope::net::write(landing).size();
+    const std::size_t vertical_bytes = glideslope::net::write(vertical).size();
+    std::printf("  at its limits: %zu bytes with a landing, %zu with a vertical landing\n",
+                landing_bytes, vertical_bytes);
+    check(landing_bytes == 1012 && vertical_bytes == 996,
+          "at its limits a route is 1,012 bytes with a landing and 996 with a vertical landing, "
+          "as the document says: " +
+              std::to_string(landing_bytes) + " and " + std::to_string(vertical_bytes));
 }

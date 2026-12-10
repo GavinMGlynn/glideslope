@@ -3228,6 +3228,9 @@ public:
                 if (route.landing) {
                     names += ", landing on " + route.landing->name;
                 }
+                if (route.vertical_landing) {
+                    names += ", landing vertically on " + route.vertical_landing->name;
+                }
                 std::printf("aircraft %u, an AI's, flies the route of %zu:%s\n",
                             static_cast<unsigned>(a.index), route.waypoints.size(),
                             names.c_str());
@@ -3575,6 +3578,7 @@ public:
         now.heading_deg = craft.property("attitude/psi-deg");
         now.airspeed_kts = craft.property("velocities/vc-kts");
         now.engine_running = !engine_stopped(a);
+        now.weight_lbs = craft.property("inertia/weight-lbs");
         if (a.controller) {
             now.gliding_kts = a.controller->glide();
         }
@@ -3606,6 +3610,12 @@ public:
             // are what it is held to (copilot::landing_field), and what it is
             // landed on, not the route's numbers for it.
             now.fields = ends_near(l.latitude_deg, l.longitude_deg);
+        }
+        if (route.vertical_landing) {
+            const glideslope::net::RouteVerticalLanding& v = *route.vertical_landing;
+            std::snprintf(line, sizeof line, " %.7f %.7f %.1f\n", v.latitude_deg,
+                          v.longitude_deg, v.hover_s);
+            text += "land_vertically " + v.name + line;
         }
         glideslope::copilot::Change change;
         change.keep = false;
@@ -4014,6 +4024,7 @@ public:
         now.airspeed_kts = craft.property("velocities/vc-kts");
         now.vertical_speed_fpm = craft.property("velocities/h-dot-fps") * 60.0;
         now.engine_running = !engine_stopped(a);
+        now.weight_lbs = craft.property("inertia/weight-lbs");
         if (a.controller) {
             now.gliding_kts = a.controller->glide();
             // **The route it flies, told**: an aircraft left by its player
@@ -4133,6 +4144,11 @@ public:
                     l->name, l->threshold_lat_deg, l->threshold_lon_deg, l->elevation_ft,
                     l->heading_deg, l->length_m};
                 names += ", landing on " + l->name;
+            }
+            if (const auto& v = change->plan.vertical_landing) {
+                route.vertical_landing = glideslope::net::RouteVerticalLanding{
+                    v->name, v->latitude_deg, v->longitude_deg, v->hover_s};
+                names += ", landing vertically on " + v->name;
             }
             std::string refused;
             try {
@@ -4562,6 +4578,11 @@ public:
         bool told_to_leave_final = false;
         // Her wheels' touch said, for the next's spacing behind her.
         bool touch_said = false;
+        // **A plan's vertical landing** (runway_news): when her hover over
+        // its point began, on her clock, below nought not yet or no longer
+        // over it; and whether her landing on it has been said.
+        double hovering_from_s = -1.0;
+        bool landed_vertically_said = false;
         // **Kept apart** (sim/separation.hpp): which aircraft it is held
         // clear of, by number, while a limit on its height binds - said when
         // it begins and ends; a departure held until the sky over its runway
@@ -4945,6 +4966,21 @@ private:
         }
         ground_the_landing(plan);
         auto aircraft = std::make_unique<glideslope::sim::Aircraft>(data_ / "jsbsim", entry.model);
+        // **At the loading the model's plan names** (`loading NAME`), before
+        // she is put anywhere, as the plan file's AI are: the planner held it
+        // to the loadings it told the model of - an F-35B light enough to
+        // hover, for a vertical landing - and one her figures do not name is
+        // refused, which is said, and she flies the plan file.
+        std::optional<glideslope::sim::FigureLoading> loading;
+        if (!plan.loading.empty()) {
+            const auto hers = loadings_.find(entry.model);
+            if (hers == loadings_.end() || !hers->second.contains(plan.loading)) {
+                throw Unplannable("its loading " + plan.loading + " is not one the " +
+                                  plan.aircraft + "'s figures name");
+            }
+            loading = hers->second.at(plan.loading);
+            aircraft->load(loading->loading);
+        }
         aircraft->set_terrain(ground_);
         if (session_air_) {
             aircraft->set_weather(session_air_);
@@ -4983,6 +5019,13 @@ private:
         a.on_plan = true;
         a.ai_number = i + 1;
         a.planned_by = provider;
+        if (loading) {
+            a.loading_name = plan.loading;
+            a.loading = loading->loading;
+            std::printf("AI %d flies its plan's %s loading, %.0f lb\n", i + 1,
+                        plan.loading.c_str(), loading->total_lbs);
+            std::fflush(stdout);
+        }
         a.departure = glideslope::sim::departure_speeds(data_, entry.model);
         a.departs_at_s = static_cast<double>(departures) * departure_spacing_s_;
         a.own_plan = std::move(plan);
@@ -5391,6 +5434,46 @@ private:
             a.touch_said = true;
             happened.push_back("aircraft " + std::to_string(a.index) + ", " + a.id +
                                ", touched " + a.controller->learnt()->rollout().runway().name);
+        }
+        // **A plan's vertical landing**, said as it goes: her hover over its
+        // point begun (sim::Controller::over_point_since_s - not where her
+        // conversion stopped her, which may be well short of it), and her
+        // wheels on the ground after it - how far from the point, how fast
+        // she sank, and how long she had hovered over it. Said again only
+        // once her lift system's law has let her go, flown again.
+        const glideslope::sim::Navigator* navigating = a.controller->navigator();
+        const glideslope::sim::Transition* law = a.controller->transition();
+        if (law == nullptr) {
+            a.hovering_from_s = -1.0;
+            a.landed_vertically_said = false;
+        } else if (navigating != nullptr && navigating->plan().vertical_landing) {
+            const glideslope::sim::FlightPlan::VerticalLanding& pad =
+                *navigating->plan().vertical_landing;
+            const glideslope::sim::AircraftState now = a.aircraft->state();
+            const double from_m = glideslope::sim::distance_m(
+                now.latitude_deg, now.longitude_deg, pad.latitude_deg, pad.longitude_deg);
+            char text[256];
+            const std::optional<double> over_since = a.controller->over_point_since_s();
+            if (!over_since && !a.landed_vertically_said) {
+                a.hovering_from_s = -1.0;
+            } else if (over_since && a.hovering_from_s < 0.0) {
+                a.hovering_from_s = *over_since;
+                std::snprintf(text, sizeof text, "aircraft %u, %s, hovers over %s, %.1f m from it",
+                              static_cast<unsigned>(a.index), a.id.c_str(), pad.name.c_str(),
+                              from_m);
+                happened.emplace_back(text);
+            }
+            if (a.hovering_from_s >= 0.0 && !a.landed_vertically_said &&
+                a.aircraft->property("gear/wow") > 0.5) {
+                a.landed_vertically_said = true;
+                std::snprintf(text, sizeof text,
+                              "aircraft %u, %s, landed vertically on %s, %.1f m from it, at "
+                              "%.1f ft/s, %.1f s after her hover over it began",
+                              static_cast<unsigned>(a.index), a.id.c_str(), pad.name.c_str(),
+                              from_m, -now.climb_rate_fpm / 60.0,
+                              now.sim_time_s - a.hovering_from_s);
+                happened.emplace_back(text);
+            }
         }
         const glideslope::sim::Vacate* off = a.controller->vacate();
         const bool clear = off != nullptr && off->clear();
@@ -6868,6 +6951,9 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                         }
                         if (route.landing) {
                             names += ", landing on " + route.landing->name;
+                        }
+                        if (route.vertical_landing) {
+                            names += ", landing vertically on " + route.vertical_landing->name;
                         }
                         std::printf("aircraft %u flies its copilot's route of %zu:%s%s, %.0f s in\n",
                                     static_cast<unsigned>(c.aircraft), route.waypoints.size(),
