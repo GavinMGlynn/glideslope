@@ -19,8 +19,10 @@ tests/cmake/server_copilot.cmake with `LAND=ON`:
 - The server must fly it until she touches down on a runway and stops there.
   It must say both, and no wreck.
 - No waypoint may be said passed at a distance never measured (below).
-- The session runs 1,000 s on the session's clock, in real time, so the test
-  takes about 17 minutes. Its time limit is 1,800 s.
+- The session runs about 1,075 s on the session's clock, in real time, so the
+  test takes about 18 minutes. Its time limit is 1,800 s.
+  - She stopped on the runway **969 s** in, by the server's clock.
+  - The client stays until 1,075 s, about 105 s later.
 
 The recording was asked live, with `GLIDESLOPE_LIVE_MODEL=1`. Haiku's
 answers:
@@ -43,14 +45,17 @@ answers:
   The server then flew her back out to the 6 nm gate. She was still short of
   her landing at 420, 615, 495 and 615 s, and the test failed each time.
 - **Told where it begins**, Haiku put FINAL 4.4 km out. At 900 s she had
-  touched down but not yet stopped, and the test failed. At 1,000 s it
-  passed.
+  touched down but not yet stopped, and the test failed.
 - **The server said "passed FINAL_4NM inf m off"** in the first runs. Her
   approach is flown by a navigator of its own, which counts its waypoints
   from 0. The leg kept from the route before named one of them, though no
-  distance to it had been measured. The new check would have failed on
-  every one of those runs' output. The server now starts counting afresh
-  whenever a navigator counts back.
+  distance to it had been measured. The new check was run against the
+  saved output of the three runs made before the fix: it failed on each, and
+  passed on all four runs after it. The server now starts counting afresh
+  whenever the controller makes a new navigator. It is told so by a count
+  the controller keeps (`Controller::navigator_generation`). A navigator is
+  made in place, so its address never changes, and its count back alone
+  would miss one that begins part-way.
 
 ## What was changed
 
@@ -64,6 +69,8 @@ answers:
     flown by: ...". 2026-12-10's status file named it a limit, to be fixed by
     the next change that records everything again.
 - **The server:**
+  - The learnt landing's touchdown line now ends with the time she stopped,
+    "N s in".
   - The progress line's "N of M" counts the waypoints the navigator is
     flying, not the copilot's route: it read "2 of 1" on the approach.
   - The learnt landing's touchdown line names the runway from the landing

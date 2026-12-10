@@ -33,9 +33,9 @@
 # answer with a route ending in a landing (`land`) the server flies: the
 # server hands her to her landing at its gate, on final to the route's
 # runway, and she touches down on it and stops, nothing wrecked. The client
-# stays 1000 s of the session's clock after sending it: at 600 s, the
-# route's waypoint flown at the 60 kt Claude Haiku 4.5 asked, she had just
-# passed the gate 4 nm out, and she touched down 900 s in. Started off Bondi,
+# stays 1060 s of the session's clock after sending it, 15 s in. Flown at
+# the 60 kt Claude Haiku 4.5 asked, she passed the gate 4 nm out about 700 s
+# in and stopped on the runway 969 s in: about 105 s to spare. Started off Bondi,
 # Claude Haiku 4.5's route took her north of the airport and back out to its
 # final's gate 6 nm out: she was not on the runway in 900 s.
 #
@@ -138,7 +138,7 @@ if(DEFINED ROUTE)
 else()
     if(LAND)
         set(_asking --copilot c172p "join a six-mile final for runway 25 at Sydney airport and land"
-                    --copilot-provider ${PROVIDER} --copilot-stay 1000)
+                    --copilot-provider ${PROVIDER} --copilot-stay 1060)
         # Started 8 nm out on runway 25's extended centreline, over the sea,
         # at 2,000 ft and 90 kt, and no AI aircraft (its waypoint is the
         # plan's, which needs one, and nobody's).
@@ -178,7 +178,7 @@ else()
 endif()
 
 # The client first and the server last, so that what the server prints is
-# what comes out of the pipeline. SECONDS, 1200, is only the most the client
+# what comes out of the pipeline. SECONDS, 1260, is only the most the client
 # waits: it leaves on the session's clock. With FOR=another, another player
 # first, flying its own aircraft, whose number the route is sent for.
 set(_other)
@@ -192,9 +192,9 @@ if(FOR STREQUAL "another")
 endif()
 execute_process(
     ${_other}
-    COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 1200 --after 1
+    COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 1260 --after 1
             --predict --gear up --copilot-at 5 ${_asking} --heard "${_heard}"
-    COMMAND "${SERVER}" --port ${PORT} --seconds 1300 --until-empty --ai ${_ai} --headless
+    COMMAND "${SERVER}" --port ${PORT} --seconds 1360 --until-empty --ai ${_ai} --headless
             --data "${DATA}" --timeout 30 --store "${_store}" ${_plan} ${_players}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err)
 port_listened("${_served}" "${_err}")
@@ -377,17 +377,20 @@ endif()
 # (A player's aircraft handed to her landing at its gate is not said, as an
 # AI's is: the server announces it to the clients for an AI's alone.)
 if(LAND)
+    # What the server said, kept: a passing run says only its summary.
+    file(WRITE "${WORK}/served.txt" "${_served}")
     if(NOT _served MATCHES "aircraft ([0-9]+), [^\n]*, touched ([^\n]+)")
         message(FATAL_ERROR "she never touched down:\n${_said}\n${_served}")
     endif()
     set(_n "${CMAKE_MATCH_1}")
     set(_runway "${CMAKE_MATCH_2}")
-    if(NOT _served MATCHES "aircraft ${_n}: the learnt landing touched down on ${_runway} at ([0-9]+) ft/min, ([-+][0-9.]+) m across the centreline, and stopped ([0-9]+) m along")
+    if(NOT _served MATCHES "aircraft ${_n}: the learnt landing touched down on ${_runway} at ([0-9]+) ft/min, ([-+][0-9.]+) m across the centreline, and stopped ([0-9]+) m along, [-+][0-9.]+ m across, ([0-9]+) s in")
         message(FATAL_ERROR "she was never landed on ${_runway} and stopped:\n${_served}")
     endif()
     set(_fpm "${CMAKE_MATCH_1}")
     set(_across "${CMAKE_MATCH_2}")
     set(_along "${CMAKE_MATCH_3}")
+    set(_stopped_s "${CMAKE_MATCH_4}")
     # Each waypoint said passed at a distance measured: her approach is
     # flown by a navigator of its own, counted from 0, and a waypoint of it
     # was said passed "inf m off" (2026-12-11).
@@ -398,5 +401,6 @@ if(LAND)
         message(FATAL_ERROR "the aircraft was wrecked:\n${_served}")
     endif()
     message(STATUS "the player's copilot landed her on ${_runway}: touched down at ${_fpm} "
-                   "ft/min, ${_across} m across the centreline, stopped ${_along} m along")
+                   "ft/min, ${_across} m across the centreline, stopped ${_along} m along, "
+                   "${_stopped_s} s in")
 endif()
