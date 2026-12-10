@@ -20,6 +20,13 @@ kind may now be `02`, flown over.
   - The copilot's first route: `OPERA_HOUSE (flown over) MANLY MANLY`.
   - She passed OPERA_HOUSE 4 m off and came within 1 m of the Opera House
     itself (33.8568 S, 151.2153 E). The test holds both to 100 m.
+- **On the server.** `a_copilots_route_waypoint_marked_flyover_is_flown_over_by_the_server_within_100_m`
+  and `a_copilots_route_waypoint_not_marked_is_flown_by_on_the_server_its_corner_cut`
+  (tests/cmake/server_route_flyover.cmake) give an AI C172P a route as a
+  copilot's would be given (`--ai-route`): Bondi to the Opera House, then to
+  Manly. Marked, she passed the Opera House **4 m** off, flown over.
+  Unmarked, she flew it by **1,064 m** off. The server now says each waypoint
+  of a copilot's route passed, how near, and whether flown over or by.
 - **Unit tests:**
   - Both models are told `[flyover]` and what it does.
   - An answer marking one waypoint is read with that one flown over and the
@@ -36,6 +43,8 @@ kind may now be `02`, flown over.
   OPERA_HOUSE **1,996 m** off and the test failed.
 - With the one conversion from a plan to a `COPILOT_ROUTE` dropping the mark,
   the copilot unit test failed at OPERA_HOUSE.
+- With the server's plan text from a `COPILOT_ROUTE` dropping the mark, the
+  marked server test failed: flown by, 1,064 m off.
 
 ## What was built
 
@@ -56,7 +65,8 @@ kind may now be `02`, flown over.
 Telling the models the word changes the instructions every request carries,
 so every recording was made again. That covers the copilot's and the
 planner's, for the CLI and the server: 16 recordings, asked live of Claude
-Haiku 4.5, Sonnet 5.5 and GPT-5.5 by the `live` tests with
+Haiku 4.5 (11), Sonnet 5.5 (1), GPT-5.5 (3) and GPT-5.4 mini (1), each the
+model it was recorded with before, by the `live` tests with
 `GLIDESLOPE_LIVE_MODEL=1`. Fifteen passed live; take-back's skipped, for
 the reason below. All were then played back. All 59
 tests that play back a recording, or ask a copilot or a planner, pass. Keys
@@ -79,6 +89,10 @@ searched for, and none was found.
 
 ## Limits
 
+- The instruction's sentence could be read as saying a marked waypoint cuts
+  the corner, as its dash clause follows `flyover`. Haiku read it rightly.
+  Rewording it means recording everything again, so it waits for the next
+  change that does.
 - `flyover` has been asked of one model at one landmark. A
   model's sense of where a landmark is, is its own: Haiku put the Opera House
   within a few metres.
