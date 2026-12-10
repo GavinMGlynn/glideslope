@@ -4917,6 +4917,23 @@ add_test(NAME a_copilots_route_ending_in_a_vertical_landing_is_refused_an_f35b_t
 set_tests_properties(a_copilots_route_ending_in_a_vertical_landing_is_refused_an_f35b_too_heavy_to_hover
     PROPERTIES SKIP_RETURN_CODE 77)
 
+# **A copilot's route's waypoint marked `flyover` is flown over on the
+# server**, within 100 m; **unmarked, the same is flown by**, its corner cut
+# by more than 300 m. See cmake/server_route_flyover.cmake.
+foreach(_over ON OFF)
+    if(_over)
+        set(_name a_copilots_route_waypoint_marked_flyover_is_flown_over_by_the_server_within_100_m)
+    else()
+        set(_name a_copilots_route_waypoint_not_marked_is_flown_by_on_the_server_its_corner_cut)
+    endif()
+    add_test(NAME ${_name}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DSTEPS=30000
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/route_flyover_${_over} -DOVER=${_over}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_route_flyover.cmake)
+    set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77)
+endforeach()
+
 # **The pre-commit hook refuses what it says it refuses**, and nothing else.
 # See cmake/githooks.cmake.
 add_test(NAME the_pre_commit_hook_refuses_an_unfinished_commit_and_nothing_else

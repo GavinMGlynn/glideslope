@@ -81,6 +81,7 @@
 #include <functional>
 #include <future>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <map>
 #include <numbers>
@@ -3662,6 +3663,8 @@ public:
         for (const glideslope::net::RouteWaypoint& w : route.waypoints) {
             a.copilot_route.push_back(w.name);
         }
+        a.route_leg = 0;
+        a.route_leg_nearest_m = std::numeric_limits<double>::infinity();
         return {};
     }
 
@@ -4567,6 +4570,10 @@ public:
         // over it; and whether her landing on it has been said.
         double hovering_from_s = -1.0;
         bool landed_vertically_said = false;
+        // **A copilot's route's waypoints passed** (runway_news): the one it
+        // flies to, and the nearest it has come to it.
+        std::size_t route_leg = 0;
+        double route_leg_nearest_m = std::numeric_limits<double>::infinity();
         // **Kept apart** (sim/separation.hpp): which aircraft it is held
         // clear of, by number, while a limit on its height binds - said when
         // it begins and ends; a departure held until the sky over its runway
@@ -5457,6 +5464,30 @@ private:
                               from_m, -now.climb_rate_fpm / 60.0,
                               now.sim_time_s - a.hovering_from_s);
                 happened.emplace_back(text);
+            }
+        }
+        // **Each waypoint of a copilot's route passed**, how near, and
+        // whether it was flown over or by: as glideslope_cli fly-copilot
+        // says them.
+        if (!a.copilot_route.empty() && navigating != nullptr) {
+            const std::vector<glideslope::sim::Waypoint>& route = navigating->plan().waypoints;
+            if (navigating->next() != a.route_leg && a.route_leg < route.size()) {
+                const glideslope::sim::Waypoint& passed = route[a.route_leg];
+                char text[256];
+                std::snprintf(text, sizeof text, "aircraft %u, %s, passed %s %.0f m off, flown %s",
+                              static_cast<unsigned>(a.index), a.id.c_str(), passed.name.c_str(),
+                              a.route_leg_nearest_m, passed.fly_over ? "over" : "by");
+                happened.emplace_back(text);
+                a.route_leg = navigating->next();
+                a.route_leg_nearest_m = std::numeric_limits<double>::infinity();
+            }
+            if (a.route_leg < route.size()) {
+                const glideslope::sim::AircraftState at = a.aircraft->state();
+                a.route_leg_nearest_m = std::min(
+                    a.route_leg_nearest_m,
+                    glideslope::sim::distance_m(at.latitude_deg, at.longitude_deg,
+                                                route[a.route_leg].latitude_deg,
+                                                route[a.route_leg].longitude_deg));
             }
         }
         const glideslope::sim::Vacate* off = a.controller->vacate();
