@@ -287,9 +287,12 @@ Change read_change(const Brief& b, const Situation& now, const std::string& answ
         } else if (word == "keep") {
             throw sim::FlightPlanError("`keep` is an answer alone, not part of a route");
         } else {
-            throw sim::FlightPlanError("`" + lines[i] +
-                                       "` is none of keep, glide, waypoint, orbit, land or "
-                                       "land_vertically");
+            // land_vertically is named only to an aircraft told of it, so what
+            // every other aircraft is told back - and its recordings - stay as
+            // they were.
+            throw sim::FlightPlanError(
+                "`" + lines[i] + "` is none of keep, glide, waypoint, orbit" +
+                (b.hover_most_lbs > 0.0 ? ", land or land_vertically" : " or land"));
         }
     }
     // The route as a plan flown from where the aircraft is: the plan's own

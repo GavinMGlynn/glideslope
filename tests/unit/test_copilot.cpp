@@ -1050,7 +1050,7 @@ GLIDESLOPE_TEST(a_copilots_answer_is_read_as_keep_or_a_route_and_refused_whereve
     };
     const std::vector<Refusal> refusals{
         {&running, "", "empty"},
-        {&running, "turn left now", "none of keep, glide, waypoint, orbit, land or land_vertically"},
+        {&running, "turn left now", "none of keep, glide, waypoint, orbit or land"},
         {&running, "keep\nwaypoint A -33.80 151.30 2000 100", "an answer alone"},
         {&stopped, "waypoint A -33.80 151.30 2000 68\nglide 68", "the first line"},
         {&stopped, "glide sixty\nwaypoint A -33.80 151.30 2000 68", "the first line"},
@@ -2764,6 +2764,12 @@ GLIDESLOPE_TEST(a_copilots_route_may_end_landing_vertically_only_while_she_weigh
          "letters, digits and underscores"},
         {&cessna, &light, "waypoint MOORE_PARK -33.8950 151.2200 2000 90\n" + pad,
          "no lift system"},
+        // An answer that is no route is told the vertical landing among the
+        // lines it may be only by an aircraft that has one; a Cessna is told
+        // as before, so its recordings stay matched.
+        {&brief, &light, "hover here\n",
+         "none of keep, glide, waypoint, orbit, land or land_vertically"},
+        {&cessna, &light, "hover here\n", "none of keep, glide, waypoint, orbit or land"},
     };
     std::size_t covered = 0;
     for (const Refusal& r : refusals) {
@@ -2773,6 +2779,6 @@ GLIDESLOPE_TEST(a_copilots_route_may_end_landing_vertically_only_while_she_weigh
                   (why.empty() ? "it was taken" : why));
         ++covered;
     }
-    check(covered == 9 && refusals.size() == 9,
-          "all 9 ways a route's vertical landing is refused were tried");
+    check(covered == 11 && refusals.size() == 11,
+          "all 11 ways a route's vertical landing is refused were tried");
 }
