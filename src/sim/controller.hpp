@@ -88,6 +88,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -522,6 +523,10 @@ public:
     const Navigator* navigator() const {
         return navigator_ ? &*navigator_ : nullptr;
     }
+    // Which navigator it is: a new one, made since, has another number.
+    std::uint64_t navigator_generation() const {
+        return navigator_generation_;
+    }
 
     // **A floor and a ceiling on the height the AI's autopilot flies to**
     // (sim/separation.hpp), kept until set again, through whatever plan or
@@ -708,6 +713,14 @@ private:
     bool catching_up_ = false;
     std::optional<Autopilot> autopilot_;
     std::optional<Navigator> navigator_;
+    // Counted up each time a navigator is made, so that one told from the
+    // last by its address alone - the same, as it is made in place - is not
+    // taken for it.
+    std::uint64_t navigator_generation_ = 0;
+    std::optional<Navigator>& new_navigator() {
+        ++navigator_generation_;
+        return navigator_;
+    }
     std::optional<Departure> departure_;
     std::optional<Lander> lander_;
     // A go-around flown round to the approach again.

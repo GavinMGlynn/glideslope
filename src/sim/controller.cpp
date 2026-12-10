@@ -542,7 +542,7 @@ double lever_travel(double lever, double detent) {
 
 void Controller::to_ai(FlightPlan plan) {
     engage();
-    navigator_.emplace(a_, to_its_point(std::move(plan)));
+    new_navigator().emplace(a_, to_its_point(std::move(plan)));
     // **Just after lift-off, the climb-out first**, and the plan from where
     // it leaves her, as a plan that takes off is flown (`to_ai_flying`) -
     // but not in STOVL mode, where the transition law flies her first.
@@ -559,7 +559,7 @@ void Controller::replan(FlightPlan plan) {
         return;
     }
     on_final_legs_ = false;
-    navigator_.emplace(a_, to_its_point(std::move(plan)));
+    new_navigator().emplace(a_, to_its_point(std::move(plan)));
 }
 
 void Controller::set_glide(std::optional<double> airspeed_kts) {
@@ -716,7 +716,7 @@ void Controller::to_ai_flying(FlightPlan plan, const DepartureSpeeds& speeds) {
     const FlightPlan::TakeOff takeoff = *plan.takeoff;
     to_ai_take_off(takeoff.runway, speeds, takeoff.to_ft);
     departure_->level_off_at_end(false);
-    navigator_.emplace(a_, to_its_point(std::move(plan)));
+    new_navigator().emplace(a_, to_its_point(std::move(plan)));
 }
 
 void Controller::to_ai_approach(const Runway& runway, const ApproachSpeeds& speeds,
@@ -1275,7 +1275,7 @@ Controls Controller::fly() {
                     way.waypoints.insert(way.waypoints.begin(), join);
                     rejoined_at_s_ = a_.state().sim_time_s;
                     rejoin_.emplace(Rejoin{diverted_to_->runway, holding_out_->speeds()});
-                    navigator_.emplace(a_, std::move(way));
+                    new_navigator().emplace(a_, std::move(way));
                     navigator_->begin_here();
                     diverting_en_route_ = true;
                     holding_out_.reset();
@@ -1345,7 +1345,7 @@ Controls Controller::fly() {
                 priority_ = true;
             }
             rejoin_.emplace(Rejoin{holding_out_->runway(), holding_out_->speeds()});
-            navigator_.emplace(a_, final_legs(rejoin_->runway, rejoin_->speeds));
+            new_navigator().emplace(a_, final_legs(rejoin_->runway, rejoin_->speeds));
             navigator_->begin_here();
             holding_out_.reset();
         }
@@ -1388,7 +1388,7 @@ Controls Controller::fly() {
             landing_speeds_ && !glide_kts_) {
             const Runway runway = *navigator_->plan().landing;
             if (!on_final_legs_) {
-                navigator_.emplace(
+                new_navigator().emplace(
                     a_, final_legs(runway, for_weight(*landing_speeds_,
                                                       a_.property("inertia/weight-lbs"))));
                 on_final_legs_ = true;

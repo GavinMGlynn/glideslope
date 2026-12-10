@@ -3490,10 +3490,11 @@ public:
         char text[256];
         std::snprintf(text, sizeof text,
                       "aircraft %u: the learnt landing touched down on %s at %.0f ft/min, "
-                      "%+.2f m across the centreline, and stopped %.0f m along, %+.2f m across",
+                      "%+.2f m across the centreline, and stopped %.0f m along, %+.2f m across, "
+                      "%.0f s in",
                       static_cast<unsigned>(a.index), l->rollout().runway().name.c_str(),
                       l->touchdown_sink_fpm(), l->touchdown_across_m(),
-                      -l->rollout().along_m(), l->rollout().across_m());
+                      -l->rollout().along_m(), l->rollout().across_m(), now_s());
         happened.emplace_back(text);
     }
 
@@ -4574,6 +4575,8 @@ public:
         // flies to, and the nearest it has come to it.
         std::size_t route_leg = 0;
         double route_leg_nearest_m = std::numeric_limits<double>::infinity();
+        // The navigator `route_leg` counts in (sim::Controller::navigator_generation).
+        std::uint64_t route_generation = 0;
         // **Kept apart** (sim/separation.hpp): which aircraft it is held
         // clear of, by number, while a limit on its height binds - said when
         // it begins and ends; a departure held until the sky over its runway
@@ -5474,9 +5477,9 @@ private:
             // **A new navigator is a new count**: her approach to a landing
             // is flown by one of its own, its waypoints numbered from 0 -
             // the leg kept from the route before named one of them, passed
-            // at no distance measured ("passed FINAL_4NM inf m off"). A
-            // navigator only counts on, so one that counts back is new.
-            if (navigating->next() < a.route_leg) {
+            // at no distance measured ("passed FINAL_4NM inf m off").
+            if (a.controller->navigator_generation() != a.route_generation) {
+                a.route_generation = a.controller->navigator_generation();
                 a.route_leg = navigating->next();
                 a.route_leg_nearest_m = std::numeric_limits<double>::infinity();
             }
