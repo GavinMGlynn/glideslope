@@ -2402,6 +2402,69 @@ GLIDESLOPE_TEST(
     f.within_bounds("wing-borne asked at 150 KCAS");
 }
 
+// **Moved to a point in the hover, she is held to her translational rate
+// command's limits each way**: 30 kt ahead, 30 kt aft, 20 kt to the side
+// (tools/make_f35b.py). Hovering at 150 ft, she is asked to hover over a
+// point 1,500 ft ahead, behind, to her right and to her left, each from a
+// fresh hover: 4 of 4 sides. At every step her speed over the ground ahead
+// or aft is within 2 kt of its limit, and across her within 2 kt of 20; and
+// within three minutes she is held over the point within 10 ft. Asked 30 kt
+// along the bearing, she was moved 30 kt sideways to a point abeam
+// (2026-12-11).
+GLIDESLOPE_TEST(the_f35b_moved_to_a_point_in_the_hover_keeps_within_her_speed_limits_ahead_aft_and_to_the_side) {
+    using namespace glideslope::sim;
+    constexpr double kt_per_fps = 3600.0 / 6076.12;
+    constexpr double rad = 3.14159265358979323846 / 180.0;
+    int sides = 0;
+    for (const double off_deg : {0.0, 180.0, 90.0, 270.0}) {
+        TransitionFlight f = f35b_hovering_at(150.0);
+        const AircraftState s0 = f.a->state();
+        const double ahead_kt_most = f.a->property("fcs/stovl-trc-kt");
+        const double aft_kt_most = f.a->property("fcs/stovl-trc-aft-kt");
+        const double side_kt_most = f.a->property("fcs/stovl-trc-side-kt");
+        const double psi = s0.heading_deg * rad;
+        const double bearing = psi + off_deg * rad;
+        const double metres = 1500.0 * 0.3048;
+        Transition::Point point;
+        point.latitude_deg = s0.latitude_deg + metres * std::cos(bearing) / 6371000.0 / rad;
+        point.longitude_deg = s0.longitude_deg + metres * std::sin(bearing) /
+                                                     (6371000.0 * std::cos(s0.latitude_deg * rad)) /
+                                                     rad;
+        Transition::Target target{true, 150.0, 200.0, false, point, {}};
+        double most_ahead = 0.0;
+        double most_aft = 0.0;
+        double most_side = 0.0;
+        int held = 0;
+        const bool there = f.until(target, 180.0, [&] {
+            const double vn = f.a->property("velocities/v-north-fps");
+            const double ve = f.a->property("velocities/v-east-fps");
+            const double h = f.a->state().heading_deg * rad;
+            const double ahead = (vn * std::cos(h) + ve * std::sin(h)) * kt_per_fps;
+            const double right = (-vn * std::sin(h) + ve * std::cos(h)) * kt_per_fps;
+            most_ahead = std::max(most_ahead, ahead);
+            most_aft = std::max(most_aft, -ahead);
+            most_side = std::max(most_side, std::abs(right));
+            const AircraftState s = f.a->state();
+            const double away_m = distance_m(s.latitude_deg, s.longitude_deg,
+                                             point.latitude_deg, point.longitude_deg);
+            held = away_m <= 10.0 * 0.3048 ? held + 1 : 0;
+            return held == 10 * 120;
+        });
+        const std::string what = "a point " + std::to_string(static_cast<int>(off_deg)) +
+                                 " degrees off her nose";
+        check(there, what + ": not held over it within 10 ft for 10 s in three minutes");
+        check(most_ahead <= ahead_kt_most + 2.0,
+              what + ": " + std::to_string(most_ahead) + " kt ahead");
+        check(most_aft <= aft_kt_most + 2.0, what + ": " + std::to_string(most_aft) + " kt aft");
+        check(most_side <= side_kt_most + 2.0,
+              what + ": " + std::to_string(most_side) + " kt to the side");
+        std::printf("  %s: most %.1f kt ahead, %.1f aft, %.1f to the side, %.1f s\n",
+                    what.c_str(), most_ahead, most_aft, most_side, f.steps / 120.0);
+        ++sides;
+    }
+    check(sides == 4, std::to_string(sides) + " of 4 sides flown");
+}
+
 // **She converts no lower than her model's least conversion height**
 // (`fcs/stovl-convert-least-ft`, 100 ft; tools/make_f35b.py), either way.
 // Asked from 200 KCAS at 50 ft for a hover at 50 ft, she climbs to it before

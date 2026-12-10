@@ -1837,8 +1837,12 @@ int fly_plan(const std::filesystem::path& data, const std::vector<std::string_vi
             }
         }
     }
+    const glideslope::sim::Navigator* last = controller.navigator();
     std::printf("not flown in %.0f minutes: at %s\n", minutes,
-                leg < as_written.size() ? as_written[leg].name.c_str() : "the end");
+                leg < as_written.size() ? as_written[leg].name.c_str()
+                : last != nullptr && leg < last->plan().waypoints.size()
+                    ? last->plan().waypoints[leg].name.c_str()
+                    : "the end");
     return 1;
 }
 

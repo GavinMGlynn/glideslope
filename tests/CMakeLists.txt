@@ -907,6 +907,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_f35b_asked_for_a_hover_again_half_way_through_converting_back_hovers_at_150_ft
     the_f35b_asked_for_wing_borne_flight_at_150_kt_converts_back_at_200_and_is_held_there
     the_f35b_converts_no_lower_than_100_ft_either_way_when_asked_at_50_ft
+    the_f35b_moved_to_a_point_in_the_hover_keeps_within_her_speed_limits_ahead_aft_and_to_the_side
     an_ai_plan_flies_the_f35b_to_a_point_converts_hovers_and_lands_vertically_on_it
     a_pilots_stovl_selector_and_stick_fly_the_f35b_to_a_hover_onto_the_ground_up_and_back_to_wing_borne
     an_f35b_taken_back_by_her_pilot_in_a_plans_hover_holds_the_hovers_height
@@ -6039,7 +6040,7 @@ add_test(NAME the_cli_flies_a_plan_on_past_its_last_waypoint_to_its_vertical_lan
         -DPROGRAM=$<TARGET_FILE:glideslope_cli>
         "-DARGS=fly-plan ${CMAKE_CURRENT_SOURCE_DIR}/data/plans/f35b-fast-climbout-to-centennial-park.plan --minutes 1"
         -DEXIT=1
-        "-DSTDOUT_MATCHES=passed BONDI_JCT [0-9]+ m off at [0-9]+ ft, [0-9]+ s in\nnot flown in 1 minutes: at the end"
+        "-DSTDOUT_MATCHES=passed BONDI_JCT [0-9]+ m off at [0-9]+ ft, [0-9]+ s in\nnot flown in 1 minutes: at CENTENNIAL"
         -P ${GLIDESLOPE_EXPECT_RUN})
 set_tests_properties(the_cli_flies_a_plan_on_past_its_last_waypoint_to_its_vertical_landing
     PROPERTIES FIXTURES_REQUIRED downloads ENVIRONMENT "GLIDESLOPE_CACHE=${GLIDESLOPE_DOWNLOADS_DIR}")
