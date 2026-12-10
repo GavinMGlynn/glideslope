@@ -2647,11 +2647,19 @@ The language model that plans: its routes, its recordings and what it is told.
       release): asked, then nothing in five minutes, the aircraft on the
       ground. *Verification: the cause named, and a month of CI runs without
       it failing.*
-- [ ] **No model has yet been seen to answer a copilot's question with a
+- [x] **No model has yet been seen to answer a copilot's question with a
       landing**: the copilot may end a route in one since 2026-10-08, but no
       recorded live answer of the copilot's does (the planner's has, since
       2026-10-09). *Verification: a recording of a model asked to land at a
-      runway nearby answers with a landing the server flies.*
+      runway nearby answers with a landing the server flies.* Done
+      2026-12-11: Haiku 4.5, asked to join a six-mile final for Sydney's
+      25, answered with one; the server landed her on it. Both models are
+      now told where the final approach begins.
+- [ ] **A copilot's route that is only `land` is refused**: on final, a
+      model's first answer to "land" was the landing alone, refused for
+      having no waypoints (every asking, 2026-12-11). *Verification: a route
+      of `land` alone, sent from 8 nm out on final, is flown straight in and
+      landed by the server.*
 - [x] **A landing on a runway too short for the aircraft is refused, for
       the ten that publish a landing distance**: the copilot's routes and
       the planner's plans are held to each one's published landing distance

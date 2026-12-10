@@ -4380,11 +4380,13 @@ set_tests_properties(a_route_the_server_cannot_fly_is_refused_by_it_though_a_cli
     PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
 # **A player's copilot on a server glides the aircraft when its engine stops**
 # (the server's --fail-engine-at), and **stands by when its pilot takes the
-# aircraft back**, from their recordings in data/copilot with no key; asked
-# now (live) only with GLIDESLOPE_LIVE_MODEL=1. See cmake/server_copilot.cmake.
+# aircraft back**, and **lands it when asked to land at Sydney airport**, from
+# their recordings in data/copilot with no key; asked now (live) only with
+# GLIDESLOPE_LIVE_MODEL=1. See cmake/server_copilot.cmake.
 foreach(_case engine:ENGINE_AT=30:24722:24724:a_players_copilot_glides_its_aircraft_on_a_server_when_the_engine_stops
               take_back:TAKE_BACK_AT=looking:24726:24728:a_players_copilot_stands_by_when_its_pilot_takes_the_aircraft_back
-              engine_thinking:ENGINE_AT=10:24730:24732:a_players_copilot_glides_when_the_engine_stops_while_it_is_thinking)
+              engine_thinking:ENGINE_AT=10:24730:24732:a_players_copilot_glides_when_the_engine_stops_while_it_is_thinking
+              land:LAND=ON:25150:25152:a_players_copilot_asked_to_land_at_an_airport_nearby_answers_with_a_landing_the_server_flies)
     string(REPLACE ":" ";" _case "${_case}")
     list(GET _case 0 _what)
     list(GET _case 1 _define)
@@ -4405,6 +4407,10 @@ foreach(_case engine:ENGINE_AT=30:24722:24724:a_players_copilot_glides_its_aircr
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_copilot.cmake)
     set_tests_properties(${_name}_as_recorded
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+    # The landing flies 1,000 s of the session's clock, in real time.
+    if(_what STREQUAL "land")
+        set_tests_properties(${_name}_as_recorded PROPERTIES TIMEOUT 1800)
+    endif()
     add_test(NAME ${_name}_asking_anthropic_now
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
@@ -4414,7 +4420,7 @@ foreach(_case engine:ENGINE_AT=30:24722:24724:a_players_copilot_glides_its_aircr
             -DRECORD=${CMAKE_CURRENT_BINARY_DIR}/server_copilot_${_what}_now/${_what}-server-anthropic.jsonl
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_copilot.cmake)
     set_tests_properties(${_name}_asking_anthropic_now
-        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads LABELS live)
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads LABELS live TIMEOUT 1800)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_copilot_${_what}
          ${CMAKE_CURRENT_BINARY_DIR}/server_copilot_${_what}_now)
 endforeach()

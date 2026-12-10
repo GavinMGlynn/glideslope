@@ -3491,7 +3491,7 @@ public:
         std::snprintf(text, sizeof text,
                       "aircraft %u: the learnt landing touched down on %s at %.0f ft/min, "
                       "%+.2f m across the centreline, and stopped %.0f m along, %+.2f m across",
-                      static_cast<unsigned>(a.index), a.learnt_runway.c_str(),
+                      static_cast<unsigned>(a.index), l->rollout().runway().name.c_str(),
                       l->touchdown_sink_fpm(), l->touchdown_across_m(),
                       -l->rollout().along_m(), l->rollout().across_m());
         happened.emplace_back(text);
@@ -4208,7 +4208,7 @@ public:
                               "aircraft %u on its copilot's route: to %s, %zu of %zu, %.0f m "
                               "from it at %.0f kt, %.0f s in%s",
                               static_cast<unsigned>(a.index), to.name.c_str(), n.next() + 1,
-                              a.copilot_route.size(),
+                              n.plan().waypoints.size(),
                               glideslope::sim::distance_m(lat, lon, to.latitude_deg,
                                                           to.longitude_deg),
                               a.aircraft->property("velocities/vc-kts"), now_s(), round);
@@ -5471,6 +5471,15 @@ private:
         // says them.
         if (!a.copilot_route.empty() && navigating != nullptr) {
             const std::vector<glideslope::sim::Waypoint>& route = navigating->plan().waypoints;
+            // **A new navigator is a new count**: her approach to a landing
+            // is flown by one of its own, its waypoints numbered from 0 -
+            // the leg kept from the route before named one of them, passed
+            // at no distance measured ("passed FINAL_4NM inf m off"). A
+            // navigator only counts on, so one that counts back is new.
+            if (navigating->next() < a.route_leg) {
+                a.route_leg = navigating->next();
+                a.route_leg_nearest_m = std::numeric_limits<double>::infinity();
+            }
             if (navigating->next() != a.route_leg && a.route_leg < route.size()) {
                 const glideslope::sim::Waypoint& passed = route[a.route_leg];
                 char text[256];
