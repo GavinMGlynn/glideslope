@@ -1086,7 +1086,7 @@ any hand-over is, and the client stops predicting it.
 | `f64` | its longitude, degrees |
 | `f64` | the seconds to hover over it before letting down |
 
-At its limits this is 1,012 bytes: 12 before the waypoints, 78 for each of
+At its limits this is 1,012 bytes: 12 before the waypoints, 77 for each of
 twelve orbits with 32-byte names - a text's two-byte length, 32 bytes, four
 `f64`s, the flag, the radius, the turns and the direction - 75 for the
 landing flag and a landing with a 32-byte name, and the vertical landing's
