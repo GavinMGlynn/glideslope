@@ -31,7 +31,8 @@
 // it was within 1 km; with `--engine-fails-at S`, how near it came to
 // a runway's threshold after the engine stopped, and how high above the
 // ground it was then, and the airspeeds it glided at from 45 s after the
-// glide began. It ends at `--minutes` (default 20), or once the
+// glide began; with `--over LAT LON`, the nearest it came to there, a
+// landmark asked to be flown over, and when. It ends at `--minutes` (default 20), or once the
 // engine has stopped and it is 300 ft above the ground.
 
 #include "copilot/copilot.hpp"
@@ -147,6 +148,7 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
     double thinking_s = 45.0;
     std::optional<double> engine_fails_s;
     std::optional<std::pair<double, double>> destination;
+    std::optional<std::pair<double, double>> landmark;
     for (std::size_t i = 8; i < args.size(); ++i) {
         const bool value = i + 1 < args.size();
         if (args[i] == "--provider" && value) {
@@ -163,6 +165,9 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
             thinking_s = number(args[++i], "--thinking");
         } else if (args[i] == "--engine-fails-at" && value) {
             engine_fails_s = number(args[++i], "--engine-fails-at");
+        } else if (args[i] == "--over" && i + 2 < args.size()) {
+            const double lat = number(args[++i], "--over's latitude");
+            landmark = std::pair{lat, number(args[++i], "--over's longitude")};
         } else if (args[i] == "--to" && i + 2 < args.size()) {
             const double lat = number(args[++i], "--to's latitude");
             destination = std::pair{lat, number(args[++i], "--to's longitude")};
@@ -318,6 +323,8 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
     int coast_samples = 0;
     int coast_seen = 0;
     double coast_farthest = 0.0;
+    double landmark_nearest_m = std::numeric_limits<double>::infinity();
+    double landmark_nearest_s = 0.0;
     std::optional<std::int64_t> stopped_at;
     double nearest_field_m = std::numeric_limits<double>::infinity();
     double nearest_field_above_ft = 0.0;
@@ -402,7 +409,7 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
                     ++routes;
                     std::string names;
                     for (const sim::Waypoint& w : change->plan.waypoints) {
-                        names += " " + w.name;
+                        names += " " + w.name + (w.fly_over ? " (flown over)" : "");
                     }
                     std::printf("answered, %.0f s in: a route of %zu,%s%s\n", seconds(step),
                                 change->plan.waypoints.size(), names.c_str(),
@@ -464,6 +471,14 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
                     closest_m = d;
                     closest_ft = ft;
                 }
+            }
+        }
+        // The nearest to the landmark.
+        if (landmark) {
+            const double d = sim::distance_m(lat, lon, landmark->first, landmark->second);
+            if (d < landmark_nearest_m) {
+                landmark_nearest_m = d;
+                landmark_nearest_s = seconds(step);
             }
         }
         // The way to the destination, and the coast along it.
@@ -530,6 +545,10 @@ int fly_copilot(const std::filesystem::path& data, const std::vector<std::string
         } else {
             std::printf("never glided\n");
         }
+    }
+    if (landmark) {
+        std::printf("nearest the landmark %.0f m from it, %.0f s in\n", landmark_nearest_m,
+                    landmark_nearest_s);
     }
     if (destination && !reached_s) {
         std::printf("never came within %.0f km of the destination; the coast at most %.0f m "

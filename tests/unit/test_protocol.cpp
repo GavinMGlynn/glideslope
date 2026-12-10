@@ -243,10 +243,10 @@ GLIDESLOPE_TEST(an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong
     // no `GIVEN_STATE`, and `1C`'s carried no levers, and `1D`'s no integrators,
     // and `1E`'s `LAW_STATE` of her autopilot only its pitch integral,
     // and `1F`'s own motion nothing of its speed capture, and `20`'s
-    // `COPILOT_ROUTE` no vertical landing -
+    // `COPILOT_ROUTE` no vertical landing, and `21`'s no waypoint flown over -
     // so a peer still on any of them is refused at the envelope rather than
     // read wrong.
-    check(glideslope::net::protocol_version == 0x21, "this is version 21");
+    check(glideslope::net::protocol_version == 0x22, "this is version 22");
     for (const std::uint8_t before : {std::uint8_t{0x0B}, std::uint8_t{0x0C}, std::uint8_t{0x0D},
                                       std::uint8_t{0x0E}, std::uint8_t{0x0F}, std::uint8_t{0x10},
                                       std::uint8_t{0x11}, std::uint8_t{0x12}, std::uint8_t{0x13},
@@ -254,7 +254,8 @@ GLIDESLOPE_TEST(an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong
                                       std::uint8_t{0x16}, std::uint8_t{0x17},
                                       std::uint8_t{0x18}, std::uint8_t{0x19},
                                       std::uint8_t{0x1A}, std::uint8_t{0x1B}, std::uint8_t{0x1C}, std::uint8_t{0x1D},
-                                      std::uint8_t{0x1E}, std::uint8_t{0x1F}, std::uint8_t{0x20}}) {
+                                      std::uint8_t{0x1E}, std::uint8_t{0x1F}, std::uint8_t{0x20},
+                                      std::uint8_t{0x21}}) {
         std::vector<std::uint8_t> was = wire;
         was[4] = before;
         char hex[4];

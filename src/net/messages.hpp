@@ -370,6 +370,9 @@ struct RouteWaypoint {
         bool right = false;
     };
     std::optional<Orbit> orbit;
+    // Flown over rather than by (protocol version 34): passed abeam, and only
+    // then turned from - a plan's `flyover`. Never an orbit's.
+    bool fly_over = false;
 };
 
 // **The runway a route ends on** (protocol version 10), landed on after

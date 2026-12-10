@@ -1790,7 +1790,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       placement. *Verification: each passes in seven nights in a row and
       moves back, or its own cause is named and fixed.* The 2026-11-29
       nightly failed the lost-datagram join again (pitch 0.517°, shard 8 of
-      10), and the 2026-12-06 one (0.643°, shard 11 of 12).
+      10), the 2026-12-06 one (0.643°, shard 11 of 12)
+      and the 2026-12-10 one (0.602°, shard 11 of 12).
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
@@ -2626,12 +2627,20 @@ The language model that plans: its routes, its recordings and what it is told.
       back.* Done 2026-12-10: Sonnet 5.5's plan for Centennial Park, landed
       0.0 m from its point. Found on the way and fixed: her hover was counted
       before she was over the point (she let down 75.7 m off).
-- [ ] **The copilot marks the waypoints it means to fly over.** A plan's
-      waypoint may now say it is flown over rather than by, but the copilot
-      and the planner never say it, so a route's landmark is passed as far
-      off as its turn cuts the corner. *Verification: asked to fly over a
-      named landmark and turn there, the copilot's route marks it, and the
-      aircraft passes it within 100 m; recorded and played back.*
+- [x] **The copilot marks the waypoints it means to fly over.** Both
+      models are told `flyover`, and a copilot's route carries it to the
+      server (protocol 34). *Verification: asked to fly over a named
+      landmark and turn there, the copilot's route marks it, and the
+      aircraft passes it within 100 m; recorded and played back.* Done
+      2026-12-10: Haiku 4.5 marked the Opera House, passed 1 m from it;
+      every recording made again.
+- [ ] **An F-35B planned to climb out at 250 kt is wrecked after take-off.**
+      Sonnet 5.5's plan (07, `takeoff 500`, a waypoint at 2,000 ft and
+      250 kt, then `land_vertically` on Centennial Park) was taken by the
+      planner and flown into the ground soon after she climbed out, and
+      again each time she flew again. Found 2026-12-10 recording again.
+      *Verification: that plan, flown by the server, lands her on its point,
+      or the planner refuses it saying why.*
 - [ ] **The window copilot test's copilot never answered once** (Windows
       release): asked, then nothing in five minutes, the aircraft on the
       ground. *Verification: the cause named, and a month of CI runs without

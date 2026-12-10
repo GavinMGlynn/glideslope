@@ -166,7 +166,8 @@ bool same_route(const CopilotRoute& a, const CopilotRoute& b) {
         const RouteWaypoint& y = b.waypoints[i];
         if (x.name != y.name || x.latitude_deg != y.latitude_deg ||
             x.longitude_deg != y.longitude_deg || x.altitude_ft != y.altitude_ft ||
-            x.airspeed_kts != y.airspeed_kts || x.orbit.has_value() != y.orbit.has_value()) {
+            x.airspeed_kts != y.airspeed_kts || x.orbit.has_value() != y.orbit.has_value() ||
+            x.fly_over != y.fly_over) {
             return false;
         }
         if (x.orbit && (x.orbit->radius_m != y.orbit->radius_m ||
@@ -1626,7 +1627,8 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_weather_is_refused) {
 // anything but letters, digits and underscores - a newline, which would
 // smuggle in plan lines, a `#`, which would comment one out, an escape, which
 // would reach the operator's terminal, and a space - a flag that is neither
-// `00` nor `01` in each of its five places, a glide airspeed that is not
+// `00` nor `01` in each of its four places, a waypoint's kind past `02` (since
+// `22`, `02` is a waypoint flown over), a glide airspeed that is not
 // nought with no glide, a landing's name empty or with a space, and since
 // `21` a vertical landing's name empty or with a space, and a vertical
 // landing with a landing. And the one they are all changed from reads.
@@ -1687,7 +1689,8 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
         r.vertical_landing = glideslope::net::RouteVerticalLanding{"PAD", -33.9, 151.2, 30.0};
     });
     // The flags, by their place: the glide's is byte 2; the first waypoint's
-    // orbit flag follows its name and four f64s; the last byte but two is
+    // kind follows its name and four f64s (refused at 3, below); the last
+    // byte but two is
     // the second's direction, the last but one the landing's flag, and the
     // last the vertical landing's.
     const std::vector<std::uint8_t> bytes = glideslope::net::write(good);
@@ -1695,7 +1698,6 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
     const std::size_t first_orbit_flag = 12 + 2 + plain.name.size() + 4 * 8;
     for (const auto& [what, at] :
          std::vector<std::pair<std::string, std::size_t>>{{"a glide flag of 2", glide_flag},
-                                                          {"an orbit flag of 2", first_orbit_flag},
                                                           {"a direction of 2", bytes.size() - 3},
                                                           {"a landing flag of 2", bytes.size() - 2},
                                                           {"a vertical landing flag of 2",
@@ -1704,6 +1706,12 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
         check(b[at] <= 1, what + ": the byte changed is a flag");
         b[at] = 2;
         refused.emplace_back(what, b);
+    }
+    {
+        std::vector<std::uint8_t> b = bytes;
+        check(b[first_orbit_flag] == 0, "the first waypoint's kind is flown by");
+        b[first_orbit_flag] = 3;
+        refused.emplace_back("a waypoint kind of 3", b);
     }
     {
         std::vector<std::uint8_t> b = bytes;
@@ -2276,6 +2284,46 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_runway_conditions_is_refuse
     check(refused == 17 && read_back == 4,
           "seventeen refused and four read: " + std::to_string(refused) + " and " +
               std::to_string(read_back));
+}
+
+// **A copilot's route's waypoint may be flown over** (since protocol `22`):
+// its kind is `02`, it reads back flown over and no orbit, and a route of
+// every kind - flown by, an orbit, flown over - reads back as written. Its
+// kind is the byte after its name and four numbers, and nothing follows it
+// but the next waypoint: no larger than one flown by.
+GLIDESLOPE_TEST(a_copilots_route_waypoint_flown_over_reads_back_flown_over) {
+    RouteWaypoint by;
+    by.name = "BONDI";
+    by.latitude_deg = -33.891;
+    by.longitude_deg = 151.277;
+    by.altitude_ft = 1500.0;
+    by.airspeed_kts = 100.0;
+    RouteWaypoint over = by;
+    over.name = "OPERA_HOUSE";
+    over.fly_over = true;
+    RouteWaypoint round = by;
+    round.name = "MANLY";
+    round.orbit = RouteWaypoint::Orbit{1500.0, 0, true};
+    CopilotRoute route;
+    route.aircraft = 2;
+    route.waypoints = {by, over, round};
+    const std::vector<std::uint8_t> body = glideslope::net::write(route);
+    CopilotRoute got;
+    check(glideslope::net::read(std::span<const std::uint8_t>(body.data(), body.size()), got) &&
+              same_route(got, route) && got.waypoints.size() == 3 &&
+              !got.waypoints[0].fly_over && got.waypoints[1].fly_over &&
+              !got.waypoints[1].orbit && !got.waypoints[2].fly_over && got.waypoints[2].orbit,
+          "a route flown by, over and round reads back as it was written");
+    // 12 bytes before the waypoints; the first, flown by, and its kind; then
+    // the second's name and numbers.
+    const std::size_t kind = 12 + (2 + by.name.size() + 4 * 8 + 1) + (2 + over.name.size()) +
+                             4 * 8;
+    check(body[kind] == 2, "the waypoint flown over is written of kind 02, not " +
+                               std::to_string(body[kind]));
+    CopilotRoute plain = route;
+    plain.waypoints[1].fly_over = false;
+    check(glideslope::net::write(plain).size() == body.size(),
+          "a waypoint flown over is no larger than one flown by");
 }
 
 // **A copilot's route may end in a vertical landing** (since protocol `21`):

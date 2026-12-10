@@ -3595,8 +3595,9 @@ public:
                               static_cast<unsigned>(w.orbit->turns), w.orbit->right ? "right" : "left");
                 text += "orbit " + w.name + line;
             } else {
-                std::snprintf(line, sizeof line, " %.7f %.7f %.1f %.1f\n", w.latitude_deg,
-                              w.longitude_deg, w.altitude_ft, w.airspeed_kts);
+                std::snprintf(line, sizeof line, " %.7f %.7f %.1f %.1f%s\n", w.latitude_deg,
+                              w.longitude_deg, w.altitude_ft, w.airspeed_kts,
+                              w.fly_over ? " flyover" : "");
                 text += "waypoint " + w.name + line;
             }
         }
@@ -4121,33 +4122,16 @@ public:
                 happened.push_back(kept);
                 continue;
             }
-            glideslope::net::CopilotRoute route;
-            route.glide_kts = change->glide_kts;
+            const glideslope::net::CopilotRoute route =
+                glideslope::frontend::route_of(change->plan, change->glide_kts);
             std::string names;
             for (const glideslope::sim::Waypoint& w : change->plan.waypoints) {
-                glideslope::net::RouteWaypoint r;
-                r.name = w.name;
-                r.latitude_deg = w.latitude_deg;
-                r.longitude_deg = w.longitude_deg;
-                r.altitude_ft = w.altitude_ft;
-                r.airspeed_kts = w.airspeed_kts;
-                if (w.orbit) {
-                    r.orbit = glideslope::net::RouteWaypoint::Orbit{
-                        w.orbit->radius_m, static_cast<std::uint8_t>(w.orbit->turns),
-                        w.orbit->right};
-                }
-                route.waypoints.push_back(std::move(r));
                 names += " " + w.name;
             }
             if (const auto& l = change->plan.landing) {
-                route.landing = glideslope::net::RouteLanding{
-                    l->name, l->threshold_lat_deg, l->threshold_lon_deg, l->elevation_ft,
-                    l->heading_deg, l->length_m};
                 names += ", landing on " + l->name;
             }
             if (const auto& v = change->plan.vertical_landing) {
-                route.vertical_landing = glideslope::net::RouteVerticalLanding{
-                    v->name, v->latitude_deg, v->longitude_deg, v->hover_s};
                 names += ", landing vertically on " + v->name;
             }
             std::string refused;
