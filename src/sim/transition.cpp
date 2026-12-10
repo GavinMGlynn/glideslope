@@ -355,10 +355,13 @@ Hover::Command Transition::step(const Target& target) {
             back_pitch_from_deg_ = a_.state().pitch_deg;
         } else if (target.hover && speed_asked_kt_ <= 0.0 && ground_kt(a_) < hover_kt &&
                    a_.property("fcs/nozzle-pos-deg") >= nozzle_down_deg - 0.5) {
+            // **Come to a hover where she stopped**, not over the point: the
+            // hovering stage moves her to it at her translational rate
+            // command's speed. Held over it at once, her hover law's place
+            // loop pulled her there at whatever speed it could reach - from
+            // 3.2 km past it, tail first at 115 KCAS, into the ground
+            // (2026-12-11).
             become_hovering(last_);
-            if (target.over) {
-                hover_->hold_over(target.over->latitude_deg, target.over->longitude_deg);
-            }
         }
         break;
     case Stage::hovering:
@@ -398,7 +401,11 @@ Hover::Command Transition::step(const Target& target) {
             const double away_ft = std::hypot(north, east);
             const double v_kt = std::min(
                 trc_kt_, std::sqrt(2.0 * slow_kt_per_s_ * fps_per_kt * away_ft) * kt_per_fps);
-            if (v_kt * fps_per_kt * dt >= away_ft || v_kt < 0.5) {
+            // **Within `held_within_ft` she is held over it**, the hover
+            // law's place loop taking her the last of the way: moved to it
+            // at the speed she stops in, her hold re-placed where she was at
+            // every step, she never settled over it (2026-12-11).
+            if (away_ft <= held_within_ft || v_kt * fps_per_kt * dt >= away_ft || v_kt < 0.5) {
                 hover_->hold_over(target.over->latitude_deg, target.over->longitude_deg);
             } else {
                 const double bearing = std::atan2(east, north);

@@ -1790,8 +1790,14 @@ int fly_plan(const std::filesystem::path& data, const std::vector<std::string_vi
         if (departing || navigator == nullptr) {
             continue;
         }
+        // **A vertical landing's point is one more waypoint**: the controller
+        // adds it after the plan's last (Controller::to_its_point), so past
+        // the waypoints as written the one flown to is the navigator's.
+        const auto written = [&](std::size_t k) -> const glideslope::sim::Waypoint& {
+            return k < as_written.size() ? as_written[k] : navigator->plan().waypoints[k];
+        };
         if (navigator->next() != leg) {
-            const glideslope::sim::Waypoint& passed = as_written[leg];
+            const glideslope::sim::Waypoint& passed = written(leg);
             if (passed.orbit) {
                 said_orbit(passed, step, "");
             } else {
@@ -1808,7 +1814,7 @@ int fly_plan(const std::filesystem::path& data, const std::vector<std::string_vi
             std::printf("the plan is flown, %.0f s in\n", seconds(step));
             return 0;
         }
-        const glideslope::sim::Waypoint& to = as_written[leg];
+        const glideslope::sim::Waypoint& to = written(leg);
         const double d = glideslope::sim::distance_m(lat, lon, to.latitude_deg, to.longitude_deg);
         if (!to.orbit) {
             if (d < closest_m) {

@@ -5783,6 +5783,29 @@ foreach(_how as_recorded asking_anthropic_now)
     file(MAKE_DIRECTORY ${_dir})
 endforeach()
 
+# **An F-35B planned to climb out at 250 kt and land vertically 3.3 km past
+# her last waypoint is landed there**: Claude Sonnet 5.5 planned this on
+# 2026-12-10 (take off from 07, a waypoint at 2,000 ft and 250 kt, then
+# land_vertically on Centennial Park), and the AI flew her into the ground
+# each time. She cannot stop in 3.3 km from 250 kt: she comes to a hover
+# 3.2 km past the point, and was pulled back to it at 115 kt into the
+# ground. Now she is moved to it at her translational rate command's speed.
+# The recording is centennial-park-vertically-anthropic.jsonl with its
+# answer's text replaced by that plan, by hand: the plan as Sonnet gave it,
+# which the recording that caught it was made again over.
+add_test(NAME an_f35b_planned_to_climb_out_at_250_kt_and_land_vertically_past_where_she_stops_is_landed_there
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLI=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/planned_vertical_landing_fast_climbout
+        -DTASK=${GLIDESLOPE_DATA_DIR}/tasks/sydney-to-centennial-park-vertically.task
+        -DPROVIDER=anthropic -DMODEL=claude-sonnet-5-5 -DSTEPS=150000
+        -DPLACE_LAT=-33.8985 -DPLACE_LON=151.2335 -DPLACE_M=500
+        -DPLAYBACK=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/centennial-park-fast-climbout-anthropic.jsonl
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/planned_vertical_landing.cmake)
+set_tests_properties(an_f35b_planned_to_climb_out_at_250_kt_and_land_vertically_past_where_she_stops_is_landed_there
+    PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 1800)
+
 # **Every AI aircraft a server runs, planned or not, is kept apart from every
 # other along the whole of its route**: four, two planned from the recordings
 # and two flying the plan file, never within 500 ft and 1.5 nm of each other
@@ -6004,6 +6027,22 @@ add_test(NAME the_cli_refuses_a_plan_asking_a_speed_its_aircraft_cannot_hold_cle
         -DEXIT=1
         "-DSTDERR_MATCHES=CBD is flown at 147 kt, outside 162 to 300 kt"
         -P ${GLIDESLOPE_EXPECT_RUN})
+
+# **fly-plan flies on to a vertical landing's point after the plan's last
+# waypoint**: the point is one more waypoint than the plan wrote
+# (Controller::to_its_point), and fly-plan read past the end of the plan's
+# waypoints there - AddressSanitizer stopped it (2026-12-11). The F-35B's
+# plan Sonnet 5.5 gave for Centennial Park, flown a minute: past BONDI_JCT,
+# and on to the point.
+add_test(NAME the_cli_flies_a_plan_on_past_its_last_waypoint_to_its_vertical_landing
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_cli>
+        "-DARGS=fly-plan ${CMAKE_CURRENT_SOURCE_DIR}/data/plans/f35b-fast-climbout-to-centennial-park.plan --minutes 1"
+        -DEXIT=1
+        "-DSTDOUT_MATCHES=passed BONDI_JCT [0-9]+ m off at [0-9]+ ft, [0-9]+ s in\nnot flown in 1 minutes: at the end"
+        -P ${GLIDESLOPE_EXPECT_RUN})
+set_tests_properties(the_cli_flies_a_plan_on_past_its_last_waypoint_to_its_vertical_landing
+    PROPERTIES FIXTURES_REQUIRED downloads ENVIRONMENT "GLIDESLOPE_CACHE=${GLIDESLOPE_DOWNLOADS_DIR}")
 
 # **plan-speeds takes a speed to start from, or --every, and nothing else.**
 foreach(_refusal
