@@ -363,9 +363,16 @@ jobs:
       - name: ${{ matrix.preset }} - tests ${{ matrix.shard }} of ${{ matrix.of }}
         run: |
           cmake -DPRESET=${{ matrix.preset }} -DSHARD=${{ matrix.shard }} -DOF=${{ matrix.of }} -DOUT=shard.txt "-DEXCLUDE=${{ github.event_name == 'pull_request' && (endsWith(matrix.preset, '-debug') && 'timing|nightly|gust_sweep' || 'nightly|gust_sweep') || (endsWith(matrix.preset, '-debug') && 'timing|gust_sweep' || 'gust_sweep') }}" -DELSEWHERE=ON -P tools/ci_shard.cmake
+          # **How fast the runner ran them** (tools/runner_speed.py): its
+          # processor, a line every five minutes of how fast its tests run
+          # against their measured cost - all a job cut off at its limit
+          # leaves - and the time stolen from it, in "The runner's speed".
+          python3 tools/runner_speed.py begin runner.stat
+          exec > >(tee ctest.log) 2>&1
+          python3 tools/runner_speed.py watch ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log & speed=$!
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0; DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" ${{ github.event_name == 'pull_request' && (endsWith(matrix.preset, '-debug') && '-LE "timing|nightly|gust_sweep"' || '-LE "nightly|gust_sweep"') || (endsWith(matrix.preset, '-debug') && '-LE "timing|gust_sweep"' || '-LE gust_sweep') }} || rc=$?
-          kill $xvfb
+          kill $xvfb $speed
           exit $rc
       # **The figures the tests said, whether they passed or not** (each
       # test's figures.txt in its work directory: LastTest.log is written
@@ -374,6 +381,11 @@ jobs:
       - name: The figures said
         if: ${{ !cancelled() }}
         run: cat build/${{ matrix.preset }}/tests/*/figures.txt 2>/dev/null || echo "no figures said"
+      # **The runner's speed**, whether its tests passed or not: a test that
+      # failed is told as one on a runner at its usual speed or on a slowed one.
+      - name: The runner's speed
+        if: ${{ always() && hashFiles('runner.stat') != '' }}
+        run: python3 tools/runner_speed.py report ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log runner.stat
       # Every frame the tests wrote, to look at.
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -436,9 +448,16 @@ jobs:
       - name: ${{ matrix.preset }} - tests ${{ matrix.shard }} of ${{ matrix.of }}
         run: |
           cmake -DPRESET=${{ matrix.preset }} -DSHARD=${{ matrix.shard }} -DOF=${{ matrix.of }} -DOUT=shard.txt "-DEXCLUDE=${{ github.event_name == 'pull_request' && (endsWith(matrix.preset, '-debug') && 'timing|nightly|gust_sweep' || 'nightly|gust_sweep') || (endsWith(matrix.preset, '-debug') && 'timing|gust_sweep' || 'gust_sweep') }}" -DELSEWHERE=ON -P tools/ci_shard.cmake
+          # **How fast the runner ran them** (tools/runner_speed.py): its
+          # processor, a line every five minutes of how fast its tests run
+          # against their measured cost - all a job cut off at its limit
+          # leaves - and the time stolen from it, in "The runner's speed".
+          python3 tools/runner_speed.py begin runner.stat
+          exec > >(tee ctest.log) 2>&1
+          python3 tools/runner_speed.py watch ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log & speed=$!
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0; DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" ${{ github.event_name == 'pull_request' && (endsWith(matrix.preset, '-debug') && '-LE "timing|nightly|gust_sweep"' || '-LE "nightly|gust_sweep"') || (endsWith(matrix.preset, '-debug') && '-LE "timing|gust_sweep"' || '-LE gust_sweep') }} || rc=$?
-          kill $xvfb
+          kill $xvfb $speed
           exit $rc
       # **The figures the tests said, whether they passed or not** (each
       # test's figures.txt in its work directory: LastTest.log is written
@@ -447,6 +466,11 @@ jobs:
       - name: The figures said
         if: ${{ !cancelled() }}
         run: cat build/${{ matrix.preset }}/tests/*/figures.txt 2>/dev/null || echo "no figures said"
+      # **The runner's speed**, whether its tests passed or not: a test that
+      # failed is told as one on a runner at its usual speed or on a slowed one.
+      - name: The runner's speed
+        if: ${{ always() && hashFiles('runner.stat') != '' }}
+        run: python3 tools/runner_speed.py report ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log runner.stat
       # Every frame the tests wrote, to look at.
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -650,9 +674,16 @@ jobs:
         run: |
           source /opt/rh/gcc-toolset-14/enable
           cmake -DPRESET=${{ matrix.preset }} -DSHARD=${{ matrix.shard }} -DOF=${{ matrix.of }} -DOUT=shard.txt "-DEXCLUDE=${{ github.event_name == 'pull_request' && 'nightly|gust_sweep' || 'gust_sweep' }}" -DELSEWHERE=ON -P tools/ci_shard.cmake
+          # **How fast the runner ran them** (tools/runner_speed.py): its
+          # processor, a line every five minutes of how fast its tests run
+          # against their measured cost - all a job cut off at its limit
+          # leaves - and the time stolen from it, in "The runner's speed".
+          python3 tools/runner_speed.py begin runner.stat
+          exec > >(tee ctest.log) 2>&1
+          python3 tools/runner_speed.py watch ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log & speed=$!
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0; DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" ${{ github.event_name == 'pull_request' && '-LE "nightly|gust_sweep"' || '-LE gust_sweep' }} || rc=$?
-          kill $xvfb
+          kill $xvfb $speed
           exit $rc
       # **The figures the tests said, whether they passed or not** (each
       # test's figures.txt in its work directory: LastTest.log is written
@@ -661,6 +692,11 @@ jobs:
       - name: The figures said
         if: ${{ !cancelled() }}
         run: cat build/${{ matrix.preset }}/tests/*/figures.txt 2>/dev/null || echo "no figures said"
+      # **The runner's speed**, whether its tests passed or not: a test that
+      # failed is told as one on a runner at its usual speed or on a slowed one.
+      - name: The runner's speed
+        if: ${{ always() && hashFiles('runner.stat') != '' }}
+        run: python3 tools/runner_speed.py report ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log runner.stat
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: 'frames-rocky-${{ matrix.shard }}', path: 'build/${{ matrix.preset }}/tests/frames/*.bmp', if-no-files-found: ignore }

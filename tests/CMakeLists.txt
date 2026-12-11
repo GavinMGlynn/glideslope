@@ -1888,6 +1888,18 @@ add_test(NAME the_committed_learjet_model_is_what_its_script_makes_of_the_owners
 set_tests_properties(the_committed_learjet_model_is_what_its_script_makes_of_the_owners_copy
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+# tools/runner_speed.py, which CI's Linux test jobs run around their tests,
+# over made-up runs: a runner at its usual speed with a hung test, one at a
+# third of its speed, time stolen, every form of ctest's line, a job whose
+# tests never began, and the watch's lines while they run.
+add_test(NAME a_slowed_ci_runner_is_told_from_a_test_that_hangs
+    COMMAND ${CMAKE_COMMAND} "-DPYTHON=${Python3_EXECUTABLE}"
+        -DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tools/runner_speed_cases.py
+        "-DARGS=${PROJECT_SOURCE_DIR}/tools/runner_speed.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/python_test.cmake)
+set_tests_properties(a_slowed_ci_runner_is_told_from_a_test_that_hangs
+    PROPERTIES SKIP_RETURN_CODE 77)
+
 # tools/make_models.py --refresh against a stand-in network: a 429 or 503 is
 # reported as itself and never taken for a missing file, and a source serving
 # an outage page in place of a pinned file is passed over, never cached.
