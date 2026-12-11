@@ -5,6 +5,7 @@
 # 2026-12-04: the two tests of an F-35B taken back converting back, her selector on and off, estimated, not measured: each at the figure of its twin taken back wing-borne (server_stovl_take_over.cmake), the same hand-over and route
 # 2026-12-04: the server told to stop while the runways are fetched (server_ends_while_runways_are_fetched.cmake) estimated, not measured: at the figure of its neighbour server_runways_slow
 # 2026-12-11: 38 tests new since, measured on runs 48718820111 and 48664599677 (neither green: the tests their shards finished counted; tools/ci_test_costs.py --finished), added; every other figure kept
+# 2026-12-12: a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out estimated, not measured: the same script's unslipped figure scaled as windows-debug's 138 s is to its 32
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 92 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -250,6 +251,7 @@
 8 a_client_hears_where_every_aircraft_is
 1 a_client_joining_32_stations_each_mid_blend_over_several_reports_flies_the_servers_air
 25 a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out
+108 a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out
 1 a_client_joining_after_the_rain_flies_the_wet_runway_the_server_does
 3 a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_the_servers_law_state
 116 a_client_joining_an_f35b_mid_bank_predicts_her_from_the_servers_law_state
