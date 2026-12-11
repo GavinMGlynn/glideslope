@@ -67,6 +67,19 @@ Unit tests:
   none. The controller replaces it with the approach's legs before it
   steers it.
 
+## A recording written in by hand
+
+`engine-anthropic.jsonl`, the Cessna gliding to a runway after her engine
+stops, failed its playback on CI. Haiku's sixth answer there, with the
+engine stopped, is `land YSSY ...` alone. It was refused for having no
+waypoints. Now it is read, and refused instead for having no `glide`: "the
+engine has stopped: the route must begin with `glide AIRSPEED_KT`". So the
+seventh request, which carries the refusal, no longer matched the recording.
+
+In exchanges 7 and 8 the refusal is now written in by hand, each with a
+"note". Haiku's answers are as recorded. The flight played back comes down
+to 300 ft 552 m from YSSY 25's threshold, 371 s after the engine stopped.
+
 ## Limits
 
 - **The models are not told** a landing alone is a route: the instructions
