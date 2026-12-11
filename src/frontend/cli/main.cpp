@@ -2491,6 +2491,19 @@ public:
     glideslope::sim::Controls held_or(const glideslope::sim::Controls& otherwise) const {
         return levers_ ? glideslope::frontend::held_as_told(*levers_) : otherwise;
     }
+    // **What her prediction flies a step of input `sequence` on**: before
+    // her first input (none sent, `sequence` 0), what the server holds her
+    // on, where it has said it - the server flies her on its levers until an
+    // input of hers arrives - and `c` after. Flown on this client's untouched
+    // stick instead - the steps its prediction began by catching up, a server
+    // letting steps slip having said her a word fewer steps on than this
+    // client's clock - an S.23 joined with her flaps out had her motor wind
+    // them in as long, and they stayed where it left them, inside her
+    // selector's hundredth: 0.9973 on nightly 48743418200, run 5 of 5.
+    glideslope::sim::Controls flown_on(std::uint32_t sequence,
+                                       const glideslope::sim::Controls& c) const {
+        return sequence == 0 ? held_or(c) : c;
+    }
     // Whether it may send inputs: always, but selecting at once, not until
     // its prediction has begun on the server's levers - and a client flying
     // her STOVL level (`--stovl-level`), joining her, not until it has
@@ -2717,7 +2730,7 @@ public:
         const bool counted = answering && prediction_->settled();
         for (; stepped_ < due; ++stepped_) {
             const std::uint64_t step = prediction_->steps();
-            glideslope::sim::Controls fed = c;
+            glideslope::sim::Controls fed = flown_on(sequence, c);
             if (connect_nan_at_s >= 0.0 && !nan_given_ && local_s >= connect_nan_at_s) {
                 fed.elevator = std::numeric_limits<double>::quiet_NaN();
                 nan_given_ = true;
@@ -4672,7 +4685,7 @@ private:
         }
         for (const auto& [sequence, controls] : to_fly) {
             const std::uint64_t step = prediction_->steps();
-            prediction_->step(sequence, controls);
+            prediction_->step(sequence, flown_on(sequence, controls));
             ++caught_up;
             // **Kept, as every step flown is**: the first words after
             // are about these steps, and are held against them
