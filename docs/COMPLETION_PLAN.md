@@ -2720,12 +2720,14 @@ The pipeline: its length, its caches and what it costs a pull request.
       *Verification: the set-up's own lines, run over sources naming Azure's,
       Amazon's and a country's mirrors, leave archive.ubuntu.com alone named,
       and fail with the rewrite taken out.* Done 2026-12-09.
-- [ ] **One Ubuntu runner at a third of its usual speed fails a test shard**
+- [x] **One Ubuntu runner at a third of its usual speed fails a test shard**
       (2026-12-08, #525's full run 48106004984, linux-debug 3/15): an orbit
       test took 837 s, usually 243; six others passed their time limits, all
       of them in time on the run before. *Verification: each Ubuntu test job
       says its processor and the time stolen from it, and a shard so slowed is
-      told from a test that hangs.*
+      told from a test that hangs.* Done 2026-12-12: every Linux test job
+      says how fast its tests ran against their measured cost; usual runners
+      0.56 to 1.16, #525's 3.06, warned of at 1.6.
 - [x] **Rocky's EPEL mirror crawled, and a test shard ran out of time**
       (2026-12-06, #517's full run 47609412662): 20 MB of EPEL's metadata at
       10 kB/s took 35 of its 45 minutes, and dnf's retry never came - slow
