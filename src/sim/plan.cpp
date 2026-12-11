@@ -214,6 +214,15 @@ FlightPlan parse_flight_plan(std::string_view text) {
     return plan;
 }
 
+FlightPlan parse_plan_file(std::string_view text) {
+    FlightPlan plan = parse_flight_plan(text);
+    if (plan.waypoints.empty()) {
+        throw FlightPlanError("the plan has no waypoints: a landing alone is a copilot's route, "
+                              "not a plan file");
+    }
+    return plan;
+}
+
 double least_orbit_radius_m(double airspeed_kts) {
     const double v = airspeed_kts * 1852.0 / 3600.0;
     return 2.5 * v * v / (9.80665 * std::tan(most_bank_deg * radians));

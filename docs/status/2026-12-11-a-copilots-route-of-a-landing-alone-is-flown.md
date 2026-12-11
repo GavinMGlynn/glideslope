@@ -37,7 +37,11 @@ Unit tests:
 
 - **The plan reader**: a landing alone with a `start` in the air is read,
   with no waypoint. A `start` alone, and a vertical landing alone after a
-  `start`, are still refused for having no waypoints.
+  `start`, are still refused for having no waypoints. Read as a plan file,
+  the landing alone is refused too.
+- **The navigator**, given a landing alone, is finished from the start and
+  sets no height or speed. Seen red: without its guard, the test failed when
+  the navigator took the last of no waypoints.
 - **The wire**: a `COPILOT_ROUTE` of a landing alone reads. One of no
   waypoints and no landing, or a vertical landing alone, is refused (20
   refusals, all tried).
@@ -47,6 +51,12 @@ Unit tests:
 - **sim::parse_flight_plan** takes a plan of no waypoints when it starts in
   the air and lands. A plan without a start begins at its first waypoint, so
   it still needs one.
+- **A plan file still needs a waypoint**: the server's `--plan`, the
+  client's and `glideslope_cli fly-plan` read with `sim::parse_plan_file`,
+  which refuses one with none. Before that, fly-plan said a landing alone was
+  "flown, 0 s in"; and the server takes a plan of no waypoints to mean none,
+  so a player's aircraft left behind would have been removed, not handed to
+  the AI.
 - **COPILOT_ROUTE** may carry no waypoints when it carries a landing:
   **protocol 35 (`23`)**, since a server of `22` would refuse it. The seven
   places changed together; docs/TRANSPORT.md says it in the version list and
@@ -55,7 +65,7 @@ Unit tests:
   there is no first waypoint; so does the client's.
 - **The navigator** holds no waypoint's height and speed when its plan has
   none. The controller replaces it with the approach's legs before it
-  steers, so this is only a guard.
+  steers it.
 
 ## Limits
 

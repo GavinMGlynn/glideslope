@@ -1756,7 +1756,7 @@ public:
                 throw std::runtime_error("cannot read the flight plan " +
                                          where.string());
             }
-            glideslope::sim::FlightPlan plan = glideslope::sim::parse_flight_plan(
+            glideslope::sim::FlightPlan plan = glideslope::sim::parse_plan_file(
                 std::string(std::istreambuf_iterator<char>(in), {}));
             ground_the_landing(plan);
             const glideslope::sim::CatalogueEntry entry =
@@ -1764,7 +1764,7 @@ public:
             // Held to its aircraft's speeds, as a model's plan is.
             glideslope::sim::refuse_what_it_cannot_fly(data, plan, entry.id);
             // A plan may say where to start; one that does not begins at its
-            // first waypoint, heading for the next. `parse_flight_plan`
+            // first waypoint, heading for the next. `parse_plan_file`
             // refuses a plan with no waypoints, so there is always one.
             glideslope::sim::FlightPlan::Start from;
             if (plan.start) {
