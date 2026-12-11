@@ -1098,7 +1098,7 @@ twelve orbits with 32-byte names - a text's two-byte length, 32 bytes, four
 `f64`s, the kind, the radius, the turns and the direction - 75 for the
 landing flag and a landing with a 32-byte name, and the vertical landing's
 flag, `00`; ending in a vertical landing instead, 996 bytes. A count of none
-or more than 12, a name - a waypoint's, the landing's or the vertical
+without a landing (before `23`, none at all), or more than 12, a name - a waypoint's, the landing's or the vertical
 landing's - longer than 32 bytes, empty or with any byte but `A`-`Z`,
 `a`-`z`, `0`-`9` and `_` - a newline would add a plan's line, a `#` comment
 one out, and an escape reach the operator's terminal - a waypoint's kind

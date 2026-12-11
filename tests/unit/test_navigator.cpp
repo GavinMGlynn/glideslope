@@ -3349,6 +3349,35 @@ GLIDESLOPE_TEST(a_landing_is_read_from_a_plan_and_refused_where_it_is_wrong) {
         "land YSSY -33.9375 151.19 20 254 2530\n");
     check(alone.landing && alone.landing->name == "YSSY" && alone.waypoints.empty(),
           "a landing alone, started in the air, is read with no waypoint");
+    {
+        bool refused_as_a_file = false;
+        try {
+            (void)glideslope::sim::parse_plan_file(
+                "aircraft c172p\nstart -33.9007 151.3447 2000 254 90\n"
+                "land YSSY -33.9375 151.19 20 254 2530\n");
+        } catch (const glideslope::sim::FlightPlanError& e) {
+            refused_as_a_file = std::string(e.what()).find("no waypoints") != std::string::npos;
+        }
+        check(refused_as_a_file, "a landing alone is refused as a plan file");
+    }
+    // **Steered with no waypoint**, a navigator is finished from the start
+    // and sets no height or speed to hold: there is no waypoint to take them
+    // from (the controller flies the approach's legs instead).
+    {
+        glideslope::sim::Aircraft aircraft(GLIDESLOPE_TEST_DATA_DIR, alone.aircraft);
+        glideslope::sim::InitialConditions ic;
+        ic.latitude_deg = alone.start->latitude_deg;
+        ic.longitude_deg = alone.start->longitude_deg;
+        ic.altitude_ft = alone.start->altitude_ft;
+        ic.heading_deg = alone.start->heading_deg;
+        ic.airspeed_kts = alone.start->airspeed_kts;
+        ic.engine_running = true;
+        aircraft.initialize(ic);
+        glideslope::sim::Navigator navigator(aircraft, alone);
+        const glideslope::sim::AutopilotModes modes = navigator.steer();
+        check(navigator.finished() && !modes.altitude_ft && !modes.airspeed_kts,
+              "a navigator of no waypoint is finished and holds no waypoint's height or speed");
+    }
 
     const std::string head = "aircraft c172p\nwaypoint A -33 151 3000 100\n";
     const std::string land = "land R -33.9 151.2 8 168 3962\n";

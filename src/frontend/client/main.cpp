@@ -1579,7 +1579,7 @@ static int run_program(int argc, char** argv) {
                 if (!plan_file) {
                     throw std::runtime_error("no flight plan " + o.plan);
                 }
-                start.plan = glideslope::sim::parse_flight_plan(
+                start.plan = glideslope::sim::parse_plan_file(
                     std::string(std::istreambuf_iterator<char>(plan_file), {}));
                 // Held to the aircraft flown - `--aircraft`, not the plan's
                 // own, which the flight never reads - and to its speeds, as

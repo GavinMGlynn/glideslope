@@ -208,9 +208,16 @@ struct FlightPlan {
 // Throws FlightPlanError naming the line of anything it cannot read, for a
 // second `aircraft`, `start`, `loading` or the like, for a
 // line after `land` or `land_vertically`, for both of them, and for a plan
-// with no aircraft or no waypoints, with both a start and a take-off, or
-// with a runway and no take-off from it or the other way round.
+// with no aircraft or no waypoints - but for a landing alone from a start
+// in the air, a copilot's route on final - with both a start and a
+// take-off, or with a runway and no take-off from it or the other way round.
 FlightPlan parse_flight_plan(std::string_view text);
+
+// **A plan file**, read as parse_flight_plan reads it, and refused with no
+// waypoint at all: a landing alone is a copilot's route, not a plan to fly
+// from a file (the server's `--plan`, the client's, `glideslope_cli
+// fly-plan`).
+FlightPlan parse_plan_file(std::string_view text);
 
 // **The tightest orbit an aircraft flies at `airspeed_kts`**, in metres: two
 // and a half times the circle it turns at the autopilot's most bank,

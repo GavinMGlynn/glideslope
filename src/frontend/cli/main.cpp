@@ -1662,7 +1662,7 @@ int fly_plan(const std::filesystem::path& data, const std::vector<std::string_vi
         throw std::runtime_error("cannot read " + std::string(args[1]));
     }
     glideslope::sim::FlightPlan plan =
-        glideslope::sim::parse_flight_plan(std::string(std::istreambuf_iterator<char>(in), {}));
+        glideslope::sim::parse_plan_file(std::string(std::istreambuf_iterator<char>(in), {}));
     const glideslope::sim::CatalogueEntry entry = glideslope::sim::find_aircraft(data, plan.aircraft);
     // Held to its aircraft's speeds, as a model's plan is.
     glideslope::sim::refuse_what_it_cannot_fly(data, plan, entry.id);
