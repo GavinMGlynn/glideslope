@@ -45,3 +45,7 @@ in `advance`. As the send path already did for input 0.
 
 **Not covered**: the window client. Its join was not examined for the same
 catch-up here; nothing in it is changed.
+
+**Its CI cost** is in `tests/ci_costs/`: 141 s on linux-debug and 138 s on
+windows-debug, measured on run 48780399799; the other presets' estimated
+from the unslipped test's figures, scaled as windows-debug's are.
