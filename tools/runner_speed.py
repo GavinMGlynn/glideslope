@@ -51,7 +51,9 @@ SLOWED = 1.6
 # Tests shorter than this are left out of the ratio.
 MIN_COST = 5.0
 
-LINE = re.compile(r"Test +#\d+: (\S+) [ .]*(\*\*\*[A-Za-z]+|Passed)\b.*?([0-9.]+) sec")
+# The time is the line's last figure: a failed regular expression's line
+# quotes the expression first, figures and all.
+LINE = re.compile(r"Test +#\d+: (\S+) [ .]*(\*\*\*Not Run|\*\*\*[A-Za-z]+|Passed)\b.*?([0-9.]+) sec\s*$")
 
 
 def cpu_times(path):
@@ -119,7 +121,8 @@ def speed(costs, runs):
 def watch(args):
     costs = read_costs(args.costs)
     started = time.monotonic()
-    while True:
+    said = 0
+    while args.lines is None or said < args.lines:
         time.sleep(args.every)
         try:
             runs = read_log(args.ctest_log)
@@ -130,10 +133,12 @@ def watch(args):
         if middle is None:
             print(f"runner_speed: {minutes:.0f} min in, {len(runs)} tests done, none yet "
                   f"with a measured cost of {MIN_COST:.0f} s or more", flush=True)
+            said += 1
             continue
         slowed = "; a slowed runner" if middle >= SLOWED else ""
         print(f"runner_speed: {minutes:.0f} min in, {len(runs)} tests done, the middle of "
               f"{len(ratios)} at {middle:.2f} times their measured cost{slowed}", flush=True)
+        said += 1
 
 
 def begin(args):
@@ -204,6 +209,8 @@ def main():
     w.add_argument("costs")
     w.add_argument("ctest_log")
     w.add_argument("--every", type=float, default=300.0)
+    w.add_argument("--lines", type=int, default=None,
+                   help="stop after this many lines (for the test); by default, never")
     r = sub.add_parser("report")
     r.add_argument("preset")
     r.add_argument("costs")
