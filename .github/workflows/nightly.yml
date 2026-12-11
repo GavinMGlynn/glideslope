@@ -42,14 +42,17 @@ jobs:
   # tests/cmake/ci_shards.cmake deals them on every pull request and fails
   # one that would put a shard past that - so a job that grows fails a pull
   # request before it fails a night. Four at a time, the test preset's jobs,
-  # as the costs were measured (it was two at a time in one job).
+  # as the costs were measured (it was two at a time in one job). 150
+  # minutes a shard since 2026-12-11: a player's copilot's landing, 1,087 s,
+  # runs its five times one after another, and half as long again that is
+  # 136 minutes, past 120.
   repeat:
     name: The multi-process tests, five times each - shard ${{ matrix.shard }} of ${{ matrix.of }}
     # Every night; by hand only when asked, so that asking for the macOS
     # repeats does not also spend an hour of Linux on them.
     if: ${{ github.event_name == 'schedule' || inputs.linux_repeats }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -125,7 +128,7 @@ jobs:
           cmake --build --preset ${{ matrix.preset }}
       - name: Five times each, shard ${{ matrix.shard }} of ${{ matrix.of }}
         run: |
-          cmake -DPRESET=${{ matrix.preset }} -DSHARD=${{ matrix.shard }} -DOF=${{ matrix.of }} -DOUT=shard.txt -DEXCLUDE=timing "-DREGEX=$MULTIPROCESS" -DREPEAT=5 -DMINUTES=120 -DSHARE=75 -DELSEWHERE=ON -P tools/ci_shard.cmake
+          cmake -DPRESET=${{ matrix.preset }} -DSHARD=${{ matrix.shard }} -DOF=${{ matrix.of }} -DOUT=shard.txt -DEXCLUDE=timing "-DREGEX=$MULTIPROCESS" -DREPEAT=5 -DMINUTES=150 -DSHARE=75 -DELSEWHERE=ON -P tools/ci_shard.cmake
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0
           DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" -R "$MULTIPROCESS" -LE timing --repeat until-fail:5 --output-on-failure || rc=$?

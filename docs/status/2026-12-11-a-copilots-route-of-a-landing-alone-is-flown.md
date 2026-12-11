@@ -80,6 +80,16 @@ In exchanges 7 and 8 the refusal is now written in by hand, each with a
 "note". Haiku's answers are as recorded. The flight played back comes down
 to 300 ft 552 m from YSSY 25's threshold, 371 s after the engine stopped.
 
+## The nightly's repeat job: 150 minutes a shard
+
+Measured at last, the landing's test (1,087 s on Linux debug; it was priced
+at the 60 s every unmeasured test is) runs five times one after another in
+the nightly's repeat job: 5,435 s, and half as long again is 136 minutes,
+past the job's 120. The shard check failed this pull request's full run on
+it (Rocky 9 release 2/6, Ubuntu debug 3/15), and does so again on this
+branch with the job at 120; at 150 (`timeout-minutes` and the dealing's
+`-DMINUTES`) it passes. Each shard still holds about 77 minutes of work.
+
 ## Limits
 
 - **The models are not told** a landing alone is a route: the instructions
