@@ -3207,6 +3207,18 @@ add_test(NAME a_client_joining_a_short_s23_with_her_flaps_out_begins_her_predict
 set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out)
+# **And on a server letting steps slip**, as a loaded runner's does: her
+# prediction begins by catching up steps flown before her first input, on the
+# levers the server holds her on (nightly 48743418200). Same script, SLIPPING.
+add_test(NAME a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipping -DPORT=25007
+        -DSLIPPING=1 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipping)
 # **And either client, taking an aircraft over or back while her flaps are
 # out, begins them where the server's are**: her levers asked again at the
 # swap, her flaps said over their travel (protocol 26). glideslope_cli in

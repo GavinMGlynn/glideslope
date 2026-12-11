@@ -3,7 +3,20 @@
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
-#         -DWORK=<scratch> -DPORT=<a port> -P client_joins_s23_flaps_out.cmake
+#         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1]
+#         -P client_joins_s23_flaps_out.cmake
+#
+# **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
+# as a loaded runner's does (nightly 48743418200, run 5 of 5): the steps it
+# owes are let go, not flown, so its word is fewer steps on from her joining
+# than this client's clock, and her prediction begins by flying the steps
+# between - all of them before her first input, which the server flies on the
+# levers it holds her on. Flown on this client's own untouched stick, flaps
+# up, her motor wound them in for as long: 9973/10000 on that night, and
+# 9862 here (154 steps caught up). Built, not hoped for: it fails unless the
+# prediction began by catching up at least twelve steps, a tenth of a second
+# - more than her motor needs to wind her flaps in past the thousandth this
+# allows.
 #
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
@@ -70,13 +83,21 @@ math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_heard "${WORK}/heard.txt")
 file(REMOVE "${_heard}")
+# Slipping, the session's clock runs on past the steps let slip, so twenty
+# seconds of it hold half the words: forty are stayed for.
+set(_slip)
+set(_held_s 20)
+if(SLIPPING)
+    set(_slip --test-slip 0.5 200)
+    set(_held_s 40)
+endif()
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
-            --aircraft short_s23 --predict --from-held --until-held 20
+            --aircraft short_s23 --predict --from-held --until-held ${_held_s}
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}"
-            --players-on-final YSSY/16R
+            --players-on-final YSSY/16R ${_slip}
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -103,6 +124,14 @@ set(_compared "${CMAKE_MATCH_1}")
 if(_compared LESS 100)
     message(FATAL_ERROR "the client compared ${_compared} updates, not a hundred:\n${_said}")
 endif()
+if(NOT _said MATCHES "prediction begun: at [0-9.]+ s, ([0-9]+) steps caught up")
+    message(FATAL_ERROR "the client did not say how its prediction began:\n${_said}")
+endif()
+set(_caught_up "${CMAKE_MATCH_1}")
+if(SLIPPING AND _caught_up LESS 12)
+    message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the twelve "
+                        "a server letting steps slip is here to make:\n${_said}")
+endif()
 if(NOT _said MATCHES "flaps: the prediction's begun at ([0-9])\\.([0-9][0-9][0-9][0-9]), told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9.]+) the lever; flown and put right, ([0-9])\\.([0-9][0-9][0-9][0-9]) to ([0-9.]+)")
     message(FATAL_ERROR "the client did not say where its prediction's flaps were:\n${_said}")
 endif()
@@ -114,7 +143,8 @@ math(EXPR _least "${CMAKE_MATCH_6} * 10000 + 1${CMAKE_MATCH_7} - 10000")
 set(_most "${CMAKE_MATCH_8}")
 message(STATUS "the S.23 joined with her flaps told at ${_told}/10000, the lever ${_lever}; "
                "her prediction began them at ${_begun}/10000 and kept them ${_least}/10000 "
-               "to ${_most}, over ${_compared} updates compared")
+               "to ${_most}, over ${_compared} updates compared, begun catching up "
+               "${_caught_up} steps")
 if(_told LESS 9900)
     message(FATAL_ERROR "the server said her flaps were at ${_told}/10000, not out")
 endif()
