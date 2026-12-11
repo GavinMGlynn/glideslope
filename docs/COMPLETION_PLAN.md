@@ -2744,13 +2744,14 @@ The pipeline: its length, its caches and what it costs a pull request.
       newer merge no longer cancels main's run before it saves. Owed: no new
       Windows compiler has come since 2026-09-30, so the rebuild is unseen.
 
-- [ ] **A Windows configure on CI sometimes takes 30 minutes in vcpkg**,
+- [x] **A Windows configure on CI sometimes takes 30 minutes in vcpkg**,
       even after an exact hit on its binary cache. *Verification: every
       Windows configure whose vcpkg cache hit takes under 3 minutes, over a
       week of runs on main.* No rebuild since 2026-09-30; 2 of main's 152 in
       the week to 2026-10-09 took just over 3 minutes. vcpkg is now fetched
-      from the runner's own copy where it has the commit. Owed: a week on
-      main after that.
+      from the runner's own copy where it has the commit. Done 2026-12-12:
+      all 75 of main's Windows configures from 12-04 to 12-11 took 81 to
+      169 s.
 - [ ] **One test takes 15-22 minutes in Linux debug**: the AI aircraft
       kept 500 ft or 1.5 nm apart, so its shard runs 26 of its 30 minutes.
       *Verification: every test under 10 minutes on CI's Linux debug.* The
