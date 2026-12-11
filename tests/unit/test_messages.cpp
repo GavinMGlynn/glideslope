@@ -1649,6 +1649,11 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
     good.aircraft = 1;
     good.waypoints = {plain, round};
     check(reads(glideslope::net::write(good)), "the route every case is changed from reads");
+    // **A landing alone** (since `23`): no waypoint, and a runway to land on.
+    CopilotRoute alone;
+    alone.aircraft = 1;
+    alone.landing = glideslope::net::RouteLanding{"YSSY", -33.9375, 151.19, 20.0, 254.0, 2530.0};
+    check(reads(glideslope::net::write(alone)), "a landing alone, no waypoint before it, reads");
 
     std::vector<std::pair<std::string, std::vector<std::uint8_t>>> refused;
     const auto with = [&](const std::string& what, const auto& change) {
@@ -1657,6 +1662,10 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
         refused.emplace_back(what, glideslope::net::write(r));
     };
     with("no waypoints", [](CopilotRoute& r) { r.waypoints.clear(); });
+    with("no waypoints and a vertical landing alone", [](CopilotRoute& r) {
+        r.waypoints.clear();
+        r.vertical_landing = glideslope::net::RouteVerticalLanding{"PAD", -33.9, 151.2, 30.0};
+    });
     with("13 waypoints", [&](CopilotRoute& r) {
         r.waypoints.assign(glideslope::net::most_route_waypoints + 1, plain);
     });
@@ -1725,7 +1734,7 @@ GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_copilot_route_is_refused)
         check(!reads(body), "a route with " + what + " is refused");
         ++walked;
     }
-    check(walked == 19 && refused.size() == 19, "all 19 refusals were tried, not " +
+    check(walked == 20 && refused.size() == 20, "all 20 refusals were tried, not " +
                                                     std::to_string(walked));
 }
 

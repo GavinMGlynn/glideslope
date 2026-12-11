@@ -2421,6 +2421,7 @@ public:
             return;
         }
         a.copilot_route.clear();
+        a.copilot_route_lands_alone = false;
         retire(std::move(a.hand_over_copilot));
         a.lesson_loads_taken = 0;
         take_lesson_loading(a);
@@ -2815,6 +2816,7 @@ public:
                 a.controller = controller_for(*a.aircraft, a.model, a.held);
             }
             a.copilot_route.clear();
+            a.copilot_route_lands_alone = false;
             if (to_ai) {
                 a.controller->to_ai();
             } else {
@@ -3391,6 +3393,7 @@ public:
             // Accepted: a lesson the instructor was flying ends here.
             end_lesson(a, "the learnt landing was asked for");
             a.copilot_route.clear();
+            a.copilot_route_lands_alone = false;
             // From what she flies now: the pilot's held controls, if the
             // pilot has her.
             if (!ai_flying(a)) {
@@ -3661,9 +3664,11 @@ public:
         // with the wreck.
         a.on_plan = false;
         a.copilot_route.clear();
+        a.copilot_route_lands_alone = false;
         for (const glideslope::net::RouteWaypoint& w : route.waypoints) {
             a.copilot_route.push_back(w.name);
         }
+        a.copilot_route_lands_alone = route.waypoints.empty() && route.landing.has_value();
         a.route_leg = 0;
         a.route_leg_nearest_m = std::numeric_limits<double>::infinity();
         return {};
@@ -3911,6 +3916,7 @@ public:
     void plan_hand_over(Aircraft& a, const std::string& because, const std::string& as_before) {
         retire(std::move(a.hand_over_copilot));
         a.copilot_route.clear();
+        a.copilot_route_lands_alone = false;
         a.planned_route_seen = 0;
         a.handed_because = because;
         if (hand_over_planner_.provider.empty()) {
@@ -4146,8 +4152,20 @@ public:
             }
             if (refused.empty()) {
                 // And how far its first waypoint is, for the half-minute
-                // lines after to be measured from.
-                const glideslope::net::RouteWaypoint& first = route.waypoints.front();
+                // lines after to be measured from - or, for a landing alone,
+                // the runway's threshold.
+                std::string to_name;
+                double to_lat = 0.0;
+                double to_lon = 0.0;
+                if (!route.waypoints.empty()) {
+                    to_name = route.waypoints.front().name;
+                    to_lat = route.waypoints.front().latitude_deg;
+                    to_lon = route.waypoints.front().longitude_deg;
+                } else {
+                    to_name = route.landing->name;
+                    to_lat = route.landing->latitude_deg;
+                    to_lon = route.landing->longitude_deg;
+                }
                 std::snprintf(line, sizeof line,
                               "aircraft %u, %s, flies its model's route of %zu:%s, %.0f s in, "
                               "%.0f m from %s",
@@ -4155,15 +4173,20 @@ public:
                               route.waypoints.size(), names.c_str(), now_s(),
                               glideslope::sim::distance_m(
                                   a.aircraft->property("position/lat-geod-deg"),
-                                  a.aircraft->property("position/long-gc-deg"),
-                                  first.latitude_deg, first.longitude_deg),
-                              first.name.c_str());
+                                  a.aircraft->property("position/long-gc-deg"), to_lat, to_lon),
+                              to_name.c_str());
             } else {
                 std::snprintf(line, sizeof line, "aircraft %u: its model's route refused: %s",
                               static_cast<unsigned>(a.index), refused.c_str());
             }
             happened.emplace_back(line);
         }
+    }
+
+    // **Whether an aircraft flies a copilot's route**: waypoints, or a
+    // landing alone.
+    static bool on_copilot_route(const Aircraft& a) {
+        return !a.copilot_route.empty() || a.copilot_route_lands_alone;
     }
 
     // **Whether every aircraft given to the AI in the air with a model to
@@ -4173,7 +4196,7 @@ public:
     bool hand_overs_settled() const {
         return std::none_of(flown_.begin(), flown_.end(), [](const Aircraft& a) {
             return a.hand_over_copilot ||
-                   (!a.copilot_route.empty() && a.slot < 0 && a.planned_route_seen < 5);
+                   (on_copilot_route(a) && a.slot < 0 && a.planned_route_seen < 5);
         });
     }
 
@@ -4182,7 +4205,7 @@ public:
     std::vector<std::string> copilot_progress() {
         std::vector<std::string> out;
         for (Aircraft& a : flown_) {
-            if (a.copilot_route.empty() || !a.controller || a.controller->navigator() == nullptr) {
+            if (!on_copilot_route(a) || !a.controller || a.controller->navigator() == nullptr) {
                 continue;
             }
             const glideslope::sim::Navigator& n = *a.controller->navigator();
@@ -4603,6 +4626,9 @@ public:
         // waypoints' names, as the route gave them, for the log to say
         // where it has got to.
         std::vector<std::string> copilot_route{};
+        // ... or a landing alone, with no waypoint to name (since protocol
+        // 35): flying a route all the same (on_copilot_route).
+        bool copilot_route_lands_alone = false;
         // **What a copilot's route is checked against**: its speeds, worked
         // out once from its published figures when it is made (learn_speeds)
         // - or why there are none, for an aircraft whose figures give no
@@ -4724,6 +4750,7 @@ public:
         // A model's route it was flying, and a question out for it, are
         // the AI's, and go with it.
         taken->copilot_route.clear();
+        taken->copilot_route_lands_alone = false;
         retire(std::move(taken->hand_over_copilot));
         // **Held on her own levers until her person's next input**, as a
         // player is held on her start's until her first (held_until_moved),
@@ -5472,7 +5499,7 @@ private:
         // **Each waypoint of a copilot's route passed**, how near, and
         // whether it was flown over or by: as glideslope_cli fly-copilot
         // says them.
-        if (!a.copilot_route.empty() && navigating != nullptr) {
+        if (on_copilot_route(a) && navigating != nullptr) {
             const std::vector<glideslope::sim::Waypoint>& route = navigating->plan().waypoints;
             // **A new navigator is a new count**: her approach to a landing
             // is flown by one of its own, its waypoints numbered from 0 -
@@ -5916,6 +5943,7 @@ private:
         }
         a.aircraft->initialize(a.start);
         a.copilot_route.clear();
+        a.copilot_route_lands_alone = false;
         a.judge.reset();
         a.wrecked_at_s = -1.0;
         a.held_clear_of = -1;

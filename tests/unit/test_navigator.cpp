@@ -3341,6 +3341,14 @@ GLIDESLOPE_TEST(a_landing_is_read_from_a_plan_and_refused_where_it_is_wrong) {
           "the runway landed on, after the waypoints");
     check(!parse_flight_plan("aircraft c172p\nwaypoint A -33 151 3000 100\n").landing,
           "a plan without one lands nowhere");
+    // **A landing alone, from a start in the air**: on final, nothing else
+    // is to be flown before it.
+    const FlightPlan alone = parse_flight_plan(
+        "aircraft c172p\n"
+        "start -33.9007 151.3447 2000 254 90\n"
+        "land YSSY -33.9375 151.19 20 254 2530\n");
+    check(alone.landing && alone.landing->name == "YSSY" && alone.waypoints.empty(),
+          "a landing alone, started in the air, is read with no waypoint");
 
     const std::string head = "aircraft c172p\nwaypoint A -33 151 3000 100\n";
     const std::string land = "land R -33.9 151.2 8 168 3962\n";
@@ -3353,6 +3361,7 @@ GLIDESLOPE_TEST(a_landing_is_read_from_a_plan_and_refused_where_it_is_wrong) {
         {head + "land R -33.9 151.2 30000 168 3962\n", "the elevation must be a number"},
         {head + land + land, "a second land line"},
         {"aircraft c172p\n" + land, "no waypoints"},
+        {"aircraft c172p\nstart -33 151 3000 0 100\n", "no waypoints"},
         {head + land + "waypoint B -33 151 3000 100\n", "`land` is the last line"},
     };
     std::size_t refusals = 0;
@@ -3360,7 +3369,7 @@ GLIDESLOPE_TEST(a_landing_is_read_from_a_plan_and_refused_where_it_is_wrong) {
         check(refused(text, says), "refused, saying \"" + says + "\":\n" + text);
         ++refusals;
     }
-    check(refusals == 9, "nine ways wrong, and every one refused");
+    check(refusals == 10, "ten ways wrong, and every one refused");
 }
 
 // **A plan that ends in a vertical landing** (`land_vertically`): read - the
@@ -3397,13 +3406,14 @@ GLIDESLOPE_TEST(a_vertical_landing_is_read_from_a_plan_and_refused_where_it_is_w
         {head + pad + land, "`land_vertically` is the last line"},
         {head + pad + "waypoint B -33 151 3000 100\n", "`land_vertically` is the last line"},
         {"aircraft f35b\n" + pad, "no waypoints"},
+        {"aircraft f35b\nstart -33 151 3000 0 250\n" + pad, "no waypoints"},
     };
     std::size_t refusals = 0;
     for (const auto& [text, says] : wrong) {
         check(refused(text, says), "refused, saying \"" + says + "\":\n" + text);
         ++refusals;
     }
-    check(refusals == 11, "eleven ways wrong, and every one refused");
+    check(refusals == 12, "twelve ways wrong, and every one refused");
 }
 
 // **A plan names her loading** (`loading NAME`), as a player's `--loading`

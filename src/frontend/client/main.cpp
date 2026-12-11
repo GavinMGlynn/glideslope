@@ -2933,14 +2933,23 @@ static int run_program(int argc, char** argv) {
                                     flight ? flight->weather_report() : nullptr),
                                 flight ? std::optional<double>(flight->weight_lbs())
                                        : std::nullopt)) {
-                            const glideslope::net::RouteWaypoint& first = route->waypoints.front();
+                            // Measured from its first waypoint - or, a
+                            // landing alone, from the runway's threshold.
                             route_to = glideslope::sim::Waypoint{};
-                            route_to->name = first.name;
-                            route_to->latitude_deg = first.latitude_deg;
-                            route_to->longitude_deg = first.longitude_deg;
+                            if (!route->waypoints.empty()) {
+                                const glideslope::net::RouteWaypoint& first =
+                                    route->waypoints.front();
+                                route_to->name = first.name;
+                                route_to->latitude_deg = first.latitude_deg;
+                                route_to->longitude_deg = first.longitude_deg;
+                            } else if (route->landing) {
+                                route_to->name = route->landing->name;
+                                route_to->latitude_deg = route->landing->latitude_deg;
+                                route_to->longitude_deg = route->landing->longitude_deg;
+                            }
                             route_sent_m = glideslope::sim::distance_m(
-                                at.latitude_deg, at.longitude_deg, first.latitude_deg,
-                                first.longitude_deg);
+                                at.latitude_deg, at.longitude_deg, route_to->latitude_deg,
+                                route_to->longitude_deg);
                             online->send_route(std::move(*route));
                             copilot_route_sent = true;
                         }
