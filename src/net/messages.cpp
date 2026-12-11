@@ -909,8 +909,9 @@ bool read(std::span<const std::uint8_t> body, CopilotRoute& out) {
         got.glide_kts = glide;
     }
     bool ok = true;
+    // None only for a landing alone (since `23`), checked once it is read.
     const std::size_t n = count(r, most_route_waypoints, ok);
-    if (!ok || n == 0) {
+    if (!ok) {
         return false;
     }
     for (std::size_t i = 0; i < n; ++i) {
@@ -957,6 +958,9 @@ bool read(std::span<const std::uint8_t> body, CopilotRoute& out) {
         l.heading_deg = r.f64();
         l.length_m = r.f64();
         got.landing = std::move(l);
+    }
+    if (n == 0 && !got.landing) {
+        return false;
     }
     // **A vertical landing, never with a landing**: a route ends one way.
     const std::uint8_t vertical = r.u8();

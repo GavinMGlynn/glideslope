@@ -400,7 +400,9 @@ at her 30 kt hover speed: Sonnet's plan to climb out at 250 kt to a waypoint
 3.3 km short of it had flown her into the ground, pulled back at 115 kt.
 Since 2026-12-11 too a copilot's answer ends in a landing the server
 flies: Haiku 4.5, told to join a six-mile final for Sydney's 25, and both
-models are told where the final approach begins.
+models are told where the final approach begins. A route may be the
+landing alone (protocol 35): Haiku's answer from 8 nm out, once refused for
+having no waypoints, is flown straight in and landed.
 Since 2026-12-10 both models know `flyover`, a waypoint flown over rather
 than by (protocol 34): Haiku 4.5's copilot, told to fly over the Opera House
 and turn there, marked it, and the Cessna passed 1 m from it.

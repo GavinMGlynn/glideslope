@@ -33,11 +33,14 @@
 # answer with a route ending in a landing (`land`) the server flies: the
 # server hands her to her landing at its gate, on final to the route's
 # runway, and she touches down on it and stops, nothing wrecked. The client
-# stays 1060 s of the session's clock after sending it, 15 s in. Flown at
-# the 60 kt Claude Haiku 4.5 asked, she passed the gate 4 nm out about 700 s
-# in and stopped on the runway 969 s in: about 105 s to spare. Started off Bondi,
+# stays 1060 s of the session's clock after sending it, 15 s in. Played
+# back, the landing alone, she stopped on the runway 501 s in. Asked now, a
+# model may put a waypoint first: flown at the 60 kt Claude Haiku 4.5 once
+# asked for one, she stopped 969 s in, about 105 s to spare. Started off Bondi,
 # Claude Haiku 4.5's route took her north of the airport and back out to its
-# final's gate 6 nm out: she was not on the runway in 900 s.
+# final's gate 6 nm out: she was not on the runway in 900 s. Played back, its
+# answer is the landing alone, no waypoint before it, and that is what must
+# be flown.
 #
 # **With TAKE_BACK_AT**, the player takes the aircraft back that many seconds
 # after joining - or, with TAKE_BACK_AT=looking, as soon as its copilot, asked
@@ -391,6 +394,13 @@ if(LAND)
     set(_across "${CMAKE_MATCH_2}")
     set(_along "${CMAKE_MATCH_3}")
     set(_stopped_s "${CMAKE_MATCH_4}")
+    # **A landing alone, flown** (2026-12-11): played back, the model's
+    # answer is the landing and no waypoint before it, as Claude Haiku 4.5
+    # answered from 8 nm out - and the server flies it straight in. Asked
+    # now, a model may still put a waypoint first, and that is flown too.
+    if(PLAYBACK AND NOT _served MATCHES "aircraft ${_n} flies its copilot's route of 0:, landing on ")
+        message(FATAL_ERROR "the landing alone was not flown as the route:\n${_said}\n${_served}")
+    endif()
     # Each waypoint said passed at a distance measured: her approach is
     # flown by a navigator of its own, counted from 0, and a waypoint of it
     # was said passed "inf m off" (2026-12-11).

@@ -2655,11 +2655,11 @@ The language model that plans: its routes, its recordings and what it is told.
       2026-12-11: Haiku 4.5, asked to join a six-mile final for Sydney's
       25, answered with one; the server landed her on it. Both models are
       now told where the final approach begins.
-- [ ] **A copilot's route that is only `land` is refused**: on final, a
+- [x] **A copilot's route that is only `land` is refused**: on final, a
       model's first answer to "land" was the landing alone, refused for
-      having no waypoints (every asking, 2026-12-11). *Verification: a route
-      of `land` alone, sent from 8 nm out on final, is flown straight in and
-      landed by the server.*
+      having no waypoints (every asking, 2026-12-11). Now flown (protocol
+      35). *Verification: a route of `land` alone, sent from 8 nm out on
+      final, is flown straight in and landed by the server.*
 - [x] **A landing on a runway too short for the aircraft is refused, for
       the ten that publish a landing distance**: the copilot's routes and
       the planner's plans are held to each one's published landing distance

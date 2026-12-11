@@ -194,7 +194,11 @@ FlightPlan parse_flight_plan(std::string_view text) {
     if (plan.aircraft.empty()) {
         throw FlightPlanError("the plan names no aircraft");
     }
-    if (plan.waypoints.empty()) {
+    // **A landing alone is a plan, from a start in the air**: on final, the
+    // right answer to "land" is the landing and nothing before it
+    // (2026-12-11). A plan with no start begins at its first waypoint, so it
+    // needs one.
+    if (plan.waypoints.empty() && !(plan.start && plan.landing)) {
         throw FlightPlanError("the plan has no waypoints");
     }
     if (runway.has_value() != takeoff_to_ft.has_value()) {

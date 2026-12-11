@@ -517,7 +517,9 @@ AutopilotModes Navigator::steer() {
         modes.airspeed_kts = to.airspeed_kts;
         break;
     }
-    if (finished()) {
+    // A landing alone has no waypoint to hold the height and speed of: none
+    // is set (the controller flies its approach's legs before it steers).
+    if (finished() && !plan_.waypoints.empty()) {
         const Waypoint& last = plan_.waypoints.back();
         modes.altitude_ft = last.altitude_ft;
         modes.airspeed_kts = last.airspeed_kts;
