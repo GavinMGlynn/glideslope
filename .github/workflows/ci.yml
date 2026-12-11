@@ -372,7 +372,7 @@ jobs:
           python3 tools/runner_speed.py watch ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log & speed=$!
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0; DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" ${{ github.event_name == 'pull_request' && (endsWith(matrix.preset, '-debug') && '-LE "timing|nightly|gust_sweep"' || '-LE "nightly|gust_sweep"') || (endsWith(matrix.preset, '-debug') && '-LE "timing|gust_sweep"' || '-LE gust_sweep') }} || rc=$?
-          kill $xvfb $speed
+          kill $xvfb $speed || true
           exit $rc
       # **The figures the tests said, whether they passed or not** (each
       # test's figures.txt in its work directory: LastTest.log is written
@@ -457,7 +457,7 @@ jobs:
           python3 tools/runner_speed.py watch ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log & speed=$!
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0; DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" ${{ github.event_name == 'pull_request' && (endsWith(matrix.preset, '-debug') && '-LE "timing|nightly|gust_sweep"' || '-LE "nightly|gust_sweep"') || (endsWith(matrix.preset, '-debug') && '-LE "timing|gust_sweep"' || '-LE gust_sweep') }} || rc=$?
-          kill $xvfb $speed
+          kill $xvfb $speed || true
           exit $rc
       # **The figures the tests said, whether they passed or not** (each
       # test's figures.txt in its work directory: LastTest.log is written
@@ -683,7 +683,7 @@ jobs:
           python3 tools/runner_speed.py watch ${{ matrix.preset }} tests/ci_costs/${{ matrix.preset }}.txt ctest.log & speed=$!
           Xvfb :99 -screen 0 1280x1024x24 & xvfb=$!
           rc=0; DISPLAY=:99 ctest --preset ${{ matrix.preset }} -I "$PWD/shard.txt" ${{ github.event_name == 'pull_request' && '-LE "nightly|gust_sweep"' || '-LE gust_sweep' }} || rc=$?
-          kill $xvfb $speed
+          kill $xvfb $speed || true
           exit $rc
       # **The figures the tests said, whether they passed or not** (each
       # test's figures.txt in its work directory: LastTest.log is written

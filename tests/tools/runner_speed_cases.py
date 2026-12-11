@@ -82,28 +82,28 @@ log(work / "forms.log", 1.0, extra=(
     "2026-12-11T09:31:50.00Z  12/14 Test #41: test_1 ..........   Passed  110.00 sec\n"
     " 13/14 Test #90: a_quick_one ......***Exception: SegFault  1.20 sec\n"
     " 14/14 Test #91: never_measured ....***Failed  50.00 sec\n"
-    " 15/15 Test #92: a_skipped_one ......***Skipped   0.01 sec\n"))
+    " 15/15 Test #92: a_skipped_one ......***Skipped   0.01 sec\n"
+    " 16/16 Test #93: a_disabled_one .....***Not Run (Disabled)   0.00 sec\n"
+    " 17/17 Test #94: test_9 ......***Failed  Required regular expression not found. "
+    "Regex=[took 3 sec]  190.00 sec\n"))
 rc, out = run("report", "linux-debug", str(COSTS), str(work / "forms.log"), str(work / "begun"))
 expect("every form of line", rc == 0 and "1.00 times their measured cost" in out
        and "over 10 of its 12 tests" in out
        and "a_quick_one: exception (1 s, 0.60 times its 2 s)" in out
        and "never_measured: failed (50 s, no measured cost)" in out
-       and "a_skipped_one" not in out, out)
+       and "a_skipped_one" not in out and "a_disabled_one" not in out
+       and "test_9: failed (190 s, 1.00 times its 190 s)" in out, out)
 
 # 5. A job whose tests never began says so, and does not fail its step.
 rc, out = run("report", "linux-debug", str(COSTS), str(work / "absent.log"), str(work / "begun"))
 expect("never began", rc == 0 and "its tests never began" in out, out)
 
-# 6. While tests run, the watch says how fast, every so often.
-try:
-    subprocess.run([sys.executable, TOOL, "watch", "linux-debug", str(COSTS),
-                    str(work / "slowed.log"), "--every", "0.2"],
-                   capture_output=True, text=True, timeout=1.0)
-    raise SystemExit("case 'watch' failed: the watch ended by itself")
-except subprocess.TimeoutExpired as e:
-    out = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-expect("watch", "tests done, the middle of 11 at 3.00 times their measured cost; "
-       "a slowed runner" in out, out)
+# 6. While tests run, the watch says how fast, every so often: two lines,
+#    waited for, not a time.
+rc, out = run("watch", "linux-debug", str(COSTS), str(work / "slowed.log"),
+              "--every", "0.05", "--lines", "2")
+expect("watch", rc == 0 and out.count("tests done, the middle of 11 at 3.00 times their "
+       "measured cost; a slowed runner") == 2, out)
 
 if len(ran) != CASES:
     raise SystemExit(f"{len(ran)} of {CASES} cases ran: {ran}")

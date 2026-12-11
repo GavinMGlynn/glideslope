@@ -33,13 +33,15 @@ shards on a full run.
 | Runs | Middle ratio |
 |---|---|
 | #533's green full run 48773393466, 26 Linux shards | 0.63 to 1.14 |
-| This item's draft run 48789029744, 15 linux-debug shards | 0.56 to 1.16 |
+| This item's draft run 48789029744, 15 linux-debug shards | 0.56 to 1.25 |
 | #525's slowed shard, its real log run through the script | 3.06; the warning given, each of its six timeouts told as the slowed runner's |
 
 The draft run's 15 shards ran on five processors, with the speed tracking
-the model: AMD EPYC 9V45 at 0.56 to 0.62, EPYC 7763 1.03 to 1.08, EPYC 9V74
-0.79 to 1.04, Xeon Platinum 8370C 1.16, Xeon Platinum 8573C 0.99. Every one
-said 0.0% stolen.
+the model: AMD EPYC 9V45 at 0.56 to 0.62 (five shards), EPYC 7763 1.00 to 1.13
+(four), EPYC 9V74 0.79 and 1.04, Xeon Platinum 8370C 1.16 and 1.25, Xeon
+Platinum 8573C 0.99 twice. Every one said 0.0% stolen. The slowest usual
+runner, at 1.25, is 0.35 under the threshold; #525's slowed one is 1.46
+over it.
 
 **Verification.** `a_slowed_ci_runner_is_told_from_a_test_that_hangs` runs
 the script over six made-up runs, each asserted, with the count of cases
@@ -55,8 +57,12 @@ asserted:
 5. a job whose tests never began;
 6. the watch's lines.
 
-**Seen red** with the threshold set to 100 (case 2 failed) and with steal
-read from the wrong field of `/proc/stat` (case 3 failed). The step's shell
+**Seen red** with the threshold set to 100 (case 2 failed), with steal
+read from the wrong field of `/proc/stat` (case 3 failed), and with the line
+pattern as first written (case 4 failed). That pattern read a "Not Run" test
+as a failure, and took a failed regular expression's time from the
+expression it quotes. Both were found in review. The watch's case waits for
+its two lines, not for a second of the clock. The step's shell
 was run locally with a stand-in ctest that exits 8: the step exited 8, the
 watch wrote its lines, and the report read the `tee`'d log.
 
