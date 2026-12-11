@@ -58,8 +58,23 @@ def gh(*args):
     return r.stdout
 
 
+def jobs_of(run):
+    """The run's jobs, 30 a page: GitHub answered every `gh run view --json
+    jobs` of run 48718820111, which asks for 100 at once, with a 502 for
+    half an hour (2026-12-11), and pages of 30 at once. Each as `gh run
+    view` gives it: its name, conclusion and databaseId."""
+    jobs, page = [], 1
+    while True:
+        got = json.loads(gh('api', f"repos/{REPO}/actions/runs/{run}/jobs?per_page=30&page={page}"))
+        jobs += [{'name': j['name'], 'conclusion': j['conclusion'] or '',
+                  'databaseId': j['id']} for j in got['jobs']]
+        if not got['jobs'] or len(jobs) >= got['total_count']:
+            return jobs
+        page += 1
+
+
 def measure(run, costs, finished, not_green, cut_off):
-    jobs = json.loads(gh('run', 'view', run, '--repo', REPO, '--json', 'jobs'))['jobs']
+    jobs = jobs_of(run)
     for job in jobs:
         m = SHARD_JOB.match(job['name'])
         if not m:
