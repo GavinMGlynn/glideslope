@@ -442,7 +442,6 @@ set(GLIDESLOPE_UNIT_TESTS
     a_hold_outside_the_circuit_over_raised_ground_is_flown_1000_ft_over_it
     a_hold_out_of_her_reach_is_given_up_for_her_best_height_where_she_is
     a_diversion_is_to_the_nearest_runway_she_is_told_of_that_is_another_airfield_long_enough_reachable_and_clear_to_approach
-    an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest
     a_person_in_her_runways_circuit_ahead_or_behind_is_told_to_leave_it_in_words_a_message_carries
     a_racetrack_beside_high_ground_past_its_circuits_ground_is_flown_1000_ft_over_it
     every_landplane_following_another_round_a_circuit_beside_high_ground_beyond_8_nm_stays_500_ft_over_it
@@ -1548,8 +1547,8 @@ foreach(_bearing 0 45 90 135 225 270 315)
         an_ai_aircraft_behind_a_person_who_flies_away_${_bearing}_deg_off_the_runway_comes_back_and_lands_kept_apart)
 endforeach()
 # **The tests a pull request runs, in pieces of under ten minutes on CI's
-# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): twelve
-# tests that took 577 to 1,503 s there, each now pieces that between them
+# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): thirteen
+# tests that took 577 to 1,503 s there - the diversion 477 to 860 - each now pieces that between them
 # fly it once - which the last test here asserts.
 set(GLIDESLOPE_PR_PIECES
     a_circuit_and_a_straight_in_as_she_goes_around_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
@@ -1566,6 +1565,8 @@ set(GLIDESLOPE_PR_PIECES
     an_ai_aircraft_behind_a_persons_fastest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
     the_slowest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
     the_fastest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
+    the_slowest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
+    the_fastest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
     the_first_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
     the_middle_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
     the_last_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
@@ -1759,8 +1760,7 @@ set_tests_properties(a_hold_out_of_her_reach_is_given_up_for_her_best_height_whe
 # linux-debug beside other tests; every landplane behind one who leaves and
 # one who stays, gust_sweep, 184 and 183 s on linux-release - about 2,600
 # on debug at fourteen times.
-set_tests_properties(an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest
-    a_racetrack_beside_high_ground_past_its_circuits_ground_is_flown_1000_ft_over_it
+set_tests_properties(a_racetrack_beside_high_ground_past_its_circuits_ground_is_flown_1000_ft_over_it
     PROPERTIES TIMEOUT 1800)
 set_tests_properties(every_landplane_following_another_round_a_circuit_beside_high_ground_beyond_8_nm_stays_500_ft_over_it
     PROPERTIES TIMEOUT 14400 LABELS gust_sweep)

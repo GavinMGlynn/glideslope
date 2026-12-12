@@ -5,6 +5,7 @@
 # 2026-12-12: estimated, not measured, until a green run measures them (tools/ci_test_costs.py): the pieces of nine tests a pull request ran past ten minutes on Linux debug, each its whole's figure times its share of the whole's cases, rounded up; the 21 pieces of every twenty-first lesson, each a share of the every-seventh piece whose two lessons it holds - 54% for the seven that hold a circuit, 25% for the rest, as three were measured on a local linux-debug (205, 91 and 90 s); the copilot's landing as recorded, its figure less the 519 s the client no longer stays once she is at rest (at rest 554 s in on a local linux-debug, where it took 558 s); the pieces' coverage test 2 s. The wholes' figures taken out
 # 2026-12-12: estimated, not measured, until a green run measures them: the thirds of the level go-around and of the Clang check, each a third of its whole's figure rounded up (on Linux debug a third of what #537's run 48931101961 measured, 625 and 607 s); the wholes taken out
 # 2026-12-12: the two circuit lessons' thirds estimated, not measured, until a green run measures them: each a third of its whole's figure above, rounded up; the wholes taken out
+# 2026-12-13: the two pieces of the diversion with her hold out of reach estimated, not measured: each half its whole's figure, rounded up; the whole taken out
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -927,7 +928,6 @@
 259 an_ai_aircraft_behind_a_person_who_flies_away_90_deg_off_the_runway_comes_back_and_lands_kept_apart
 109 an_ai_aircraft_behind_a_persons_fastest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
 109 an_ai_aircraft_behind_a_persons_slowest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
-188 an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest
 33 an_ai_aircraft_whose_runways_cannot_be_read_flies_the_plan_file_and_the_server_goes_on
 7 an_ai_approach_is_handed_to_the_learnt_landing_inside_its_gate_and_landed_within_its_limits
 192 an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each
@@ -1969,6 +1969,7 @@
 54 the_fastest_in_the_circuit_and_a_persons_slowest_and_fastest_departing_are_kept_apart_and_in_order
 54 the_fastest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_goes_around_are_kept_apart_and_in_order
 54 the_fastest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_joins_final_are_kept_apart_and_in_order
+94 the_fastest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
 88 the_fastest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
 6 the_figures_the_server_and_client_tell_their_controllers_give_every_aircraft_how_she_takes_off
 2 the_files_the_tests_download_arrive_with_their_pinned_hashes
@@ -2310,6 +2311,7 @@
 54 the_slowest_in_the_circuit_and_a_persons_slowest_and_fastest_departing_are_kept_apart_and_in_order
 54 the_slowest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_goes_around_are_kept_apart_and_in_order
 54 the_slowest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_joins_final_are_kept_apart_and_in_order
+94 the_slowest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
 88 the_slowest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
 7 the_speed_the_autopilot_raises_for_a_climb_never_passes_the_fastest_she_may_hold
 1 the_speedbrake_an_approach_is_flown_with_is_read_and_refused_outside_its_travel
