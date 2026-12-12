@@ -13,7 +13,7 @@
 # between - all of them before her first input, which the server flies on the
 # levers it holds her on. Flown on this client's own untouched stick, flaps
 # up, her motor wound them in for as long: 9973/10000 on that night, and
-# 9862 here (154 steps caught up). Built, not hoped for: it fails unless the
+# 9879 here (136 steps caught up). Built, not hoped for: it fails unless the
 # prediction began by catching up at least twelve steps, a tenth of a second
 # - more than her motor needs to wind her flaps in past the thousandth this
 # allows.
