@@ -4,6 +4,7 @@
 # 2026-12-12: a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out estimated, not measured: the same script's unslipped figure scaled as windows-debug's 138 s is to its 32
 # 2026-12-12: estimated, not measured, until a green run measures them (tools/ci_test_costs.py): the pieces of nine tests a pull request ran past ten minutes on Linux debug, each its whole's figure times its share of the whole's cases, rounded up; the 21 pieces of every twenty-first lesson, each a share of the every-seventh piece whose two lessons it holds - 54% for the seven that hold a circuit, 25% for the rest, as three were measured on a local linux-debug (205, 91 and 90 s); the copilot's landing as recorded, its figure less the 519 s the client no longer stays once she is at rest (at rest 554 s in on a local linux-debug, where it took 558 s); the pieces' coverage test 2 s. The wholes' figures taken out
 # 2026-12-12: estimated, not measured, until a green run measures them: the thirds of the level go-around and of the Clang check, each a third of its whole's figure rounded up (on Linux debug a third of what #537's run 48931101961 measured, 625 and 607 s); the wholes taken out
+# 2026-12-12: the two circuit lessons' thirds estimated, not measured, until a green run measures them: each a third of its whole's figure above, rounded up; the wholes taken out
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1095,7 +1096,9 @@
 1 an_input_packet_that_arrives_twice_hands_up_nothing_the_second_time
 1 an_input_receiver_refuses_anything_that_is_not_an_input_packet
 1 an_instant_is_named_by_the_utc_hour_it_falls_in_as_open_meteo_names_hours
-130 an_instructor_demonstrates_a_circuit_and_hands_it_over
+44 an_instructor_demonstrates_a_circuit_to_the_first_third_of_the_aeroplanes_taught_it_and_hands_it_over
+44 an_instructor_demonstrates_a_circuit_to_the_last_third_of_the_aeroplanes_taught_it_and_hands_it_over
+44 an_instructor_demonstrates_a_circuit_to_the_middle_third_of_the_aeroplanes_taught_it_and_hands_it_over
 41 an_instructor_demonstrates_a_climb_and_descent_and_hands_it_over
 29 an_instructor_demonstrates_a_stall_and_hands_it_over
 26 an_instructor_demonstrates_a_take_off_and_hands_it_over
@@ -1708,7 +1711,9 @@
 28 the_checklist_on_screen_is_the_one_the_flight_is_working_through_on_metal
 2 the_cherokee_180s_engine_makes_180_hp_at_2700_rpm
 7 the_circuit_and_diversion_pieces_between_them_fly_every_case_once
-138 the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief
+46 the_circuit_lesson_flown_by_the_book_by_the_first_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
+46 the_circuit_lesson_flown_by_the_book_by_the_last_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
+46 the_circuit_lesson_flown_by_the_book_by_the_middle_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
 3 the_cli_flies_one_published_figure_when_it_is_named
 3 the_cli_hands_the_c172p_at_the_gate_to_the_approach_autopilot_and_it_is_stopped_on_the_runway
 3 the_cli_hands_the_c172p_at_the_gate_to_the_learnt_landing_and_it_is_stopped_on_the_runway

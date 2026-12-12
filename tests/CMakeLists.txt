@@ -485,8 +485,6 @@ set(GLIDESLOPE_UNIT_TESTS
     an_instructor_demonstrates_a_climb_and_descent_and_hands_it_over
     an_instructor_demonstrates_a_stall_and_hands_it_over
     an_instructor_demonstrating_a_stall_recovers_a_b2_left_thirty_seconds_in_it
-    an_instructor_demonstrates_a_circuit_and_hands_it_over
-    the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief
     a_circuit_flown_low_downwind_is_named_in_the_debrief
     every_aircraft_says_which_class_it_is_and_the_requirements_agree
     a_local_velocity_becomes_the_same_velocity_in_the_earths_frame
@@ -1550,8 +1548,8 @@ foreach(_bearing 0 45 90 135 225 270 315)
         an_ai_aircraft_behind_a_person_who_flies_away_${_bearing}_deg_off_the_runway_comes_back_and_lands_kept_apart)
 endforeach()
 # **The tests a pull request runs, in pieces of under ten minutes on CI's
-# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): ten
-# tests that took 610 to 1,503 s there, each now pieces that between them
+# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): twelve
+# tests that took 577 to 1,503 s there, each now pieces that between them
 # fly it once - which the last test here asserts.
 set(GLIDESLOPE_PR_PIECES
     a_circuit_and_a_straight_in_as_she_goes_around_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
@@ -1574,6 +1572,11 @@ set(GLIDESLOPE_PR_PIECES
     the_first_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
     the_middle_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
     the_last_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed)
+foreach(_third first middle last)
+    list(APPEND GLIDESLOPE_PR_PIECES
+        the_circuit_lesson_flown_by_the_book_by_the_${_third}_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
+        an_instructor_demonstrates_a_circuit_to_the_${_third}_third_of_the_aeroplanes_taught_it_and_hands_it_over)
+endforeach()
 foreach(_situation straight_in_as_she_goes_around straight_in_as_she_joins_final departing)
     foreach(_speed slowest fastest)
         list(APPEND GLIDESLOPE_PR_PIECES
@@ -1840,14 +1843,6 @@ set_tests_properties(
     a_piper_cub_asked_for_a_height_it_cannot_hold_gives_up_height_not_airspeed
     a_cherokee_asked_for_a_height_it_cannot_hold_gives_up_height_not_airspeed
     a_light_aeroplane_whose_flaps_go_out_while_the_floor_holds_it_flies_on_its_throttle
-    PROPERTIES TIMEOUT 1800)
-# The circuit lessons fly every aeroplane that is taught one round a whole
-# pattern and on to the stop: 256 s and 182 s in a debug build on the
-# development machine, and a debug runner on CI, sharing four ways, passed
-# the 900 s default with the first.
-set_tests_properties(
-    an_instructor_demonstrates_a_circuit_and_hands_it_over
-    the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief
     PROPERTIES TIMEOUT 1800)
 # Twelve tiles, fetched by the first to want them; two tests fetching the same
 # tile at once is safe (src/world/download.cpp), so none of these waits on

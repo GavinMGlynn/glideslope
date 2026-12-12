@@ -14863,10 +14863,15 @@ Circuit fly_a_circuit(const std::string& id, bool trace, double sink_downwind_ft
 
 // **A circuit flown by the book leaves an empty debrief**, for every light
 // aeroplane: off the runway, round the pattern left-hand at circuit height,
-// and back on to the same runway.
-GLIDESLOPE_TEST(the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief) {
+// and back on to the same runway. In thirds of the aeroplanes taught the
+// circuit, a test each (`pr_piece_families`, at the end of this file): as
+// one test it took 577 s on Linux debug's runners (#538's run 48953224459),
+// within a slow shard of the ten minutes a pull request's test is given.
+namespace {
+
+void every_circuit_flown_by_the_book(const std::vector<std::string>* only = nullptr) {
     constexpr double circuit_within_ft = 100.0;
-    const auto taught = everyone_taught("circuit");
+    const auto taught = only != nullptr ? *only : everyone_taught("circuit");
     check(!taught.empty(), "some aeroplane is taught the circuit");
     std::size_t walked = 0;
     std::vector<std::string> came_down_badly;
@@ -14970,9 +14975,13 @@ GLIDESLOPE_TEST(the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief) {
               " of " + std::to_string(taught.size()));
     // Fourteen of the sixteen: the 747-400 and the F-22A have only rotation and
     // climbing speeds measured from the model at one weight, for a plan, not
-    // a book's - `everyone_taught` names them above.
-    check(walked == 14, "fourteen aeroplanes flew the circuit, not " + std::to_string(walked));
+    // a book's - `everyone_taught` names them above. A piece holds its
+    // share; the pieces' coverage test holds the fourteen.
+    check(only != nullptr || walked == 14,
+          "fourteen aeroplanes flew the circuit, not " + std::to_string(walked));
 }
+
+} // namespace
 
 // **A circuit flown with one fault has that fault in its debrief, and no
 // other.** She is let sink two hundred and fifty feet along the downwind leg,
@@ -14992,10 +15001,15 @@ GLIDESLOPE_TEST(a_circuit_flown_low_downwind_is_named_in_the_debrief) {
 // other exercise: flown by the AI pilot through a `Controller` from the
 // runway round the pattern and back, then the controls to the pilot and back
 // with no step. The item's verification asks it of each lesson, and the
-// circuit had none until 2026-09-24.
-GLIDESLOPE_TEST(an_instructor_demonstrates_a_circuit_and_hands_it_over) {
+// circuit had none until 2026-09-24. In thirds of the aeroplanes taught the
+// circuit, a test each (`pr_piece_families`, at the end of this file): as
+// one test it took 601 s on Linux debug's runners (#538's run 48953224459),
+// past the ten minutes a pull request's test is given.
+namespace {
+
+void every_circuit_demonstrated_and_handed_over(const std::vector<std::string>* only = nullptr) {
     const double a_hands_pace = 2.0 / steps_per_second + 0.004;
-    const auto flown = everyone_taught("circuit");
+    const auto flown = only != nullptr ? *only : everyone_taught("circuit");
     check(!flown.empty(), "some aeroplane is taught the circuit");
     std::size_t walked = 0;
     for (const std::string& id : flown) {
@@ -15030,22 +15044,27 @@ GLIDESLOPE_TEST(an_instructor_demonstrates_a_circuit_and_hands_it_over) {
     check(walked == flown.size(), "every aeroplane taught the circuit demonstrated it: " +
                                       std::to_string(walked) + " of " +
                                       std::to_string(flown.size()));
+    // **And the swap itself, without a put-back**, in the C172P: handed
+    // over where the demonstration ended, as the command line hands her
+    // over, the hand-over's step is a hand's - in the piece that flies her.
+    if (std::find(flown.begin(), flown.end(), "c172p") != flown.end()) {
     Handover plain;
     plain.hold_steps = steps_per_second;
     plain.tail_steps = steps_per_second / 2;
-    // **And the swap itself, without a put-back**, in the C172P: handed
-    // over where the demonstration ended, as the command line hands her
-    // over, the hand-over's step is a hand's.
     const Demonstrated swapped = demonstrate_with_the_instructor("c172p", "circuit", plain);
     std::printf("  c172p without a put-back: worst step %.4f over\n", swapped.worst_to_pilot);
     check(swapped.worst_to_pilot <= a_hands_pace,
           "without a put-back, the c172p stepped " + std::to_string(swapped.worst_to_pilot) +
               " handing over");
+    }
     // The 747-400 and the F-22A are left out, and named above: the lesson
-    // names a rotate speed and a climb speed, which they have not got.
-    check(walked == 14, "fourteen aeroplanes demonstrated a circuit put back, not " +
-                            std::to_string(walked));
+    // names a rotate speed and a climb speed, which they have not got. A
+    // piece holds its share; the pieces' coverage test holds the fourteen.
+    check(only != nullptr || walked == 14,
+          "fourteen aeroplanes demonstrated a circuit put back, not " + std::to_string(walked));
 }
+
+} // namespace
 
 namespace {
 
@@ -16178,6 +16197,42 @@ const std::vector<PrFamily>& pr_piece_families() {
             }
             out.push_back(std::move(f));
         }
+        // **The circuit lesson**, flown by the book and demonstrated by the
+        // instructor: a third of the aeroplanes taught it a piece, in the
+        // order they are taught.
+        for (const bool demonstrated : {false, true}) {
+            PrFamily f{demonstrated ? "an_instructor_demonstrates_a_circuit_and_hands_it_over"
+                                    : "the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief",
+                       [] { return cases_of({everyone_taught("circuit"), {"-"}}); },
+                       [demonstrated](const PrSlice& s) {
+                           if (demonstrated) {
+                               every_circuit_demonstrated_and_handed_over(&s.firsts);
+                           } else {
+                               every_circuit_flown_by_the_book(&s.firsts);
+                           }
+                       },
+                       {}};
+            const char* const words[3]{"first", "middle", "last"};
+            for (std::size_t k = 0; k < 3; ++k) {
+                f.pieces.push_back(
+                    {std::string(demonstrated ? "an_instructor_demonstrates_a_circuit_to_the_"
+                                              : "the_circuit_lesson_flown_by_the_book_by_the_") +
+                         words[k] +
+                         (demonstrated ? "_third_of_the_aeroplanes_taught_it_and_hands_it_over"
+                                       : "_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief"),
+                     [k] {
+                         const auto all = everyone_taught("circuit");
+                         PrSlice s{{}, {"-"}};
+                         for (std::size_t i = 0; i < all.size(); ++i) {
+                             if (i * 3 / all.size() == k) {
+                                 s.firsts.push_back(all[i]);
+                             }
+                         }
+                         return s;
+                     }});
+            }
+            out.push_back(std::move(f));
+        }
         return out;
     }();
     return families;
@@ -16229,7 +16284,7 @@ bool flown_by_pr_pieces(const std::string& whole) {
 } // namespace
 
 // **The pieces a pull request runs between them fly every case of their
-// whole test once**: for each of the ten, the whole's space - stated, not
+// whole test once**: for each of the twelve, the whole's space - stated, not
 // read from the pieces - against the union of its pieces' slices, with
 // nothing dropped, nothing twice and nothing outside it; every piece
 // registered under its name, once, and the whole no longer registered.
@@ -16303,7 +16358,13 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
                 families.size(), pieces, cases, seaplanes);
     check(wrong.empty(), std::to_string(wrong.size()) + " things wrong, the first: " +
                              (wrong.empty() ? "" : wrong.front()));
-    check(families.size() == 10 && pieces == 30,
-          "ten tests in 30 pieces: " + std::to_string(families.size()) + " in " +
+    // And the fourteen aeroplanes the whole circuit tests each held: the
+    // 747-400 and the F-22A are not taught it.
+    const std::size_t circuit_taught = everyone_taught("circuit").size();
+    std::printf("  %zu aeroplanes taught the circuit\n", circuit_taught);
+    check(circuit_taught == 14, "the circuit lesson: " + std::to_string(circuit_taught) +
+                                    " aeroplanes taught it, not fourteen");
+    check(families.size() == 12 && pieces == 36,
+          "twelve tests in 36 pieces: " + std::to_string(families.size()) + " in " +
               std::to_string(pieces));
 }
