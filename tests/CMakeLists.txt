@@ -4450,7 +4450,7 @@ foreach(_case engine:ENGINE_AT=30:24722:24724:a_players_copilot_glides_its_aircr
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_copilot.cmake)
     set_tests_properties(${_name}_as_recorded
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
-    # The landing flies in real time until she is at rest, about 520 s of
+    # The landing flies in real time until she is at rest, about 555 s of
     # the session's clock played back; asked now, up to 1,075 s.
     if(_what STREQUAL "land")
         set_tests_properties(${_name}_as_recorded PROPERTIES TIMEOUT 1800)
