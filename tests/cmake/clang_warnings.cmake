@@ -82,7 +82,6 @@ endif()
 set(_walked 0)
 set(_skipped 0)
 set(_first_party 0) # every first-party source, in every part
-set(_others 0)      # those in the other parts, not compiled here
 set(_wrong "")
 foreach(_i RANGE ${_last})
     string(JSON _file GET "${_json}" ${_i} file)
@@ -99,7 +98,6 @@ foreach(_i RANGE ${_last})
     math(EXPR _place "${_first_party} % ${PARTS}")
     math(EXPR _first_party "${_first_party} + 1")
     if(NOT _place EQUAL PART)
-        math(EXPR _others "${_others} + 1")
         continue()
     endif()
     string(JSON _directory GET "${_json}" ${_i} directory)
@@ -172,9 +170,11 @@ if(_first_party LESS 80)
             "only ${_first_party} first-party sources were found, which is fewer "
             "than this project has; the filter or the compile commands are wrong")
 endif()
+# The parts between them cover every source once because each deals by the
+# same place, over the same commands in the same order - not because this
+# compares them; this catches a part dealt wrong.
 math(EXPR _share "(${_first_party} - ${PART} + ${PARTS} - 1) / ${PARTS}")
-math(EXPR _counted "${_walked} + ${_others}")
-if(NOT _walked EQUAL _share OR NOT _counted EQUAL _first_party)
+if(NOT _walked EQUAL _share)
     message(FATAL_ERROR
             "part ${PART} of ${PARTS} compiled ${_walked} of the ${_first_party} "
             "first-party sources, not its share of ${_share}")

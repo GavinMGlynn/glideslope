@@ -10357,8 +10357,9 @@ void second_lands_once_the_first_has_left(const std::string& id, bool learnt) {
 // approach autopilot, and handed to the learnt landing at its gate - with
 // the one aeroplane that has both; and the A380, whose roll-out and turn
 // off are the longest, forced to turn off before the 3,000 m runway's end
-// beside the first. The go-around itself is every landplane's
-// (an_aeroplane_that_goes_around_is_flown_round_and_landed), and the
+// beside the first. The go-around itself is every landplane's (the thirds
+// of the_..._third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed,
+// in `pr_piece_families`), and the
 // vacating every landplane's (every_aeroplane_the_ai_lands_taxis_off_...).
 GLIDESLOPE_TEST(an_aeroplane_landing_on_a_runway_another_is_on_goes_around_and_lands_once_it_has_left) {
     second_lands_once_the_first_has_left("c172p", false);
