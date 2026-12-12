@@ -2756,10 +2756,11 @@ The pipeline: its length, its caches and what it costs a pull request.
       Linux debug** (the owner's scope, 2026-12-12; tests labelled nightly,
       timing or gust_sweep are out of it). Fifteen took 610 to 1,503 s.
       *Verification: every such test's figure in tests/ci_costs/linux-debug.txt
-      under 600 s.* Done 2026-12-12: nine walking tests are 27 pieces, their
+      under 600 s.* Done 2026-12-12: ten walking tests are 30 pieces, their
       coverage asserted; every lesson is 21 pieces of two; the copilot's
-      landing leaves once she is at rest. The largest figure is now 587 s.
-      Owed: the pieces' figures are estimates until a green run measures them.
+      landing leaves once she is at rest; the Clang check is in thirds. The
+      first full run measured the level go-around at 625 s and the Clang
+      check at 607, now split. Owed: a green run measuring every piece.
 - [x] **A Windows test job on a newer runner image than its build fails
       every script check**: the Python the build found is not there.
       *Verification: a Windows test job on another image from its build
