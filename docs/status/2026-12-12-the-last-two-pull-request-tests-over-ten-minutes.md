@@ -33,9 +33,10 @@ shard at 0.67. That one is watched, not split: one run in two.
   `every_first_party_source_in_the_{first,middle,last}_third_compiles_clean_under_clang_too`:
   `clang_warnings.cmake` takes `-DPART=k -DPARTS=n` and compiles the
   first-party sources at place k modulo n, so each third holds its share of
-  the heavy ones. Each part asserts it compiled exactly its share and counted
-  every other source as another part's, and the whole still at least 80
-  sources. `ctest -R compiles_clean_under_clang` runs all three. Locally 60,
+  the heavy ones. Each part asserts it compiled exactly its share, and the
+  whole still at least 80 sources. The three cover every source once because
+  each deals by the same place over the same commands, not because any test
+  compares them. `ctest -R compiles_clean_under_clang` runs all three. Locally 60,
   55 and 56 s at `-j3` (74 or 75 of 224 sources each).
 - **Cost tables**: the two wholes out; the thirds estimated at a third of
   the whole's figure rounded up, on Linux debug a third of the measured 625
