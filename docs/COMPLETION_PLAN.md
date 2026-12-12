@@ -2750,7 +2750,7 @@ The pipeline: its length, its caches and what it costs a pull request.
       week of runs on main.* No rebuild since 2026-09-30; 2 of main's 152 in
       the week to 2026-10-09 took just over 3 minutes. vcpkg is now fetched
       from the runner's own copy where it has the commit. Done 2026-12-12:
-      all 75 of main's Windows configures from 12-04 to 12-11 took 81 to
+      all 81 of main's Windows configures from 12-04 to 12-11 took 81 to
       169 s.
 - [ ] **One test takes 15-22 minutes in Linux debug**: the AI aircraft
       kept 500 ft or 1.5 nm apart, so its shard runs 26 of its 30 minutes.
