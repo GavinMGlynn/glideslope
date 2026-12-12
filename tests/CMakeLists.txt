@@ -1548,8 +1548,8 @@ foreach(_bearing 0 45 90 135 225 270 315)
 endforeach()
 # **The tests a pull request runs, in pieces of under ten minutes on CI's
 # Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): thirteen
-# tests that took 577 to 1,503 s there - the diversion 477 to 860 - each now pieces that between them
-# fly it once - which the last test here asserts.
+# tests that took 577 to 1,503 s there (the diversion 476 to 860), each now
+# pieces that between them fly it once - which the last test here asserts.
 set(GLIDESLOPE_PR_PIECES
     a_circuit_and_a_straight_in_as_she_goes_around_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
     a_circuit_and_a_straight_in_as_she_joins_final_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order

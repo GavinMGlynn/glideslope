@@ -38,9 +38,11 @@ the coverage test 22 s, all passed.
 (`one_of_two(0)`): the coverage test failed with "1 cases dropped, 1 flown
 twice, 0 outside its space"; reverted.
 
-Each table's estimate for each piece is half its whole's figure, rounded
-up (linux-debug 239 s each, from 477), until a green run measures them; the
-whole is taken out of all seven tables.
+Each table's estimate for each piece is half the longer of its whole's
+figure there and on run 48979358929, rounded up (linux-debug 302 s each,
+from 604; macos-debug, not run there, half its own), until a green run
+measures them; the whole is taken out of all seven tables (from the review:
+half the table's older 477 was too low).
 
 ## What is owed
 
