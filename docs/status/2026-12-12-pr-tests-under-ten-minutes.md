@@ -42,6 +42,11 @@ counts down-the-approach as flown when its pieces are all registered.
 **Seen red**: the racetrack's second piece cut to the Cub alone and the
 rising-ground thirds made to overlap (`<=` for `==`) - it failed with "1
 cases dropped" and "11 flown twice", and passed again once reverted.
+The whole rising-ground test asserted exactly one flying boat among those
+taught the approach; its pieces check only their own slice's, so the
+coverage test now counts the flying boats of the whole space and fails
+unless there is one (from the review). Seen red with two required: "1
+flying boats taught the approach, not one"; green again once reverted.
 
 **Every lesson** is 21 pieces of two (`EVERY=21`), not seven of six: each
 piece holds lessons k and k + 21, two exercises three apart, at most one a
