@@ -47,5 +47,5 @@ in `advance`. As the send path already did for input 0.
 catch-up here; nothing in it is changed.
 
 **Its CI cost** is in `tests/ci_costs/`: 141 s on linux-debug and 138 s on
-windows-debug, measured on run 48780399799; the other presets' estimated
+windows-debug, measured on run 48780399799 (shards that finished before it was cancelled); the other presets' estimated
 from the unslipped test's figures, scaled as windows-debug's are.
