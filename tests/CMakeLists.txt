@@ -1640,7 +1640,7 @@ set_tests_properties(${GLIDESLOPE_PR_PIECES} PROPERTIES TIMEOUT 1800)
 # fifteen tests of fifteen pairs, two aircraft round a circuit and down, in
 # simulated time - 52 to 76 s each on linux-release locally, and Linux
 # debug's runners take about fourteen times release's for these (the
-# go-around test above). Labelled gust_sweep, as the gust landings' long
+# go-around beside rising ground, now in pieces above). Labelled gust_sweep, as the gust landings' long
 # seeds are: every night, on every preset, and on no pull request's run.
 # The nine pairs of the slowest, the C172P and the fastest run on every run,
 # in three of the pieces above.

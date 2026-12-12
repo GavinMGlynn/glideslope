@@ -16279,8 +16279,20 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
     for (const std::string& w : wrong) {
         std::printf("  WRONG: %s\n", w.c_str());
     }
-    std::printf("  %zu tests in %zu pieces, %zu cases between them\n", families.size(), pieces,
-                cases);
+    // The whole going-around test beside rising ground held exactly one
+    // flying boat among those taught the approach; each piece checks only
+    // the seaplanes of its own slice, so the whole's count is held here.
+    std::size_t seaplanes = 0;
+    for (const std::string& id : everyone_taught("approach-and-landing")) {
+        seaplanes += glideslope::sim::find_aircraft(data(), id).seaplane ? 1U : 0U;
+    }
+    if (seaplanes != 1) {
+        wrong.push_back("the aeroplanes going around beside rising ground: " +
+                        std::to_string(seaplanes) + " flying boats taught the approach, not one");
+    }
+    std::printf("  %zu tests in %zu pieces, %zu cases between them; %zu flying boat taught the "
+                "approach\n",
+                families.size(), pieces, cases, seaplanes);
     check(wrong.empty(), std::to_string(wrong.size()) + " things wrong, the first: " +
                              (wrong.empty() ? "" : wrong.front()));
     check(families.size() == 9 && pieces == 27,
