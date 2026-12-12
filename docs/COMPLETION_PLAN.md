@@ -2221,7 +2221,9 @@ What the client with the window does that the command-line client does, and what
       put back and the prediction's replay now carry her flap motor, and a
       joining client is told where her flaps are (protocol 25) and begins them there.
       *Verification: a client joining while her flaps are out shows them
-      out, and its prediction replays with them.* Done 2026-11-30.
+      out, and its prediction replays with them.* Done 2026-11-30. On a server
+      letting steps slip they crept in once (nightly, 2026-12-11): the steps
+      caught up before her first input are now flown on her held levers too.
 - [x] **A client taking an aircraft over or back begins her flaps where
       they are.** Both clients ask her levers again at a swap and begin her
       flaps where the server says, told over their travel (protocol 26) so
