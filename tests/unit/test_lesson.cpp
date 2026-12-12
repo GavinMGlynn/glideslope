@@ -13368,7 +13368,7 @@ void following_beside_high_ground(const std::vector<std::string>& aheads,
 // held for and of an airfield 25 nm to its right, she diverts there and
 // lands. On every run the slowest and the fastest behind the C172P, a test
 // each (`pr_piece_families`, at the end of this file: as one test it took
-// 477 to 860 s on Linux debug's runners); every landplane behind it in
+// 476 to 860 s on Linux debug's runners); every landplane behind it in
 // thirds (`diversion_pieces`, gust_sweep).
 //
 // **The F-22A comes back** (`diversion_pieces`): put on final at her landing weight, she has

@@ -12,7 +12,7 @@
 # 2026-12-12: estimated, not measured, until a green run measures them: the thirds of the level go-around and of the Clang check, each a third of its whole's figure rounded up (on Linux debug a third of what #537's run 48931101961 measured, 625 and 607 s); the wholes taken out
 # 2026-12-12: 1848 tests measured on runs 48931101961 and 48953224459 (#537's and #538's green full runs; tools/ci_test_costs.py, the longer of the two), their figures taking the place of what was here - the pieces' estimates among them; 593 not run there (nightly, timing, gust_sweep, or another system's) keep theirs; 0 names the runs said are no longer tests taken out, and the two wholes #538 split (the level go-around and the Clang check), which #537's run still ran
 # 2026-12-12: the two circuit lessons' thirds estimated, not measured, until a green run measures them: each a third of its whole's figure above, rounded up; the wholes taken out
-# 2026-12-13: the six circuit thirds measured on run 48979358929 (#539's green full run); the two pieces of the diversion with her hold out of reach estimated, not measured, until a green run measures them: each half its whole's figure, rounded up; the whole taken out
+# 2026-12-13: the six circuit thirds measured on run 48979358929 (#539's green full run); the two pieces of the diversion with her hold out of reach estimated, not measured, until a green run measures them: each half the longer of its whole's figure here and on that run, rounded up; the whole taken out
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 821 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -2000,7 +2000,7 @@
 176 the_fastest_in_the_circuit_and_a_persons_slowest_and_fastest_departing_are_kept_apart_and_in_order
 83 the_fastest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_goes_around_are_kept_apart_and_in_order
 255 the_fastest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_joins_final_are_kept_apart_and_in_order
-239 the_fastest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
+302 the_fastest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
 365 the_fastest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
 24 the_figures_the_server_and_client_tell_their_controllers_give_every_aircraft_how_she_takes_off
 1 the_files_the_tests_download_arrive_with_their_pinned_hashes
@@ -2344,7 +2344,7 @@
 273 the_slowest_in_the_circuit_and_a_persons_slowest_and_fastest_departing_are_kept_apart_and_in_order
 169 the_slowest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_goes_around_are_kept_apart_and_in_order
 324 the_slowest_in_the_circuit_and_a_persons_slowest_and_fastest_straight_in_as_she_joins_final_are_kept_apart_and_in_order
-239 the_slowest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
+302 the_slowest_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart
 371 the_slowest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
 24 the_speed_the_autopilot_raises_for_a_climb_never_passes_the_fastest_she_may_hold
 1 the_speedbrake_an_approach_is_flown_with_is_read_and_refused_outside_its_travel
