@@ -401,7 +401,6 @@ set(GLIDESLOPE_UNIT_TESTS
     a_take_off_levelled_low_down_and_handed_over_is_not_given_the_climb_out
     every_airliner_at_her_take_off_flap_and_gear_holds_a_low_height_settled_inside_a_minute
     a_pilot_taxiing_at_no_more_than_half_throttle_who_hands_over_is_stopped_and_above_it_is_not
-    an_aeroplane_that_goes_around_is_flown_round_and_landed
     an_approach_twenty_knots_fast_at_the_gate_goes_around_and_lands
     an_approach_too_high_to_touch_down_in_the_zone_goes_around_and_lands
     a_stabilized_approach_does_not_go_around
@@ -1551,7 +1550,7 @@ foreach(_bearing 0 45 90 135 225 270 315)
         an_ai_aircraft_behind_a_person_who_flies_away_${_bearing}_deg_off_the_runway_comes_back_and_lands_kept_apart)
 endforeach()
 # **The tests a pull request runs, in pieces of under ten minutes on CI's
-# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): nine
+# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): ten
 # tests that took 610 to 1,503 s there, each now pieces that between them
 # fly it once - which the last test here asserts.
 set(GLIDESLOPE_PR_PIECES
@@ -1571,7 +1570,10 @@ set(GLIDESLOPE_PR_PIECES
     the_fastest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
     the_first_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
     the_middle_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
-    the_last_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land)
+    the_last_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
+    the_first_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
+    the_middle_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
+    the_last_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed)
 foreach(_situation straight_in_as_she_goes_around straight_in_as_she_joins_final departing)
     foreach(_speed slowest fastest)
         list(APPEND GLIDESLOPE_PR_PIECES
@@ -2971,13 +2973,19 @@ add_test(NAME includes_that_only_look_like_presentation_are_allowed_in_the_simul
 # about an unused constant at namespace scope in C++ at any level; clang does,
 # and reds macOS and Windows clang-cl for it. This compiles every first-party
 # source under clang with the same flags the build used, and reports itself
-# skipped where clang is not installed.
-add_test(NAME every_first_party_source_compiles_clean_under_clang_too
-    COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR}
-        -DSOURCE=${PROJECT_SOURCE_DIR}
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/clang_warnings.cmake)
-set_tests_properties(every_first_party_source_compiles_clean_under_clang_too
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+# skipped where clang is not installed. In thirds - every third source each,
+# counted from the first, the second and the third source - which between them
+# compile every source once: as one test it took 607 s on Linux debug.
+set(_thirds first middle last)
+foreach(_part 0 1 2)
+    list(GET _thirds ${_part} _third)
+    add_test(NAME every_first_party_source_in_the_${_third}_third_compiles_clean_under_clang_too
+        COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR}
+            -DSOURCE=${PROJECT_SOURCE_DIR} -DPART=${_part} -DPARTS=3
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/clang_warnings.cmake)
+    set_tests_properties(every_first_party_source_in_the_${_third}_third_compiles_clean_under_clang_too
+        PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+endforeach()
 
 add_test(NAME sdl_linked_into_the_simulation_by_any_route_fails_the_configure
     COMMAND ${CMAKE_COMMAND} -DGLIDESLOPE_ROOT=${PROJECT_SOURCE_DIR}

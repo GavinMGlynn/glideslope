@@ -1,7 +1,15 @@
 # clang_warnings.cmake - every first-party source compiled under clang, with
 # this project's own warnings.
 #
-#   cmake -DBUILD=<build dir> -DSOURCE=<project dir> -P clang_warnings.cmake
+#   cmake -DBUILD=<build dir> -DSOURCE=<project dir> [-DPART=k -DPARTS=n]
+#         -P clang_warnings.cmake
+#
+# **In parts, so no one test takes ten minutes.** Compiled one after another,
+# every source took 607 s on a Linux debug runner (#537's run 48931101961).
+# With PARTS given, this compiles the first-party sources whose place among
+# them, counted from 0, is PART modulo PARTS - every PARTS-th, so each part
+# holds its share of the heavy ones - and the parts between them compile
+# every first-party source once. Without, it compiles them all.
 #
 # **Warnings are errors, in every build type - but only for the compiler doing
 # the building.** Both of this project's Linux builds are GCC, and GCC does
@@ -63,8 +71,17 @@ if(_probe_name STREQUAL "cl" OR _probe_name STREQUAL "clang-cl")
     cmake_language(EXIT 77)
 endif()
 
+if(NOT DEFINED PARTS)
+    set(PARTS 1)
+    set(PART 0)
+endif()
+if(NOT PART LESS PARTS)
+    message(FATAL_ERROR "part ${PART} of ${PARTS}: a part is counted from 0")
+endif()
+
 set(_walked 0)
 set(_skipped 0)
+set(_first_party 0) # every first-party source, in every part
 set(_wrong "")
 foreach(_i RANGE ${_last})
     string(JSON _file GET "${_json}" ${_i} file)
@@ -76,6 +93,11 @@ foreach(_i RANGE ${_last})
     # Objective-C++ is macOS's own and is not compiled here.
     if(_file MATCHES "\\.mm$")
         math(EXPR _skipped "${_skipped} + 1")
+        continue()
+    endif()
+    math(EXPR _place "${_first_party} % ${PARTS}")
+    math(EXPR _first_party "${_first_party} + 1")
+    if(NOT _place EQUAL PART)
         continue()
     endif()
     string(JSON _directory GET "${_json}" ${_i} directory)
@@ -141,10 +163,22 @@ endif()
 
 # **The space this walked, stated.** A build that stopped exporting commands,
 # or a filter that quietly matched nothing, would otherwise pass in silence.
-if(_walked LESS 80)
+# And this part's share of them, which is all a part may compile: those at
+# PART, PART + PARTS, ... of the first-party sources.
+if(_first_party LESS 80)
     message(FATAL_ERROR
-            "only ${_walked} first-party sources were compiled, which is fewer "
+            "only ${_first_party} first-party sources were found, which is fewer "
             "than this project has; the filter or the compile commands are wrong")
 endif()
-message(STATUS "clang compiled ${_walked} first-party sources and said nothing; "
-               "${_skipped} others were left out")
+# The parts between them cover every source once because each deals by the
+# same place, over the same commands in the same order - not because this
+# compares them; this catches a part dealt wrong.
+math(EXPR _share "(${_first_party} - ${PART} + ${PARTS} - 1) / ${PARTS}")
+if(NOT _walked EQUAL _share)
+    message(FATAL_ERROR
+            "part ${PART} of ${PARTS} compiled ${_walked} of the ${_first_party} "
+            "first-party sources, not its share of ${_share}")
+endif()
+message(STATUS "clang compiled ${_walked} of the ${_first_party} first-party sources, "
+               "part ${PART} of ${PARTS}, and said nothing; ${_skipped} others were "
+               "left out")

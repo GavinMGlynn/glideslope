@@ -9656,9 +9656,11 @@ void every_landplane_goes_around(bool rising, const std::vector<std::string>* on
 
 } // namespace
 
-GLIDESLOPE_TEST(an_aeroplane_that_goes_around_is_flown_round_and_landed) {
-    every_landplane_goes_around(false);
-}
+// **An aeroplane that goes around is flown round and landed**: every
+// landplane taught the approach. In thirds of them, a test each
+// (`pr_piece_families`, at the end of this file): as one test it took 625 s
+// on Linux debug's runners (#537's run 48931101961), past the ten minutes a
+// pull request's test is given.
 
 // **And over ground rising beside the runway, the circuit is flown its height
 // over the ground**, not over the runway: raised by the highest ground of the
@@ -10355,8 +10357,9 @@ void second_lands_once_the_first_has_left(const std::string& id, bool learnt) {
 // approach autopilot, and handed to the learnt landing at its gate - with
 // the one aeroplane that has both; and the A380, whose roll-out and turn
 // off are the longest, forced to turn off before the 3,000 m runway's end
-// beside the first. The go-around itself is every landplane's
-// (an_aeroplane_that_goes_around_is_flown_round_and_landed), and the
+// beside the first. The go-around itself is every landplane's (the thirds
+// of the_..._third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed,
+// in `pr_piece_families`), and the
 // vacating every landplane's (every_aeroplane_the_ai_lands_taxis_off_...).
 GLIDESLOPE_TEST(an_aeroplane_landing_on_a_runway_another_is_on_goes_around_and_lands_once_it_has_left) {
     second_lands_once_the_first_has_left("c172p", false);
@@ -16144,20 +16147,24 @@ const std::vector<PrFamily>& pr_piece_families() {
             }
             out.push_back(std::move(f));
         }
-        // **Going around beside rising ground**, a third of the aeroplanes
-        // taught the approach a piece, in the order they are taught - the
-        // flying boat named in the piece that holds her.
-        {
-            PrFamily f{"an_aeroplane_going_around_beside_rising_ground_flies_its_circuit_height_over_it_and_lands",
+        // **Going around**, over level ground and beside rising ground: a
+        // third of the aeroplanes taught the approach a piece, in the order
+        // they are taught - the flying boat named in the piece that holds
+        // her.
+        for (const bool rising : {false, true}) {
+            PrFamily f{rising ? "an_aeroplane_going_around_beside_rising_ground_flies_its_circuit_height_over_it_and_lands"
+                              : "an_aeroplane_that_goes_around_is_flown_round_and_landed",
                        [] { return cases_of({everyone_taught("approach-and-landing"), {"-"}}); },
-                       [](const PrSlice& s) { every_landplane_goes_around(true, &s.firsts); },
+                       [rising](const PrSlice& s) { every_landplane_goes_around(rising, &s.firsts); },
                        {}};
             const char* const words[3]{"first", "middle", "last"};
             for (std::size_t k = 0; k < 3; ++k) {
                 f.pieces.push_back(
                     {std::string("the_") + words[k] +
-                         "_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_"
-                         "circuit_height_over_it_and_land",
+                         (rising ? "_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_"
+                                   "their_circuit_height_over_it_and_land"
+                                 : "_third_of_the_aeroplanes_that_go_around_are_flown_round_and_"
+                                   "landed"),
                      [k] {
                          const auto all = everyone_taught("approach-and-landing");
                          PrSlice s{{}, {"-"}};
@@ -16222,7 +16229,7 @@ bool flown_by_pr_pieces(const std::string& whole) {
 } // namespace
 
 // **The pieces a pull request runs between them fly every case of their
-// whole test once**: for each of the nine, the whole's space - stated, not
+// whole test once**: for each of the ten, the whole's space - stated, not
 // read from the pieces - against the union of its pieces' slices, with
 // nothing dropped, nothing twice and nothing outside it; every piece
 // registered under its name, once, and the whole no longer registered.
@@ -16279,15 +16286,16 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
     for (const std::string& w : wrong) {
         std::printf("  WRONG: %s\n", w.c_str());
     }
-    // The whole going-around test beside rising ground held exactly one
-    // flying boat among those taught the approach; each piece checks only
-    // the seaplanes of its own slice, so the whole's count is held here.
+    // The whole going-around tests, level and beside rising ground, held
+    // exactly one flying boat among those taught the approach; each piece
+    // checks only the seaplanes of its own slice, so the whole's count is
+    // held here.
     std::size_t seaplanes = 0;
     for (const std::string& id : everyone_taught("approach-and-landing")) {
         seaplanes += glideslope::sim::find_aircraft(data(), id).seaplane ? 1U : 0U;
     }
     if (seaplanes != 1) {
-        wrong.push_back("the aeroplanes going around beside rising ground: " +
+        wrong.push_back("the aeroplanes going around: " +
                         std::to_string(seaplanes) + " flying boats taught the approach, not one");
     }
     std::printf("  %zu tests in %zu pieces, %zu cases between them; %zu flying boat taught the "
@@ -16295,7 +16303,7 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
                 families.size(), pieces, cases, seaplanes);
     check(wrong.empty(), std::to_string(wrong.size()) + " things wrong, the first: " +
                              (wrong.empty() ? "" : wrong.front()));
-    check(families.size() == 9 && pieces == 27,
-          "nine tests in 27 pieces: " + std::to_string(families.size()) + " in " +
+    check(families.size() == 10 && pieces == 30,
+          "ten tests in 30 pieces: " + std::to_string(families.size()) + " in " +
               std::to_string(pieces));
 }
