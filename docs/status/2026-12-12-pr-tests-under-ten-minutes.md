@@ -55,22 +55,52 @@ after its route - a wait on time; real-time-bound, it took 1,075 to 1,087 s
 on every preset. The CLI's new `--copilot-until-at-rest` leaves once the
 route has her at rest (under 0.1 m/s for two seconds of the session's
 clock, as `--until-landed` asks of a learnt landing); 1,060 s is now only
-the most it waits, for a model asked now that flies a waypoint first. The
-test asserts the client left on that event. Played back she stops 501 s in,
-so the test is about 515 s - estimated as the table's figure less the 572 s
-no longer waited.
+the most it waits, for a model asked now that flies a waypoint first. Flown
+by the AI means her route's controller or the learnt landing the server
+hands her to at its gate (`Controller::learnt_landing`), unwrecked. The
+test asserts the client left on that event. Played back, on this machine's
+linux-debug she stopped on the runway 500 s in and was at rest 554 s in -
+she taxis on before she is still - and the test took 558 s, against 1,087
+on CI before; estimated at 568 s, the table's figure less the 519 s no
+longer waited. It flies in real time, so a slow runner adds little: the
+1,075 s it waited before took 1,077 to 1,087 s on every preset.
 
 ## Figures
 
 Estimated, not measured, until a green run measures them: each piece its
-whole's figure times its share of the cases, rounded up; a lesson piece a
-third of its every-seventh piece's figure and 20 s for its own start; the
-landing its figure less 572 s (the tables' header line, 2026-12-12, says
-so). The largest PR-run figure in linux-debug is then 587 s (two tests
-untouched here), the largest piece 430 s.
+whole's figure times its share of the cases, rounded up; a lesson piece
+54% of its every-seventh piece's figure where it holds a circuit (seven of
+the 21) and 25% where not; the landing its figure less 572 s (the tables'
+header line, 2026-12-12, says so). The largest PR-run figure in
+linux-debug is then 587 s (two tests untouched here); the largest piece
+501 s, the circuit lesson piece of the old 927 s piece, and the largest of
+the 27 in-process pieces 430 s.
+
+**Measured on this machine's linux-debug**, four at once (CI's runners
+took 2.2 to 3.4 times these for the wholes), every piece passing:
+
+| Pieces | Local s each |
+|---|---|
+| a circuit and a straight-in or a departure, by situation | 142, 154, 178 |
+| two going around together, behind the slowest, the C172P, the fastest | 172, 144, 144 |
+| the racetrack, C172P ahead / C172P behind | 130, 133 |
+| on raised ground, the person's slowest / fastest | 122, 137 |
+| flying away down the approach, the person's slowest / fastest | 170, 145 |
+| nowhere to divert, the slowest / the fastest behind | 168, 105 |
+| rising ground, first / middle / last third | 111, 101, 58 |
+| a person straight in or departing, six pieces | 60 to 96 |
+| behind a person who stays, four pairs | 100 to 150 |
+| every twenty-first lesson from 4, 11, 18 (the old piece 4's, 927 s on CI) | 91, 205, 90 |
+
+The lesson pieces are not even: the one holding the circuit took 53% of
+the three, which is where the 54% above comes from - about 490 s on CI's
+figure for the heaviest, under 600 but over the 480 a slow runner's 1.25
+leaves room for.
 
 ## Left
 
 The figures are estimates until CI has measured them: the item stays open
 until a green run's figures put every PR-run test under 600 s on Linux
-debug.
+debug. The seven circuit lesson pieces (estimated 421 to 501 s) are the
+nearest; if a run puts one past 600, the circuit lesson wants a piece of
+its own.
