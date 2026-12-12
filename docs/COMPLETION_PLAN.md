@@ -2824,7 +2824,8 @@ The pipeline: its length, its caches and what it costs a pull request.
       of runs on main.* The dealing already weighs a test that holds the
       runner; over 141 macOS shards real time was 0.94 to 1.02 times the
       estimate in the middle, as on every system, and the worst, 1.43, came
-      from 38 unmeasured tests. Table measured 2026-12-12. Owed: the week.
+      from 38 unmeasured tests. Table measured 2026-12-12 but for six new
+      circuit pieces. Owed: those measured, then the week.
 
 ---
 

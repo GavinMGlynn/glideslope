@@ -13,16 +13,20 @@ figure (the pieces' estimates from #537 and #538 among them, the copilot's
 landing's 1,087 s now 560); a test the runs did not run - nightly, timing,
 gust_sweep, or another system's - keeps its figure; the names the runs' own
 logs said are no longer tests are taken out (37 from macos-release, 1 from
-windows-debug). macos-debug, which no pull request runs, is untouched.
+windows-debug), and so are the two wholes #538 split - the level go-around
+and the Clang check - which #537's run still ran, so the merge had taken them
+in as measured (from the review). macos-debug, which no pull request runs, is
+not measured; it gains only the circuit thirds below. "Now" is each table's
+count with the circuit thirds in.
 
 | preset | measured | changed | stale out | now |
 |---|---|---|---|---|
-| linux-debug | 1,848 | 1,098 | 0 | 2,441 |
-| linux-release | 1,853 | 660 | 0 | 2,446 |
-| macos-release | 1,850 | 596 | 37 | 2,443 |
-| windows-clang | 1,896 | 784 | 0 | 2,489 |
-| windows-debug | 1,891 | 1,028 | 1 | 2,484 |
-| windows-release | 1,896 | 837 | 0 | 2,489 |
+| linux-debug | 1,848 | 1,098 | 0 | 2,443 |
+| linux-release | 1,853 | 660 | 0 | 2,448 |
+| macos-release | 1,850 | 596 | 37 | 2,445 |
+| windows-clang | 1,896 | 784 | 0 | 2,491 |
+| windows-debug | 1,891 | 1,028 | 1 | 2,486 |
+| windows-release | 1,896 | 837 | 0 | 2,491 |
 
 ## Every test a pull request runs, under ten minutes
 
@@ -35,7 +39,8 @@ sibling `the_circuit_lesson_flown_by_the_book_leaves_an_empty_debrief` was
 pieces each in `pr_piece_families`, a third of the aeroplanes each, the
 C172P's hand-over without a put-back in the piece that flies her. The
 coverage test holds twelve tests in 36 pieces, 111 cases, and the fourteen
-aeroplanes taught the circuit the wholes each required. Locally 48 to 61 s a
+aeroplanes taught the circuit the wholes each required, with the C172P
+among them, whose hand-over without a put-back the whole always flew. Locally 48 to 61 s a
 piece. Their table figures are estimates: a third of the whole's, rounded up.
 The next largest measured: 587 s (the person lining up under an AI aircraft
 at 200 ft), 580 (four players joining on final).
@@ -43,7 +48,8 @@ at 200 ft), 580 (four players joining on final).
 **Seen red**: the instructor's last third left unregistered - "an_instructor_
 demonstrates_a_circuit_and_hands_it_over: 4 cases dropped"; fifteen required
 instead of fourteen - "the circuit lesson: 14 aeroplanes taught it, not
-fourteen". Both passed again once reverted.
+fourteen"; the C172P looked for as "c172q" - "the c172p is taught the
+circuit" failed. All passed again once reverted.
 
 ## macOS shards' sizing
 
@@ -62,6 +68,7 @@ the table had not measured at 60 s each. No macOS shard was cut off at its
 cancelled by a newer push.
 
 The owner reworded the verification (2026-12-12): macOS release's table
-measured again, nothing unmeasured or stale - done here - and no macOS shard
-cut off at its limit for a week of runs on main. Owed: that week, counted from
-this landing.
+measured again, nothing unmeasured or stale, and no macOS shard cut off at
+its limit for a week of runs on main. Measured here, stale names out; the six
+circuit thirds are estimates until a run measures them. Owed: those, then the
+week.
