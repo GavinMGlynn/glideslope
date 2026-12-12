@@ -16362,6 +16362,11 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
     // 747-400 and the F-22A are not taught it.
     const std::size_t circuit_taught = everyone_taught("circuit").size();
     std::printf("  %zu aeroplanes taught the circuit\n", circuit_taught);
+    // The C172P's hand-over without a put-back is flown in the piece that
+    // flies her, so she must be among them: the whole always flew it.
+    const auto circuit = everyone_taught("circuit");
+    check(std::find(circuit.begin(), circuit.end(), "c172p") != circuit.end(),
+          "the c172p is taught the circuit, so her hand-over without a put-back is flown");
     check(circuit_taught == 14, "the circuit lesson: " + std::to_string(circuit_taught) +
                                     " aeroplanes taught it, not fourteen");
     check(families.size() == 12 && pieces == 36,
