@@ -9511,9 +9511,18 @@ double rising_left_of(const glideslope::sim::Runway& runway, double lat, double 
 // and the approach again, and stops on the runway, the right way up and
 // unwrecked, within thirty minutes. Before, at 500 ft the plain autopilot
 // held her climb at the landing flap, and nothing flew her round.
-void every_landplane_goes_around(bool rising) {
+// With `only`, those of them alone - a piece's slice, each one taught - and
+// the flying boat named only where the slice holds her.
+void every_landplane_goes_around(bool rising, const std::vector<std::string>* only = nullptr) {
     using Leg = glideslope::sim::GoAroundCircuit::Leg;
-    const auto taught = everyone_taught("approach-and-landing");
+    const auto everyone = everyone_taught("approach-and-landing");
+    const std::vector<std::string> taught = only != nullptr ? *only : everyone;
+    std::size_t seaplanes = 0;
+    for (const std::string& id : taught) {
+        check(std::find(everyone.begin(), everyone.end(), id) != everyone.end(),
+              id + " is taught the approach");
+        seaplanes += glideslope::sim::find_aircraft(data(), id).seaplane ? 1U : 0U;
+    }
     std::size_t flown = 0;
     std::size_t left_out = 0;
     std::vector<std::string> wrong;
@@ -9636,9 +9645,13 @@ void every_landplane_goes_around(bool rising) {
     }
     check(wrong.empty(), std::to_string(wrong.size()) + " things went wrong, the first: " +
                              (wrong.empty() ? "" : wrong.front()));
-    check(flown + left_out == taught.size() && left_out == 1,
+    check(flown + left_out == taught.size() && left_out == seaplanes &&
+              (only != nullptr || left_out == 1),
           "every landplane taught the approach went around, the flying boat named: " +
-              std::to_string(flown) + " of " + std::to_string(taught.size() - left_out));
+              std::to_string(flown) + " of " + std::to_string(taught.size() - left_out) +
+              (only != nullptr ? "; this piece holds " + std::to_string(taught.size()) +
+                                     " of the " + std::to_string(everyone.size()) + " taught"
+                               : std::string()));
 }
 
 } // namespace
@@ -9650,10 +9663,10 @@ GLIDESLOPE_TEST(an_aeroplane_that_goes_around_is_flown_round_and_landed) {
 // **And over ground rising beside the runway, the circuit is flown its height
 // over the ground**, not over the runway: raised by the highest ground of the
 // circuit, every landplane flies downwind at least 0.85 of its circuit
-// height over the slope and lands.
-GLIDESLOPE_TEST(an_aeroplane_going_around_beside_rising_ground_flies_its_circuit_height_over_it_and_lands) {
-    every_landplane_goes_around(true);
-}
+// height over the slope and lands. In thirds of the aeroplanes taught the
+// approach, a test each (`pr_piece_families`, at the end of this file): as
+// one test it took 925 s on Linux debug's runners, past the ten minutes a
+// pull request's test is given.
 
 namespace {
 
@@ -11097,8 +11110,6 @@ const std::vector<std::string>& ahead_tested() {
     return ids;
 }
 
-} // namespace
-
 // **Two going around together are kept apart round the circuit, and both
 // land, one after the other** (sim/circuit.hpp): the one behind follows,
 // 700 ft over the circuit ahead and down her downwind leg until the one
@@ -11106,9 +11117,11 @@ const std::vector<std::string>& ahead_tested() {
 // each pair flown; this test holds that every one has its test below.
 // **On every run, pull requests' too**: the slowest approach of every
 // landplane that goes around (the J-3 Cub), the C172P and the fastest (the
-// F-15C), each ahead of each - nine pairs, every kind of closing. All 225
-// pairs are the fifteen tests below, run every night (gust_sweep).
-GLIDESLOPE_TEST(two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_each_are_kept_apart_and_both_land) {
+// F-15C), each ahead of each - nine pairs, every kind of closing, in three
+// tests of the one ahead (`pr_piece_families`, at the end of this file): as
+// one test it took 1,289 s on Linux debug's runners. All 225 pairs are the
+// fifteen tests below, run every night (gust_sweep).
+std::vector<std::string> the_slowest_the_c172p_and_the_fastest() {
     std::string slowest;
     std::string fastest;
     double slowest_kts = 1e9;
@@ -11128,9 +11141,10 @@ GLIDESLOPE_TEST(two_going_around_together_the_slowest_the_c172p_and_the_fastest_
     }
     check(slowest != "c172p" && fastest != "c172p" && slowest != fastest,
           "three speeds: " + slowest + ", c172p, " + fastest);
-    const std::vector<std::string> three{slowest, "c172p", fastest};
-    going_around_together(three, three);
+    return {slowest, "c172p", fastest};
 }
+
+} // namespace
 
 GLIDESLOPE_TEST(every_landplane_has_a_test_of_two_going_around_together_with_her_ahead) {
     std::vector<std::string> kinds = landplanes_going_around();
@@ -11203,10 +11217,19 @@ GLIDESLOPE_TEST(two_going_around_together_behind_the_pa28_are_kept_apart_and_bot
 // F-15C behind the C172P flies four racetracks: when each joined the
 // downwind line again where it rolled out, four walked her across the
 // runway and she joined final from its far side, unestablished, and
-// struck the runway with her airframe on her roll-out.
-GLIDESLOPE_TEST(the_one_behind_two_going_around_whose_leader_goes_around_again_flies_a_racetrack_and_both_land) {
-    const std::vector<std::pair<std::string, std::string>> pairs{
-        {"c172p", "j3cub"}, {"c172p", "f15c"}, {"j3cub", "c172p"}, {"f15c", "c172p"}};
+// struck the runway with her airframe on her roll-out. In two tests, the
+// C172P ahead and the C172P behind (`pr_piece_families`, at the end of
+// this file): as one test it took 851 s on Linux debug's runners. Each of
+// `aheads` ahead of each of `behinds`, every pair asserted flown.
+namespace {
+void leaders_going_around_again(const std::vector<std::string>& aheads,
+                                const std::vector<std::string>& behinds) {
+    std::vector<std::pair<std::string, std::string>> pairs;
+    for (const std::string& a : aheads) {
+        for (const std::string& b : behinds) {
+            pairs.push_back({a, b});
+        }
+    }
     std::vector<std::string> wrong;
     std::size_t flown = 0;
     for (const auto& [ahead_id, behind_id] : pairs) {
@@ -11239,8 +11262,11 @@ GLIDESLOPE_TEST(the_one_behind_two_going_around_whose_leader_goes_around_again_f
     }
     check(wrong.empty(), std::to_string(wrong.size()) + " things went wrong, the first: " +
                              (wrong.empty() ? "" : wrong.front()));
-    check(flown == 4 && flown == pairs.size(), "four pairs flown, not " + std::to_string(flown));
+    check(flown == aheads.size() * behinds.size() && flown == pairs.size(),
+          "every pair flown: " + std::to_string(flown) + " of " +
+              std::to_string(aheads.size() * behinds.size()));
 }
+} // namespace
 
 // **Taken by her pilot in the circuit, the one ahead keeps her place for as
 // long as she flies**, as a tower holds the one behind: her pilot stays in
@@ -12083,12 +12109,10 @@ std::vector<std::string> slowest_and_fastest() {
 // in or departing, in all three situations; the test after this holds that
 // every one has its test below. **On every run, pull requests' too**: the
 // slowest and the fastest (the J-3 Cub and the F-15C), each with each, in
-// all three - twelve flights, the widest closings both ways. All 675 are
-// the 45 circuit pieces (`circuit_pieces`), every night (gust_sweep).
-GLIDESLOPE_TEST(a_circuit_and_a_straight_in_or_a_departure_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order) {
-    const std::vector<std::string> two = slowest_and_fastest();
-    circuits_and_straight_ins(two, two);
-}
+// all three - twelve flights, the widest closings both ways, in three tests
+// of a situation each (`pr_piece_families`, at the end of this file): as
+// one test it took 1,019 s on Linux debug's runners. All 675 are the 45
+// circuit pieces (`circuit_pieces`), every night (gust_sweep).
 
 
 namespace {
@@ -12562,16 +12586,12 @@ void departures_behind_persons_who_stay(const std::vector<std::string>& circuits
 //   - An AI departure behind a person who stays in the circuit: held as she
 //     turns final, off within `longest_held_behind_a_person_s`, kept apart.
 // **On every run**: the slowest and the fastest each with each, twenty
-// flights. Every landplane with every other in each, 900 flights, are the
-// fifteen tests below, every night (gust_sweep).
-GLIDESLOPE_TEST(a_circuit_gives_way_to_a_person_straight_in_and_is_kept_apart_from_her_departing_the_slowest_and_the_fastest_each_with_each) {
-    const std::vector<std::string> two = slowest_and_fastest();
-    circuits_and_straight_ins(two, two, Whose::persons);
-}
-GLIDESLOPE_TEST(an_ai_aircraft_behind_a_person_who_stays_in_the_circuit_leaves_it_kept_apart_the_slowest_and_the_fastest_each_with_each) {
-    const std::vector<std::string> two = slowest_and_fastest();
-    behind_persons_who_stay(two, two);
-}
+// flights - the first two situations in six tests of the one in the circuit
+// and the situation, and the one behind a person who stays in four tests of
+// a pair each (`pr_piece_families`, at the end of this file): as two tests
+// they took 1,503 and 947 s on Linux debug's runners. Every landplane with
+// every other in each, 900 flights, are the fifteen tests below, every
+// night (gust_sweep).
 GLIDESLOPE_TEST(an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each) {
     const std::vector<std::string> two = slowest_and_fastest();
     departures_behind_persons_who_stay(two, two);
@@ -12623,15 +12643,14 @@ GLIDESLOPE_TEST(a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_l
     check(flown == two.size() * two.size(), "every pair flown: " + std::to_string(flown));
 }
 
-GLIDESLOPE_TEST(an_ai_aircraft_behind_a_person_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart) {
-    const std::vector<std::string> two = slowest_and_fastest();
-    behind_persons_who_fly_away(
-        two, two,
-        away_bearings_of(
-            "an_ai_aircraft_behind_a_person_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart"));
-}
-// Each of the other seven bearings, registered from the table.
+// Down the approach: in two tests of the person's aircraft
+// (`pr_piece_families`, at the end of this file) - as one test it took
+// 686 s on Linux debug's runners. Each of the other seven bearings,
+// registered from the table.
 namespace {
+// Whether `whole` is flown by pieces a pull request runs, every one of
+// them registered once (defined with them, at the end of this file).
+bool flown_by_pr_pieces(const std::string& whole);
 const bool away_bearing_tests_registered = [] {
     for (const auto& [name, bearings] : away_bearing_tests()) {
         if (name.find("down_the_approach") != std::string::npos) {
@@ -12662,6 +12681,15 @@ GLIDESLOPE_TEST(the_tests_of_a_person_flying_away_fly_every_bearing_once) {
             }
         }
     }
+    // A test flown in pieces a pull request runs, each registered once and
+    // between them its whole (the_pieces_a_pull_request_runs_between_them_
+    // fly_every_case_of_their_whole_test_once), counts as registered.
+    for (const auto& [name, bearings] : away_bearing_tests()) {
+        if (flown_by_pr_pieces(name)) {
+            ++registered;
+            flown.insert(flown.end(), bearings.begin(), bearings.end());
+        }
+    }
     std::sort(flown.begin(), flown.end());
     check(registered == away_bearing_tests().size(),
           std::to_string(registered) + " of the " + std::to_string(away_bearing_tests().size()) +
@@ -12677,11 +12705,9 @@ GLIDESLOPE_TEST(the_tests_of_a_person_flying_away_fly_every_bearing_once) {
 // a person staying in the circuit ahead; the one behind leaves for a hold
 // set over the plateau and climbs to it in turns where she is. The slowest
 // and the fastest each with each: four flights, the climb asserted in
-// every one.
-GLIDESLOPE_TEST(on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_person_in_the_circuit) {
-    const std::vector<std::string> two = slowest_and_fastest();
-    behind_persons_who_stay_on_raised_ground(two, two);
-}
+// every one - in two tests of the person's aircraft (`pr_piece_families`,
+// at the end of this file): as one test it took 755 s on Linux debug's
+// runners.
 
 namespace {
 
@@ -13377,11 +13403,9 @@ GLIDESLOPE_TEST(an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another
 // pilot leaves on the dead side, 45 degrees right of the runway's heading,
 // level; once her place is dropped the one
 // behind comes back with priority and lands, kept 500 ft or 1.5 nm from her.
-// On every run the slowest and the fastest; every landplane in thirds
-// (`diversion_pieces`, gust_sweep).
-GLIDESLOPE_TEST(an_ai_aircraft_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told_the_slowest_and_the_fastest) {
-    diverting_from_behind_persons_who_stay({"c172p"}, slowest_and_fastest(), {}, false, {}, true);
-}
+// On every run the slowest and the fastest, a test each (`pr_piece_families`,
+// at the end of this file: as one test it took 610 s on Linux debug's
+// runners); every landplane in thirds (`diversion_pieces`, gust_sweep).
 
 // **Who is told to leave a circuit, and in words a message carries**
 // (sim::persons_in_her_circuit, sim::leave_the_circuit_for): every person
@@ -15845,4 +15869,421 @@ GLIDESLOPE_TEST(every_landplane_whose_gear_retracts_raises_it_on_a_positive_rate
     check(retracting == 11 && vle_named == retracting,
           "every one of the 11 landplanes whose gear retracts has a VLE named: " +
               std::to_string(retracting) + " retract, " + std::to_string(vle_named) + " named");
+}
+
+// ---------------------------------------------------------------------------
+// **The tests a pull request runs, in pieces of under ten minutes on CI's
+// Linux debug** (docs/status/2026-12-12-pr-tests-under-ten-minutes.md): nine
+// tests that each walked a space of flights took 610 to 1,503 s there, and a
+// slow runner takes up to 1.25 times the table's figure. Each is now pieces
+// that between them fly the whole once: a piece is a slice of the cases -
+// each of `firsts` with each of `seconds`, in each of `whens` - flown by the
+// function the whole test was flown by, which asserts every case of its
+// slice flown; the test after the pieces holds that the slices between them
+// are the whole's space, nothing dropped and nothing twice, and that every
+// piece is registered under its name, once.
+// ---------------------------------------------------------------------------
+namespace {
+
+struct PrSlice {
+    std::vector<std::string> firsts;
+    std::vector<std::string> seconds;
+    std::vector<int> whens{0}; // a situation's number, a bearing, or 0 for none
+};
+
+std::vector<std::string> cases_of(const PrSlice& s) {
+    std::vector<std::string> out;
+    for (const int w : s.whens) {
+        for (const std::string& f : s.firsts) {
+            for (const std::string& o : s.seconds) {
+                out.push_back(f + " | " + o + " | " + std::to_string(w));
+            }
+        }
+    }
+    return out;
+}
+
+struct PrPiece {
+    std::string name;
+    std::function<PrSlice()> slice;
+};
+
+struct PrFamily {
+    std::string whole;                               // the one test it was
+    std::function<std::vector<std::string>()> space; // every case of the whole
+    std::function<void(const PrSlice&)> fly;
+    std::vector<PrPiece> pieces;
+};
+
+std::vector<StraightInWhen> whens_of(const std::vector<int>& ns) {
+    std::vector<StraightInWhen> out;
+    for (const int n : ns) {
+        out.push_back(static_cast<StraightInWhen>(n));
+    }
+    return out;
+}
+
+constexpr std::array<StraightInWhen, 3> every_when{StraightInWhen::as_she_goes_around,
+                                                   StraightInWhen::as_she_joins_final,
+                                                   StraightInWhen::departure_lined_up};
+std::vector<int> every_when_n() {
+    std::vector<int> out;
+    for (const StraightInWhen w : every_when) {
+        out.push_back(static_cast<int>(w));
+    }
+    return out;
+}
+
+// The slowest or the fastest, by its place in slowest_and_fastest().
+const char* const speed_words[2]{"slowest", "fastest"};
+std::string one_of_two(std::size_t i) { return slowest_and_fastest().at(i); }
+
+const std::vector<PrFamily>& pr_piece_families() {
+    static const std::vector<PrFamily> families = [] {
+        std::vector<PrFamily> out;
+        // **A circuit and a straight-in or a departure**, a situation a
+        // piece: four flights each.
+        {
+            PrFamily f{"a_circuit_and_a_straight_in_or_a_departure_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order",
+                       [] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two, every_when_n()});
+                       },
+                       [](const PrSlice& s) {
+                           circuits_and_straight_ins(s.firsts, s.seconds, Whose::ai,
+                                                     whens_of(s.whens));
+                       },
+                       {}};
+            const char* const words[3]{"a_straight_in_as_she_goes_around",
+                                       "a_straight_in_as_she_joins_final",
+                                       "a_departure_lined_up"};
+            for (std::size_t w = 0; w < every_when.size(); ++w) {
+                const int n = static_cast<int>(every_when[w]);
+                f.pieces.push_back({std::string("a_circuit_and_") + words[w] +
+                                        "_the_slowest_and_the_fastest_each_with_each_are_kept_"
+                                        "apart_and_in_order",
+                                    [n] {
+                                        const auto two = slowest_and_fastest();
+                                        return PrSlice{two, two, {n}};
+                                    }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **A circuit and a person's straight-in or departure**, the one in
+        // the circuit and the situation a piece: two flights each.
+        {
+            PrFamily f{"a_circuit_gives_way_to_a_person_straight_in_and_is_kept_apart_from_her_departing_the_slowest_and_the_fastest_each_with_each",
+                       [] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two, every_when_n()});
+                       },
+                       [](const PrSlice& s) {
+                           circuits_and_straight_ins(s.firsts, s.seconds, Whose::persons,
+                                                     whens_of(s.whens));
+                       },
+                       {}};
+            const char* const words[3]{"straight_in_as_she_goes_around",
+                                       "straight_in_as_she_joins_final", "departing"};
+            for (std::size_t w = 0; w < every_when.size(); ++w) {
+                const int n = static_cast<int>(every_when[w]);
+                for (std::size_t c = 0; c < 2; ++c) {
+                    f.pieces.push_back({std::string("the_") + speed_words[c] +
+                                            "_in_the_circuit_and_a_persons_slowest_and_fastest_" +
+                                            words[w] + "_are_kept_apart_and_in_order",
+                                        [n, c] {
+                                            return PrSlice{{one_of_two(c)}, slowest_and_fastest(),
+                                                           {n}};
+                                        }});
+                }
+            }
+            out.push_back(std::move(f));
+        }
+        // **Behind a person who stays in the circuit**, a pair a piece: her
+        // two flights, taken and staying, and staying until she holds.
+        {
+            PrFamily f{"an_ai_aircraft_behind_a_person_who_stays_in_the_circuit_leaves_it_kept_apart_the_slowest_and_the_fastest_each_with_each",
+                       [] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two});
+                       },
+                       [](const PrSlice& s) { behind_persons_who_stay(s.firsts, s.seconds); },
+                       {}};
+            for (std::size_t a = 0; a < 2; ++a) {
+                for (std::size_t b = 0; b < 2; ++b) {
+                    f.pieces.push_back({std::string("the_") + speed_words[b] + "_behind_a_persons_" +
+                                            speed_words[a] +
+                                            "_who_stays_in_the_circuit_leaves_it_kept_apart",
+                                        [a, b] {
+                                            return PrSlice{{one_of_two(a)}, {one_of_two(b)}};
+                                        }});
+                }
+            }
+            out.push_back(std::move(f));
+        }
+        // **Two going around together**, the one ahead a piece: three pairs
+        // each.
+        {
+            PrFamily f{"two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_each_are_kept_apart_and_both_land",
+                       [] {
+                           const auto three = the_slowest_the_c172p_and_the_fastest();
+                           return cases_of({three, three});
+                       },
+                       [](const PrSlice& s) { going_around_together(s.firsts, s.seconds); },
+                       {}};
+            const char* const words[3]{"the_slowest", "the_c172p", "the_fastest"};
+            for (std::size_t a = 0; a < 3; ++a) {
+                f.pieces.push_back({std::string("two_going_around_together_the_slowest_the_c172p_"
+                                                "and_the_fastest_each_behind_") +
+                                        words[a] + "_are_kept_apart_and_both_land",
+                                    [a] {
+                                        const auto three = the_slowest_the_c172p_and_the_fastest();
+                                        return PrSlice{{three.at(a)}, three};
+                                    }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **The one behind whose leader goes around again**: the C172P ahead
+        // of the Cub and the F-15C, and each of them ahead of the C172P.
+        {
+            PrFamily f{"the_one_behind_two_going_around_whose_leader_goes_around_again_flies_a_racetrack_and_both_land",
+                       [] {
+                           std::vector<std::string> space;
+                           for (const auto& [a, b] : std::vector<std::pair<std::string, std::string>>{
+                                    {"c172p", "j3cub"},
+                                    {"c172p", "f15c"},
+                                    {"j3cub", "c172p"},
+                                    {"f15c", "c172p"}}) {
+                               const auto c = cases_of({{a}, {b}});
+                               space.insert(space.end(), c.begin(), c.end());
+                           }
+                           return space;
+                       },
+                       [](const PrSlice& s) { leaders_going_around_again(s.firsts, s.seconds); },
+                       {}};
+            f.pieces.push_back(
+                {"a_cub_or_an_f15c_behind_a_c172p_going_around_again_flies_a_racetrack_and_both_land",
+                 [] { return PrSlice{{"c172p"}, {"j3cub", "f15c"}}; }});
+            f.pieces.push_back(
+                {"a_c172p_behind_a_cub_or_an_f15c_going_around_again_flies_a_racetrack_and_both_land",
+                 [] { return PrSlice{{"j3cub", "f15c"}, {"c172p"}}; }});
+            out.push_back(std::move(f));
+        }
+        // **On raised ground**, the person's aircraft a piece: two flights
+        // each.
+        {
+            PrFamily f{"on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_person_in_the_circuit",
+                       [] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two});
+                       },
+                       [](const PrSlice& s) {
+                           behind_persons_who_stay_on_raised_ground(s.firsts, s.seconds);
+                       },
+                       {}};
+            for (std::size_t a = 0; a < 2; ++a) {
+                f.pieces.push_back({std::string("on_raised_ground_an_ai_aircraft_climbing_before_"
+                                                "her_hold_is_kept_apart_from_a_persons_") +
+                                        speed_words[a] + "_in_the_circuit",
+                                    [a] { return PrSlice{{one_of_two(a)}, slowest_and_fastest()}; }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **A person flying away down the approach**, the person's aircraft
+        // a piece: two flights each, at the bearing the table gives it.
+        {
+            static const std::string whole =
+                "an_ai_aircraft_behind_a_person_who_flies_away_down_the_approach_comes_back_and_"
+                "lands_kept_apart";
+            const auto bearings = [] {
+                std::vector<int> ns;
+                for (const double b : away_bearings_of(whole)) {
+                    ns.push_back(static_cast<int>(std::lround(b)));
+                }
+                return ns;
+            };
+            PrFamily f{whole,
+                       [bearings] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two, bearings()});
+                       },
+                       [](const PrSlice& s) {
+                           std::vector<double> b;
+                           for (const int n : s.whens) {
+                               b.push_back(static_cast<double>(n));
+                           }
+                           behind_persons_who_fly_away(s.firsts, s.seconds, b);
+                       },
+                       {}};
+            for (std::size_t a = 0; a < 2; ++a) {
+                f.pieces.push_back({std::string("an_ai_aircraft_behind_a_persons_") +
+                                        speed_words[a] +
+                                        "_who_flies_away_down_the_approach_comes_back_and_lands_"
+                                        "kept_apart",
+                                    [a, bearings] {
+                                        return PrSlice{{one_of_two(a)}, slowest_and_fastest(),
+                                                       bearings()};
+                                    }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **Nowhere to divert, behind a person told to leave**, the one
+        // behind a piece: one flight each, behind the person's C172P.
+        {
+            PrFamily f{"an_ai_aircraft_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told_the_slowest_and_the_fastest",
+                       [] { return cases_of({{"c172p"}, slowest_and_fastest()}); },
+                       [](const PrSlice& s) {
+                           diverting_from_behind_persons_who_stay(s.firsts, s.seconds, {}, false, {},
+                                                                  true);
+                       },
+                       {}};
+            for (std::size_t b = 0; b < 2; ++b) {
+                f.pieces.push_back({std::string("the_") + speed_words[b] +
+                                        "_with_nowhere_to_divert_lands_kept_apart_from_a_person_"
+                                        "who_leaves_the_circuit_when_told",
+                                    [b] { return PrSlice{{"c172p"}, {one_of_two(b)}}; }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **Going around beside rising ground**, a third of the aeroplanes
+        // taught the approach a piece, in the order they are taught - the
+        // flying boat named in the piece that holds her.
+        {
+            PrFamily f{"an_aeroplane_going_around_beside_rising_ground_flies_its_circuit_height_over_it_and_lands",
+                       [] { return cases_of({everyone_taught("approach-and-landing"), {"-"}}); },
+                       [](const PrSlice& s) { every_landplane_goes_around(true, &s.firsts); },
+                       {}};
+            const char* const words[3]{"first", "middle", "last"};
+            for (std::size_t k = 0; k < 3; ++k) {
+                f.pieces.push_back(
+                    {std::string("the_") + words[k] +
+                         "_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_"
+                         "circuit_height_over_it_and_land",
+                     [k] {
+                         const auto all = everyone_taught("approach-and-landing");
+                         PrSlice s{{}, {"-"}};
+                         for (std::size_t i = 0; i < all.size(); ++i) {
+                             if (i * 3 / all.size() == k) {
+                                 s.firsts.push_back(all[i]);
+                             }
+                         }
+                         return s;
+                     }});
+            }
+            out.push_back(std::move(f));
+        }
+        return out;
+    }();
+    return families;
+}
+
+// **One piece flown**: its slice, by its whole's function, which asserts
+// every case of the slice flown; how much of the whole it is, said.
+void fly_pr_piece(const PrFamily& f, const PrPiece& p) {
+    const PrSlice s = p.slice();
+    std::printf("  a piece of %s: %zu of its %zu cases\n", f.whole.c_str(), cases_of(s).size(),
+                f.space().size());
+    f.fly(s);
+}
+
+const bool pr_pieces_registered = [] {
+    for (const PrFamily& f : pr_piece_families()) {
+        for (const PrPiece& p : f.pieces) {
+            const ::glideslope::test::Register r(p.name, [&f, &p] { fly_pr_piece(f, p); });
+            static_cast<void>(r);
+        }
+    }
+    return true;
+}();
+
+std::size_t registered_times(const std::string& name) {
+    std::size_t n = 0;
+    for (const auto& test : glideslope::test::registry()) {
+        n += test.name == name ? 1U : 0U;
+    }
+    return n;
+}
+
+bool flown_by_pr_pieces(const std::string& whole) {
+    static_cast<void>(pr_pieces_registered);
+    for (const PrFamily& f : pr_piece_families()) {
+        if (f.whole != whole) {
+            continue;
+        }
+        for (const PrPiece& p : f.pieces) {
+            if (registered_times(p.name) != 1) {
+                return false;
+            }
+        }
+        return !f.pieces.empty();
+    }
+    return false;
+}
+
+} // namespace
+
+// **The pieces a pull request runs between them fly every case of their
+// whole test once**: for each of the nine, the whole's space - stated, not
+// read from the pieces - against the union of its pieces' slices, with
+// nothing dropped, nothing twice and nothing outside it; every piece
+// registered under its name, once, and the whole no longer registered.
+GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_their_whole_test_once) {
+    static_cast<void>(pr_pieces_registered);
+    const std::vector<PrFamily>& families = pr_piece_families();
+    std::size_t pieces = 0;
+    std::size_t cases = 0;
+    std::vector<std::string> wrong;
+    for (const PrFamily& f : families) {
+        const std::vector<std::string> space = f.space();
+        const std::set<std::string> distinct(space.begin(), space.end());
+        if (distinct.size() != space.size() || space.empty()) {
+            wrong.push_back(f.whole + ": its space of " + std::to_string(space.size()) +
+                            " cases has " + std::to_string(distinct.size()) + " distinct");
+        }
+        std::map<std::string, int> covered;
+        std::string sizes;
+        for (const PrPiece& p : f.pieces) {
+            const std::vector<std::string> c = cases_of(p.slice());
+            sizes += (sizes.empty() ? "" : ", ") + std::to_string(c.size());
+            for (const std::string& one : c) {
+                ++covered[one];
+            }
+            if (registered_times(p.name) != 1) {
+                wrong.push_back(p.name + ": registered " + std::to_string(registered_times(p.name)) +
+                                " times, not once");
+            }
+        }
+        std::size_t dropped = 0;
+        std::size_t twice = 0;
+        std::size_t outside = 0;
+        for (const std::string& one : distinct) {
+            dropped += covered.count(one) == 0 ? 1U : 0U;
+        }
+        for (const auto& [one, n] : covered) {
+            twice += n > 1 ? 1U : 0U;
+            outside += distinct.count(one) == 0 ? 1U : 0U;
+        }
+        std::printf("  %s: %zu cases, in %zu pieces of %s; %zu dropped, %zu twice, %zu outside\n",
+                    f.whole.c_str(), space.size(), f.pieces.size(), sizes.c_str(), dropped, twice,
+                    outside);
+        if (dropped != 0 || twice != 0 || outside != 0) {
+            wrong.push_back(f.whole + ": " + std::to_string(dropped) + " cases dropped, " +
+                            std::to_string(twice) + " flown twice, " + std::to_string(outside) +
+                            " outside its space");
+        }
+        if (registered_times(f.whole) != 0) {
+            wrong.push_back(f.whole + ": still registered whole beside its pieces");
+        }
+        pieces += f.pieces.size();
+        cases += space.size();
+    }
+    for (const std::string& w : wrong) {
+        std::printf("  WRONG: %s\n", w.c_str());
+    }
+    std::printf("  %zu tests in %zu pieces, %zu cases between them\n", families.size(), pieces,
+                cases);
+    check(wrong.empty(), std::to_string(wrong.size()) + " things wrong, the first: " +
+                             (wrong.empty() ? "" : wrong.front()));
+    check(families.size() == 9 && pieces == 27,
+          "nine tests in 27 pieces: " + std::to_string(families.size()) + " in " +
+              std::to_string(pieces));
 }

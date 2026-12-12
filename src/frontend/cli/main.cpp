@@ -145,6 +145,13 @@ struct ConnectCopilot {
     bool asked = false;
     bool route_sent = false;
     std::optional<double> sent_at_s;
+    // **Gone once its route has her at rest** (`--copilot-until-at-rest`):
+    // a route ending in a landing, flown by the AI and still - under
+    // 0.1 m/s for two seconds of the session's clock, as `--until-landed`
+    // asks of a learnt landing - and it leaves then, not `stay_s` after the
+    // route: an event, not a time. `stay_s` is still the most it waits.
+    bool until_at_rest = false;
+    double rest_from_s = -1.0;
     bool done = false;
 };
 ConnectCopilot connect_copilot;
@@ -803,7 +810,9 @@ void print_usage(std::FILE* out) {
         "                            the hand-over is planned by that model, asked\n"
         "                            here with your key (--copilot-record/-playback),\n"
         "                            or by none - the AI holds its course, and it\n"
-        "                            leaves --copilot-stay S after; predicting, it says\n"
+        "                            leaves --copilot-stay S after (or, with\n"
+        "                            --copilot-until-at-rest, once the route sent\n"
+        "                            has her at rest, S the most); predicting, it says\n"
         "                            how far what it showed of its own stepped then;\n"
         "                            with --long-frame-after-switch it draws nothing\n"
         "                            for 0.4 s after the third frame after each switch,\n"
@@ -6184,6 +6193,25 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                             send_route(*route);
                         }
                     }
+                    // **At rest under its route** (`--copilot-until-at-rest`):
+                    // the AI's, after a route was sent, and still.
+                    if (cc.until_at_rest && cc.sent_at_s && !cc.done) {
+                        if (a.controller == glideslope::net::Controller::ai &&
+                            a.condition == glideslope::net::Condition::flying &&
+                            std::hypot(a.vx_mps, a.vy_mps, a.vz_mps) < 0.1F) {
+                            if (cc.rest_from_s < 0.0) {
+                                cc.rest_from_s = now_s;
+                            }
+                            if (now_s - cc.rest_from_s >= 2.0) {
+                                say_heard("aircraft " + std::to_string(mine) +
+                                          " is at rest under its copilot's route, " +
+                                          std::to_string(std::llround(now_s)) + " s in");
+                                cc.done = true;
+                            }
+                        } else {
+                            cc.rest_from_s = -1.0;
+                        }
+                    }
                 }
                 const bool all_answered = !cc.seat || cc.seat->answers() >= cc.answers;
                 if (all_answered && cc.sent_at_s && now_s - *cc.sent_at_s >= cc.stay_s) {
@@ -7684,7 +7712,9 @@ static int run_program(int argc, char** argv) {
                 // player's own key; `--copilot-provider`, `--copilot-model`,
                 // `--copilot-record FILE` or `--copilot-playback FILE`,
                 // `--copilot-at S` on the session's clock, `--copilot-answers N`
-                // and `--copilot-stay S` after the last route sent.
+                // and `--copilot-stay S` after the last route sent - or, with
+                // `--copilot-until-at-rest`, once its route has her at rest,
+                // S the most it waits.
                 if (args[i] == "--copilot" && i + 2 < args.size()) {
                     glideslope::frontend::PlayersCopilotOptions c;
                     if (connect_copilot.options) {
@@ -7833,6 +7863,10 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--take-back-while-looking") {
                     connect_copilot.take_back_while_looking = true;
+                    continue;
+                }
+                if (args[i] == "--copilot-until-at-rest") {
+                    connect_copilot.until_at_rest = true;
                     continue;
                 }
                 if (args[i] == "--take-back-at" && i + 1 < args.size()) {

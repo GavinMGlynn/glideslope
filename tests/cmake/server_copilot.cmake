@@ -32,8 +32,12 @@
 # instead to land on runway 25 there, and must
 # answer with a route ending in a landing (`land`) the server flies: the
 # server hands her to her landing at its gate, on final to the route's
-# runway, and she touches down on it and stops, nothing wrecked. The client
-# stays 1060 s of the session's clock after sending it, 15 s in. Played
+# runway, and she touches down on it and stops, nothing wrecked. **The
+# client leaves on the event** (`--copilot-until-at-rest`): once its route
+# has her at rest, two seconds of the session's clock still - 1060 s after
+# sending it, 15 s in, only the most it waits. It stayed all 1060 s until
+# 2026-12-12, and the test took 1,087 s on Linux debug's runners, past the
+# ten minutes a pull request's test is given. Played
 # back, the landing alone, she stopped on the runway 501 s in. Asked now, a
 # model may put a waypoint first: flown at the 60 kt Claude Haiku 4.5 once
 # asked for one, she stopped 969 s in, about 105 s to spare. Started off Bondi,
@@ -141,7 +145,7 @@ if(DEFINED ROUTE)
 else()
     if(LAND)
         set(_asking --copilot c172p "join a six-mile final for runway 25 at Sydney airport and land"
-                    --copilot-provider ${PROVIDER} --copilot-stay 1060)
+                    --copilot-provider ${PROVIDER} --copilot-stay 1060 --copilot-until-at-rest)
         # Started 8 nm out on runway 25's extended centreline, over the sea,
         # at 2,000 ft and 90 kt, and no AI aircraft (its waypoint is the
         # plan's, which needs one, and nobody's).
@@ -382,6 +386,10 @@ endif()
 if(LAND)
     # What the server said, kept: a passing run says only its summary.
     file(WRITE "${WORK}/served.txt" "${_served}")
+    # Left on the event: at rest under its route, not at the most it waits.
+    if(NOT _said MATCHES "is at rest under its copilot's route, ([0-9]+) s in")
+        message(FATAL_ERROR "the client did not leave on her at rest:\n${_said}\n${_served}")
+    endif()
     if(NOT _served MATCHES "aircraft ([0-9]+), [^\n]*, touched ([^\n]+)")
         message(FATAL_ERROR "she never touched down:\n${_said}\n${_served}")
     endif()
