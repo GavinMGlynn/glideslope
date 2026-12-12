@@ -2756,12 +2756,13 @@ The pipeline: its length, its caches and what it costs a pull request.
       Linux debug** (the owner's scope, 2026-12-12; tests labelled nightly,
       timing or gust_sweep are out of it). Fifteen took 610 to 1,503 s.
       *Verification: every such test's figure in tests/ci_costs/linux-debug.txt
-      under 600 s.* Done 2026-12-12: twelve walking tests are 36 pieces,
+      under 600 s.* Done 2026-12-12: thirteen walking tests are 38 pieces,
       their coverage asserted; every lesson is 21 pieces of two; the
       copilot's landing leaves once she is at rest; the Clang check is in
-      thirds. Measured on two green runs, every test a pull request runs is
-      under 600 s but the instructor's circuit (601 s), now in thirds with
-      the by-the-book circuit (577 s). Owed: those six pieces measured.
+      thirds. Measured on three green runs, every test a pull request runs
+      is under 600 s - the two circuit lessons' thirds 79 to 195 s - but the
+      diversion with her hold out of reach (604 s), now in two pieces.
+      Owed: those two measured.
 - [x] **A Windows test job on a newer runner image than its build fails
       every script check**: the Python the build found is not there.
       *Verification: a Windows test job on another image from its build
@@ -2824,8 +2825,8 @@ The pipeline: its length, its caches and what it costs a pull request.
       of runs on main.* The dealing already weighs a test that holds the
       runner; over 141 macOS shards real time was 0.94 to 1.02 times the
       estimate in the middle, as on every system, and the worst, 1.43, came
-      from 38 unmeasured tests. Table measured 2026-12-12 but for six new
-      circuit pieces. Owed: those measured, then the week.
+      from 38 unmeasured tests. Table measured 2026-12-12 and 12-13 but for
+      the diversion's two new pieces. Owed: those measured, then the week.
 
 ---
 

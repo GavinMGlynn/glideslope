@@ -13366,11 +13366,10 @@ void following_beside_high_ground(const std::vector<std::string>& aheads,
 // C172P staying in the circuit ahead, the one behind held under 6,000 ft
 // with her hold's fix over ground 20,000 ft high; told of the runway she
 // held for and of an airfield 25 nm to its right, she diverts there and
-// lands. On every run the slowest and the fastest behind the C172P; every
-// landplane behind it in thirds (`diversion_pieces`, gust_sweep).
-GLIDESLOPE_TEST(an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest) {
-    diverting_from_behind_persons_who_stay({"c172p"}, slowest_and_fastest());
-}
+// lands. On every run the slowest and the fastest behind the C172P, a test
+// each (`pr_piece_families`, at the end of this file: as one test it took
+// 477 to 860 s on Linux debug's runners); every landplane behind it in
+// thirds (`diversion_pieces`, gust_sweep).
 //
 // **The F-22A comes back** (`diversion_pieces`): put on final at her landing weight, she has
 // too little fuel when her hold is given up to reach the alternate with ten
@@ -16166,6 +16165,20 @@ const std::vector<PrFamily>& pr_piece_families() {
             }
             out.push_back(std::move(f));
         }
+        // **A hold out of reach, diverting**, the one behind a piece: one
+        // flight each, behind the person's C172P, who stays.
+        {
+            PrFamily f{"an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest",
+                       [] { return cases_of({{"c172p"}, slowest_and_fastest()}); },
+                       [](const PrSlice& s) { diverting_from_behind_persons_who_stay(s.firsts, s.seconds); },
+                       {}};
+            for (std::size_t b = 0; b < 2; ++b) {
+                f.pieces.push_back({std::string("the_") + speed_words[b] +
+                                        "_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart",
+                                    [b] { return PrSlice{{"c172p"}, {one_of_two(b)}}; }});
+            }
+            out.push_back(std::move(f));
+        }
         // **Going around**, over level ground and beside rising ground: a
         // third of the aeroplanes taught the approach a piece, in the order
         // they are taught - the flying boat named in the piece that holds
@@ -16284,7 +16297,7 @@ bool flown_by_pr_pieces(const std::string& whole) {
 } // namespace
 
 // **The pieces a pull request runs between them fly every case of their
-// whole test once**: for each of the twelve, the whole's space - stated, not
+// whole test once**: for each of the thirteen, the whole's space - stated, not
 // read from the pieces - against the union of its pieces' slices, with
 // nothing dropped, nothing twice and nothing outside it; every piece
 // registered under its name, once, and the whole no longer registered.
@@ -16369,7 +16382,7 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
           "the c172p is taught the circuit, so her hand-over without a put-back is flown");
     check(circuit_taught == 14, "the circuit lesson: " + std::to_string(circuit_taught) +
                                     " aeroplanes taught it, not fourteen");
-    check(families.size() == 12 && pieces == 36,
-          "twelve tests in 36 pieces: " + std::to_string(families.size()) + " in " +
+    check(families.size() == 13 && pieces == 38,
+          "thirteen tests in 38 pieces: " + std::to_string(families.size()) + " in " +
               std::to_string(pieces));
 }
