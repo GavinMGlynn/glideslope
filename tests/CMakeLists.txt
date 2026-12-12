@@ -402,7 +402,6 @@ set(GLIDESLOPE_UNIT_TESTS
     every_airliner_at_her_take_off_flap_and_gear_holds_a_low_height_settled_inside_a_minute
     a_pilot_taxiing_at_no_more_than_half_throttle_who_hands_over_is_stopped_and_above_it_is_not
     an_aeroplane_that_goes_around_is_flown_round_and_landed
-    an_aeroplane_going_around_beside_rising_ground_flies_its_circuit_height_over_it_and_lands
     an_approach_twenty_knots_fast_at_the_gate_goes_around_and_lands
     an_approach_too_high_to_touch_down_in_the_zone_goes_around_and_lands
     a_stabilized_approach_does_not_go_around
@@ -411,7 +410,6 @@ set(GLIDESLOPE_UNIT_TESTS
     the_speed_the_autopilot_raises_for_a_climb_never_passes_the_fastest_she_may_hold
     every_aeroplane_the_ai_lands_taxis_off_the_runway_and_stops_clear_of_it
     an_aeroplane_landing_on_a_runway_another_is_on_goes_around_and_lands_once_it_has_left
-    two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_each_are_kept_apart_and_both_land
     every_landplane_has_a_test_of_two_going_around_together_with_her_ahead
     two_going_around_together_behind_the_737_300_are_kept_apart_and_both_land
     two_going_around_together_behind_the_747_400_are_kept_apart_and_both_land
@@ -428,11 +426,9 @@ set(GLIDESLOPE_UNIT_TESTS
     two_going_around_together_behind_the_learjet35a_are_kept_apart_and_both_land
     two_going_around_together_behind_the_mosquito_fb6_are_kept_apart_and_both_land
     two_going_around_together_behind_the_pa28_are_kept_apart_and_both_land
-    the_one_behind_two_going_around_whose_leader_goes_around_again_flies_a_racetrack_and_both_land
     the_one_ahead_of_two_going_around_taken_by_her_pilot_on_downwind_is_still_followed
     two_going_around_are_sequenced_by_the_callers_clock_not_their_own
     who_follows_whom_round_a_circuit_is_by_time_then_down_the_runway_then_the_order
-    a_circuit_and_a_straight_in_or_a_departure_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
     the_circuit_and_diversion_pieces_between_them_fly_every_case_once
     every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it_for_ten_minutes
     every_landplane_given_a_take_off_with_no_plan_is_within_2_ft_of_her_height_from_75_s_after_the_hand_over
@@ -440,8 +436,6 @@ set(GLIDESLOPE_UNIT_TESTS
     a_capture_is_let_go_when_the_autopilot_modes_are_set_again_even_to_the_same_height
     every_landplane_whose_gear_retracts_raises_it_on_a_positive_rate_after_any_ai_take_off_and_is_never_past_her_gear_extended_speed_with_it_out
     no_flap_is_ever_flown_past_its_limit_speed_in_an_ai_take_off
-    a_circuit_gives_way_to_a_person_straight_in_and_is_kept_apart_from_her_departing_the_slowest_and_the_fastest_each_with_each
-    an_ai_aircraft_behind_a_person_who_stays_in_the_circuit_leaves_it_kept_apart_the_slowest_and_the_fastest_each_with_each
     an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each
     the_person_pieces_between_them_fly_every_landplane_with_every_person_each_flight_once
     a_persons_place_is_clear_of_departures_behind_the_threshold_and_going_away_whatever_her_pattern
@@ -450,16 +444,13 @@ set(GLIDESLOPE_UNIT_TESTS
     a_hold_out_of_her_reach_is_given_up_for_her_best_height_where_she_is
     a_diversion_is_to_the_nearest_runway_she_is_told_of_that_is_another_airfield_long_enough_reachable_and_clear_to_approach
     an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest
-    an_ai_aircraft_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told_the_slowest_and_the_fastest
     a_person_in_her_runways_circuit_ahead_or_behind_is_told_to_leave_it_in_words_a_message_carries
     a_racetrack_beside_high_ground_past_its_circuits_ground_is_flown_1000_ft_over_it
     every_landplane_following_another_round_a_circuit_beside_high_ground_beyond_8_nm_stays_500_ft_over_it
     a_person_who_lines_up_and_rolls_with_an_ai_aircraft_2_nm_out_is_kept_apart_from_her_the_slowest_and_the_fastest_each_with_each
     a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_lifts_off_inside_the_minimum_of_her
     the_lining_up_pieces_between_them_measure_every_landplane_pair_once
-    an_ai_aircraft_behind_a_person_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
     the_tests_of_a_person_flying_away_fly_every_bearing_once
-    on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_person_in_the_circuit
     how_she_lands_is_what_her_approach_is_flown_at_or_none_without_a_stall_speed
     every_jets_spool_up_is_measured_from_its_model_and_a_propeller_has_none
     every_aeroplane_lands_light_and_heavy_without_a_balloon_a_bounce_or_a_go_around
@@ -1559,8 +1550,44 @@ foreach(_bearing 0 45 90 135 225 270 315)
     list(APPEND GLIDESLOPE_BEARING_PIECES
         an_ai_aircraft_behind_a_person_who_flies_away_${_bearing}_deg_off_the_runway_comes_back_and_lands_kept_apart)
 endforeach()
+# **The tests a pull request runs, in pieces of under ten minutes on CI's
+# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): nine
+# tests that took 610 to 1,503 s there, each now pieces that between them
+# fly it once - which the last test here asserts.
+set(GLIDESLOPE_PR_PIECES
+    a_circuit_and_a_straight_in_as_she_goes_around_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
+    a_circuit_and_a_straight_in_as_she_joins_final_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
+    a_circuit_and_a_departure_lined_up_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
+    two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_the_slowest_are_kept_apart_and_both_land
+    two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_the_c172p_are_kept_apart_and_both_land
+    two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_the_fastest_are_kept_apart_and_both_land
+    a_cub_or_an_f15c_behind_a_c172p_going_around_again_flies_a_racetrack_and_both_land
+    a_c172p_behind_a_cub_or_an_f15c_going_around_again_flies_a_racetrack_and_both_land
+    on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_persons_slowest_in_the_circuit
+    on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_persons_fastest_in_the_circuit
+    an_ai_aircraft_behind_a_persons_slowest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
+    an_ai_aircraft_behind_a_persons_fastest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
+    the_slowest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
+    the_fastest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
+    the_first_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
+    the_middle_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
+    the_last_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land)
+foreach(_situation straight_in_as_she_goes_around straight_in_as_she_joins_final departing)
+    foreach(_speed slowest fastest)
+        list(APPEND GLIDESLOPE_PR_PIECES
+            the_${_speed}_in_the_circuit_and_a_persons_slowest_and_fastest_${_situation}_are_kept_apart_and_in_order)
+    endforeach()
+endforeach()
+foreach(_person slowest fastest)
+    foreach(_behind slowest fastest)
+        list(APPEND GLIDESLOPE_PR_PIECES
+            the_${_behind}_behind_a_persons_${_person}_who_stays_in_the_circuit_leaves_it_kept_apart)
+    endforeach()
+endforeach()
 list(APPEND GLIDESLOPE_UNIT_TESTS ${GLIDESLOPE_PERSON_PIECES} ${GLIDESLOPE_LINING_UP_PIECES}
-    ${GLIDESLOPE_CIRCUIT_PIECES} ${GLIDESLOPE_DIVERSION_PIECES} ${GLIDESLOPE_BEARING_PIECES})
+    ${GLIDESLOPE_CIRCUIT_PIECES} ${GLIDESLOPE_DIVERSION_PIECES} ${GLIDESLOPE_BEARING_PIECES}
+    ${GLIDESLOPE_PR_PIECES}
+    the_pieces_a_pull_request_runs_between_them_fly_every_case_of_their_whole_test_once)
 set(GLIDESLOPE_GUST_SWEEP_SEEDS "")
 foreach(_seed RANGE 9 40)
     list(APPEND GLIDESLOPE_GUST_SWEEP_SEEDS
@@ -1602,40 +1629,34 @@ set_tests_properties(
 set_tests_properties(
     every_retracting_aeroplane_resting_on_her_belly_keeps_her_gear_up_with_the_lever_down_and_lowers_it_once_lifted_clear
     PROPERTIES COST 2)
-# Flies a circuit after its go-around, in simulated time: 762 s on Linux
-# debug's runners (tests/ci_costs), and past the presets' 900 there in run
-# 41703342974. Nothing gives up on a slow machine sooner than it needs.
-set_tests_properties(an_aeroplane_going_around_beside_rising_ground_flies_its_circuit_height_over_it_and_lands
-    PROPERTIES TIMEOUT 1800)
+# **The pieces a pull request runs**, each a share of a test that took 610
+# to 1,503 s on Linux debug's runners, in simulated time: their wholes were
+# given 1,800 s or an hour, past the presets' 900 there more than once (the
+# go-around beside rising ground in run 41703342974, the pairs going around
+# together in 41986064242, the racetracks in 43261047217). Each piece keeps
+# 1,800 s: nothing gives up on a slow machine sooner than it needs.
+set_tests_properties(${GLIDESLOPE_PR_PIECES} PROPERTIES TIMEOUT 1800)
 # **Every landplane pair going around together** (tests/unit/test_lesson.cpp):
 # fifteen tests of fifteen pairs, two aircraft round a circuit and down, in
 # simulated time - 52 to 76 s each on linux-release locally, and Linux
 # debug's runners take about fourteen times release's for these (the
 # go-around test above). Labelled gust_sweep, as the gust landings' long
 # seeds are: every night, on every preset, and on no pull request's run.
-# The nine pairs of the slowest, the C172P and the fastest run on every run.
-# Their test flies eighteen aircraft round in simulated time and ran past
-# the presets' 900 s on Linux debug in run 41986064242.
-set_tests_properties(two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_each_are_kept_apart_and_both_land
-    PROPERTIES TIMEOUT 1800)
+# The nine pairs of the slowest, the C172P and the fastest run on every run,
+# in three of the pieces above.
 foreach(_t 737_300 747_400 787_8 a320 a380 b2 c172p c182 f15c f22 f35b j3cub
         learjet35a mosquito_fb6 pa28)
     set_tests_properties(two_going_around_together_behind_the_${_t}_are_kept_apart_and_both_land
         PROPERTIES TIMEOUT 1800 LABELS gust_sweep)
 endforeach()
-set_tests_properties(a_circuit_and_a_straight_in_or_a_departure_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
-    PROPERTIES TIMEOUT 1800)
 # **The one behind whose leader goes around again**: four pairs, each round
-# two circuits and down, in simulated time and at most an hour of it each.
-# On Linux debug's runners it has taken 370 to 856 s as measured, and gave
-# up at the presets' 900 three times: #365's run 43261047217, and runs
-# 46157212817 and 46158030097 beside shard 2's Vulkan client tests - each
-# time its table figure was a fast run's (464 s, from 2026-11-27), so that
-# the limit the tables give it (half as long again) was below 900. Set
-# here, the limit does not fall when the tables are measured again on a
-# faster day. Nothing gives up on a slow machine sooner than it needs.
-set_tests_properties(the_one_behind_two_going_around_whose_leader_goes_around_again_flies_a_racetrack_and_both_land
-    PROPERTIES TIMEOUT 1800)
+# two circuits and down, in simulated time and at most an hour of it each,
+# now two of the pieces above. As one test, on Linux debug's runners it took
+# 370 to 856 s, and gave up at the presets' 900 three times: #365's run
+# 43261047217, and runs 46157212817 and 46158030097 beside shard 2's Vulkan
+# client tests - each time its table figure was a fast run's, so that the
+# limit the tables give it (half as long again) was below 900; set above,
+# the limit does not fall when the tables are measured again on a faster day.
 # **A piece's cost and time limit, until CI has measured it**: each piece is
 # a share of a whole test that was too long for a debug sweep shard. A
 # debug runner takes about twelve times a release one's (the racetrack
@@ -1702,12 +1723,12 @@ endforeach()
 glideslope_pieces_estimated(
     an_ai_aircraft_behind_a_person_who_flies_away_on_every_other_bearing_comes_back_and_lands_kept_apart
     7 967 ${GLIDESLOPE_BEARING_PIECES})
-# The three a person's on every run: on linux-debug locally, three at once
+# The three a person's on every run (two of them now pieces, above): on
+# linux-debug locally, three at once
 # beside a -j4 sweep, 589, 689 and 334 s - over the presets' 900 on a slower
 # runner, as a sibling of theirs went. An hour each: five times the local
 # debug figure, and nothing gives up on a slow machine sooner than it needs.
-set_tests_properties(a_circuit_gives_way_to_a_person_straight_in_and_is_kept_apart_from_her_departing_the_slowest_and_the_fastest_each_with_each
-    an_ai_aircraft_behind_a_person_who_stays_in_the_circuit_leaves_it_kept_apart_the_slowest_and_the_fastest_each_with_each
+set_tests_properties(
     an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each
     PROPERTIES TIMEOUT 3600)
 # **A person flying away, lining up, and the climb before a hold on raised
@@ -1716,10 +1737,9 @@ set_tests_properties(a_circuit_gives_way_to_a_person_straight_in_and_is_kept_apa
 # up at 200 ft, 247 s on raised ground, 79 s out of reach; the other seven
 # bearings 211 s on linux-release (gust_sweep), about 3,000 on debug at
 # fourteen times. Five times the local figure and more.
-set_tests_properties(an_ai_aircraft_behind_a_person_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
+set_tests_properties(
     a_person_who_lines_up_and_rolls_with_an_ai_aircraft_2_nm_out_is_kept_apart_from_her_the_slowest_and_the_fastest_each_with_each
     a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_lifts_off_inside_the_minimum_of_her
-    on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_person_in_the_circuit
     PROPERTIES TIMEOUT 1800)
 set_tests_properties(a_hold_out_of_her_reach_is_given_up_for_her_best_height_where_she_is
     PROPERTIES TIMEOUT 600)
@@ -1735,7 +1755,6 @@ set_tests_properties(a_hold_out_of_her_reach_is_given_up_for_her_best_height_whe
 # one who stays, gust_sweep, 184 and 183 s on linux-release - about 2,600
 # on debug at fourteen times.
 set_tests_properties(an_ai_aircraft_whose_hold_is_out_of_her_reach_diverts_to_another_runway_kept_apart_the_slowest_and_the_fastest
-    an_ai_aircraft_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told_the_slowest_and_the_fastest
     a_racetrack_beside_high_ground_past_its_circuits_ground_is_flown_1000_ft_over_it
     PROPERTIES TIMEOUT 1800)
 set_tests_properties(every_landplane_following_another_round_a_circuit_beside_high_ground_beyond_8_nm_stays_500_ft_over_it
@@ -4431,7 +4450,8 @@ foreach(_case engine:ENGINE_AT=30:24722:24724:a_players_copilot_glides_its_aircr
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_copilot.cmake)
     set_tests_properties(${_name}_as_recorded
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
-    # The landing flies 1,075 s of the session's clock, in real time.
+    # The landing flies in real time until she is at rest, about 520 s of
+    # the session's clock played back; asked now, up to 1,075 s.
     if(_what STREQUAL "land")
         set_tests_properties(${_name}_as_recorded PROPERTIES TIMEOUT 1800)
     endif()
@@ -5514,30 +5534,34 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails)
 
 # **Every lesson there is, chosen in the client with the window, is flown by
 # the server's instructor, handed over, flown by her and debriefed on her
-# own flying**: in seven pieces of
-# six, each every seventh lesson of the list from its own, so that ctest runs
-# them side by side; each asserts how many it flew of how many it holds. The
-# list is each class's six exercises in turn, so a stride of seven gives
-# every piece one lesson of each exercise - one circuit each, the longest.
+# own flying**: in twenty-one pieces of
+# two, each every twenty-first lesson of the list from its own, so that ctest
+# runs them side by side; each asserts how many it flew of how many it holds.
+# The list is each class's six exercises in turn, so a stride of twenty-one
+# gives a piece two exercises three apart - at most one circuit, the longest.
 # Six pieces of every sixth gave one piece all seven circuits, which ran past
-# 900 s on a loaded Ubuntu debug runner (run 46106569461). See
-# cmake/client_every_lesson.cmake.
+# 900 s on a loaded Ubuntu debug runner (run 46106569461); seven pieces of
+# six, every seventh, took 778 to 927 s on Linux debug's runners, past the
+# ten minutes a pull request's test is given. A piece of every twenty-first
+# holds two lessons of a piece of every seventh's six (k and k + 21 are the
+# same modulo seven). See cmake/client_every_lesson.cmake.
 # Each piece's port, from the free ones left in the tests' block.
-set(_lesson_ports 24857 24861 24875 24889 24907 24915 24919)
-foreach(_piece RANGE 0 6)
+set(_lesson_ports 24857 24861 24875 24889 24907 24915 24919 24769 24777 24787 24796 24807
+    24811 24815 24822 24832 24837 24845 24851 24856 24862)
+foreach(_piece RANGE 0 20)
     list(GET _lesson_ports ${_piece} _port)
     math(EXPR _first "${_piece} + 1")
-    set(_name every_lesson_from_${_first}_by_sevens_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying)
+    set(_name every_twenty_first_lesson_from_${_first}_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying)
     add_test(NAME ${_name}
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
             -DCHECK=$<TARGET_FILE:glideslope_lesson_check>
             -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}/every_lesson_${_piece} -DPORT=${_port}
-            -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DFROM=${_piece} -DEVERY=7
+            -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DFROM=${_piece} -DEVERY=21
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_every_lesson.cmake)
-    # A piece is six lessons, one a circuit; its time limit is twice the
-    # slowest piece measured on CI, not ctest's 900 s default.
+    # A piece is two lessons, at most one a circuit; its time limit is the
+    # 1,800 s six lessons were given, not ctest's 900 s default.
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 PROCESSORS 2 TIMEOUT 1800)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/every_lesson_${_piece})
 endforeach()
