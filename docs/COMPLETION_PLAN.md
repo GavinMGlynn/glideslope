@@ -2756,11 +2756,12 @@ The pipeline: its length, its caches and what it costs a pull request.
       Linux debug** (the owner's scope, 2026-12-12; tests labelled nightly,
       timing or gust_sweep are out of it). Fifteen took 610 to 1,503 s.
       *Verification: every such test's figure in tests/ci_costs/linux-debug.txt
-      under 600 s.* Done 2026-12-12: ten walking tests are 30 pieces, their
-      coverage asserted; every lesson is 21 pieces of two; the copilot's
-      landing leaves once she is at rest; the Clang check is in thirds. The
-      first full run measured the level go-around at 625 s and the Clang
-      check at 607, now split. Owed: a green run measuring every piece.
+      under 600 s.* Done 2026-12-12: twelve walking tests are 36 pieces,
+      their coverage asserted; every lesson is 21 pieces of two; the
+      copilot's landing leaves once she is at rest; the Clang check is in
+      thirds. Measured on two green runs, every test a pull request runs is
+      under 600 s but the instructor's circuit (601 s), now in thirds with
+      the by-the-book circuit (577 s). Owed: those six pieces measured.
 - [x] **A Windows test job on a newer runner image than its build fails
       every script check**: the Python the build found is not there.
       *Verification: a Windows test job on another image from its build
@@ -2817,9 +2818,13 @@ The pipeline: its length, its caches and what it costs a pull request.
       its limit.* Done 2026-11-14: 70-86 of 120 minutes (run 43507588675).
 - [ ] **macOS shards are sized as if three tests ran at once; about 1.8
       do**, so a shard estimated inside its limit ran 1.15 to 1.45 times
-      longer and was cut off (run 43571140116). *Verification: the sizing
-      uses macOS's measured overlap from several runs, and every macOS
-      shard's real time is within its estimate for a week of CI runs.*
+      longer and was cut off (run 43571140116). *Verification (owner,
+      2026-12-12): macOS release's cost table measured again, nothing in it
+      unmeasured or stale, and no macOS shard cut off at its limit for a week
+      of runs on main.* The dealing already weighs a test that holds the
+      runner; over 141 macOS shards real time was 0.94 to 1.02 times the
+      estimate in the middle, as on every system, and the worst, 1.43, came
+      from 38 unmeasured tests. Table measured 2026-12-12. Owed: the week.
 
 ---
 
