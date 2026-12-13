@@ -7109,10 +7109,24 @@ GLIDESLOPE_TEST(the_ai_climbs_half_the_gust_factor_faster_in_gusts_or_turbulence
 // laws, which the notice does not watch (sim/controller.cpp: only the plain
 // autopilot is); the go-around's circuit and an engine-out glide are not
 // flown here.
-GLIDESLOPE_TEST(the_ai_pilot_notices_no_stall_cruising_or_climbing_in_moderate_turbulence) {
+//
+// In thirds of the catalogue, a test each (`pr_piece_families`, at the end
+// of this file): as one test it took 543 s on Linux debug's runners. With
+// `only`, those of the catalogue alone - a piece's slice.
+namespace {
+
+void every_aeroplane_in_moderate_turbulence(const std::vector<std::string>* only = nullptr) {
     constexpr double to_spare_kts = 3.0;
     const char* const phase_names[3] = {"cruise", "climb", "plan floor"};
-    const auto roster = glideslope::sim::read_catalogue(data());
+    std::vector<glideslope::sim::CatalogueEntry> roster;
+    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
+        if (only == nullptr || std::find(only->begin(), only->end(), entry.id) != only->end()) {
+            roster.push_back(entry);
+        }
+    }
+    check(only == nullptr || roster.size() == only->size(),
+          "every aeroplane of the slice is in the catalogue: " + std::to_string(roster.size()) +
+              " of " + std::to_string(only == nullptr ? 0 : only->size()));
     std::size_t flown = 0;
     std::size_t not_watched = 0;
     std::size_t phases_with_margin = 0;
@@ -7221,6 +7235,8 @@ GLIDESLOPE_TEST(the_ai_pilot_notices_no_stall_cruising_or_climbing_in_moderate_t
           std::to_string(phases_with_margin) + " of " + std::to_string(3 * flown) +
               " phases with 3 kt to spare");
 }
+
+} // namespace
 
 
 // **The AI's stall warning is for what she weighs.** The B-2A at her maximum
@@ -9769,9 +9785,17 @@ Arrival arrive(const glideslope::sim::CatalogueEntry& entry,
 // runway to fly round to), arriving `how`: an approach that is not
 // stabilized goes around, for the reason it is not, is flown round the
 // circuit and lands, stopped on the runway; one that is touches down with
-// no go-around.
-void every_landplane_arriving(Arriving how) {
-    const auto taught = everyone_taught("approach-and-landing");
+// no go-around. With `only`, those of them alone - a piece's slice, each one
+// taught - and the flying boat named only where the slice holds her.
+void every_landplane_arriving(Arriving how, const std::vector<std::string>* only = nullptr) {
+    const auto everyone = everyone_taught("approach-and-landing");
+    const std::vector<std::string> taught = only != nullptr ? *only : everyone;
+    std::size_t seaplanes = 0;
+    for (const std::string& id : taught) {
+        check(std::find(everyone.begin(), everyone.end(), id) != everyone.end(),
+              id + " is taught the approach");
+        seaplanes += glideslope::sim::find_aircraft(data(), id).seaplane ? 1U : 0U;
+    }
     const glideslope::sim::Runway runway = a_runway();
     std::size_t flown = 0;
     std::size_t left_out = 0;
@@ -9812,25 +9836,27 @@ void every_landplane_arriving(Arriving how) {
     }
     check(wrong.empty(), std::to_string(wrong.size()) + " things went wrong, the first: " +
                              (wrong.empty() ? "" : wrong.front()));
-    check(flown + left_out == taught.size() && left_out == 1,
+    check(flown + left_out == taught.size() && left_out == seaplanes &&
+              (only != nullptr || left_out == 1),
           "every landplane taught the approach arrived, the flying boat named: " +
-              std::to_string(flown) + " of " + std::to_string(taught.size() - left_out));
+              std::to_string(flown) + " of " + std::to_string(taught.size() - left_out) +
+              (only != nullptr ? "; this piece holds " + std::to_string(taught.size()) +
+                                     " of the " + std::to_string(everyone.size()) + " taught"
+                               : std::string()));
 }
 
 } // namespace
 
 // **An approach flown 20 kt fast goes around and then lands**: under the
 // 500 ft gate more than ten knots over her reference speed is not a
-// stabilized approach (sim::StabilizedApproach).
-GLIDESLOPE_TEST(an_approach_twenty_knots_fast_at_the_gate_goes_around_and_lands) {
-    every_landplane_arriving(Arriving::fast);
-}
+// stabilized approach (sim::StabilizedApproach). In thirds of the aeroplanes
+// taught the approach, a test each (`pr_piece_families`, at the end of this
+// file): as one test it took 532 s on Linux debug's runners.
 
 // **An approach too high to touch down in the touchdown zone goes around
-// and then lands.**
-GLIDESLOPE_TEST(an_approach_too_high_to_touch_down_in_the_zone_goes_around_and_lands) {
-    every_landplane_arriving(Arriving::high);
-}
+// and then lands.** In thirds of the aeroplanes taught the approach, a test
+// each (`pr_piece_families`, at the end of this file): as one test it took
+// 525 s on Linux debug's runners.
 
 // **And an approach flown well does not go around**: from two miles out on
 // the glidepath at her reference speed, she touches down with no go-around.
@@ -12176,14 +12202,20 @@ void check_short_of_fuel(const std::set<std::string>& came_back,
 // **Each of `aheads`, a person's who stays in the circuit, ahead of each of
 // `behinds`**: the one behind leaves the circuit within
 // `longest_behind_a_person_s`, kept 500 ft or 1.5 nm from her all the
-// while and for `after_leaving_s` after; every pair asserted flown.
+// while and for `after_leaving_s` after; every pair asserted flown, in
+// each of `thens`: by default both - she stays for the whole run, and she
+// stays until the one behind holds and then lands.
+const std::vector<Then>& both_stays() {
+    static const std::vector<Then> thens{Then::ahead_taken_and_stays,
+                                         Then::ahead_stays_until_the_one_behind_holds};
+    return thens;
+}
 void behind_persons_who_stay(const std::vector<std::string>& aheads,
-                             const std::vector<std::string>& behinds) {
+                             const std::vector<std::string>& behinds,
+                             const std::vector<Then>& thens = both_stays()) {
     std::set<std::tuple<std::string, std::string, int>> flown;
     std::vector<std::string> wrong;
     double longest_s = 0.0;
-    const std::vector<Then> thens{Then::ahead_taken_and_stays,
-                                  Then::ahead_stays_until_the_one_behind_holds};
     std::set<std::string> came_back_short;
     std::set<std::string> named_short;
     // **Where her hold is**: never nearer than the furthest any circuit is
@@ -12592,13 +12624,10 @@ void departures_behind_persons_who_stay(const std::vector<std::string>& circuits
 // flights - the first two situations in six tests of the one in the circuit
 // and the situation, and the one behind a person who stays in four tests of
 // a pair each (`pr_piece_families`, at the end of this file): as two tests
-// they took 1,503 and 947 s on Linux debug's runners. Every landplane with
-// every other in each, 900 flights, are the fifteen tests below, every
-// night (gust_sweep).
-GLIDESLOPE_TEST(an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each) {
-    const std::vector<std::string> two = slowest_and_fastest();
-    departures_behind_persons_who_stay(two, two);
-}
+// they took 1,503 and 947 s on Linux debug's runners; and the departure
+// behind a person who stays in two tests of the person's aircraft (as one
+// test it took 524 s there). Every landplane with every other in each, 900
+// flights, are the fifteen tests below, every night (gust_sweep).
 
 // **An AI aircraft behind a person who flies away from the circuit comes
 // back and lands** (sim::left_the_circuit_by_hand): the person stays in the
@@ -12624,12 +12653,18 @@ GLIDESLOPE_TEST(a_person_who_lines_up_and_rolls_with_an_ai_aircraft_2_nm_out_is_
 // pair: which is why the AI's keeping apart starts at `lining_up_far_nm`.
 // The slowest and the fastest each with each; each pair's least is
 // printed, and the lift-off within 1.5 nm and the loss asserted for every
-// one, so that a change that kept them apart turns this red, to be read.
-GLIDESLOPE_TEST(a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_lifts_off_inside_the_minimum_of_her) {
-    const std::vector<std::string> two = slowest_and_fastest();
+// one, so that a change that kept them apart turns this red, to be read. In
+// two tests of the AI aircraft at 200 ft (`pr_piece_families`, at the end of
+// this file): as one test it took 586 s on Linux debug's runners.
+namespace {
+
+// Each of `departures`, a person's, rolling under each of `circuits` at
+// 200 ft; every pair asserted flown.
+void persons_rolling_under_at_200_ft(const std::vector<std::string>& circuits,
+                                     const std::vector<std::string>& departures) {
     std::size_t flown = 0;
-    for (const std::string& circuit_id : two) {
-        for (const std::string& departure_id : two) {
+    for (const std::string& circuit_id : circuits) {
+        for (const std::string& departure_id : departures) {
             const StraightAndCircuit r = circuit_and_departure(
                 circuit_id, departure_id, true, Whose::person_rolling_at_once);
             ++flown;
@@ -12643,8 +12678,12 @@ GLIDESLOPE_TEST(a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_l
             check(r.wreck.empty(), circuit_id + " and " + departure_id + ": wrecked: " + r.wreck);
         }
     }
-    check(flown == two.size() * two.size(), "every pair flown: " + std::to_string(flown));
+    check(flown == circuits.size() * departures.size(),
+          "every pair flown: " + std::to_string(flown) + " of " +
+              std::to_string(circuits.size() * departures.size()));
 }
+
+} // namespace
 
 // Down the approach: in two tests of the person's aircraft
 // (`pr_piece_families`, at the end of this file) - as one test it took
@@ -15330,6 +15369,21 @@ HeldAfterTakeOff no_plan_after_take_off(const std::string& id, double to_ft = no
     return out;
 }
 
+// **Every landplane of the catalogue**, in its order: the flying boat named
+// and left out - she takes off from water, not a runway.
+std::vector<std::string> catalogue_landplanes() {
+    std::vector<std::string> out;
+    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
+        if (entry.seaplane) {
+            std::printf("  left out - %s: a flying boat takes off from water, not a runway\n",
+                        entry.id.c_str());
+            continue;
+        }
+        out.push_back(entry.id);
+    }
+    return out;
+}
+
 } // namespace
 
 // **Every landplane given a take-off to 3,000 ft and no plan holds it for
@@ -15344,8 +15398,13 @@ HeldAfterTakeOff no_plan_after_take_off(const std::string& id, double to_ft = no
 // 174 kt initial climb speed, under her clean wing's stall, and was left
 // holding 177 kt at 3,000 ft: she stalled into the ground 41 s after the
 // hand-over. The space is every aeroplane in the catalogue that takes off
-// from a runway; the flying boat is named and left out.
-GLIDESLOPE_TEST(every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it_for_ten_minutes) {
+// from a runway; the flying boat is named and left out. In thirds of the
+// landplanes, a test each (`pr_piece_families`, at the end of this file): as
+// one test it took 581 s on Linux debug's runners; the fifteen are held
+// there. With `only`, those landplanes alone - a piece's slice.
+namespace {
+
+void every_landplane_holds_3000_ft_with_no_plan(const std::vector<std::string>* only = nullptr) {
     // **Bounds of their own past the 100 ft, for any that need one**: none
     // now. Until 2026-11-05 the F-22A had one, 450 ft: handed over with her
     // gear down - no AI take-off raised it - her thrust vectoring was off
@@ -15355,24 +15414,20 @@ GLIDESLOPE_TEST(every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it
     // be one flown, so a bound left behind for one no longer in the
     // catalogue fails.
     const std::map<std::string, double> capture_over_ft = {};
-    std::size_t landplanes = 0;
+    const std::vector<std::string> landplanes = catalogue_landplanes();
+    const std::vector<std::string> ids = only != nullptr ? *only : landplanes;
     std::vector<std::string> flown;
-    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
-        if (entry.seaplane) {
-            std::printf("  left out - %s: a flying boat takes off from water, not a runway\n",
-                        entry.id.c_str());
-            continue;
-        }
-        ++landplanes;
-        const HeldAfterTakeOff r = no_plan_after_take_off(entry.id);
-        flown.push_back(entry.id);
+    for (const std::string& id : ids) {
+        check(std::find(landplanes.begin(), landplanes.end(), id) != landplanes.end(),
+              id + " is a landplane of the catalogue");
+        const HeldAfterTakeOff r = no_plan_after_take_off(id);
+        flown.push_back(id);
         std::printf("  %s: %s; handed over at %.0f s, %.0f ft, %.0f kt, %+.0f ft/min; held "
                     "%.0f s, lowest %.0f ft, %+.0f ft past at most, within %.0f ft after "
                     "two minutes, %.0f ft at the end; slowest %.0f kt\n",
-                    entry.id.c_str(), r.wreck.empty() ? "flying" : r.wreck.c_str(), r.handed_s,
+                    id.c_str(), r.wreck.empty() ? "flying" : r.wreck.c_str(), r.handed_s,
                     r.handed_ft, r.handed_kts, r.handed_fpm, r.held_s, r.lowest_ft,
                     r.most_over_ft, r.settled_off_ft, r.end_ft, r.slowest_kts);
-        const std::string& id = entry.id;
         check(r.wreck.empty(), id + " was not wrecked: " + r.wreck);
         check(r.handed_over, id + "'s take-off was over");
         check(r.held_s >= no_plan_held_s,
@@ -15397,15 +15452,18 @@ GLIDESLOPE_TEST(every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it
               id + " kept four fifths of the speed she was handed over at: " +
                   std::to_string(r.slowest_kts) + " kt");
     }
-    check(landplanes == 15 && flown.size() == landplanes,
+    // A piece holds its share; the pieces' coverage test holds the fifteen.
+    check(flown.size() == ids.size() && (only != nullptr || landplanes.size() == 15),
           "every one of the catalogue's 15 landplanes flown: " + std::to_string(flown.size()) +
-              " of " + std::to_string(landplanes));
+              " of " + std::to_string(ids.size()));
     for (const auto& [id, over_ft] : capture_over_ft) {
-        check(std::find(flown.begin(), flown.end(), id) != flown.end(),
+        check(std::find(landplanes.begin(), landplanes.end(), id) != landplanes.end(),
               id + ", given a capture bound of " + std::to_string(over_ft) +
                   " ft, is a landplane flown here");
     }
 }
+
+} // namespace
 
 // **Every landplane given a take-off with no plan is within 2 ft of her
 // height from 75 s after the hand-over, and stays there** (Autopilot::
@@ -15417,25 +15475,28 @@ GLIDESLOPE_TEST(every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it
 // capture's 7, the slowest is within 2 ft 64 s after the hand-over: the
 // 747-400 at 650 ft, handed over 412 ft above it because her flaps came up
 // past it. The 75 s is that and a margin. The space is every landplane at
-// both heights; the flying boat is named and left out.
-GLIDESLOPE_TEST(every_landplane_given_a_take_off_with_no_plan_is_within_2_ft_of_her_height_from_75_s_after_the_hand_over) {
+// both heights; the flying boat is named and left out. In thirds of the
+// landplanes, both heights each, a test each (`pr_piece_families`, at the
+// end of this file): as one test it took 606 s on Linux debug's runners; the
+// fifteen are held there. With `only`, those landplanes alone - a piece's
+// slice.
+namespace {
+
+void every_landplane_within_2_ft_with_no_plan(const std::vector<std::string>* only = nullptr) {
     constexpr double within_after_s = 75.0;
     constexpr double held_s = 300.0;
-    const std::vector<double> heights = {650.0, 3000.0};
-    std::size_t landplanes = 0;
+    const std::vector<int> heights = {650, 3000};
+    const std::vector<std::string> landplanes = catalogue_landplanes();
+    const std::vector<std::string> ids = only != nullptr ? *only : landplanes;
     std::size_t flown = 0;
-    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
-        if (entry.seaplane) {
-            std::printf("  left out - %s: a flying boat takes off from water, not a runway\n",
-                        entry.id.c_str());
-            continue;
-        }
-        ++landplanes;
-        for (const double to_ft : heights) {
-            const HeldAfterTakeOff r = no_plan_after_take_off(entry.id, to_ft, held_s);
+    for (const std::string& id : ids) {
+        check(std::find(landplanes.begin(), landplanes.end(), id) != landplanes.end(),
+              id + " is a landplane of the catalogue");
+        for (const int height_ft : heights) {
+            const double to_ft = static_cast<double>(height_ft);
+            const HeldAfterTakeOff r = no_plan_after_take_off(id, to_ft, held_s);
             ++flown;
-            const std::string what =
-                entry.id + " to " + std::to_string(static_cast<int>(to_ft)) + " ft";
+            const std::string what = id + " to " + std::to_string(height_ft) + " ft";
             std::printf("  %s: %s; handed over at %.0f ft, %+.0f ft/min, %.0f kt; within %.0f ft "
                         "from %.1f s after, at her height from %.1f s; %+.1f ft past at most; "
                         "%.1f ft at the end\n",
@@ -15451,10 +15512,13 @@ GLIDESLOPE_TEST(every_landplane_given_a_take_off_with_no_plan_is_within_2_ft_of_
                       std::to_string(r.last_off_s) + " s");
         }
     }
-    check(landplanes == 15 && flown == landplanes * heights.size(),
+    // A piece holds its share; the pieces' coverage test holds the fifteen.
+    check(flown == ids.size() * heights.size() && (only != nullptr || landplanes.size() == 15),
           "every one of the catalogue's 15 landplanes flown to both heights: " +
-              std::to_string(flown) + " of " + std::to_string(landplanes * heights.size()));
+              std::to_string(flown) + " of " + std::to_string(ids.size() * heights.size()));
 }
+
+} // namespace
 
 // **Every landplane taken off with no plan to 650 ft goes no more than
 // 100 ft past it** (sim::Departure::level_off_at_end), from brakes off to
@@ -15959,6 +16023,44 @@ std::vector<int> every_when_n() {
 const char* const speed_words[2]{"slowest", "fastest"};
 std::string one_of_two(std::size_t i) { return slowest_and_fastest().at(i); }
 
+// The first, middle or last third of `all` (k 0, 1 or 2), in its order.
+const char* const third_words[3]{"first", "middle", "last"};
+std::vector<std::string> third_of(const std::vector<std::string>& all, std::size_t k) {
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (i * 3 / all.size() == k) {
+            out.push_back(all[i]);
+        }
+    }
+    return out;
+}
+
+// Every aeroplane of the catalogue, in its order.
+std::vector<std::string> catalogue_ids() {
+    std::vector<std::string> out;
+    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
+        out.push_back(entry.id);
+    }
+    return out;
+}
+
+// The two ways a person stays in the circuit (`both_stays`), by number, and
+// back.
+std::vector<int> stay_ns() {
+    std::vector<int> out;
+    for (const Then t : both_stays()) {
+        out.push_back(static_cast<int>(t));
+    }
+    return out;
+}
+std::vector<Then> thens_of(const std::vector<int>& ns) {
+    std::vector<Then> out;
+    for (const int n : ns) {
+        out.push_back(static_cast<Then>(n));
+    }
+    return out;
+}
+
 const std::vector<PrFamily>& pr_piece_families() {
     static const std::vector<PrFamily> families = [] {
         std::vector<PrFamily> out;
@@ -16020,22 +16122,43 @@ const std::vector<PrFamily>& pr_piece_families() {
             out.push_back(std::move(f));
         }
         // **Behind a person who stays in the circuit**, a pair a piece: her
-        // two flights, taken and staying, and staying until she holds.
+        // two flights, taken and staying, and staying until she holds - but
+        // the slowest behind the slowest, a flight a piece (as one piece it
+        // took 555 s on Linux debug's runners).
         {
             PrFamily f{"an_ai_aircraft_behind_a_person_who_stays_in_the_circuit_leaves_it_kept_apart_the_slowest_and_the_fastest_each_with_each",
                        [] {
                            const auto two = slowest_and_fastest();
-                           return cases_of({two, two});
+                           return cases_of({two, two, stay_ns()});
                        },
-                       [](const PrSlice& s) { behind_persons_who_stay(s.firsts, s.seconds); },
+                       [](const PrSlice& s) {
+                           behind_persons_who_stay(s.firsts, s.seconds, thens_of(s.whens));
+                       },
                        {}};
             for (std::size_t a = 0; a < 2; ++a) {
                 for (std::size_t b = 0; b < 2; ++b) {
-                    f.pieces.push_back({std::string("the_") + speed_words[b] + "_behind_a_persons_" +
-                                            speed_words[a] +
-                                            "_who_stays_in_the_circuit_leaves_it_kept_apart",
-                                        [a, b] {
-                                            return PrSlice{{one_of_two(a)}, {one_of_two(b)}};
+                    const std::string the = std::string("the_") + speed_words[b] +
+                                            "_behind_a_persons_" + speed_words[a] +
+                                            "_who_stays_in_the_circuit_";
+                    if (a == 0 && b == 0) {
+                        f.pieces.push_back(
+                            {the + "for_good_leaves_it_kept_apart", [] {
+                                 return PrSlice{{one_of_two(0)},
+                                                {one_of_two(0)},
+                                                {static_cast<int>(Then::ahead_taken_and_stays)}};
+                             }});
+                        f.pieces.push_back(
+                            {the + "until_she_holds_leaves_it_and_lands_after_her_kept_apart", [] {
+                                 return PrSlice{
+                                     {one_of_two(0)},
+                                     {one_of_two(0)},
+                                     {static_cast<int>(Then::ahead_stays_until_the_one_behind_holds)}};
+                             }});
+                        continue;
+                    }
+                    f.pieces.push_back({the + "leaves_it_kept_apart", [a, b] {
+                                            return PrSlice{{one_of_two(a)}, {one_of_two(b)},
+                                                           stay_ns()};
                                         }});
                 }
             }
@@ -16135,13 +16258,21 @@ const std::vector<PrFamily>& pr_piece_families() {
                            behind_persons_who_fly_away(s.firsts, s.seconds, b);
                        },
                        {}};
-            for (std::size_t a = 0; a < 2; ++a) {
-                f.pieces.push_back({std::string("an_ai_aircraft_behind_a_persons_") +
-                                        speed_words[a] +
-                                        "_who_flies_away_down_the_approach_comes_back_and_lands_"
-                                        "kept_apart",
-                                    [a, bearings] {
-                                        return PrSlice{{one_of_two(a)}, slowest_and_fastest(),
+            // Behind the person's fastest, both a piece; behind her
+            // slowest, a flight a piece (as one piece it took 547 s on
+            // Linux debug's runners).
+            f.pieces.push_back({"an_ai_aircraft_behind_a_persons_fastest_who_flies_away_down_the_"
+                                "approach_comes_back_and_lands_kept_apart",
+                                [bearings] {
+                                    return PrSlice{{one_of_two(1)}, slowest_and_fastest(),
+                                                   bearings()};
+                                }});
+            for (std::size_t b = 0; b < 2; ++b) {
+                f.pieces.push_back({std::string("the_") + speed_words[b] +
+                                        "_behind_a_persons_slowest_who_flies_away_down_the_"
+                                        "approach_comes_back_and_lands_kept_apart",
+                                    [b, bearings] {
+                                        return PrSlice{{one_of_two(0)}, {one_of_two(b)},
                                                        bearings()};
                                     }});
             }
@@ -16246,6 +16377,116 @@ const std::vector<PrFamily>& pr_piece_families() {
             }
             out.push_back(std::move(f));
         }
+        // **An AI departure behind a person who stays in the circuit**, the
+        // person's aircraft a piece: two flights each.
+        {
+            PrFamily f{"an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each",
+                       [] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two});
+                       },
+                       [](const PrSlice& s) {
+                           departures_behind_persons_who_stay(s.firsts, s.seconds);
+                       },
+                       {}};
+            for (std::size_t a = 0; a < 2; ++a) {
+                f.pieces.push_back({std::string("the_slowest_and_the_fastest_departing_behind_a_"
+                                                "persons_") +
+                                        speed_words[a] +
+                                        "_who_stays_in_the_circuit_depart_kept_apart",
+                                    [a] { return PrSlice{{one_of_two(a)}, slowest_and_fastest()}; }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **A person rolling under an AI aircraft at 200 ft**, the AI
+        // aircraft a piece: two flights each.
+        {
+            PrFamily f{"a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_lifts_off_inside_the_minimum_of_her",
+                       [] {
+                           const auto two = slowest_and_fastest();
+                           return cases_of({two, two});
+                       },
+                       [](const PrSlice& s) {
+                           persons_rolling_under_at_200_ft(s.firsts, s.seconds);
+                       },
+                       {}};
+            for (std::size_t a = 0; a < 2; ++a) {
+                f.pieces.push_back({std::string("a_person_who_lines_up_and_rolls_under_the_") +
+                                        speed_words[a] +
+                                        "_at_200_ft_lifts_off_inside_the_minimum_of_her",
+                                    [a] { return PrSlice{{one_of_two(a)}, slowest_and_fastest()}; }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **A take-off with no plan after it**, held at 3,000 ft for ten
+        // minutes, and within 2 ft from 75 s after the hand-over at 650 and
+        // 3,000 ft: a third of the catalogue's landplanes a piece, in its
+        // order.
+        for (const bool within_2_ft : {false, true}) {
+            PrFamily f{within_2_ft ? "every_landplane_given_a_take_off_with_no_plan_is_within_2_ft_of_her_height_from_75_s_after_the_hand_over"
+                                   : "every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it_for_ten_minutes",
+                       [] { return cases_of({catalogue_landplanes(), {"-"}}); },
+                       [within_2_ft](const PrSlice& s) {
+                           if (within_2_ft) {
+                               every_landplane_within_2_ft_with_no_plan(&s.firsts);
+                           } else {
+                               every_landplane_holds_3000_ft_with_no_plan(&s.firsts);
+                           }
+                       },
+                       {}};
+            for (std::size_t k = 0; k < 3; ++k) {
+                f.pieces.push_back(
+                    {std::string("the_") + third_words[k] +
+                         (within_2_ft ? "_third_of_the_landplanes_given_a_take_off_with_no_plan_are_"
+                                        "within_2_ft_of_their_height_from_75_s_after_the_hand_over"
+                                      : "_third_of_the_landplanes_given_a_take_off_to_3000_ft_and_no_"
+                                        "plan_hold_it_for_ten_minutes"),
+                     [k] { return PrSlice{third_of(catalogue_landplanes(), k), {"-"}}; }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **No stall noticed in moderate turbulence**: a third of the
+        // catalogue a piece, in its order.
+        {
+            PrFamily f{"the_ai_pilot_notices_no_stall_cruising_or_climbing_in_moderate_turbulence",
+                       [] { return cases_of({catalogue_ids(), {"-"}}); },
+                       [](const PrSlice& s) { every_aeroplane_in_moderate_turbulence(&s.firsts); },
+                       {}};
+            for (std::size_t k = 0; k < 3; ++k) {
+                f.pieces.push_back({std::string("the_ai_pilot_notices_no_stall_in_the_") +
+                                        third_words[k] +
+                                        "_third_of_the_catalogue_cruising_or_climbing_in_"
+                                        "moderate_turbulence",
+                                    [k] { return PrSlice{third_of(catalogue_ids(), k), {"-"}}; }});
+            }
+            out.push_back(std::move(f));
+        }
+        // **An approach not stabilized, fast or high**: a third of the
+        // aeroplanes taught the approach a piece, in the order they are
+        // taught - the flying boat named in the piece that holds her.
+        for (const bool fast : {true, false}) {
+            PrFamily f{fast ? "an_approach_twenty_knots_fast_at_the_gate_goes_around_and_lands"
+                            : "an_approach_too_high_to_touch_down_in_the_zone_goes_around_and_lands",
+                       [] { return cases_of({everyone_taught("approach-and-landing"), {"-"}}); },
+                       [fast](const PrSlice& s) {
+                           every_landplane_arriving(fast ? Arriving::fast : Arriving::high,
+                                                    &s.firsts);
+                       },
+                       {}};
+            for (std::size_t k = 0; k < 3; ++k) {
+                f.pieces.push_back(
+                    {std::string("the_") + third_words[k] +
+                         (fast ? "_third_of_the_approaches_twenty_knots_fast_at_the_gate_go_around_"
+                                 "and_land"
+                               : "_third_of_the_approaches_too_high_to_touch_down_in_the_zone_go_"
+                                 "around_and_land"),
+                     [k] {
+                         return PrSlice{third_of(everyone_taught("approach-and-landing"), k),
+                                        {"-"}};
+                     }});
+            }
+            out.push_back(std::move(f));
+        }
         return out;
     }();
     return families;
@@ -16297,7 +16538,7 @@ bool flown_by_pr_pieces(const std::string& whole) {
 } // namespace
 
 // **The pieces a pull request runs between them fly every case of their
-// whole test once**: for each of the thirteen, the whole's space - stated, not
+// whole test once**: for each of the twenty, the whole's space - stated, not
 // read from the pieces - against the union of its pieces' slices, with
 // nothing dropped, nothing twice and nothing outside it; every piece
 // registered under its name, once, and the whole no longer registered.
@@ -16382,7 +16623,16 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
           "the c172p is taught the circuit, so her hand-over without a put-back is flown");
     check(circuit_taught == 14, "the circuit lesson: " + std::to_string(circuit_taught) +
                                     " aeroplanes taught it, not fourteen");
-    check(families.size() == 13 && pieces == 38,
-          "thirteen tests in 38 pieces: " + std::to_string(families.size()) + " in " +
+    // And the fifteen landplanes the whole no-plan take-off tests each held,
+    // and the sixteen aeroplanes of the catalogue the whole turbulence test
+    // flew: each piece holds only its own slice.
+    const std::size_t landplanes = catalogue_landplanes().size();
+    const std::size_t catalogued = catalogue_ids().size();
+    std::printf("  %zu landplanes of %zu aeroplanes in the catalogue\n", landplanes, catalogued);
+    check(landplanes == 15 && catalogued == 16,
+          "the catalogue: " + std::to_string(landplanes) + " landplanes of " +
+              std::to_string(catalogued) + ", not fifteen of sixteen");
+    check(families.size() == 20 && pieces == 59,
+          "twenty tests in 59 pieces: " + std::to_string(families.size()) + " in " +
               std::to_string(pieces));
 }
