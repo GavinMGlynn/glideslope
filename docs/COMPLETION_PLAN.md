@@ -2752,17 +2752,15 @@ The pipeline: its length, its caches and what it costs a pull request.
       from the runner's own copy where it has the commit. Done 2026-12-12:
       all 81 of main's Windows configures from 12-04 to 12-11 took 81 to
       169 s.
-- [ ] **Every test a pull request runs takes under 10 minutes on CI's
+- [x] **Every test a pull request runs takes under 10 minutes on CI's
       Linux debug** (the owner's scope, 2026-12-12; tests labelled nightly,
       timing or gust_sweep are out of it). Fifteen took 610 to 1,503 s.
       *Verification: every such test's figure in tests/ci_costs/linux-debug.txt
-      under 600 s.* Done 2026-12-12: thirteen walking tests are 38 pieces,
-      their coverage asserted; every lesson is 21 pieces of two; the
-      copilot's landing leaves once she is at rest; the Clang check is in
-      thirds. Measured on three green runs, every test a pull request runs
-      is under 600 s - the two circuit lessons' thirds 79 to 195 s - but the
-      diversion with her hold out of reach (604 s), now in two pieces.
-      Owed: those two measured.
+      under 600 s.* Done 2026-12-13: every test over 500 s on a recent run
+      split in pieces, their coverage asserted (the owner's line, for slow
+      runners); measured on two green runs, all 1,868 are under 600 s. Two
+      stay whole, with nothing honest to split: four players joining on
+      final (588 s) and the copilot's recorded landing (562 s).
 - [x] **A Windows test job on a newer runner image than its build fails
       every script check**: the Python the build found is not there.
       *Verification: a Windows test job on another image from its build
@@ -2825,8 +2823,8 @@ The pipeline: its length, its caches and what it costs a pull request.
       of runs on main.* The dealing already weighs a test that holds the
       runner; over 141 macOS shards real time was 0.94 to 1.02 times the
       estimate in the middle, as on every system, and the worst, 1.43, came
-      from 38 unmeasured tests. Table measured 2026-12-12 and 12-13 but for
-      the diversion's two new pieces. Owed: those measured, then the week.
+      from 38 unmeasured tests. Table measured 2026-12-13, nothing in it
+      estimated or gone. Owed: the week, from this landing on main.
 
 ---
 
