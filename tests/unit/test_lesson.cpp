@@ -7111,22 +7111,22 @@ GLIDESLOPE_TEST(the_ai_climbs_half_the_gust_factor_faster_in_gusts_or_turbulence
 // flown here.
 //
 // In thirds of the catalogue, a test each (`pr_piece_families`, at the end
-// of this file): as one test it took 543 s on Linux debug's runners. With
-// `only`, those of the catalogue alone - a piece's slice.
+// of this file): as one test it took 543 s on Linux debug's runners. `only`
+// is a piece's slice of the catalogue; the coverage test holds the sixteen.
 namespace {
 
-void every_aeroplane_in_moderate_turbulence(const std::vector<std::string>* only = nullptr) {
+void every_aeroplane_in_moderate_turbulence(const std::vector<std::string>& only) {
     constexpr double to_spare_kts = 3.0;
     const char* const phase_names[3] = {"cruise", "climb", "plan floor"};
     std::vector<glideslope::sim::CatalogueEntry> roster;
     for (const auto& entry : glideslope::sim::read_catalogue(data())) {
-        if (only == nullptr || std::find(only->begin(), only->end(), entry.id) != only->end()) {
+        if (std::find(only.begin(), only.end(), entry.id) != only.end()) {
             roster.push_back(entry);
         }
     }
-    check(only == nullptr || roster.size() == only->size(),
+    check(roster.size() == only.size(),
           "every aeroplane of the slice is in the catalogue: " + std::to_string(roster.size()) +
-              " of " + std::to_string(only == nullptr ? 0 : only->size()));
+              " of " + std::to_string(only.size()));
     std::size_t flown = 0;
     std::size_t not_watched = 0;
     std::size_t phases_with_margin = 0;
@@ -15369,19 +15369,25 @@ HeldAfterTakeOff no_plan_after_take_off(const std::string& id, double to_ft = no
     return out;
 }
 
-// **Every landplane of the catalogue**, in its order: the flying boat named
-// and left out - she takes off from water, not a runway.
+// **Every landplane of the catalogue**, in its order: the flying boat left
+// out - she takes off from water, not a runway (`say_the_flying_boat_left_out`
+// names her, once in each piece's log).
 std::vector<std::string> catalogue_landplanes() {
     std::vector<std::string> out;
+    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
+        if (!entry.seaplane) {
+            out.push_back(entry.id);
+        }
+    }
+    return out;
+}
+void say_the_flying_boat_left_out() {
     for (const auto& entry : glideslope::sim::read_catalogue(data())) {
         if (entry.seaplane) {
             std::printf("  left out - %s: a flying boat takes off from water, not a runway\n",
                         entry.id.c_str());
-            continue;
         }
-        out.push_back(entry.id);
     }
-    return out;
 }
 
 } // namespace
@@ -15401,10 +15407,10 @@ std::vector<std::string> catalogue_landplanes() {
 // from a runway; the flying boat is named and left out. In thirds of the
 // landplanes, a test each (`pr_piece_families`, at the end of this file): as
 // one test it took 581 s on Linux debug's runners; the fifteen are held
-// there. With `only`, those landplanes alone - a piece's slice.
+// there. `only` is a piece's slice of the landplanes.
 namespace {
 
-void every_landplane_holds_3000_ft_with_no_plan(const std::vector<std::string>* only = nullptr) {
+void every_landplane_holds_3000_ft_with_no_plan(const std::vector<std::string>& only) {
     // **Bounds of their own past the 100 ft, for any that need one**: none
     // now. Until 2026-11-05 the F-22A had one, 450 ft: handed over with her
     // gear down - no AI take-off raised it - her thrust vectoring was off
@@ -15414,8 +15420,9 @@ void every_landplane_holds_3000_ft_with_no_plan(const std::vector<std::string>* 
     // be one flown, so a bound left behind for one no longer in the
     // catalogue fails.
     const std::map<std::string, double> capture_over_ft = {};
+    say_the_flying_boat_left_out();
     const std::vector<std::string> landplanes = catalogue_landplanes();
-    const std::vector<std::string> ids = only != nullptr ? *only : landplanes;
+    const std::vector<std::string>& ids = only;
     std::vector<std::string> flown;
     for (const std::string& id : ids) {
         check(std::find(landplanes.begin(), landplanes.end(), id) != landplanes.end(),
@@ -15453,9 +15460,9 @@ void every_landplane_holds_3000_ft_with_no_plan(const std::vector<std::string>* 
                   std::to_string(r.slowest_kts) + " kt");
     }
     // A piece holds its share; the pieces' coverage test holds the fifteen.
-    check(flown.size() == ids.size() && (only != nullptr || landplanes.size() == 15),
-          "every one of the catalogue's 15 landplanes flown: " + std::to_string(flown.size()) +
-              " of " + std::to_string(ids.size()));
+    check(flown.size() == ids.size(), "every landplane of the slice flown: " +
+                                          std::to_string(flown.size()) + " of " +
+                                          std::to_string(ids.size()));
     for (const auto& [id, over_ft] : capture_over_ft) {
         check(std::find(landplanes.begin(), landplanes.end(), id) != landplanes.end(),
               id + ", given a capture bound of " + std::to_string(over_ft) +
@@ -15478,16 +15485,16 @@ void every_landplane_holds_3000_ft_with_no_plan(const std::vector<std::string>* 
 // both heights; the flying boat is named and left out. In thirds of the
 // landplanes, both heights each, a test each (`pr_piece_families`, at the
 // end of this file): as one test it took 606 s on Linux debug's runners; the
-// fifteen are held there. With `only`, those landplanes alone - a piece's
-// slice.
+// fifteen are held there. `only` is a piece's slice of the landplanes.
 namespace {
 
-void every_landplane_within_2_ft_with_no_plan(const std::vector<std::string>* only = nullptr) {
+void every_landplane_within_2_ft_with_no_plan(const std::vector<std::string>& only) {
     constexpr double within_after_s = 75.0;
     constexpr double held_s = 300.0;
     const std::vector<int> heights = {650, 3000};
+    say_the_flying_boat_left_out();
     const std::vector<std::string> landplanes = catalogue_landplanes();
-    const std::vector<std::string> ids = only != nullptr ? *only : landplanes;
+    const std::vector<std::string>& ids = only;
     std::size_t flown = 0;
     for (const std::string& id : ids) {
         check(std::find(landplanes.begin(), landplanes.end(), id) != landplanes.end(),
@@ -15513,8 +15520,8 @@ void every_landplane_within_2_ft_with_no_plan(const std::vector<std::string>* on
         }
     }
     // A piece holds its share; the pieces' coverage test holds the fifteen.
-    check(flown == ids.size() * heights.size() && (only != nullptr || landplanes.size() == 15),
-          "every one of the catalogue's 15 landplanes flown to both heights: " +
+    check(flown == ids.size() * heights.size(),
+          "every landplane of the slice flown to both heights: " +
               std::to_string(flown) + " of " + std::to_string(ids.size() * heights.size()));
 }
 
@@ -16428,9 +16435,9 @@ const std::vector<PrFamily>& pr_piece_families() {
                        [] { return cases_of({catalogue_landplanes(), {"-"}}); },
                        [within_2_ft](const PrSlice& s) {
                            if (within_2_ft) {
-                               every_landplane_within_2_ft_with_no_plan(&s.firsts);
+                               every_landplane_within_2_ft_with_no_plan(s.firsts);
                            } else {
-                               every_landplane_holds_3000_ft_with_no_plan(&s.firsts);
+                               every_landplane_holds_3000_ft_with_no_plan(s.firsts);
                            }
                        },
                        {}};
@@ -16450,7 +16457,7 @@ const std::vector<PrFamily>& pr_piece_families() {
         {
             PrFamily f{"the_ai_pilot_notices_no_stall_cruising_or_climbing_in_moderate_turbulence",
                        [] { return cases_of({catalogue_ids(), {"-"}}); },
-                       [](const PrSlice& s) { every_aeroplane_in_moderate_turbulence(&s.firsts); },
+                       [](const PrSlice& s) { every_aeroplane_in_moderate_turbulence(s.firsts); },
                        {}};
             for (std::size_t k = 0; k < 3; ++k) {
                 f.pieces.push_back({std::string("the_ai_pilot_notices_no_stall_in_the_") +
@@ -16595,9 +16602,10 @@ GLIDESLOPE_TEST(the_pieces_a_pull_request_runs_between_them_fly_every_case_of_th
     for (const std::string& w : wrong) {
         std::printf("  WRONG: %s\n", w.c_str());
     }
-    // The whole going-around tests, level and beside rising ground, held
+    // The whole going-around tests, level and beside rising ground, and the
+    // whole approaches twenty knots fast and too high for the zone, held
     // exactly one flying boat among those taught the approach; each piece
-    // checks only the seaplanes of its own slice, so the whole's count is
+    // checks only the seaplanes of its own slice, so the wholes' count is
     // held here.
     std::size_t seaplanes = 0;
     for (const std::string& id : everyone_taught("approach-and-landing")) {

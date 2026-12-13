@@ -60,7 +60,7 @@ Locally on linux-debug, four at once: every one of the 23 new pieces passed
 | the slowest, the fastest behind a person's slowest flying away | 99, 72 |
 
 The two one-flight splits are uneven: 44:56 and 58:42 of their pair locally,
-so at the measured 555 and 547 s the larger is about 310 to 320 s on CI -
+so at the measured 556 and 548 s the larger is about 312 to 318 s on CI -
 still well under 500.
 
 The coverage test passed (24 s). **Seen red:** the departure pieces' slices
@@ -71,6 +71,15 @@ cut to the slowest departing alone (`{one_of_two(0)}`): it failed with
 
 In all seven, each whole taken out and each piece added at its share of the
 whole's figure, rounded up - on linux-debug the longer of the table's figure
-and the longest recent run's (202, 294, 194, 181, 178, 175, 262 s; the two
-one-flight splits 278 and 274) - with a dated header line saying they are
-estimated, until a green run measures them.
+and the longest recent run's (202, 294, 194, 181, 178, 175, 262 s) - with a
+dated header line saying they are estimated, until a green run measures
+them. The two one-flight splits are estimated at their local shares, not
+halves (from the review): 56% staying until she holds and 44% for good
+(312 and 245 s of 556 on linux-debug), and 58% the slowest and 42% the
+fastest behind a person's slowest flying away (318 and 231 of 548).
+
+From the review, too: the turbulence and no-plan functions take their slice
+by reference, with no whole path left (only pieces call them); the flying
+boat left out is named once in each no-plan piece's log, not by every call
+for the landplanes; and the coverage test's comment names the fast and high
+approaches among the families its one flying boat is held for.
