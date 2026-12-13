@@ -670,7 +670,8 @@ set(GLIDESLOPE_UNIT_TESTS
     the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_calm_air
     the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_the_most_crosswind_from_the_left
     the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_the_most_crosswind_from_the_right
-    the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_the_most_headwind
+    the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_slow_corner_of_its_gate_in_the_most_headwind
+    the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_fast_corner_of_its_gate_in_the_most_headwind
     the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_the_most_tailwind
     the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_its_most_wind_quartering_ahead_from_the_left
     the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_its_most_wind_quartering_ahead_from_the_right
@@ -4443,18 +4444,28 @@ foreach(_case engine:ENGINE_AT=30:24722:24724:a_players_copilot_glides_its_aircr
     if(_what STREQUAL "engine_thinking")
         set(_first -DREFUSED_FIRST=TRUE)
     endif()
+    # **The landing played back at twice real time** (`-DSERVER_PACE=2`, the
+    # server's `--test-pace`): flown at real time it took up to 561 s on
+    # Linux debug's runners, over the 500 a pull request's test is held to;
+    # at twice, 275 s here. Every check is the same; asked now, it stays at
+    # real time.
+    set(_paced)
+    if(_what STREQUAL "land")
+        set(_paced -DSERVER_PACE=2)
+    endif()
     add_test(NAME ${_name}_as_recorded
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_copilot_${_what} -DPORT=${_port}
-            -DPROVIDER=anthropic -DMODEL=claude-haiku-4-5-20251001 -D${_define} ${_first}
+            -DPROVIDER=anthropic -DMODEL=claude-haiku-4-5-20251001 -D${_define} ${_first} ${_paced}
             -DPLAYBACK=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/${_what}-server-anthropic.jsonl
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_copilot.cmake)
     set_tests_properties(${_name}_as_recorded
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
-    # The landing flies in real time until she is at rest, about 555 s of
-    # the session's clock played back; asked now, up to 1,075 s.
+    # The landing flies until she is at rest, about 490 to 555 s of the
+    # session's clock played back - half that on the clock on the wall;
+    # asked now, at real time, up to 1,075 s.
     if(_what STREQUAL "land")
         set_tests_properties(${_name}_as_recorded PROPERTIES TIMEOUT 1800)
     endif()
@@ -4857,13 +4868,23 @@ set(_turns_ports 24834 24887 24897 24917 24927 24937 24820 24828 24852)
 foreach(_turns_run IN ITEMS 0 1 2 3 4 5 6 7 8)
     list(GET _turns_names ${_turns_run} _turns_name)
     list(GET _turns_ports ${_turns_run} _turns_port)
+    # **The four-player run at twice real time** (`-DSERVER_PACE=2`, the
+    # server's `--test-pace`): three landings one after another, it took up
+    # to 587 s on Linux debug's runners, over the 500 a pull request's test
+    # is held to; at twice, 290 s here, every check the same. One run of
+    # four players is the only one that flies the fourth place, so it is not
+    # split; the others stay at real time.
+    set(_turns_paced)
+    if(_turns_run EQUAL 0)
+        set(_turns_paced -DSERVER_PACE=2)
+    endif()
     add_test(NAME ${_turns_name}
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope_cli> -DWINDOW=$<TARGET_FILE:glideslope>
             -DIMPAIR=$<TARGET_FILE:glideslope_impair> -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
             -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}/turns_on_final_${_turns_run} -DPORT=${_turns_port}
-            "-DORDERS=${GLIDESLOPE_TURNS_ON_FINAL}" -DRUN=${_turns_run}
+            "-DORDERS=${GLIDESLOPE_TURNS_ON_FINAL}" -DRUN=${_turns_run} ${_turns_paced}
             -DORBIT=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/route-orbit-over-the-16r-start.txt
             -DORBIT_YSRI=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/route-orbit-over-the-ysri-10-start.txt
             -DPLANAI=${CMAKE_CURRENT_SOURCE_DIR}/data/plans/landing-on-16r-from-6nm.plan
@@ -5537,8 +5558,9 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails)
 
 # **Every lesson there is, chosen in the client with the window, is flown by
 # the server's instructor, handed over, flown by her and debriefed on her
-# own flying**: in twenty-one pieces of
-# two, each every twenty-first lesson of the list from its own, so that ctest
+# own flying**: in twenty pieces of
+# two, each every twenty-first lesson of the list from its own, and two of
+# one (below), so that ctest
 # runs them side by side; each asserts how many it flew of how many it holds.
 # The list is each class's six exercises in turn, so a stride of twenty-one
 # gives a piece two exercises three apart - at most one circuit, the longest.
@@ -5548,26 +5570,60 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_put_back_fails)
 # ten minutes a pull request's test is given. A piece of every twenty-first
 # holds two lessons of a piece of every seventh's six (k and k + 21 are the
 # same modulo seven). See cmake/client_every_lesson.cmake.
+# **The piece from 11 in two** (2026-12-13): the bomber's take-off and the
+# flying boat's circuit took up to 558 s on Linux debug's runners, over the
+# 500 a pull request's test is held to; each is now a piece of its own, every
+# forty-second lesson from 11 and from 32 - one lesson each of the 42. The
+# pieces, FROM/EVERY with FROM counted from 0, are listed once here, and
+# `the_lesson_pieces_between_them_fly_every_lesson_once` asserts that they
+# hold every lesson there is, each once.
+set(GLIDESLOPE_LESSON_PIECES 0/21 1/21 2/21 3/21 4/21 5/21 6/21 7/21 8/21 9/21 10/42 31/42
+    11/21 12/21 13/21 14/21 15/21 16/21 17/21 18/21 19/21 20/21)
 # Each piece's port, from the free ones left in the tests' block.
-set(_lesson_ports 24857 24861 24875 24889 24907 24915 24919 24769 24777 24787 24796 24807
-    24811 24815 24822 24832 24837 24845 24851 24856 24862)
-foreach(_piece RANGE 0 20)
-    list(GET _lesson_ports ${_piece} _port)
-    math(EXPR _first "${_piece} + 1")
-    set(_name every_twenty_first_lesson_from_${_first}_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying)
+set(_lesson_ports 24857 24861 24875 24889 24907 24915 24919 24769 24777 24787 24796 25057
+    24807 24811 24815 24822 24832 24837 24845 24851 24856 24862)
+set(_lesson_strides "21:twenty_first" "42:forty_second")
+set(_lesson_index 0)
+foreach(_piece IN LISTS GLIDESLOPE_LESSON_PIECES)
+    string(REPLACE "/" ";" _piece "${_piece}")
+    list(GET _piece 0 _from)
+    list(GET _piece 1 _every)
+    list(GET _lesson_ports ${_lesson_index} _port)
+    math(EXPR _lesson_index "${_lesson_index} + 1")
+    math(EXPR _first "${_from} + 1")
+    set(_stride "")
+    foreach(_s IN LISTS _lesson_strides)
+        if(_s MATCHES "^${_every}:(.+)$")
+            set(_stride "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    if(_stride STREQUAL "")
+        message(FATAL_ERROR "a lesson piece of every ${_every}th has no name for its stride")
+    endif()
+    set(_name every_${_stride}_lesson_from_${_first}_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying)
+    set(_work every_lesson_${_from})
+    if(NOT _every EQUAL 21)
+        set(_work every_lesson_${_from}_of_${_every})
+    endif()
     add_test(NAME ${_name}
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
             -DCLIENT=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
             -DCHECK=$<TARGET_FILE:glideslope_lesson_check>
             -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/every_lesson_${_piece} -DPORT=${_port}
-            -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DFROM=${_piece} -DEVERY=21
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/${_work} -DPORT=${_port}
+            -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DFROM=${_from} -DEVERY=${_every}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_every_lesson.cmake)
-    # A piece is two lessons, at most one a circuit; its time limit is the
-    # 1,800 s six lessons were given, not ctest's 900 s default.
+    # A piece is two lessons at most, at most one a circuit; its time limit
+    # is the 1,800 s six lessons were given, not ctest's 900 s default.
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 PROCESSORS 2 TIMEOUT 1800)
-    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/every_lesson_${_piece})
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_work})
 endforeach()
+# **Coverage, asserted**: the pieces above, between them, every lesson the
+# command-line client lists, each in one piece and only one.
+add_test(NAME the_lesson_pieces_between_them_fly_every_lesson_once
+    COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+        "-DPIECES=${GLIDESLOPE_LESSON_PIECES}"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/lesson_pieces_cover.cmake)
 
 # **Every aeroplane with a learnt landing, joined on final by the client
 # with the window and left alone, is still at its gate thirty seconds
