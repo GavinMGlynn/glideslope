@@ -6,7 +6,7 @@
 # 2026-12-12: estimated, not measured, until a green run measures them: the thirds of the level go-around and of the Clang check, each a third of its whole's figure rounded up (on Linux debug a third of what #537's run 48931101961 measured, 625 and 607 s); the wholes taken out
 # 2026-12-12: the two circuit lessons' thirds estimated, not measured, until a green run measures them: each a third of its whole's figure above, rounded up; the wholes taken out
 # 2026-12-13: the two pieces of the diversion with her hold out of reach estimated, not measured: each half its whole's figure, rounded up; the whole taken out
-# 2026-12-13: estimated, not measured, until a green run measures them: the J-3 Cub's learnt landing in the most headwind in halves, each half of its whole's figure; the lesson piece from 11 as every forty-second lesson from 11 and from 32, at their shares of it measured locally (0.206 and 0.795); the wholes taken out; the copilot's landing played back and the four-player run on final, now at twice real time, at 0.55 of their figures (275 and 290 s locally against 561 and 587 on CI); all rounded up
+# 2026-12-13: estimated, not measured, until a green run measures them: the J-3 Cub's learnt landing in the most headwind in halves, each half of its whole's figure; the lesson piece from 11 as every forty-second lesson from 11 and from 32, at their shares of it measured locally (0.206 and 0.795); the wholes taken out; all rounded up; and the lesson pieces' coverage test at 2 s, as measured locally
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1380,7 +1380,7 @@
 1 fixed_gear_stays_down_when_the_lever_is_raised
 2 flown_with_the_flaps_left_up_the_landing_flaps_item_stays_unticked_and_is_flagged
 16 four_players_joining_in_the_reverse_of_their_keys_order_each_fly_their_own_aircraft
-319 four_players_joining_on_final_a_c172p_c182_cub_and_pa28_take_turns_and_each_is_at_the_gate_thirty_seconds_after_she_starts
+580 four_players_joining_on_final_a_c172p_c182_cub_and_pa28_take_turns_and_each_is_at_the_gate_thirty_seconds_after_she_starts
 1 frozen_fuel_is_not_burned
 1 geodetic_positions_round_trip_through_ecef_within_a_millimetre
 276 glideslope_cli_taking_back_every_aircraft_with_flaps_while_they_are_out_begins_her_prediction_with_them_where_the_servers_are
@@ -2129,6 +2129,7 @@
 60 the_learnt_policy_lands_within_its_margin_from_every_corner_of_its_gate_with_5_kt_behind_and_5_across_from_the_left
 65 the_learnt_policy_lands_within_its_margin_from_every_corner_of_its_gate_with_5_kt_behind_and_7_5_across_from_the_left
 31 the_learnt_policy_touches_down_in_the_simulation_where_it_did_in_training
+2 the_lesson_pieces_between_them_fly_every_lesson_once
 1 the_lessons_screen_shows_every_state_for_every_lesson_of_every_class
 7 the_lift_off_sweeps_parts_hand_every_landplane_over_at_every_half_second_exactly_once
 6 the_lining_up_pieces_between_them_measure_every_landplane_pair_once
