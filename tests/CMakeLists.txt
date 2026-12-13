@@ -344,7 +344,6 @@ set(GLIDESLOPE_UNIT_TESTS
     the_controller_holds_a_plans_speed_half_the_gust_factor_faster_in_turbulence_up_to_her_fastest
     the_controller_holds_a_plans_slowest_for_what_she_weighs
     an_aircraft_has_its_airs_gust_factor_after_a_step_blended_as_its_weather_is
-    the_ai_pilot_notices_no_stall_cruising_or_climbing_in_moderate_turbulence
     every_plan_floor_keeps_its_gust_allowance_over_the_stall_warning_at_the_weight_a_plan_flies_her_at
     slowed_from_cruise_into_a_climb_every_aeroplane_sinks_no_more_than_2_kt_under_its_climb_speed
     every_aircraft_has_a_flap_lever_exactly_where_her_flaps_answer_one
@@ -401,8 +400,6 @@ set(GLIDESLOPE_UNIT_TESTS
     a_take_off_levelled_low_down_and_handed_over_is_not_given_the_climb_out
     every_airliner_at_her_take_off_flap_and_gear_holds_a_low_height_settled_inside_a_minute
     a_pilot_taxiing_at_no_more_than_half_throttle_who_hands_over_is_stopped_and_above_it_is_not
-    an_approach_twenty_knots_fast_at_the_gate_goes_around_and_lands
-    an_approach_too_high_to_touch_down_in_the_zone_goes_around_and_lands
     a_stabilized_approach_does_not_go_around
     an_approach_unstabilized_every_time_goes_around_twice_and_then_lands
     a_light_aeroplane_lands_on_a_runway_under_900_m_without_going_around
@@ -429,13 +426,10 @@ set(GLIDESLOPE_UNIT_TESTS
     two_going_around_are_sequenced_by_the_callers_clock_not_their_own
     who_follows_whom_round_a_circuit_is_by_time_then_down_the_runway_then_the_order
     the_circuit_and_diversion_pieces_between_them_fly_every_case_once
-    every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it_for_ten_minutes
-    every_landplane_given_a_take_off_with_no_plan_is_within_2_ft_of_her_height_from_75_s_after_the_hand_over
     every_landplane_taken_off_with_no_plan_to_650_ft_goes_no_more_than_100_ft_past_it
     a_capture_is_let_go_when_the_autopilot_modes_are_set_again_even_to_the_same_height
     every_landplane_whose_gear_retracts_raises_it_on_a_positive_rate_after_any_ai_take_off_and_is_never_past_her_gear_extended_speed_with_it_out
     no_flap_is_ever_flown_past_its_limit_speed_in_an_ai_take_off
-    an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each
     the_person_pieces_between_them_fly_every_landplane_with_every_person_each_flight_once
     a_persons_place_is_clear_of_departures_behind_the_threshold_and_going_away_whatever_her_pattern
     a_person_straight_in_to_or_departing_the_reciprocal_runway_is_seen
@@ -446,7 +440,6 @@ set(GLIDESLOPE_UNIT_TESTS
     a_racetrack_beside_high_ground_past_its_circuits_ground_is_flown_1000_ft_over_it
     every_landplane_following_another_round_a_circuit_beside_high_ground_beyond_8_nm_stays_500_ft_over_it
     a_person_who_lines_up_and_rolls_with_an_ai_aircraft_2_nm_out_is_kept_apart_from_her_the_slowest_and_the_fastest_each_with_each
-    a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_lifts_off_inside_the_minimum_of_her
     the_lining_up_pieces_between_them_measure_every_landplane_pair_once
     the_tests_of_a_person_flying_away_fly_every_bearing_once
     how_she_lands_is_what_her_approach_is_flown_at_or_none_without_a_stall_speed
@@ -1548,9 +1541,11 @@ foreach(_bearing 0 45 90 135 225 270 315)
         an_ai_aircraft_behind_a_person_who_flies_away_${_bearing}_deg_off_the_runway_comes_back_and_lands_kept_apart)
 endforeach()
 # **The tests a pull request runs, in pieces of under ten minutes on CI's
-# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): thirteen
-# tests that took 577 to 1,503 s there (the diversion 476 to 860), each now
+# Linux debug** (`pr_piece_families`, tests/unit/test_lesson.cpp): twenty
+# tests that took 524 to 1,503 s there (the diversion 476 to 860), each now
 # pieces that between them fly it once - which the last test here asserts.
+# Two pieces that took 547 and 555 s, the slowest behind a person's slowest
+# flying away and staying, are each two now, a flight a piece.
 set(GLIDESLOPE_PR_PIECES
     a_circuit_and_a_straight_in_as_she_goes_around_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
     a_circuit_and_a_straight_in_as_she_joins_final_the_slowest_and_the_fastest_each_with_each_are_kept_apart_and_in_order
@@ -1562,7 +1557,8 @@ set(GLIDESLOPE_PR_PIECES
     a_c172p_behind_a_cub_or_an_f15c_going_around_again_flies_a_racetrack_and_both_land
     on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_persons_slowest_in_the_circuit
     on_raised_ground_an_ai_aircraft_climbing_before_her_hold_is_kept_apart_from_a_persons_fastest_in_the_circuit
-    an_ai_aircraft_behind_a_persons_slowest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
+    the_slowest_behind_a_persons_slowest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
+    the_fastest_behind_a_persons_slowest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
     an_ai_aircraft_behind_a_persons_fastest_who_flies_away_down_the_approach_comes_back_and_lands_kept_apart
     the_slowest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
     the_fastest_with_nowhere_to_divert_lands_kept_apart_from_a_person_who_leaves_the_circuit_when_told
@@ -1573,22 +1569,31 @@ set(GLIDESLOPE_PR_PIECES
     the_last_third_of_the_aeroplanes_going_around_beside_rising_ground_fly_their_circuit_height_over_it_and_land
     the_first_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
     the_middle_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
-    the_last_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed)
+    the_last_third_of_the_aeroplanes_that_go_around_are_flown_round_and_landed
+    the_slowest_behind_a_persons_slowest_who_stays_in_the_circuit_for_good_leaves_it_kept_apart
+    the_slowest_behind_a_persons_slowest_who_stays_in_the_circuit_until_she_holds_leaves_it_and_lands_after_her_kept_apart
+    the_fastest_behind_a_persons_slowest_who_stays_in_the_circuit_leaves_it_kept_apart
+    the_slowest_behind_a_persons_fastest_who_stays_in_the_circuit_leaves_it_kept_apart
+    the_fastest_behind_a_persons_fastest_who_stays_in_the_circuit_leaves_it_kept_apart)
 foreach(_third first middle last)
     list(APPEND GLIDESLOPE_PR_PIECES
         the_circuit_lesson_flown_by_the_book_by_the_${_third}_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
-        an_instructor_demonstrates_a_circuit_to_the_${_third}_third_of_the_aeroplanes_taught_it_and_hands_it_over)
+        an_instructor_demonstrates_a_circuit_to_the_${_third}_third_of_the_aeroplanes_taught_it_and_hands_it_over
+        the_${_third}_third_of_the_landplanes_given_a_take_off_to_3000_ft_and_no_plan_hold_it_for_ten_minutes
+        the_${_third}_third_of_the_landplanes_given_a_take_off_with_no_plan_are_within_2_ft_of_their_height_from_75_s_after_the_hand_over
+        the_ai_pilot_notices_no_stall_in_the_${_third}_third_of_the_catalogue_cruising_or_climbing_in_moderate_turbulence
+        the_${_third}_third_of_the_approaches_twenty_knots_fast_at_the_gate_go_around_and_land
+        the_${_third}_third_of_the_approaches_too_high_to_touch_down_in_the_zone_go_around_and_land)
+endforeach()
+foreach(_speed slowest fastest)
+    list(APPEND GLIDESLOPE_PR_PIECES
+        the_slowest_and_the_fastest_departing_behind_a_persons_${_speed}_who_stays_in_the_circuit_depart_kept_apart
+        a_person_who_lines_up_and_rolls_under_the_${_speed}_at_200_ft_lifts_off_inside_the_minimum_of_her)
 endforeach()
 foreach(_situation straight_in_as_she_goes_around straight_in_as_she_joins_final departing)
     foreach(_speed slowest fastest)
         list(APPEND GLIDESLOPE_PR_PIECES
             the_${_speed}_in_the_circuit_and_a_persons_slowest_and_fastest_${_situation}_are_kept_apart_and_in_order)
-    endforeach()
-endforeach()
-foreach(_person slowest fastest)
-    foreach(_behind slowest fastest)
-        list(APPEND GLIDESLOPE_PR_PIECES
-            the_${_behind}_behind_a_persons_${_person}_who_stays_in_the_circuit_leaves_it_kept_apart)
     endforeach()
 endforeach()
 list(APPEND GLIDESLOPE_UNIT_TESTS ${GLIDESLOPE_PERSON_PIECES} ${GLIDESLOPE_LINING_UP_PIECES}
@@ -1730,23 +1735,14 @@ endforeach()
 glideslope_pieces_estimated(
     an_ai_aircraft_behind_a_person_who_flies_away_on_every_other_bearing_comes_back_and_lands_kept_apart
     7 967 ${GLIDESLOPE_BEARING_PIECES})
-# The three a person's on every run (two of them now pieces, above): on
-# linux-debug locally, three at once
-# beside a -j4 sweep, 589, 689 and 334 s - over the presets' 900 on a slower
-# runner, as a sibling of theirs went. An hour each: five times the local
-# debug figure, and nothing gives up on a slow machine sooner than it needs.
-set_tests_properties(
-    an_ai_departure_behind_a_person_who_stays_in_the_circuit_departs_kept_apart_the_slowest_and_the_fastest_each_with_each
-    PROPERTIES TIMEOUT 3600)
 # **A person flying away, lining up, and the climb before a hold on raised
 # ground** (docs/status, 2026-11-06): on linux-debug locally beside a -j4
 # sweep, 319 s down the approach, 179 s lining up 2 nm out, 181 s lining
-# up at 200 ft, 247 s on raised ground, 79 s out of reach; the other seven
-# bearings 211 s on linux-release (gust_sweep), about 3,000 on debug at
-# fourteen times. Five times the local figure and more.
+# up at 200 ft (now in pieces, above), 247 s on raised ground, 79 s out of
+# reach; the other seven bearings 211 s on linux-release (gust_sweep), about
+# 3,000 on debug at fourteen times. Five times the local figure and more.
 set_tests_properties(
     a_person_who_lines_up_and_rolls_with_an_ai_aircraft_2_nm_out_is_kept_apart_from_her_the_slowest_and_the_fastest_each_with_each
-    a_person_who_lines_up_and_rolls_under_an_ai_aircraft_at_200_ft_lifts_off_inside_the_minimum_of_her
     PROPERTIES TIMEOUT 1800)
 set_tests_properties(a_hold_out_of_her_reach_is_given_up_for_her_best_height_where_she_is
     PROPERTIES TIMEOUT 600)
@@ -1765,15 +1761,6 @@ set_tests_properties(a_racetrack_beside_high_ground_past_its_circuits_ground_is_
     PROPERTIES TIMEOUT 1800)
 set_tests_properties(every_landplane_following_another_round_a_circuit_beside_high_ground_beyond_8_nm_stays_500_ft_over_it
     PROPERTIES TIMEOUT 14400 LABELS gust_sweep)
-# **Every landplane's take-off to 3,000 ft and ten minutes held there**, in
-# simulated time: 22 s on linux-release locally, and Linux debug's runners
-# take about fourteen times release's for flights like these.
-set_tests_properties(every_landplane_given_a_take_off_to_3000_ft_and_no_plan_holds_it_for_ten_minutes
-    PROPERTIES TIMEOUT 1800)
-# **Every landplane's take-off to 650 and to 3,000 ft and five minutes held
-# at each**, in simulated time: 15 s on linux-release locally.
-set_tests_properties(every_landplane_given_a_take_off_with_no_plan_is_within_2_ft_of_her_height_from_75_s_after_the_hand_over
-    PROPERTIES TIMEOUT 1800)
 # **Every landplane's take-off to 650 ft and two minutes held there**, in
 # simulated time.
 set_tests_properties(every_landplane_taken_off_with_no_plan_to_650_ft_goes_no_more_than_100_ft_past_it
