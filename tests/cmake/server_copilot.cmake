@@ -184,6 +184,13 @@ else()
     endif()
 endif()
 
+# `-DSERVER_PACE=<factor>`: the server's clock at that many times real time
+# (`--test-pace`) - the landing played back, at twice (tests/CMakeLists.txt).
+set(_pace)
+if(DEFINED SERVER_PACE)
+    set(_pace --test-pace ${SERVER_PACE})
+endif()
+
 # The client first and the server last, so that what the server prints is
 # what comes out of the pipeline. SECONDS, 1260, is only the most the client
 # waits: it leaves on the session's clock. With FOR=another, another player
@@ -202,7 +209,7 @@ execute_process(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 1260 --after 1
             --predict --gear up --copilot-at 5 ${_asking} --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 1360 --until-empty --ai ${_ai} --headless
-            --data "${DATA}" --timeout 30 --store "${_store}" ${_plan} ${_players}
+            --data "${DATA}" --timeout 30 --store "${_store}" ${_plan} ${_players} ${_pace}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err)
 port_listened("${_served}" "${_err}")
 if(NOT EXISTS "${_heard}")

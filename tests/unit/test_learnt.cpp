@@ -1720,28 +1720,47 @@ std::vector<std::string> outside_the_margin(const Landing& l) {
     return out;
 }
 
-// Flies the gate's 32 corners in `winds` (one), each held to the limits and
-// stopped on the runway; and with `margin`, each corner not in
-// `margin_named` to the 5 per cent rule too. Returns how many were held to it.
+// **Some of the gate's corners**: corner `first` up to, not including,
+// `end`, of its 32 - every one unless told.
+struct Corners {
+    int first = 0;
+    int end = 32;
+};
+
+// **The J-3 Cub's corners in the most headwind, in halves**: the 32 landings
+// in one test took 512 s on Linux debug's runners, over the 500 a pull
+// request's test is held to. Corner bit 4 is her speed, so the first half is
+// every corner at her slowest and the second every corner at her fastest;
+// `the_j3cubs_corner_landings_are_flown_in_every_one_of_the_nine_winds`
+// asserts that the two between them are all 32, each once.
+const Corners cub_headwind_slow{0, 16};
+const Corners cub_headwind_fast{16, 32};
+
+// Flies the gate's 32 corners - or those of `corners` - in `winds` (one),
+// each held to the limits and stopped on the runway; and with `margin`, each
+// corner not in `margin_named` to the 5 per cent rule too. Returns how many
+// were held to it.
 std::size_t lands_from_every_corner_in(const std::vector<CornerWind>& winds,
                                        const std::string& wind, bool margin,
                                        const std::vector<int>& margin_named,
-                                       const std::string& model = "c172p");
+                                       const std::string& model = "c172p",
+                                       Corners corners = {});
 
-void lands_from_every_corner_in(const std::string& wind, const std::string& model = "c172p") {
+void lands_from_every_corner_in(const std::string& wind, const std::string& model = "c172p",
+                                Corners corners = {}) {
     const std::vector<CornerWind> all =
         corner_winds(glideslope::sim::learnt_gate_most_crosswind_kts(*the_policy(model)));
     std::vector<CornerWind> winds;
     std::copy_if(all.begin(), all.end(), std::back_inserter(winds),
                  [&](const CornerWind& w) { return w.name == wind; });
     check(winds.size() == 1, "the wind " + wind + " is one of the gate's");
-    lands_from_every_corner_in(winds, wind, false, {}, model);
+    lands_from_every_corner_in(winds, wind, false, {}, model, corners);
 }
 
 std::size_t lands_from_every_corner_in(const std::vector<CornerWind>& winds,
                                        const std::string& wind, bool margin,
                                        const std::vector<int>& margin_named,
-                                       const std::string& model) {
+                                       const std::string& model, Corners corners) {
     using Gate = glideslope::sim::LearntGate;
     const auto policy = the_policy(model);
     check(policy->aircraft == model, "the policy is the " + model + "'s");
@@ -1754,7 +1773,10 @@ std::size_t lands_from_every_corner_in(const std::vector<CornerWind>& winds,
     double most_fast_kts = -1e9;
     double most_slow_kts = -1e9;
     double most_unstable_s = 0.0;
-    for (int corner = 0; corner < 32; ++corner) {
+    check(0 <= corners.first && corners.first < corners.end && corners.end <= 32,
+          "corners " + std::to_string(corners.first) + " to " + std::to_string(corners.end) +
+              " are the gate's");
+    for (int corner = corners.first; corner < corners.end; ++corner) {
         const auto edge = [&](int bit, double low, double high) {
             return (corner & (1 << bit)) != 0 ? high : low;
         };
@@ -1854,12 +1876,14 @@ std::size_t lands_from_every_corner_in(const std::vector<CornerWind>& winds,
             }
         }
     }
-    std::printf("  %zu landings from the gate's corners, %s: worst %.2f m across, %.0f ft/min; "
-                "from 500 to 50 ft at most %.1f kt fast and %.1f kt slow, unstabilized %.2f s "
-                "running at most; %zu short\n",
-                flown, wind.c_str(), worst_across, worst_sink, most_fast_kts, most_slow_kts,
-                most_unstable_s, failures.size());
-    check(flown == 32, "every corner flown: " + std::to_string(flown) + " of 32");
+    const auto given = static_cast<std::size_t>(corners.end - corners.first);
+    std::printf("  %zu landings from the gate's corners %d to %d, %s: worst %.2f m across, "
+                "%.0f ft/min; from 500 to 50 ft at most %.1f kt fast and %.1f kt slow, "
+                "unstabilized %.2f s running at most; %zu short\n",
+                flown, corners.first, corners.end - 1, wind.c_str(), worst_across, worst_sink,
+                most_fast_kts, most_slow_kts, most_unstable_s, failures.size());
+    check(flown == given * winds.size(), "every corner given flown: " + std::to_string(flown) +
+                                             " of " + std::to_string(given * winds.size()));
     none_wrong(failures, flown, "landings from the gate's corners fell short");
     return held_to_margin;
 }
@@ -2119,7 +2143,10 @@ GLIDESLOPE_TEST(the_pa28s_learnt_landing_is_stabilized_by_500_ft_and_lands_withi
 
 // **And the J-3 Cub's, from the same gate, in every one of its nine winds**
 // (at her own reference speed). **Her corners' coverage, asserted**: every
-// one of the gate's winds is flown for her, and none is left out.
+// one of the gate's winds is flown for her, and none is left out; and in
+// the most headwind, flown in two halves, every one of the 32 corners is in
+// one half and only one - her slowest in the first, her fastest in the
+// second, as the halves' names say.
 GLIDESLOPE_TEST(the_j3cubs_corner_landings_are_flown_in_every_one_of_the_nine_winds) {
     const std::vector<std::string> flown{"calm",
                                          "across from the left",
@@ -2148,6 +2175,25 @@ GLIDESLOPE_TEST(the_j3cubs_corner_landings_are_flown_in_every_one_of_the_nine_wi
     check(all.size() == 9 && covered == 9 && flown.size() == 9,
           "nine winds, nine flown: " + std::to_string(all.size()) + ", " +
               std::to_string(covered));
+    // The headwind's halves: the space, 32 corners, stated here, not read
+    // from the halves.
+    constexpr int corners_there = 32;
+    std::size_t once = 0;
+    for (int corner = 0; corner < corners_there; ++corner) {
+        const bool fast = (corner & (1 << 4)) != 0;
+        const bool in_slow = cub_headwind_slow.first <= corner && corner < cub_headwind_slow.end;
+        const bool in_fast = cub_headwind_fast.first <= corner && corner < cub_headwind_fast.end;
+        check(in_slow != in_fast, "corner " + std::to_string(corner) + " is in one half: " +
+                                      (in_slow ? "slow " : "") + (in_fast ? "fast" : ""));
+        check(in_fast == fast, "corner " + std::to_string(corner) + " is in the half of its speed");
+        once += (in_slow != in_fast) ? 1U : 0U;
+    }
+    std::printf("  in the most headwind, %zu of %d corners each in one half: %d to %d slow, "
+                "%d to %d fast\n",
+                once, corners_there, cub_headwind_slow.first, cub_headwind_slow.end - 1,
+                cub_headwind_fast.first, cub_headwind_fast.end - 1);
+    check(once == corners_there, "every corner of the headwind's in one half: " +
+                                     std::to_string(once) + " of 32");
 }
 
 // **Her gate admits no more crosswind than she was demonstrated in**: the
@@ -2213,8 +2259,13 @@ GLIDESLOPE_TEST(the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_with
     lands_from_every_corner_in("across from the right", "j3cub");
 }
 
-GLIDESLOPE_TEST(the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_the_most_headwind) {
-    lands_from_every_corner_in("ahead", "j3cub");
+// In the most headwind, in halves (`cub_headwind_slow` and `_fast`).
+GLIDESLOPE_TEST(the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_slow_corner_of_its_gate_in_the_most_headwind) {
+    lands_from_every_corner_in("ahead", "j3cub", cub_headwind_slow);
+}
+
+GLIDESLOPE_TEST(the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_fast_corner_of_its_gate_in_the_most_headwind) {
+    lands_from_every_corner_in("ahead", "j3cub", cub_headwind_fast);
 }
 
 GLIDESLOPE_TEST(the_j3cubs_learnt_landing_is_stabilized_by_500_ft_and_lands_within_its_limits_from_every_corner_of_its_gate_in_the_most_tailwind) {

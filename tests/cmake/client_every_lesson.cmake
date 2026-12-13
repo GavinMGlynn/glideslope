@@ -43,9 +43,10 @@
 # draws her from the server's word until the hand-over, when it quits.
 #
 # **In pieces**, with FROM and EVERY: lessons FROM, FROM + EVERY, ... of the
-# list, from 0, so that ctest runs the pieces side by side; the pieces of
-# one EVERY cover the list between them, and each says how many it flew of
-# how many it was given.
+# list, from 0, so that ctest runs the pieces side by side; each says how
+# many it flew of how many it was given, and lesson_pieces_cover.cmake that
+# the pieces tests/CMakeLists.txt runs - of more than one EVERY - hold every
+# lesson between them, each once.
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either
 # it reports itself skipped (exit 77), never passed.
@@ -415,7 +416,8 @@ foreach(_row IN LISTS _rows)
 endforeach()
 
 # **Coverage, asserted**: every lesson this piece was given was flown, and
-# the pieces of one EVERY are the whole list. The flights well and badly
+# it was given every lesson its FROM and EVERY hold (that the pieces are the
+# whole list is lesson_pieces_cover.cmake's). The flights well and badly
 # are in whichever pieces hold those two lessons: a piece holding either
 # must have flown it so - so that a lesson renamed cannot turn them
 # silently steady - and the two must be in the list at all.

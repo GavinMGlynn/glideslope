@@ -132,6 +132,13 @@ set(_spec "${_field}/${_own}")
 if(DEFINED CACHE)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 endif()
+# `-DSERVER_PACE=<factor>`: the server's clock at that many times real time
+# (`--test-pace`) - the four-player run, at twice (tests/CMakeLists.txt). The
+# clients follow its clock; every event here is on it.
+set(_pace)
+if(DEFINED SERVER_PACE)
+    set(_pace --test-pace ${SERVER_PACE})
+endif()
 set(_store "${WORK}/turns.sqlite")
 file(REMOVE "${_store}")
 execute_process(
@@ -296,7 +303,7 @@ else()
         ${_commands}
         COMMAND "${SERVER}" --port ${PORT} --seconds 1800 --until-empty --ai 1 --headless
                 --data "${DATA}" --store "${_store}" --timeout 30 --ready-file "${_ready}"
-                --players-on-final ${_spec} ${_ai_final}
+                --players-on-final ${_spec} ${_ai_final} ${_pace}
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 endif()
