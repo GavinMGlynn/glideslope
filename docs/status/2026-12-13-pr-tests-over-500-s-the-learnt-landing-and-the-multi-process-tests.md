@@ -1,10 +1,10 @@
-# Pull-request tests over 500 s: the Cub's headwind corners, a lesson piece, and two multi-process tests
+# Pull-request tests over 500 s: the Cub's headwind corners and a lesson piece in two; two multi-process tests whole
 
 2026-12-13. Four pull-request tests measured over 500 s on Linux debug's
-runners (whose speed runs 0.68 to 1.20 times) are brought under it: two
-split into pieces that between them fly the same cases, two run their
-server at twice real time with every check unchanged. Not ticked here; the
-plan item is the main session's.
+runners (whose speed runs 0.68 to 1.20 times). Two are split into pieces
+that between them fly the same cases. The other two have no honest split,
+and stay whole, under 600 s. Not ticked here; the plan item is the main
+session's.
 
 ## The J-3 Cub's learnt landing in the most headwind, in halves (512 s)
 
@@ -41,46 +41,44 @@ Locally: from 11, 37.6 s; from 32, 145.5 s; the coverage test 2 s.
 piece each: lesson 32 in 0 pieces"; with 10/21 kept beside the two new
 pieces, "lesson 11 in 2 pieces; lesson 32 in 2 pieces".
 
-## Two multi-process tests at twice real time
+## Two multi-process tests left whole (587 and 561 s)
 
-Neither has a space to split: each is one flight, or one chain of flights.
-Where the time went was the flight on the session's clock, flown at real
-time - not startup and not a fixed wait.
+In both, the time goes on flying at real time on the session's clock, not
+on startup or a fixed wait. A server run ahead of real time (`--test-pace`)
+was tried and taken back after review. A predicting client paces itself at
+most 2.0 times real time (sim::Pacing::fastest), so with a server at twice
+real time the clients sit at their ceiling. They then no longer fly as a
+window client does.
 
+- **Four players taking turns on final** (587 s on Linux debug):
+  `four_players_joining_on_final_..._thirty_seconds_after_she_starts` is
+  the only run of the nine that flies the fourth place, and the only one
+  where the J-3 Cub follows. server_players_take_turns_on_final.cmake asserts
+  both. A player is let on only when the one ahead has landed or is 3 miles
+  on. Each starts about 2.3 miles out, so that is always her landing. The
+  fourth place is therefore three landings one after another. Locally they
+  let the next on at 150.9, 295.4 and 499.2 s on the session's clock. A
+  shorter run cannot fly the fourth place, and cutting the run in two would
+  lose it. Places 2 and 3 are flown in other runs too, so nothing smaller
+  would hold every place. Whole.
 - **The copilot's landing played back** (561 s):
   `a_players_copilot_asked_to_land_at_an_airport_nearby_answers_with_a_landing_the_server_flies_as_recorded`
-  is one landing from 8 nm, at rest about 490 to 555 s in. Starting nearer
-  would change the recorded question. Its server now runs at twice real time
-  (`-DSERVER_PACE=2`, the server's `--test-pace 2`, which the lesson tests
-  already run at 8). Locally: passed in 275 s, touched down at 165 ft/min,
-  2.09 m right, stopped 605 m along, at rest 489 s in. The test asking a
-  model now stays at real time.
-- **Four players taking turns on final** (587 s):
-  `four_players_joining_on_final_..._thirty_seconds_after_she_starts` is
-  three landings one after another and a fourth player started behind them.
-  It is the only run that flies the fourth place, which the coverage
-  assertion in server_players_take_turns_on_final.cmake needs, so it cannot
-  be split. Its server (run 0 only) now runs at twice real time. Locally:
-  passed in 290 s; given at once, 150.9, 295.4 and 499.2 s on the session's
-  clock, 202 to 371 m to spare at the gate, both touchdowns after the one
-  ahead had left the runway.
-
-At twice real time each predicting client reported one slip, the worst 18 to
-41 m over the 160 updates after it and corrections under 5.4 m. Neither test
-checks how well a client predicts, so no check is weaker. A slow runner that
-cannot keep up with twice real time lets steps slip, and every event is on
-the session's clock.
+  is one question, one recorded answer and one landing from 8 nm. It is at
+  rest about 490 to 555 s in, and its client already leaves on that event.
+  There is no space to split. Starting nearer would change the question the
+  recording answers. Whole.
 
 ## Cost tables
 
 All seven: each whole taken out, each piece added at its share of the
 whole's figure, rounded up. The Cub's halves are half each, and the lesson
-pieces 0.206 and 0.795 of their whole, from the local figures. The two paced
-tests are at 0.55 of their figures (275 and 290 s locally, against 561 and
-587). Each table has a dated header saying these are estimates. They stay
+pieces 0.206 and 0.795 of their whole, from the local figures. The new
+coverage test is added at 2 s, as measured. Each table has a dated header saying these are estimates. They stay
 estimates until a green run measures them.
 
 ## What is owed
 
-- The six figures above, measured on a green full run, each under 500 s on
+- The four pieces' figures, measured on a green full run, each under 500 s on
   Linux debug.
+- The two whole tests, 587 and 561 s, stay over 500 and under 600 on Linux
+  debug's runners, with no honest split.
