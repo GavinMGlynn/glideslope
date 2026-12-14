@@ -351,6 +351,12 @@ void Flight::adopt(const sim::Motion& motion, const std::optional<net::LawState>
             net::stovl_height_asked(law->motion),
             frontend::carried_told(law->motion),
             frontend::law_heard(*law));
+        // **Her pitch held against the server's from here**: begun on her
+        // law at joining as at a take-over (adopt_to_now), so that the
+        // window's join on a law is measured as glideslope_cli's is.
+        pitch_on_law_.emplace();
+        pitch_on_law_->law_steps =
+            static_cast<std::int64_t>(frontend::server_steps_of(law->simulation_time_s));
     }
 }
 
@@ -373,9 +379,6 @@ std::size_t Flight::adopt_to_now(const sim::Motion& motion,
     if (!law) {
         return 0;
     }
-    pitch_on_law_.emplace();
-    pitch_on_law_->law_steps =
-        static_cast<std::int64_t>(frontend::server_steps_of(law->simulation_time_s));
     const auto began = std::find_if(gone_by_.begin(), gone_by_.end(), [&](const GoneBy& g) {
         return g.sequence == law->last_input_applied;
     });
@@ -398,6 +401,21 @@ std::size_t Flight::adopt_to_now(const sim::Motion& motion,
         predicted_at_.push_back({step, now.location_ecef_m, false, frontend::pitch_of(now)});
     }
     return flown;
+}
+
+void Flight::fly_held_on_law(std::size_t steps, const sim::Controls& held) {
+    if (!prediction_) {
+        return;
+    }
+    for (std::size_t i = 0; i < steps; ++i) {
+        const std::uint64_t step = prediction_->steps();
+        prediction_->step(0, held);
+        const sim::Motion now = aircraft_->motion();
+        predicted_at_.push_back({step, now.location_ecef_m, false, frontend::pitch_of(now)});
+        if (predicted_at_.size() > sim::most_unacknowledged) {
+            predicted_at_.pop_front();
+        }
+    }
 }
 
 void Flight::pace_by_clocks(double local_s, std::optional<double> rate) {

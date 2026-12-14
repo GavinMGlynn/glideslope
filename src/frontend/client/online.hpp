@@ -519,6 +519,10 @@ private:
     // A take-over or a joining again taken up by the caller, its first
     // input not yet sent: which, as said, or none.
     const char* say_first_after_ = nullptr;
+    // The levers it was given at joining (`join`): which of a gear and a
+    // speedbrake they say, for the first input after joining to be said as
+    // the server says what it holds her on.
+    std::optional<net::Watched> joined_levers_;
     // And its first correction since, as said, or none.
     const char* say_first_correction_ = nullptr;
     // Whether the next input sent is the first since joining again, taken
@@ -841,6 +845,25 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                                     static_cast<unsigned>(mine_), asks);
                         std::fflush(stdout);
                     }
+                    // **Under her law, on what the server holds her on**
+                    // (`GIVEN_STATE`'s levers, the input of the client
+                    // before), not her model's, which the `WATCH` says and
+                    // her law writes its own commands into: the server
+                    // flies her on that input until this client's first
+                    // arrives, and this client's prediction flies those
+                    // steps on its first input, begun from these levers.
+                    // Begun from the `WATCH`'s, its first input flew her
+                    // on her law's elevator 0.41 and throttle 0.18 where
+                    // the server held her on 0 and 0.70 (docs/status/
+                    // 2026-12-14-the-f35b-window-join-measured.md).
+                    if (joined->law && joined->given) {
+                        joined->levers = joined->given->levers;
+                        std::printf("glideslope: aircraft %u's levers, her STOVL law flying "
+                                    "her, as her given state says them\n",
+                                    static_cast<unsigned>(mine_));
+                        std::fflush(stdout);
+                    }
+                    joined_levers_ = joined->levers;
                     send_watch(net::no_aircraft);
                     givens_used_ = session_.told().given_states_heard();
                     return joined;

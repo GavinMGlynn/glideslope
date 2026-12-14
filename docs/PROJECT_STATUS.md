@@ -171,7 +171,10 @@ from her engines and flight controls as the server had them and flies her
 levers until the first input since (protocol 28, `GIVEN_STATE`, 2026-12-05:
 a C172P's first correction 0.3 mm, 24 mm without), her levers in it too, so
 that the stick and prediction are put at them with no `WATCH` answered
-(protocol 29, 2026-12-06) - in every
+(protocol 29, 2026-12-06), and joining an F-35B on her key under her law,
+both clients fly her on what the server holds her on from her law's step
+to their first input - the window's pitch within 0.032 degree under load
+(2026-12-14) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

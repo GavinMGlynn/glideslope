@@ -1814,11 +1814,14 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       `LAW_STATE` and its brakes are its own. *Verification: the braked
       join scene with the windowed client, its flown brakes and selector
       equal to the server's held ones.*
-- [ ] **The windowed client joining an F-35B mid-flight on her key is
+- [x] **The windowed client joining an F-35B mid-flight on her key is
       measured**: it is compiled to fly the levers the server holds her on,
       but no test runs it under load. *Verification: the windowed client's
       lost-datagram join scene under load, with its flown levers held to the
-      server's and its pitch within half a degree.*
+      server's and its pitch within half a degree.* Done 2026-12-14: three
+      causes fixed (her levers, the steps owed, her law thrown away); five
+      loaded runs held every lever and her pitch within 0.032 degrees.
+      Her brakes stay with the item above.
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now

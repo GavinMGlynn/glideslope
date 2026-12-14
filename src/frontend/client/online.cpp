@@ -280,6 +280,25 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
         // **The first input sent after a take-over or joining again, said**
         // beside the levers she was given on, which the caller said: a test
         // holds each lever the stick carries to hers.
+        // **And the first since joining**, with her STOVL selector: until
+        // the server applies it, the server flies her on what it holds her
+        // on, and this client's prediction on this - a test holds the two
+        // lever by lever (client_stovl_join.cmake's lost scene).
+        if (sequence_ == 1 && !say_first_after_) {
+            const sim::Controls& f = sent_;
+            const bool gear = !joined_levers_ || joined_levers_->gear;
+            const bool speedbrake = !joined_levers_ || joined_levers_->speedbrake;
+            std::printf("glideslope: the first input after joining: %s; her STOVL selector "
+                        "%.0f\n",
+                        frontend::levers_said(
+                            f.aileron, f.elevator, f.rudder, f.pitch_trim, f.roll_trim,
+                            f.yaw_trim, f.throttle, f.flaps, f.mixture, f.propeller,
+                            gear ? std::optional<double>(f.gear) : std::nullopt,
+                            speedbrake ? std::optional<double>(f.speedbrake) : std::nullopt)
+                            .c_str(),
+                        f.stovl);
+            std::fflush(stdout);
+        }
         if (say_first_after_) {
             std::printf("glideslope: the first input after %s: %s\n", say_first_after_,
                         frontend::levers_said(sent_).c_str());

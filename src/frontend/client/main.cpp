@@ -28,6 +28,7 @@
 #include "frontend/lesson_test_pilot.hpp"
 #include "frontend/lessons_screen.hpp"
 #include "frontend/held_levers.hpp"
+#include "frontend/law_told.hpp"
 #include "frontend/taken_over.hpp"
 #include "frontend/players_copilot.hpp"
 #include "frontend/fetchers_left.hpp"
@@ -1358,6 +1359,10 @@ static int run_program(int argc, char** argv) {
         std::optional<glideslope::net::ClientSession> session;
         std::optional<glideslope::client::Online> online;
         std::optional<glideslope::client::Joined> joined;
+        // When its session with the server was made, on this client's clock:
+        // about when the server gave her and began counting the steps it
+        // holds her on (`steps_into_input`).
+        double session_made_s = 0.0;
         // How many times the server had said what her own is loaded as when
         // her flight last took it (Online::own_loading); nothing for a flight
         // just made, which was made at it.
@@ -1437,6 +1442,7 @@ static int run_program(int argc, char** argv) {
             // ten seconds is with a server that has nothing to fly, and this
             // flies alone and says so.
             online.emplace(std::move(*session), [&] { return seconds_since_start(); });
+            session_made_s = seconds_since_start();
             if (o.take_overs_sent_late) {
                 online->send_take_overs_late();
             }
@@ -1625,6 +1631,18 @@ static int run_program(int argc, char** argv) {
                 flight->give_nan_words_at(o.nan_words_at, o.nan_words_for);
             }
             if (joined) {
+                // **Under her law, on the levers the server holds her on
+                // before her law is put on her**, as glideslope_cli begins:
+                // her prediction's controller is made from them before its
+                // first step (sim::Prediction::held_by_server), and made
+                // after her law was put on her, it was made afresh, and the
+                // law told thrown away - her pitch 1.9 to 2.0 degrees off
+                // the server's under load (docs/status/
+                // 2026-12-14-the-f35b-window-join-measured.md).
+                if (joined->law && joined->levers) {
+                    flight->held_by_server(glideslope::frontend::held_as_told(*joined->levers),
+                                           joined->levers->held_trim);
+                }
                 // Her engines and flight controls as given, a person
                 // flying her (`GIVEN_STATE`): their step's, which the
                 // newest word's motion is a little after.
@@ -1645,7 +1663,7 @@ static int run_program(int argc, char** argv) {
                 }
                 // **And on the levers the server holds her on**, which a
                 // law made on her first input is seeded from on both sides.
-                if (joined->levers) {
+                if (joined->levers && !joined->law) {
                     flight->held_by_server(glideslope::frontend::held_as_told(*joined->levers),
                                            joined->levers->held_trim);
                 }
@@ -2259,6 +2277,14 @@ static int run_program(int argc, char** argv) {
             std::printf("glideslope: the server did not say its levers; this client's own\n");
             std::fflush(stdout);
         }
+        // **And her STOVL selector where her law says the server holds it**
+        // (frontend::selector_told), as at a take-over and as glideslope_cli
+        // joins: given her under her law, with the selector at this client's
+        // own, off, its first input - flown by its prediction while the
+        // server flew her selected - began converting her back.
+        if (joined && joined->law) {
+            controls.stovl = glideslope::frontend::selector_told(joined->law);
+        }
         if (o.stovl_at_once) {
             controls.stovl = 1.0;
         }
@@ -2278,6 +2304,35 @@ static int run_program(int argc, char** argv) {
         bool showing_help = o.show_help;
         glideslope::platform::Joysticks joysticks;
         glideslope::platform::KeyboardControls keys;
+        // **Joined under her law, flown to now on what the server holds her
+        // on**, as glideslope_cli joins: the server has flown her on her held
+        // levers since its law's step, the steps into them it said
+        // (`steps_into_input`), while this client built her flight - by
+        // this client's clock since its session was made, as many more as
+        // that is past them (frontend::steps_owed_on_law). Begun at the
+        // law's step and flown no further, her law ran 700 to 1,000 steps
+        // behind the server's under load, and her pitch 1.2 to 1.5 degrees
+        // off (docs/status/2026-12-14-the-f35b-window-join-measured.md).
+        // Here, the last thing before the loop's clock starts.
+        if (online && joined && joined->law && joined->given && flight &&
+            flight->predicting()) {
+            const glideslope::sim::Controls held =
+                glideslope::frontend::held_on_law(*joined->given);
+            const auto since_made = static_cast<long long>(
+                (seconds_since_start() - session_made_s) *
+                static_cast<double>(glideslope::sim::steps_per_second));
+            const std::optional<long long> owed = glideslope::frontend::steps_owed_on_law(
+                since_made, 0, joined->law->motion.steps_into_input,
+                // At most a minute: a clock gone wrong does not fly her on
+                // for ever.
+                60LL * static_cast<long long>(glideslope::sim::steps_per_second));
+            const auto flown = static_cast<std::size_t>(owed.value_or(0));
+            flight->fly_held_on_law(flown, held);
+            std::printf("glideslope: stovl: flown %zu steps on her law before its first input, "
+                        "on the levers the server holds her on\n",
+                        flown);
+            std::fflush(stdout);
+        }
         glideslope::sim::FixedStep clock;
         auto last = std::chrono::steady_clock::now();
         // When the frame's ticks were last reckoned, for its input's stamp.
