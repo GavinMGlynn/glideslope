@@ -7,7 +7,7 @@ open: the other two still need their seven nights or their own cause.
 **What is still not true first.**
 - **Only the command-line client is shown flying her law on the levers told.**
   The windowed client already puts its stick and prediction at
-  `GIVEN_STATE`'s levers (2026-12-06). With this change, joined again on her
+  `GIVEN_STATE`'s levers (2026-12-06). With this change, under her law and joined again on her
   key mid-flight, it is told the last input of the client before, not her
   model's levers. No windowed test joins an F-35B on a key mid-flight under
   load, so that path is compiled and not measured.
@@ -15,9 +15,13 @@ open: the other two still need their seven nights or their own cause.
   the client flies its steps before its first input on brakes off. A's were
   off here. A client before that held the brakes on would leave the two
   apart for those steps.
-- **Taking her over or taking her back is unchanged.** There the client's
-  inputs are not numbered from 0, so this path does not apply. The server
-  already holds her on what it tells (frontend::held_at_take_over).
+- **Taking over or taking back an F-35B under her law is told differently,
+  not measured differently.** `GIVEN_STATE` now tells the server's held
+  input there, where it told her model's levers. The command-line client's
+  take-over path does not use those levers, because its inputs are not
+  numbered from 0. The windowed client does use them, and its STOVL
+  take-over and take-back tests pass on them (below), but no figure was
+  compared before and after.
 
 **The cause.**
 `a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state`
@@ -58,11 +62,25 @@ on the lost scene:
 The experiment hard-coded A's last input. It changed nothing else.
 
 **The fix.**
-- **The server tells what it holds her on.** `GIVEN_STATE`'s levers are now
-  her model's, with every lever `keep_held` puts taken from `held`
-  (`frontend::levers_held`, `Fleet::held_levers_of`). The wire is unchanged,
-  so there is no protocol bump. For a fresh join or a take-over, `held` was
-  already her levers, to the 16-bit fraction.
+- **The rule.** `GIVEN_STATE`'s levers tell what the client's own
+  controller starts from.
+  - **Normally**, her controller's applied levers (her model's,
+    `frontend::levers_of`), because the client's controller repeats the
+    hand's-pace ramp from there to what it is fed.
+  - **While a STOVL law flies her**, the input the server holds her on
+    (`held`, through `frontend::levers_held`, from `Fleet::held_levers_of`).
+    The law overwrites her model's levers with its own commands, which
+    `LAW_STATE` carries.
+  - The wire is unchanged, so there is no protocol bump.
+  - A first version told `held` for every aircraft, on the belief that a
+    fresh join's or take-over's `held` was already her levers. The C172P
+    take-over disproved that (below): `held` is the target, and her model's
+    levers are the controller's ramp towards it.
+- **The case without a law.** A join on her key with the first datagrams
+  lost is still flown on her model's levers until the first input. There
+  her model's levers are the controller's applied ones, not the previous
+  client's input. That costs only a transient: nothing outside the
+  server's word carries over, so its updates put it right.
 - **The command-line client flies it.** Begun on her law, it waits for the
   `GIVEN_STATE` of the same step, in either order. Until its first input it
   flies those levers, with her selector as `LAW_STATE` tells it
@@ -100,13 +118,12 @@ outside the replicated snapshot that replay cannot rebuild diverges
 silently. That is this case. The fix is to seed it from what the server
 actually flew.
 
-**Verification** (Linux debug, no display):
+**Verification of the first version** (Linux debug, no display; kept for
+the record, superseded below):
 - The lost scene, five runs beside 14 busy loops: all green, figures above.
 - Idle: the lost scene, the join scene and the windowed client's join
   scene, all green.
-- 46 neighbouring tests, all green: every STOVL take-over and take-back
-  scene, the joining-again and take-over lever tests, the shard and nightly
-  list checks, transport, threats, doc-client and gearstick.
+- 46 neighbouring tests, all green.
 - `compiles_clean_under_clang`: green.
 
 **From the review of #544.** The client's printed levers now come from what
@@ -139,7 +156,24 @@ failed on Linux debug and Windows debug.
   her: that is the case where her model's levers are the law's own
   commands, which `LAW_STATE` carries. Otherwise they are her model's, as on
   main. So every aircraft without a law is told exactly what it was told
-  before. TRANSPORT.md says so.
+  before. TRANSPORT.md says so. "The fix" above states the rule.
 - **The command-line client's flaps take-over test** did not pass by luck.
   The command-line client takes `GIVEN_STATE`'s levers only when begun on a
   law. Elsewhere it uses `WATCH`, which this change does not touch.
+
+**Verification of the final version** (6d3c9b27's code, rebased on main;
+Linux debug, no display, under the heavy lock):
+- The C172P flaps take-over test, red with `held` told for every aircraft,
+  is green.
+- 87 nearby tests, all green; one OpenAI test was skipped with no key.
+  They cover:
+  - every flaps swap test, window and command-line;
+  - every take-over, take-back and join test;
+  - the STOVL take-over and take-back scenes;
+  - the lost-datagram and mid-bank join scenes;
+  - the shard and nightly list checks, transport, threats, doc-client and
+    gearstick;
+  - `compiles_clean_under_clang`.
+- The lost scene, five runs beside 14 busy loops: all green. Pitch within
+  0.024, 0.035, 0.036, 0.029 and 0.029 degrees, medians 1 to 6 mm, 87 to
+  100 steps flown on the held levers.

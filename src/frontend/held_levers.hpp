@@ -97,17 +97,21 @@ inline net::Watched levers_of(const sim::Aircraft& m, std::uint8_t index) {
     return w;
 }
 
-// **Her levers as the server holds her on them** (`GIVEN_STATE`, while a
-// STOVL law flies her - elsewhere her model's, as her controller has applied
-// them, which a client's own begins from): where her
-// model has them (levers_of) - her flaps' travel and held trim, which no
-// control sets - but every lever keep_held puts as `held` has it, the
-// controls the server flies her on until her client's first input. They
-// differ where something other than those controls moved her model's: a
-// STOVL law flying her writes its own stick and throttle there, and joined
-// again on her key she is held on the last input of the client before. Told
-// her model's, a client joining an F-35B mid-bank flew her law on the law's
-// own commands as its stick, where the server flew the input before
+// **Her levers as `GIVEN_STATE` tells them**: what her client's own
+// controller starts from. Normally her controller's applied levers
+// (levers_of, not this): her client's controller repeats the hand's-pace
+// ramp from there to what it is fed - told `held` instead, a C172P taken
+// over while hers ran the flap command in had her prediction's flaps begun
+// at the lever. **While a STOVL law flies her**, these: her model's levers
+// - her flaps' travel and held trim, which no control sets - with every
+// lever keep_held puts as `held` has it, the input the server flies her
+// law on until her client's first, since the law overwrites her model's
+// levers with its own commands (which `LAW_STATE` carries). Told her
+// model's, a client joining an F-35B mid-bank on her key flew her law on
+// the law's commands where the server flew the input before. Without a
+// law, a join on her key with the first datagrams lost is flown on her
+// model's levers until its first input: only a transient, which the
+// server's updates put right, as nothing unseen carries over
 // (docs/status/2026-12-14-the-f35b-lost-join-flew-her-law-on-a-stick-of-its-own.md).
 inline net::Watched levers_held(net::Watched levers, const sim::Controls& held) {
     levers.aileron = held.aileron;
