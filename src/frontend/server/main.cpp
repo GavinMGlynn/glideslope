@@ -4848,14 +4848,27 @@ public:
     }
 
     // **What the aircraft numbered `index` is held on until her client's
-    // next input**, as `GIVEN_STATE` tells it (frontend::levers_held): her
-    // levers where `held` has them - not her model's, which a STOVL law
-    // flying her writes its own commands to.
+    // next input**, as `GIVEN_STATE` tells it. **While a STOVL law flies
+    // her**, her levers where `held` has them (frontend::levers_held): her
+    // model's are the law's own commands, which `LAW_STATE` carries, and a
+    // client joining her on her key flew its law on them where the server
+    // flew the input before (docs/status/2026-12-14-the-f35b-lost-join-flew-
+    // her-law-on-a-stick-of-its-own.md). **Otherwise her model's**
+    // (frontend::levers_of): what her controller has applied, which a
+    // client's own begins from. Told `held` there too, a C172P taken over
+    // while the controller ran her flap lever from the AI's at a hand's
+    // pace had her prediction's flaps begun at the lever, 0.3333, where the
+    // server's, on 0.0167 of it, were running in
+    // (the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps_out_...).
     std::optional<glideslope::net::Watched> held_levers_of(std::uint8_t index) const {
         for (const Aircraft& a : flown_) {
             if (a.index == index) {
-                return glideslope::frontend::levers_held(
-                    glideslope::frontend::levers_of(*a.aircraft, index), a.held);
+                const glideslope::net::Watched model =
+                    glideslope::frontend::levers_of(*a.aircraft, index);
+                if (a.controller && a.controller->law_state()) {
+                    return glideslope::frontend::levers_held(model, a.held);
+                }
+                return model;
             }
         }
         return std::nullopt;

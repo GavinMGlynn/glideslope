@@ -97,7 +97,9 @@ inline net::Watched levers_of(const sim::Aircraft& m, std::uint8_t index) {
     return w;
 }
 
-// **Her levers as the server holds her on them** (`GIVEN_STATE`): where her
+// **Her levers as the server holds her on them** (`GIVEN_STATE`, while a
+// STOVL law flies her - elsewhere her model's, as her controller has applied
+// them, which a client's own begins from): where her
 // model has them (levers_of) - her flaps' travel and held trim, which no
 // control sets - but every lever keep_held puts as `held` has it, the
 // controls the server flies her on until her client's first input. They
