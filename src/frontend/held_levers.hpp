@@ -97,6 +97,36 @@ inline net::Watched levers_of(const sim::Aircraft& m, std::uint8_t index) {
     return w;
 }
 
+// **Her levers as the server holds her on them** (`GIVEN_STATE`): where her
+// model has them (levers_of) - her flaps' travel and held trim, which no
+// control sets - but every lever keep_held puts as `held` has it, the
+// controls the server flies her on until her client's first input. They
+// differ where something other than those controls moved her model's: a
+// STOVL law flying her writes its own stick and throttle there, and joined
+// again on her key she is held on the last input of the client before. Told
+// her model's, a client joining an F-35B mid-bank flew her law on the law's
+// own commands as its stick, where the server flew the input before
+// (docs/status/2026-12-14-the-f35b-lost-join-flew-her-law-on-a-stick-of-its-own.md).
+inline net::Watched levers_held(net::Watched levers, const sim::Controls& held) {
+    levers.aileron = held.aileron;
+    levers.elevator = held.elevator;
+    levers.rudder = held.rudder;
+    levers.pitch_trim = held.pitch_trim;
+    levers.roll_trim = held.roll_trim;
+    levers.yaw_trim = held.yaw_trim;
+    levers.throttle = held.throttle;
+    levers.flaps = held.flaps;
+    levers.mixture = held.mixture;
+    levers.propeller = held.propeller;
+    if (levers.gear) {
+        levers.gear = held.gear;
+    }
+    if (levers.speedbrake) {
+        levers.speedbrake = held.speedbrake;
+    }
+    return levers;
+}
+
 // The controls the levers say, on a model's own for the rest.
 inline sim::Controls held_as_told(const net::Watched& levers) {
     sim::Controls c;

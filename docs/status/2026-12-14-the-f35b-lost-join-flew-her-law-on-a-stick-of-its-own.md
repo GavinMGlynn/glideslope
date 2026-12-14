@@ -1,0 +1,107 @@
+### The F-35B lost-datagram join flew her law on a stick of its own, 2026-12-14 - cause named and fixed
+
+Phase 12a, "The F-35B tests moved to nightly under the busy-machine item come
+back to pull requests". This closes one of its three tests. The item stays
+open: the other two still need their seven nights or their own cause.
+
+**What is still not true first.**
+- **Only the command-line client is shown flying her law on the levers told.**
+  The windowed client already puts its stick and prediction at
+  `GIVEN_STATE`'s levers (2026-12-06). With this change, joined again on her
+  key mid-flight, it is told the last input of the client before, not her
+  model's levers. No windowed test joins an F-35B on a key mid-flight under
+  load, so that path is compiled and not measured.
+- **Her brakes are not told.** `GIVEN_STATE`'s levers do not carry them, so
+  the client flies its steps before its first input on brakes off. A's were
+  off here. A client before that held the brakes on would leave the two
+  apart for those steps.
+- **Taking her over or taking her back is unchanged.** There the client's
+  inputs are not numbered from 0, so this path does not apply. The server
+  already holds her on what it tells (frontend::held_at_take_over).
+
+**The cause.**
+`a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state`
+went past its half-degree pitch bound on four nightlies: 0.517, 0.643, 0.602
+and 0.533 degrees (run 49230473280, shard 11 of 12). The earlier reading
+(2026-10-29) put this down to B's 150 unselected inputs. They were not the
+cause.
+
+Client B joins on A's key. A's session is still alive: it left without a
+word. The server flies her on A's last input (`held`: selector on, lever
+0.7, stick centred, gear down) until B's first input arrives. B sends
+nothing until its prediction has begun on `LAW_STATE`. It then flies the
+steps from the law's step to its first input on `stick`, the command-line
+client's initial controls: selector off, full left aileron, full power, gear
+up. The server's word corrects her motion, but no word corrects her law's
+state. So the client's law was converting back and rolling while the
+server's held the bank.
+
+The lost scene has more of those steps, because its law is told late. The
+counter added here (`stovl: flown N steps on her law before its first
+input`) gave 101 to 107 steps, 0.9 s, in every loaded run.
+
+`GIVEN_STATE`'s levers did not carry what the server holds her on either.
+They were her model's levers (`frontend::levers_of`), and a STOVL law writes
+its own stick and throttle commands there. TRANSPORT.md says those levers
+"are what the server holds her on until her client's first input". For a
+join on her key under a law, that was not true.
+
+**The evidence.** Linux debug, 14 busy loops on 20 threads, five runs each,
+on the lost scene:
+
+| Variant | Pitch error, degrees | Median |
+|---|---|---|
+| main, with the counter | 0.594, 0.565, 0.572, 0.567, 0.601 (5 of 5 red) | 49 to 71 mm |
+| steps before the first input flown on A's last input (experiment) | 0.042, 0.036, 0.036, 0.037, 0.035 | 3 to 7 mm |
+| this change | 0.039, 0.037, 0.037, 0.036, 0.040 (5 of 5 green) | 4 to 6 mm |
+
+The experiment hard-coded A's last input. It changed nothing else.
+
+**The fix.**
+- **The server tells what it holds her on.** `GIVEN_STATE`'s levers are now
+  her model's, with every lever `keep_held` puts taken from `held`
+  (`frontend::levers_held`, `Fleet::held_levers_of`). The wire is unchanged,
+  so there is no protocol bump. For a fresh join or a take-over, `held` was
+  already her levers, to the 16-bit fraction.
+- **The command-line client flies it.** Begun on her law, it waits for the
+  `GIVEN_STATE` of the same step, in either order. Until its first input it
+  flies those levers, with her selector as `LAW_STATE` tells it
+  (`frontend::selector_told`): `held_on_law_` in `Predicting::flown_on`.
+- **The test asserts it.** server_stovl_join.cmake requires B to say it flew
+  those steps "on the levers the server holds her on". It also requires every
+  one of those twelve levers to be the same as those the server says it holds
+  her on ("held until its client's first input on ...", printed from `held`,
+  not from what it told).
+- **The lost scene returns to pull requests.** Its nightly label and its
+  entry in tests/cmake/nightly_tests.cmake are removed (four nightly tests
+  to three).
+
+**Seen red.**
+- Main's code under load is the red for the client half: 5 of 5 runs over
+  half a degree (above).
+- The server half was reverted, so the server told her model's levers
+  again:
+  - Before the lever check was added, two loaded runs passed at 0.064 and
+    0.030 degrees, with medians of 19 and 17 mm against the fix's 4 to 6 mm.
+    The pitch bound alone does not catch that half.
+  - With the lever check, the run failed at once: "B flew her ... on
+    elevator 0.4110 ... throttle 0.2030 ... where the server held her on
+    elevator 0.0000 ... throttle 0.7000". Those are her law's own commands,
+    set against A's last input.
+  - The revert was then undone, and the run was green.
+
+**Searched.** "client-side prediction reconciliation hidden state not
+replicated drift input before first acknowledged". Colyseus's determinism
+notes and Unity Netcode's prediction edge cases say the same thing: state
+outside the replicated snapshot that replay cannot rebuild diverges
+silently. That is this case. The fix is to seed it from what the server
+actually flew.
+
+**Verification** (Linux debug, no display):
+- The lost scene, five runs beside 14 busy loops: all green, figures above.
+- Idle: the lost scene, the join scene and the windowed client's join
+  scene, all green.
+- 46 neighbouring tests, all green: every STOVL take-over and take-back
+  scene, the joining-again and take-over lever tests, the shard and nightly
+  list checks, transport, threats, doc-client and gearstick.
+- `compiles_clean_under_clang`: green.

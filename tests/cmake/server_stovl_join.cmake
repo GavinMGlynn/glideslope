@@ -80,11 +80,14 @@
 # **Her pitch under load** (2026-10-29): on a busy machine it went over
 # half a degree - CI's Ubuntu linux-debug 0.592 in the lost scene (run
 # 40800355368), here 0.502 to 0.892 - at the step the word was placed and
-# at the nearest in place alike, so not the comparison: her law's jet-borne
-# state, which no word carries, drifts from the server's, mostly while B's
-# 150 unselected inputs turn her law back towards the wing and again. Both
-# tests stay on pull requests: neither has failed twice on CI.
+# at the nearest in place alike, so not the comparison.
 # docs/status/2026-10-29-stovl-join-pitch-under-load.md has the figures.
+# **Its cause** (2026-12-14): B's prediction flew the steps from her law's
+# step to its first input - about 107 in the lost scene - on its own stick,
+# where the server flew her on A's last input; and the levers it could
+# have been told were her model's, which her law writes, not that input.
+# Now the server tells what it holds her on and B flies it: docs/status/
+# 2026-12-14-the-f35b-lost-join-flew-her-law-on-a-stick-of-its-own.md.
 #
 # It needs the DEM's tiles, so without the network it reports itself skipped
 # (exit 77), never passed.
@@ -175,6 +178,27 @@ set(_bank "${CMAKE_MATCH_2}")
 # **Begun on the law told, not on giving up waiting for it.**
 if(NOT _said MATCHES "stovl: waited for the server's law [01] times; 1 LAW_STATE told; gave up waiting 0 times")
     message(FATAL_ERROR "B was told the law once and never gave up waiting for it:\n${_said}")
+endif()
+# **Flown, until its first input, on what the server holds her on**
+# (`GIVEN_STATE`'s levers, her selector as her law tells it): the server
+# flies her on the last input of the client before until B's first, and B's
+# own stick there - the selector off, full left aileron, full power - put
+# its law's state off the server's, past half a degree of pitch in five
+# runs of five under load (2026-12-14).
+if(NOT _said MATCHES "stovl: flown ([0-9]+) steps on her law before its first input, on the levers the server holds her on: ([^\n]*)")
+    message(FATAL_ERROR "B did not fly her law on the levers the server holds her on until its "
+                        "first input:\n${_said}")
+endif()
+set(_flown_on "${CMAKE_MATCH_2}")
+# **And those are what the server flies her on**, lever by lever: told her
+# model's levers instead, which her law writes, the client flew a throttle
+# and stick the server did not.
+if(NOT _err MATCHES "held until its client's first input on ([^\n]*)")
+    message(FATAL_ERROR "the server did not say what it held her on:\n${_err}")
+endif()
+if(NOT _flown_on STREQUAL CMAKE_MATCH_1)
+    message(FATAL_ERROR "B flew her until its first input on\n  ${_flown_on}\nwhere the server "
+                        "held her on\n  ${CMAKE_MATCH_1}")
 endif()
 # **What the server held at the step of the message, to the digit**: not
 # only some 20 degrees, but the server's own.

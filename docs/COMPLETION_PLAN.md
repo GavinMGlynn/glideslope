@@ -1793,7 +1793,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       moves back, or its own cause is named and fixed.* The 2026-11-29
       nightly failed the lost-datagram join again (pitch 0.517°, shard 8 of
       10), the 2026-12-06 one (0.643°, shard 11 of 12)
-      and the 2026-12-10 one (0.602°, shard 11 of 12).
+      and the 2026-12-10 one (0.602°, shard 11 of 12). **The lost-datagram
+      join's cause is named and fixed** (2026-12-14): before its first input
+      the joining client flew her law on its own stick, not on what the
+      server held her on. It is back on pull requests. The other two still
+      need their seven nights or their own cause.
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
