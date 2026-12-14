@@ -4748,17 +4748,13 @@ private:
         held_on_law_.reset();
         if (law != nullptr && given_ && !given_->none && given_->aircraft == law->aircraft &&
             given_->simulation_time_s == law->simulation_time_s) {
-            glideslope::sim::Controls held = glideslope::frontend::held_as_told(given_->levers);
             // **Her brakes and selector as the server holds her on them**
             // (`GIVEN_STATE`, since protocol 36), which her levers do not
             // say: on brakes off and a selector worked out from her law
             // (frontend::selector_told), a client joining her on her key
             // flew its first steps on neither of the client before's.
-            held.left_brake = given_->left_brake;
-            held.right_brake = given_->right_brake;
-            held.stovl = given_->selector;
-            held_on_law_ = glideslope::sim::Controls::from_list(
-                glideslope::net::as_sent(held.as_list()));
+            held_on_law_ = glideslope::frontend::held_on_law(
+                given_->levers, given_->left_brake, given_->right_brake, given_->selector);
             // **What it flies, said**: those controls as flown - her law's
             // selector put in, and as the wire rounds them - not the levers
             // as told, so that a test holds what was flown to the server's.

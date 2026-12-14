@@ -65,6 +65,24 @@ inline double selector_told(const std::optional<net::LawState>& told) {
     return selector_of(told->last_asked_hover, true);
 }
 
+// **What a client joined under her law flies her on until its first
+// input**, both clients alike: the levers the server holds her on
+// (`GIVEN_STATE`'s, keep_held), with her brakes and STOVL selector as it
+// holds them (since protocol 36), rounded as the wire rounds them - the
+// server flies her on the input of the client before until this client's
+// first arrives.
+inline sim::Controls held_on_law(const net::Watched& levers, double left_brake,
+                                 double right_brake, double selector) {
+    sim::Controls held = held_as_told(levers);
+    held.left_brake = left_brake;
+    held.right_brake = right_brake;
+    held.stovl = selector;
+    return sim::Controls::from_list(net::as_sent(held.as_list()));
+}
+inline sim::Controls held_on_law(const net::GivenState& given) {
+    return held_on_law(given.levers, given.left_brake, given.right_brake, given.selector);
+}
+
 // **What the server holds her on from a take-over to her person's first
 // input**: her levers as her client is told them (keep_held), her brakes as
 // the controller flying her last applied them, and her STOVL selector as her

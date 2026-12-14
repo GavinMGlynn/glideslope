@@ -3892,6 +3892,21 @@ add_test(NAME the_client_with_the_window_given_an_f35b_mid_bank_joins_on_the_ser
 set_tests_properties(the_client_with_the_window_given_an_f35b_mid_bank_joins_on_the_servers_law_state
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join)
+# **And with the first sealed datagrams from the server lost**, as the
+# command-line client's lost scene above: its first input after joining is
+# the server's held levers, lever by lever, and her pitch within half a
+# degree of the server's for 30 s. See cmake/client_stovl_join.cmake.
+add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost -DPORT=24928 -DSCENE=lost
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
+set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost)
 # **The client with the window, joining on a key whose aircraft the AI
 # flies, is given her**: no `GIVEN_STATE` is waited for where none is said.
 # See cmake/client_joins_ai_flown.cmake.

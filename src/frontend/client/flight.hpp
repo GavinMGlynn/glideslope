@@ -151,10 +151,10 @@ inline constexpr double weather_blend_seconds = 5 * 60.0;
 // server flies them (world::StationSlots), in place of one station.
 inline constexpr const char* weather_around = "around";
 
-// **Her pitch against the server's since `Flight::adopt_to_now` last began her on
-// a law**: the words compared, and the worst, degrees. Nothing if it has
-// not. Not within Flight: Clang will not default one in an optional of the
-// class it is nested in.
+// **Her pitch against the server's since `Flight::adopt` last began her on
+// a law**, joining or taken over (adopt_to_now): the words compared, and
+// the worst, degrees. Nothing if it has not. Not within Flight: Clang will
+// not default one in an optional of the class it is nested in.
 struct PitchOnLaw {
     std::size_t compared = 0;
     double worst_deg = 0.0;
@@ -214,6 +214,14 @@ public:
     // accelerations settled on her motion (`put_given`).
     void adopt(const sim::Motion& motion, const std::optional<net::LawState>& law,
                const std::optional<net::GivenState>& given = std::nullopt);
+    // **Joined on a law, and flown to now on what the server holds her on**:
+    // `steps` of `held`, before her first input, from her law's step - the
+    // steps the server flew her on her held levers while this client built
+    // her flight. Begun at the law's step and flown no further, her law ran
+    // seconds behind the server's (docs/status/
+    // 2026-12-14-the-f35b-window-join-measured.md). Kept for the words about
+    // them, not counted in the error. Nothing while not predicting.
+    void fly_held_on_law(std::size_t steps, const sim::Controls& held);
     // **Taken back or over on a law, and flown to now**: begun on it as above,
     // then through the inputs of the steps gone by here since the one it was told
     // at (frontend::steps_owed_on_law). Begun there and flown no further, her

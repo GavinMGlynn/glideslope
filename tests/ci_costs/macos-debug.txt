@@ -8,6 +8,7 @@
 # 2026-12-13: the two pieces of the diversion with her hold out of reach estimated, not measured: each half its whole's figure, rounded up; the whole taken out
 # 2026-12-13: estimated, not measured, until a green run measures them: the J-3 Cub's learnt landing in the most headwind in halves, each half of its whole's figure; the lesson piece from 11 as every forty-second lesson from 11 and from 32, at their shares of it measured locally (0.206 and 0.795); the wholes taken out; all rounded up; and the lesson pieces' coverage test at 2 s, as measured locally
 # 2026-12-13: estimated, not measured, until a green run measures them: the pieces of seven tests of the lesson file a pull request ran past 500 s on Linux debug, in halves or thirds, and of two pieces past 500 s, a flight a piece - each its share of its whole's figure, rounded up (the two one-flight splits at their local linux-debug shares, 56:44 staying until she holds and for good, 58:42 the slowest and the fastest behind a person's slowest flying away; the rest even) (on Linux debug the longer of the figure here and the longest recent run's); the wholes taken out
+# 2026-12-14: the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch estimated, not measured: the command-line client's lost scene's 130 s and a fifth more, for the window drawing beside it
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1786,6 +1787,7 @@
 48 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_flies_its_test_pilot_on_her_gear_lever_not_its_own
 55 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_sends_her_every_lever_first_not_its_own_sticks
 75 the_client_with_the_window_joining_again_in_a_short_s23_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
+156 the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
 36 the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_flies_is_given_her
 54 the_client_with_the_window_joins_its_server_started_again_and_flies_the_aircraft_it_gives
 84 the_client_with_the_window_joins_the_server_server_txt_names

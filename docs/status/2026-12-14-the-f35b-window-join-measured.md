@@ -1,0 +1,79 @@
+### The windowed client joining an F-35B mid-flight on her key, measured, 2026-12-14
+
+Phase 12a, "The windowed client joining an F-35B mid-flight on her key is
+measured". Closed. The windowed client's lost-datagram join scene is now
+under test. Run beside 14 busy loops, it flies the server's held levers
+lever by lever, and her pitch stays within 0.026 to 0.032 degrees of the
+server's.
+
+**What is still not true first.**
+- **Her brakes are not told** on a join on her key. Her selector is
+  worked out from `LAW_STATE`, as the command-line client works it out.
+  Its own plan item has both (PR #546).
+- **The steps owed are counted from when the session was made**, on this
+  client's clock. The server counts from when it gave her, so a little
+  is still short: the clocks' difference, first known, was 71 to 90
+  steps from the law's under load, where it was 707 to 1,032.
+
+**The test.**
+`the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch`
+uses client_stovl_join.cmake with `-DSCENE=lost`.
+- Impair drops the first six sealed datagrams to B. B flies to its tick
+  3,600.
+- B's first input after joining must equal, lever by lever, the twelve
+  levers the server says it held her on, with her selector at 1.
+- B must have flown more than zero steps on them before that input.
+- Her pitch must stay within half a degree over at least 600 updates
+  compared since B began on her law. There were 712 to 716.
+
+**Three causes, found in turn.**
+1. **The window took her levers from a `WATCH`, not from `GIVEN_STATE`.**
+   The `WATCH` gives her model's levers, which her law writes. With main's
+   client, B's first input flew elevator 0.40 to 0.42 and throttle 0.18 to
+   0.48. The server held her on 0 and 0.70, with the selector off. Now,
+   under her law, B takes `GIVEN_STATE`'s levers, and her selector from
+   `LAW_STATE` (`frontend::selector_told`).
+2. **The window never flew the steps between her law's step and its own
+   start.** Under load those were 707 to 1,032 steps, the time it took to
+   build her flight. Now, just before its loop's clock starts, the window
+   flies them on the held levers (`Flight::fly_held_on_law`). The count is
+   the time since its session was made, less the `steps_into_input` her
+   law was told at (`frontend::steps_owed_on_law`, shared with the
+   command-line client).
+3. **Her law was thrown away.** The window put the held levers on her
+   (`held_by_server`) after the law was put on her. Her prediction's
+   controller, made then from those levers, replaced the controller that
+   held the law. Now, under a law, the held levers go on first, as the
+   command-line client does it. Joins without a law keep main's order.
+
+The held controls, the levers with her selector rounded as the wire rounds
+them, are now one function both clients use (`frontend::held_on_law`).
+
+**Figures.** Linux debug, no display, 14 busy loops on 20 threads, five
+runs each:
+
+| Variant | Levers | Pitch, degrees | Median |
+|---|---|---|---|
+| main's client | 5 of 5 red | 0.491, 0.449, 0.214, 0.494, 0.253 | 83 to 92 mm |
+| cause 1 fixed | equal | 1.349, 1.505, 1.249, 1.546, 1.194 | 190 to 223 mm |
+| causes 1 and 2 fixed | equal | 2.003, 1.932, 1.983, 1.915, 1.959 | 205 to 228 mm |
+| all three fixed | equal | 0.026, 0.032, 0.029, 0.030, 0.026 (5 of 5 green) | 23 to 34 mm |
+| all three, cause 2's flying reverted | equal | 1.093, 1.012, 1.532, 1.203, 1.018 (5 of 5 red) | 178 to 185 mm |
+
+**Seen red.** Main's client is red on the levers in 5 runs of 5. With
+the steps' flying reverted (none flown, the count still worked out),
+the scene was red in 5 runs of 5 on pitch, and the clocks' difference,
+first known, was 707 to 946 steps from the law's. The
+revert was then undone, and the scene was green again (above).
+
+**Verification** (Linux debug, no display, under the heavy lock):
+- The scene, five runs under load: all green (above).
+- 43 neighbouring tests, all green, with the fix restored after the revert:
+  - every windowed join and take-over test, the C172P flaps take-over among them;
+  - both command-line join scenes, and the window's idle join scene;
+  - the three compiles-clean-under-clang tests, every shard check, and the
+    test-ports check.
+
+**Cost.** Estimated, not measured: the command-line lost scene's figure
+and a fifth more on every table (146 s on Linux debug). Locally it took
+133 to 138 s loaded, and 190 s idle.
