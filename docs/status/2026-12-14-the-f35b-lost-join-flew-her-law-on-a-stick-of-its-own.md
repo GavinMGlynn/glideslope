@@ -70,8 +70,11 @@ The experiment hard-coded A's last input. It changed nothing else.
 - **The test asserts it.** server_stovl_join.cmake requires B to say it flew
   those steps "on the levers the server holds her on". It also requires every
   one of those twelve levers to be the same as those the server says it holds
-  her on ("held until its client's first input on ...", printed from `held`,
-  not from what it told).
+  her on. The server prints its side ("held until its client's first input
+  on ...") from `held`, not from what it told. The client prints its side
+  from the controls its prediction flies: her law's selector put in and
+  rounded as the wire rounds them, not the levers as told (from the review
+  of #544).
 - **The lost scene returns to pull requests.** Its nightly label and its
   entry in tests/cmake/nightly_tests.cmake are removed (four nightly tests
   to three).
@@ -105,3 +108,15 @@ actually flew.
   scene, the joining-again and take-over lever tests, the shard and nightly
   list checks, transport, threats, doc-client and gearstick.
 - `compiles_clean_under_clang`: green.
+
+**From the review of #544.** The client's printed levers now come from what
+it flies, not from what it was told.
+- **Seen red again**, with the server half reverted: "B flew her ... on
+  elevator 0.4112 ... throttle 0.2007 ... where the server held her on
+  elevator 0.0000 ... throttle 0.7000".
+- **Green** with the revert undone: B flew 62 steps on the server's held
+  levers.
+- `compiles_clean_under_clang` is green.
+- Two tails are added to the plan beside this item: her brakes and her held
+  selector not told on a join on her key, and the windowed client's join
+  not measured.
