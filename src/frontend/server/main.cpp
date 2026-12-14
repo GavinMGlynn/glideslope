@@ -4874,6 +4874,21 @@ public:
         return std::nullopt;
     }
 
+    // **The brakes and STOVL selector the aircraft numbered `index` is held
+    // on** until her client's next input (`held`'s), as `GIVEN_STATE` tells
+    // them for every aircraft (since protocol 36): her levers do not say
+    // them, and joined again on her key, a client flew its first steps on
+    // brakes off and a selector worked out from her law, where the server
+    // flew the client before's.
+    std::optional<glideslope::sim::Controls> held_of(std::uint8_t index) const {
+        for (const Aircraft& a : flown_) {
+            if (a.index == index) {
+                return a.held;
+            }
+        }
+        return std::nullopt;
+    }
+
     // **What a replay of the aircraft numbered `index` begins from besides
     // her motion** (sim::Aircraft::replay_state): her engines, flight
     // controls and tanks, as her client is given her (`GIVEN_STATE`).
@@ -8145,14 +8160,19 @@ int run(const Options& o) {
                     // `WATCH`, which may go unanswered.
                     const auto replay = fleet->replay_state_of(c.aircraft);
                     const auto levers = fleet->held_levers_of(c.aircraft);
+                    // **And her brakes and selector held** (since protocol
+                    // 36), which her levers do not say.
+                    const auto held = fleet->held_of(c.aircraft);
                     {
                         std::optional<std::vector<std::vector<std::uint8_t>>> parts;
-                        if (replay && levers) {
-                            parts = glideslope::net::write_given_state(
-                                glideslope::frontend::given_said(*replay, c.aircraft,
-                                                                 packet.simulation_time_s,
-                                                                 packet.last_input_applied,
-                                                                 *packet.yours, *levers));
+                        if (replay && levers && held) {
+                            glideslope::net::GivenState given = glideslope::frontend::given_said(
+                                *replay, c.aircraft, packet.simulation_time_s,
+                                packet.last_input_applied, *packet.yours, *levers);
+                            given.left_brake = held->left_brake;
+                            given.right_brake = held->right_brake;
+                            given.selector = held->stovl;
+                            parts = glideslope::net::write_given_state(given);
                         }
                         bool sent = parts.has_value();
                         for (std::size_t p = 0; sent && p < parts->size(); ++p) {
@@ -8168,7 +8188,7 @@ int run(const Options& o) {
                             std::printf("aircraft %u's engines and flight controls could not "
                                         "be %s to its client at %.3f s; %s\n",
                                         static_cast<unsigned>(c.aircraft),
-                                        !replay || !levers ? "found"
+                                        !replay || !levers || !held ? "found"
                                         : parts ? "sent"
                                                 : "written",
                                         packet.simulation_time_s,
@@ -8195,11 +8215,18 @@ int run(const Options& o) {
                             // **And what she is held on until its first
                             // input**, which `GIVEN_STATE` told it: a test
                             // holds the client's flown levers to these.
-                            if (const auto held = fleet->held_levers_of(c.aircraft)) {
+                            // Her brakes and selector with them (since
+                            // protocol 36), from `held`.
+                            if (const auto told = fleet->held_levers_of(c.aircraft);
+                                told && held) {
                                 std::printf("aircraft %u held until its client's first input "
-                                            "on %s\n",
+                                            "on %s %s\n",
                                             static_cast<unsigned>(c.aircraft),
-                                            glideslope::frontend::levers_said(*held).c_str());
+                                            glideslope::frontend::levers_said(*told).c_str(),
+                                            glideslope::frontend::brakes_and_selector_said(
+                                                held->left_brake, held->right_brake,
+                                                held->stovl)
+                                                .c_str());
                             }
                             std::fflush(stdout);
                         }

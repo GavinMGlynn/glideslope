@@ -14,6 +14,7 @@
 # 2026-12-13: estimated, not measured, until a green run measures them: the J-3 Cub's learnt landing in the most headwind in halves, each half of its whole's figure; the lesson piece from 11 as every forty-second lesson from 11 and from 32, at their shares of it measured locally (0.206 and 0.795); the wholes taken out; all rounded up; and the lesson pieces' coverage test at 2 s, as measured locally
 # 2026-12-13: estimated, not measured, until a green run measures them: the pieces of seven tests of the lesson file a pull request ran past 500 s on Linux debug, in halves or thirds, and of two pieces past 500 s, a flight a piece - each its share of its whole's figure, rounded up (the two one-flight splits at their local linux-debug shares, 56:44 staying until she holds and for good, 58:42 the slowest and the fastest behind a person's slowest flying away; the rest even) (on Linux debug the longer of the figure here and the longest recent run's); the wholes taken out
 # 2026-12-13: 1870 tests measured on runs 49077332548 and 49100324691 (#542's green full runs, on #541's; tools/ci_test_costs.py, the longer of the two), their figures taking the place of what was here - every piece's estimate from #540, #541 and #542 among them; 593 not run there (nightly, timing, gust_sweep, or another system's) keep theirs; no name in the table is gone from the build (no shard warned)
+# 2026-12-15: estimated, not measured, until a green run measures it: the F-35B joined on her key braked with her selector off, at the lost-datagram join scene's figure (the same server, clients and relay, without the loss)
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 33 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -266,6 +267,7 @@
 3 a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_the_servers_law_state
 125 a_client_joining_an_f35b_mid_bank_predicts_her_from_the_servers_law_state
 125 a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state
+125 a_client_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
 1 a_client_joining_mid_blend_is_told_what_it_blends_from_and_flies_the_servers_air
 30 a_client_joining_over_hills_with_no_tiles_cached_flies_the_servers_ground_lift_within_the_seas_bound_once_they_arrive
 38 a_client_joining_while_a_weather_blends_in_blends_from_the_same_weather

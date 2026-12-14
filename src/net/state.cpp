@@ -496,19 +496,24 @@ constexpr std::size_t given_header_bytes = 1 + 1 + 8 + 1 + 1 + 2 + 2 + 2;
 // Her levers, as `WATCH` says them but for its flag and the aircraft's
 // number, which the header says (since protocol 29).
 constexpr std::size_t given_levers_bytes = watched_bytes - 2;
+// Her left and right brakes and her STOVL selector, as the server holds her
+// on them, each a 16-bit fraction (since protocol 36).
+constexpr std::size_t given_held_bytes = 3 * 2;
 std::size_t first_block_bytes(std::size_t engines, std::size_t tanks) {
     // The last input, the own motion (but for the state update's flag before
     // it), the engines' count and each engine's, the tanks'.
     // And her levers (since protocol 29).
+    // And her brakes and selector held (since protocol 36).
     return 4 + (own_motion_bytes - 1) + 1 + engines * (1 + 1 + 4 * 8) + 1 + tanks * 8 +
-           given_levers_bytes;
+           given_levers_bytes + given_held_bytes;
 }
 
 bool given_is_one(const GivenState& m) {
     if (m.none || !a_number(m.simulation_time_s) || !own_motion_is_one(m.motion) ||
         m.engines.size() > most_given_engines || m.controls.size() > most_given_controls ||
         m.tank_lbs.size() > most_tanks || m.levers.aircraft != m.aircraft ||
-        !levers_are_numbers(m.levers)) {
+        !levers_are_numbers(m.levers) || !a_number(m.left_brake) || !a_number(m.right_brake) ||
+        !a_number(m.selector)) {
         return false;
     }
     for (const GivenState::Engine& e : m.engines) {
@@ -583,6 +588,9 @@ std::optional<std::vector<std::vector<std::uint8_t>>> write_given_state(const Gi
             w.u8(static_cast<std::uint8_t>(m.tank_lbs.size()));
             for (const double v : m.tank_lbs) w.f64(v);
             write_levers(w, m.levers);
+            for (const double v : {m.left_brake, m.right_brake, m.selector}) {
+                w.u16(static_cast<std::uint16_t>(quantise(v)));
+            }
         }
         for (std::size_t i = 0; i < runs[part].second; ++i) {
             w.f64(m.controls[runs[part].first + i]);
@@ -681,6 +689,15 @@ bool read(std::span<const std::uint8_t> body, GivenPart& out) {
         // Her levers, last of the first part's own (since protocol 29).
         if (!read_levers(r, got.state.levers)) {
             return false;
+        }
+        // Her brakes and selector held, after them (since protocol 36):
+        // controls, never "fixed".
+        for (double* v : {&got.state.left_brake, &got.state.right_brake, &got.state.selector}) {
+            const auto wire = static_cast<std::int16_t>(r.u16());
+            if (!r.ok() || wire == gear_fixed) {
+                return false;
+            }
+            *v = unquantise(wire);
         }
     }
     for (std::uint16_t i = 0; i < count; ++i) {
