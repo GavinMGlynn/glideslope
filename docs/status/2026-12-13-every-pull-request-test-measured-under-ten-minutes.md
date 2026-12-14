@@ -16,8 +16,9 @@ the coverage asserted:
   of her gate's corners. Lesson piece 11, as every forty-second lesson from
   11 and from 32, with a new test that the lesson pieces fly all 42 lessons
   once.
-- **#542:** nine tests of tests/unit/test_lesson.cpp, as 23 pieces. Its
-  coverage test asserts 20 families in 59 pieces.
+- **#542:** seven tests of tests/unit/test_lesson.cpp in pieces, and two
+  that were already pieces split a flight each. Its coverage test asserts
+  20 families in 59 pieces.
 
 The status files of 2026-12-13 hold the details.
 
@@ -61,8 +62,10 @@ The longest are the two left whole, at 588 and 562 s.
 
 Six more tests measured 500 to 555 s on these runs. Their shards ran at
 0.58 to 1.15 times measured cost, and the slowest diversion piece ran 282 s
-on #540's run and 555 s here. A line at 500 moves with the runners, so
-these six are watched, not split again:
+on #540's run and 555 s here. A line at 500 moves with the runners. The
+owner ruled (2026-12-13) that 500 s was the line for this split round, not a
+standing rule: the item ticks at its own 600 s, and these six are watched,
+not split again. One that goes over 600 s becomes its own item:
 
 - the slowest diversion piece (555 s)
 - the slowest behind a person's fastest who stays (531 s)

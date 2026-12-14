@@ -2760,7 +2760,8 @@ The pipeline: its length, its caches and what it costs a pull request.
       split in pieces, their coverage asserted (the owner's line, for slow
       runners); measured on two green runs, all 1,868 are under 600 s. Two
       stay whole, with nothing honest to split: four players joining on
-      final (588 s) and the copilot's recorded landing (562 s).
+      final (588 s) and the copilot's recorded landing (562 s). Six others
+      measured 500 to 555 s after the splits, watched (the owner, 12-13).
 - [x] **A Windows test job on a newer runner image than its build fails
       every script check**: the Python the build found is not there.
       *Verification: a Windows test job on another image from its build
