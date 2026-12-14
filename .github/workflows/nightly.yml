@@ -25,6 +25,10 @@ on:
         description: Run the Linux multi-process tests five times each as well
         type: boolean
         default: false
+      held_up_unevenly:
+        description: Run the held-up-unevenly test five times on windows-release, windows-clang and macOS
+        type: boolean
+        default: false
 
 jobs:
   # **In shards, dealt by what each test costs** (tools/ci_shard.cmake, from
@@ -318,3 +322,149 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with: { name: 'network-tracks-macos-${{ matrix.runner }}', path: failed/, if-no-files-found: ignore }
+
+  # **The held-up-unevenly test, on the platforms it went nightly for.** A
+  # client predicting against a server held up 150 to 600 ms every second
+  # held its 95th percentile within a metre on Linux and Windows debug but
+  # not on windows-release (1,143 mm, run 40743161009; 3.3 m worst, run
+  # 40673705998), and the clocks' difference held (2026-11-22) did not change
+  # it; so it left pull requests (tests/cmake/nightly_tests.cmake) and runs
+  # on Linux debug's shards alone. This runs it on windows-release,
+  # windows-clang and macos-release, five times each, every night, and prints
+  # each run's 95th percentile and worst error, so that the nights can be
+  # read off the log: it moves back to pull requests when seven nights in a
+  # row are within bound on all three (COMPLETION_PLAN.md, Phase 12a). Every
+  # run is counted, a skipped one is not a pass, and a failed one keeps its
+  # work folder.
+  #
+  # **Its time.** The test takes 30 s a run on each of the three (tests/
+  # ci_costs/<preset>.txt), so five take some 2.5 minutes; building what it
+  # runs, three programs, from ccache is about a minute on macOS and, with
+  # vcpkg's packages and the configure, some ten on Windows. About 15 minutes
+  # a preset in all, and the timeout is three times that.
+  held-up-unevenly:
+    name: The held-up-unevenly test, five times - ${{ matrix.preset }}
+    if: ${{ github.event_name == 'schedule' || inputs.held_up_unevenly }}
+    permissions: { contents: read }
+    runs-on: ${{ startsWith(matrix.preset, 'windows') && 'windows-latest' || 'macos-15' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { preset: [windows-release, windows-clang, macos-release] }
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 600M
+      TEST: a_client_predicting_against_a_server_held_up_unevenly_every_second_is_within_a_metre_for_ninety_five_updates_in_a_hundred
+    steps:
+      - uses: actions/checkout@v5
+        with: { submodules: true }
+      - uses: ./.github/actions/windows-setup
+        if: ${{ startsWith(matrix.preset, 'windows') }}
+        with: { toolset: "${{ matrix.preset == 'windows-clang' && '14.44' || '' }}" }
+      - uses: ./.github/actions/vcpkg-github-packages
+        if: ${{ startsWith(matrix.preset, 'windows') }}
+        with:
+          token: ${{ secrets.VCPKG_PAT }}
+          write: 'false'
+      - uses: ./.github/actions/macos-setup
+        if: ${{ startsWith(matrix.preset, 'macos') }}
+      - name: Keep vcpkg's binary cache in the workspace
+        if: ${{ startsWith(matrix.preset, 'macos') }}
+        run: |
+          mkdir -p .vcpkg-archives
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$GITHUB_WORKSPACE/.vcpkg-archives" >> "$GITHUB_ENV"
+      - name: The toolchain vcpkg's packages are built with
+        if: ${{ startsWith(matrix.preset, 'macos') }}
+        id: toolchain
+        shell: bash
+        run: |
+          id="$ImageOS-$ImageVersion"
+          echo "id=$(printf '%s' "$id" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        if: ${{ startsWith(matrix.preset, 'macos') }}
+        with:
+          path: .vcpkg-archives
+          key: vcpkg-macos-${{ steps.toolchain.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/Vcpkg.cmake', 'cmake/triplets/*.cmake', 'ext/cesium-native/extern/vcpkg/ports/**', 'cmake/ports/**') }}
+          restore-keys: |
+            vcpkg-macos-${{ steps.toolchain.outputs.id }}-
+            vcpkg-macos-
+      # ccache on Windows: ci.yml's windows-build installs it the same way.
+      - name: Install ccache
+        if: ${{ startsWith(matrix.preset, 'windows') }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $dir = Join-Path $env:RUNNER_TEMP 'ccache'
+          $zip = "$dir.zip"
+          for ($try = 1; ; $try++) {
+            try {
+              Invoke-WebRequest -Uri 'https://github.com/ccache/ccache/releases/download/v4.14.1/ccache-4.14.1-windows-x86_64.zip' -OutFile $zip -TimeoutSec 120 -OperationTimeoutSeconds 60
+              break
+            } catch {
+              if ($try -ge 4) { throw "ccache's zip failed 4 times: $_" }
+              Start-Sleep -Seconds (10 * $try)
+            }
+          }
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne '6219f3865ca59aec41ee4b678df171d5d35855ecb2b6dbbbd20690b3a68af7b4') { throw "ccache's zip is $actual" }
+          7z e $zip "-o$dir" 'ccache-4.14.1-windows-x86_64\ccache.exe' -y | Out-Null
+          $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-${{ startsWith(matrix.preset, 'windows') && 'windows' || 'macos' }}-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ startsWith(matrix.preset, 'windows') && 'windows' || 'macos' }}-${{ matrix.preset }}-
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .downloads/*
+            !.downloads/cesium-*.sqlite
+            !.downloads/test-scratch
+          key: downloads-${{ hashFiles('tests/data/downloads/files.txt', 'assets/models/sources.txt', 'tests/data/dem/surveyed.txt', 'tests/unit/test_ground.cpp') }}-${{ github.run_id }}
+          restore-keys: |
+            downloads-${{ hashFiles('tests/data/downloads/files.txt', 'assets/models/sources.txt', 'tests/data/dem/surveyed.txt', 'tests/unit/test_ground.cpp') }}-
+            downloads-
+          enableCrossOsArchive: true
+      # The same configure as ci.yml's windows-build, ccache's flags and all.
+      - name: ${{ matrix.preset }} - configure
+        if: ${{ startsWith(matrix.preset, 'windows') }}
+        shell: cmd
+        run: |
+          if "${{ matrix.preset }}"=="windows-clang" (clang-cl --version || exit /b 1)
+          set cache=-DHAVE_CLANG_COMMENT_BLOCK_COMMANDS=OFF -DHAVE_GCC_WDOCUMENTATION_UNKNOWN_COMMAND=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_PROJECT_INCLUDE=%CD%/cmake/ci_clang_cl_show_includes.cmake
+          if "${{ matrix.preset }}"=="windows-clang" set cache=%cache% -DVCPKG_TARGET_TRIPLET=x64-windows-static-v144
+          cmake --preset ${{ matrix.preset }} %cache%
+      - name: ${{ matrix.preset }} - configure
+        if: ${{ startsWith(matrix.preset, 'macos') }}
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
+      - name: Build what the test runs
+        shell: ${{ startsWith(matrix.preset, 'windows') && 'cmd' || 'bash' }}
+        run: cmake --build --preset ${{ matrix.preset }} --target glideslope_server glideslope_cli glideslope_impair
+      - name: The test, five times
+        shell: bash
+        run: |
+          passed=0 failed=0 skipped=0
+          mkdir -p failed
+          for i in 1 2 3 4 5; do
+            out=$(ctest --preset ${{ matrix.preset }} -R "^${TEST}\$" -V 2>&1 || true)
+            p=$(grep -cE 'Test +#[0-9]+: .* +Passed' <<<"$out" || true)
+            f=$(grep -cE 'Test +#[0-9]+: .*\*\*\*(Failed|Timeout|Exception)' <<<"$out" || true)
+            s=$(grep -cE 'Test +#[0-9]+: .*Skipped' <<<"$out" || true)
+            passed=$((passed + p)) failed=$((failed + f)) skipped=$((skipped + s))
+            echo "run $i of 5: $p passed, $f failed, $s skipped"
+            # Its figures, said whether it passed or not: the 95th percentile
+            # is what the night is judged on.
+            grep -hE 'updates compared, the worst error' <<<"$out" | sed "s/^/  run $i: /" || echo "  run $i said no figures"
+            if (( p + f + s != 1 )); then echo "$out"; echo "run $i did not run the test"; exit 1; fi
+            if (( f > 0 )); then
+              echo "$out"
+              mkdir -p "failed/run-$i"
+              cp -R build/${{ matrix.preset }}/tests/server_paced_prediction_unevenly "failed/run-$i/" || true
+            fi
+          done
+          echo "the held-up-unevenly test on ${{ matrix.preset }}: $passed passed, $failed failed and $skipped skipped of 5"
+          (( failed == 0 && skipped == 0 && passed == 5 ))
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with: { name: 'held-up-unevenly-${{ matrix.preset }}', path: failed/, if-no-files-found: ignore }
