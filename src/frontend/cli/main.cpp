@@ -4707,7 +4707,16 @@ private:
             held.stovl = glideslope::frontend::selector_told(*law);
             held_on_law_ = glideslope::sim::Controls::from_list(
                 glideslope::net::as_sent(held.as_list()));
-            held_on_law_said_ = glideslope::frontend::levers_said(given_->levers);
+            // **What it flies, said**: those controls as flown - her law's
+            // selector put in, and as the wire rounds them - not the levers
+            // as told, so that a test holds what was flown to the server's.
+            const glideslope::sim::Controls& f = *held_on_law_;
+            held_on_law_said_ = glideslope::frontend::levers_said(
+                f.aileron, f.elevator, f.rudder, f.pitch_trim, f.roll_trim, f.yaw_trim,
+                f.throttle, f.flaps, f.mixture, f.propeller,
+                given_->levers.gear ? std::optional<double>(f.gear) : std::nullopt,
+                given_->levers.speedbrake ? std::optional<double>(f.speedbrake)
+                                          : std::nullopt);
         }
         std::vector<std::pair<std::uint32_t, glideslope::sim::Controls>> to_fly;
         const auto known = input_began_.find(last_applied);

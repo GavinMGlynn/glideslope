@@ -1798,6 +1798,17 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       the joining client flew her law on its own stick, not on what the
       server held her on. It is back on pull requests. The other two still
       need their seven nights or their own cause.
+- [ ] **A client joining an F-35B on her key is told her brakes and her held
+      selector**: her brakes are not told, and her selector is worked out
+      from `LAW_STATE`, not taken from what the server holds her on.
+      *Verification: a join on her key with her brakes on and her selector
+      off while her law still flies her, where the client's flown controls
+      match the server's held ones, brakes and selector included.*
+- [ ] **The windowed client joining an F-35B mid-flight on her key is
+      measured**: it is compiled to fly the levers the server holds her on,
+      but no test runs it under load. *Verification: the windowed client's
+      lost-datagram join scene under load, with its flown levers held to the
+      server's and its pitch within half a degree.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
