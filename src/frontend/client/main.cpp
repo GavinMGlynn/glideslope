@@ -2321,16 +2321,34 @@ static int run_program(int argc, char** argv) {
             const auto since_made = static_cast<long long>(
                 (seconds_since_start() - session_made_s) *
                 static_cast<double>(glideslope::sim::steps_per_second));
+            // **At most four times the steps a client keeps**
+            // (sim::most_unacknowledged), 16 s: a clock gone wrong does not
+            // hold a window up flying her on. Not once them, as glideslope_cli
+            // flies no more than it kept: under load 707 to 1,032 were owed,
+            // and capped at 480 her pitch was up to 2 degrees off in 3 runs
+            // of 5 (docs/status/2026-12-14-the-f35b-window-join-measured.md).
             const std::optional<long long> owed = glideslope::frontend::steps_owed_on_law(
                 since_made, 0, joined->law->motion.steps_into_input,
-                // At most a minute: a clock gone wrong does not fly her on
-                // for ever.
-                60LL * static_cast<long long>(glideslope::sim::steps_per_second));
+                4LL * static_cast<long long>(glideslope::sim::most_unacknowledged));
             const auto flown = static_cast<std::size_t>(owed.value_or(0));
+            const double flying_from_s = seconds_since_start();
             flight->fly_held_on_law(flown, held);
-            std::printf("glideslope: stovl: flown %zu steps on her law before its first input, "
-                        "on the levers the server holds her on\n",
-                        flown);
+            const double flying_took_s = seconds_since_start() - flying_from_s;
+            // **What it flew, said** as the server says what it holds her on:
+            // a test holds the two lever by lever.
+            const glideslope::sim::Controls& f = held;
+            std::printf(
+                "glideslope: stovl: flown %zu steps on her law before its first input, on the "
+                "levers the server holds her on: %s; her STOVL selector %.0f; in %.0f ms\n",
+                flown,
+                glideslope::frontend::levers_said(
+                    f.aileron, f.elevator, f.rudder, f.pitch_trim, f.roll_trim, f.yaw_trim,
+                    f.throttle, f.flaps, f.mixture, f.propeller,
+                    joined->levers->gear ? std::optional<double>(f.gear) : std::nullopt,
+                    joined->levers->speedbrake ? std::optional<double>(f.speedbrake)
+                                               : std::nullopt)
+                    .c_str(),
+                f.stovl, flying_took_s * 1000.0);
             std::fflush(stdout);
         }
         glideslope::sim::FixedStep clock;

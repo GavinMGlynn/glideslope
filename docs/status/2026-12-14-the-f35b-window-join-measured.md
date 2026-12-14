@@ -13,7 +13,8 @@ server's.
 - **The steps owed are counted from when the session was made**, on this
   client's clock. The server counts from when it gave her, so a little
   is still short: the clocks' difference, first known, was 71 to 90
-  steps from the law's under load, where it was 707 to 1,032.
+  steps from the law's under load, where it was 707 to 1,032. A tail is
+  added to the plan for it.
 
 **The test.**
 `the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch`
@@ -49,6 +50,11 @@ uses client_stovl_join.cmake with `-DSCENE=lost`.
 The held controls, the levers with her selector rounded as the wire rounds
 them, are now one function both clients use (`frontend::held_on_law`).
 
+**Her pitch is measured from every start on a law.** `Flight::adopt` now
+begins it whenever a law is put on her, not only in `adopt_to_now`. So it
+also begins on the joined-again path, where no steps are owed and none
+are flown.
+
 **Figures.** Linux debug, no display, 14 busy loops on 20 threads, five
 runs each:
 
@@ -65,6 +71,22 @@ the steps' flying reverted (none flown, the count still worked out),
 the scene was red in 5 runs of 5 on pitch, and the clocks' difference,
 first known, was 707 to 946 steps from the law's. The
 revert was then undone, and the scene was green again (above).
+
+**From the review of #547.**
+- **The steps owed are capped at four times the steps a client keeps**,
+  1,920 (16 s), not at a minute. The review asked for the command-line
+  client's cap, 480, but that cap is red: under load 707 to 1,032 steps
+  are owed, and capped at 480 her pitch was 0.501, 2.002, 0.023, 1.801
+  and 0.244 degrees, so 3 runs of 5 were red. With 1,920: 0.032, 0.031,
+  0.037, 0.024 and 0.026, 5 of 5 green. Flying 704 to 1,035 steps took
+  417 to 810 ms, which the window now says.
+- **The test holds the levers flown on the steps owed**, as the window
+  says it flew them, lever by lever and selector, beside its first input.
+  - **Seen red**, with those steps flown on the levers without her law's
+    selector (`held_as_told`): "B flew the 677 steps owed on ... selector
+    0 where the server held her on ..., selector 1". Her pitch, 0.450
+    degrees, would have passed alone.
+  - The revert was then undone.
 
 **Verification** (Linux debug, no display, under the heavy lock):
 - The scene, five runs under load: all green (above).
