@@ -1822,6 +1822,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       causes fixed (her levers, the steps owed, her law thrown away); five
       loaded runs held every lever and her pitch within 0.032 degrees.
       Her brakes stay with the item above.
+- [ ] **The windowed client's steps owed at a join under her law are
+      counted exactly**: it counts them from when its session was made, the
+      server from when it gave her, and under load 71 to 90 steps are still
+      short. *Verification: the windowed lost-datagram join scene under load,
+      its clocks' difference first known within a few steps of the law's.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
