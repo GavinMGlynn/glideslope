@@ -450,7 +450,8 @@ struct GivenState {
     std::vector<double> controls;
     std::vector<double> tank_lbs;
     // **Her levers at that step** (since protocol 29), as `WATCH` says them
-    // but where the server holds her (frontend::levers_held), the aircraft's
+    // (frontend::levers_of) - or, while a STOVL law flies her, the input
+    // the server holds her on (frontend::levers_held) - the aircraft's
     // number the header's: what the server holds her on until her person's
     // first input. Her client puts
     // its stick and her prediction's held controls at them, asking nothing:

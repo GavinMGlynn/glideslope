@@ -120,3 +120,26 @@ it flies, not from what it was told.
 - Two tails are added to the plan beside this item: her brakes and her held
   selector not told on a join on her key, and the windowed client's join
   not measured.
+
+**Held levers only under her law** (from #544's draft CI, run 49303893507).
+`the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps_out_begins_her_prediction_with_them_where_the_servers_are`
+failed on Linux debug and Windows debug.
+- **What failed.** The client's prediction began her flaps at 0.3333 where
+  0.2944 was expected. Reproduced here: 0.3333 against 0.2986.
+- **Why.** At the take-over the server holds her on the AI's flap lever,
+  0.3333. Her controller then runs the flap command to it at a hand's pace,
+  so two steps later, when `GIVEN_STATE` is sent, her model's command was
+  0.0167. Her flaps were running in on that command.
+  - The windowed client begins its own controller from the levers it is
+    told.
+  - Told the applied command (0.0167), as before, its prediction followed
+    the server's.
+  - Told `held` (0.3333), it ran them out.
+- **The fix.** `GIVEN_STATE`'s levers are `held` only while a STOVL law flies
+  her: that is the case where her model's levers are the law's own
+  commands, which `LAW_STATE` carries. Otherwise they are her model's, as on
+  main. So every aircraft without a law is told exactly what it was told
+  before. TRANSPORT.md says so.
+- **The command-line client's flaps take-over test** did not pass by luck.
+  The command-line client takes `GIVEN_STATE`'s levers only when begun on a
+  law. Elsewhere it uses `WATCH`, which this change does not touch.
