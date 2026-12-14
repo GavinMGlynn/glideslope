@@ -172,6 +172,16 @@ inline std::string levers_said(double aileron, double elevator, double rudder,
     say("speedbrake", speedbrake);
     return out;
 }
+// **Her brakes and STOVL selector, said by name** after her levers: what
+// `GIVEN_STATE` says the server holds her on besides them (since protocol
+// 36), which a test holds a client's flown controls to.
+inline std::string brakes_and_selector_said(double left_brake, double right_brake,
+                                            double selector) {
+    char text[96];
+    std::snprintf(text, sizeof text, "left_brake %.4f right_brake %.4f selector %.4f",
+                  left_brake, right_brake, selector);
+    return text;
+}
 inline std::string levers_said(const net::Watched& w) {
     return levers_said(w.aileron, w.elevator, w.rudder, w.pitch_trim, w.roll_trim, w.yaw_trim,
                        w.throttle, w.flaps, w.mixture, w.propeller, w.gear, w.speedbrake);

@@ -1294,6 +1294,10 @@ glideslope::net::GivenState given_example(std::size_t engines, std::size_t contr
     m.levers.mixture = as_sent(0.9);
     m.levers.propeller = as_sent(0.95);
     m.levers.flaps_at = as_sent(0.4);
+    // And her brakes and selector held (since protocol 36), none a default.
+    m.left_brake = as_sent(0.6);
+    m.right_brake = as_sent(0.55);
+    m.selector = as_sent(1.0);
     return m;
 }
 
@@ -1533,9 +1537,11 @@ GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
     // in the eleven that are controls - the stick, rudder, throttle and flaps,
     // the three trims, the mixture and propeller, and where her flaps are -
     // and read in the three where it means something: her gear fixed, no
-    // speedbrakes, no held trim (WATCH's layout, net::read_levers).
+    // speedbrakes, no held trim (WATCH's layout, net::read_levers). **And in
+    // the three after them** (since protocol 36), her brakes and selector
+    // held: controls, refused.
     {
-        constexpr std::size_t slots = 14;
+        constexpr std::size_t slots = 17;
         const std::size_t means[] = {5, 6, 10};
         std::size_t refused = 0;
         std::size_t read_as_meant = 0;
@@ -1556,9 +1562,10 @@ GLIDESLOPE_TEST(every_refusal_the_document_lists_for_a_given_state_is_refused) {
         }
         std::printf("  her levers' fixed value: refused in %zu slots, read in %zu, of %zu\n",
                     refused, read_as_meant, slots);
-        check(refused == 11 && read_as_meant == 3,
-              "every slot of her levers was tried: " + std::to_string(refused) + " refused and " +
-                  std::to_string(read_as_meant) + " read, of 14");
+        check(refused == 14 && read_as_meant == 3,
+              "every slot of her levers, brakes and selector was tried: " +
+                  std::to_string(refused) + " refused and " + std::to_string(read_as_meant) +
+                  " read, of 17");
     }
     // The document's list, counted.
     std::ifstream in(std::filesystem::path(GLIDESLOPE_TEST_PROJECT_DIR) / "docs" / "TRANSPORT.md");

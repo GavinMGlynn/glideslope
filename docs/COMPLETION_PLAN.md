@@ -1798,12 +1798,20 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       the joining client flew her law on its own stick, not on what the
       server held her on. It is back on pull requests. The other two still
       need their seven nights or their own cause.
-- [ ] **A client joining an F-35B on her key is told her brakes and her held
-      selector**: her brakes are not told, and her selector is worked out
-      from `LAW_STATE`, not taken from what the server holds her on.
+- [x] **A client joining an F-35B on her key is told her brakes and her held
+      selector** (2026-12-15, protocol 36): `GIVEN_STATE` now says the
+      brakes and selector the server holds her on, and the command-line
+      client flies them until its first input. The windowed client is told
+      them but does not fly them yet: the next item.
       *Verification: a join on her key with her brakes on and her selector
       off while her law still flies her, where the client's flown controls
       match the server's held ones, brakes and selector included.*
+- [ ] **The windowed client joining an F-35B on her key flies the brakes
+      and selector it is told**: `GIVEN_STATE` says them since protocol 36,
+      but the windowed client's selector is still worked out from
+      `LAW_STATE` and its brakes are its own. *Verification: the braked
+      join scene with the windowed client, its flown brakes and selector
+      equal to the server's held ones.*
 - [ ] **The windowed client joining an F-35B mid-flight on her key is
       measured**: it is compiled to fly the levers the server holds her on,
       but no test runs it under load. *Verification: the windowed client's

@@ -459,6 +459,17 @@ struct GivenState {
     // input sent the stick of the aircraft it left, and its prediction flew
     // that stick where the server held her on hers (docs/status, 2026-12-06).
     Watched levers;
+    // **Her brakes and her STOVL selector as the server holds her on them**
+    // until her person's first input (since protocol 36), each 0 to 1:
+    // `held`'s, for every aircraft. Her levers do not say them. Joined again
+    // on her key while her law flew her, her client flew its first steps on
+    // brakes off and on a selector worked out from `LAW_STATE`, where the
+    // server flew the brakes and selector of the client before
+    // (docs/status/2026-12-15-an-f35b-joined-on-her-key-is-told-her-brakes-
+    // and-selector.md).
+    double left_brake = 0.0;
+    double right_brake = 0.0;
+    double selector = 0.0;
     // **None to say**: the server could not write hers (a number not one,
     // a count past its limit) or send it, and says so, so that her client
     // begins her without it rather than waiting for ever. Nothing but the

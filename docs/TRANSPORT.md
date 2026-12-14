@@ -174,6 +174,11 @@ Said first, because a transport's limits matter more than its features.
   Version `23` is on the same ground, and is the first whose
   `COPILOT_ROUTE` may be a landing alone, with no waypoint before it
   (below).
+  Version `24` is on the same ground, and is the first whose `GIVEN_STATE`
+  says her brakes and her STOVL selector as the server holds her on them
+  until her client's first input (below), so that a client joining an
+  F-35B again on her key while her law flies her flies the brakes and
+  selector the client before left, and not its own.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -184,7 +189,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `23` |
+| 4 | 1 | version | `24` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -231,7 +236,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `23`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `24`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1356,6 +1361,9 @@ another.
 | `u8` | how many tanks, at most 32 tanks; and each: |
 | `f64` | what it holds, pounds |
 | | her levers (since `1D`), every field as "State updates" writes the watched aircraft's controls after her number, from the aileron to where her flaps are: 28 bytes |
+| `i16` | her left brake as the server holds her on it until her client's first input (since `24`), a 16-bit fraction as an input's controls are, 0 off to 1 full |
+| `i16` | her right brake, the same |
+| `i16` | her STOVL mode selector, the same: 0 off, 1 STOVL mode |
 | | and in every part: |
 | `f64` x the count | the run of her flight controls' values it carries, in her model's order |
 
@@ -1365,7 +1373,7 @@ names cannot use them, and says so. **After all of those** (since `1E`), in
 the order of her model's channels and their components: an integrator's sum
 and last input; a filter's last input and last output; an actuator's lag input
 and output, rate-limited output and hysteresis output. A part is 18 bytes and eight for each
-value it carries, and the first 118 more (109 before `20`, 81 before `1D`), 34 for each
+value it carries, and the first 124 more (118 before `24`, 109 before `20`, 81 before `1D`), 34 for each
 engine and eight for each tank; each part is filled before the next is begun, and is each at most 1024 bytes - well inside the 1,193 a sealed datagram leaves a reliable body, which
 the 1,218 above, counting no sealing, is not.
 
@@ -1380,6 +1388,14 @@ without asking them by a `WATCH` of her own - whose answer, never had, left
 a client taking her over to send the stick of the aircraft it left
 (2026-12-06). A client joining for the first time still asks them by
 `WATCH`, as before.
+
+**Her brakes and selector** (since `24`) are what the server holds her on
+until her client's first input, for every aircraft: the brakes and STOVL
+selector of the input it holds - a take-over's, the controller's brakes and
+her law's selector; joined again on her key, the client before's. Her
+levers do not say them. A client joining an F-35B on her key while her law
+flew her flew its first steps on brakes off and on a selector worked out
+from `LAW_STATE`, where the server flew the client before's (2026-12-15).
 
 **It does not say** a turbine's fuel flow and temperatures or a piston's
 temperatures - none of which her power is figured from - nor a second-order
@@ -1405,7 +1421,7 @@ A reader refuses, besides a part cut short or with anything after it:
 - a value after an unset flag that is not `0`, every bit of it;
 - a tank below nought;
 - an own motion the state update would refuse;
-- levers the state update would refuse (`-32768` in any but the gear, the speedbrake lever and the held trim);
+- levers the state update would refuse (`-32768` in any but the gear, the speedbrake lever and the held trim), or `-32768` in her brakes or selector;
 - a NaN or infinity anywhere.
 
 ### `TRAFFIC_INSTRUCTION`

@@ -25,6 +25,19 @@
 #              before the server lets A's session go, and is given her as
 #              she is - mid-bank, turning, jet-borne.
 #
+#   braked    A, 2,100 inputs after selecting, puts her selector off and
+#              her brakes on - the left at 0.8, the right at 0.6
+#              (`--stovl-off-braked-at 2100`) - so that her law converts
+#              her back from jet-borne, and leaves without a word once the
+#              server has applied that input, her law still flying her
+#              (`--leave-once-off-braked`): the event, not a time. B joins
+#              on her key as above. The server holds her on A's last input:
+#              brakes on, selector off. Her levers (`GIVEN_STATE`) did not
+#              say the brakes, and B flew its first steps on brakes off
+#              and on a selector worked out from `LAW_STATE`
+#              (docs/status/2026-12-15-an-f35b-joined-on-her-key-is-told-
+#              her-brakes-and-selector.md); since protocol 36 they say both.
+#
 # **Not a take-over or a take-back**: server_stovl_take_over.cmake builds
 # those.
 #
@@ -138,8 +151,15 @@ if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
                --heard "${_heard_a}")
     set(_b 600 --after-ready "${_gone}"
                --key "${_player}" --aircraft f35b --loading vertical_landing ${_b_flies})
+elseif(SCENE STREQUAL "braked")
+    set(_a 600 --after 1 --key "${_player}"
+               --aircraft f35b --loading vertical_landing --predict --stovl-land --stovl-level
+               --stovl-off-braked-at 2100 --leave-once-off-braked --no-goodbye
+               --done "${_gone}" --heard "${_heard_a}")
+    set(_b 600 --after-ready "${_gone}"
+               --key "${_player}" --aircraft f35b --loading vertical_landing ${_b_flies})
 else()
-    message(FATAL_ERROR "SCENE is join or lost, not '${SCENE}'")
+    message(FATAL_ERROR "SCENE is join, lost or braked, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, not in set(): test_ports.cmake
 # reads every port a script derives, and a set() naming one it cannot.
@@ -180,7 +200,8 @@ if(NOT _said MATCHES "stovl: waited for the server's law [01] times; 1 LAW_STATE
     message(FATAL_ERROR "B was told the law once and never gave up waiting for it:\n${_said}")
 endif()
 # **Flown, until its first input, on what the server holds her on**
-# (`GIVEN_STATE`'s levers, her selector as her law tells it): the server
+# (`GIVEN_STATE`'s levers, and since protocol 36 her brakes and selector
+# held, which the line ends with): the server
 # flies her on the last input of the client before until B's first, and B's
 # own stick there - the selector off, full left aileron, full power - put
 # its law's state off the server's, past half a degree of pitch in five
@@ -200,6 +221,24 @@ if(NOT _flown_on STREQUAL CMAKE_MATCH_1)
     message(FATAL_ERROR "B flew her until its first input on\n  ${_flown_on}\nwhere the server "
                         "held her on\n  ${CMAKE_MATCH_1}")
 endif()
+# **The braked scene's situation, built**: A left with her selector off and
+# her brakes on while her law still flew her, and the server held her on
+# them - so that the lever check above held B's brakes and selector to the
+# server's, and not to brakes off and a selector her law would say anyway.
+if(SCENE STREQUAL "braked")
+    file(READ "${_heard_a}" _a_said)
+    if(NOT _a_said MATCHES "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage ([0-9])")
+        message(FATAL_ERROR "A did not leave with her selector off and brakes on:\n${_a_said}")
+    endif()
+    if(NOT _err MATCHES "held until its client's first input on [^\n]* left_brake 0.8000 right_brake 0.6000 selector 0.0000\n")
+        message(FATAL_ERROR "the server did not hold her on A's brakes on and selector off:\n${_err}")
+    endif()
+    # And her law still flew her when B was given her: told, and not
+    # wing-borne.
+    if(_stage EQUAL 0)
+        message(FATAL_ERROR "B was given her wing-borne, her law no longer converting her:\n${_said}")
+    endif()
+endif()
 # **What the server held at the step of the message, to the digit**: not
 # only some 20 degrees, but the server's own.
 if(NOT _err MATCHES "STOVL law told to its client at [0-9.]+ s: stage ([0-9]+), bank held ([-0-9.]+) degrees")
@@ -211,13 +250,15 @@ if(NOT _stage STREQUAL CMAKE_MATCH_1 OR NOT _bank STREQUAL CMAKE_MATCH_2)
 endif()
 # **And the situation built**: A left once her law held its bank and the
 # server had the input that centred the stick, jet-borne, 20 degrees.
-file(READ "${_heard_a}" _a_said)
-if(NOT _a_said MATCHES "stovl: left once her bank was held, ([-0-9.]+) degrees")
-    message(FATAL_ERROR "A did not leave on her bank held:\n${_a_said}")
-endif()
-if(NOT _stage EQUAL 2 OR NOT _bank STREQUAL "20.000" OR NOT CMAKE_MATCH_1 STREQUAL "20.000")
-    message(FATAL_ERROR "B was given her in stage ${_stage} with ${_bank} degrees of bank held, "
-                        "A having left at ${CMAKE_MATCH_1}: not jet-borne with 20:\n${_said}")
+if(NOT SCENE STREQUAL "braked")
+    file(READ "${_heard_a}" _a_said)
+    if(NOT _a_said MATCHES "stovl: left once her bank was held, ([-0-9.]+) degrees")
+        message(FATAL_ERROR "A did not leave on her bank held:\n${_a_said}")
+    endif()
+    if(NOT _stage EQUAL 2 OR NOT _bank STREQUAL "20.000" OR NOT CMAKE_MATCH_1 STREQUAL "20.000")
+        message(FATAL_ERROR "B was given her in stage ${_stage} with ${_bank} degrees of bank "
+                            "held, A having left at ${CMAKE_MATCH_1}: not jet-borne with 20:\n${_said}")
+    endif()
 endif()
 if(NOT _said MATCHES "stovl: predicted pitch within ([0-9]+)\\.([0-9][0-9][0-9]) degrees")
     message(FATAL_ERROR "B did not say its pitch error:\n${_said}")

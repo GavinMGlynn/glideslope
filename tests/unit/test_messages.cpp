@@ -278,6 +278,10 @@ glideslope::net::GivenState a_given_state(std::size_t controls = 5) {
     m.levers.throttle = as_sent(0.75);
     m.levers.gear = as_sent(1.0);
     m.levers.speedbrake = as_sent(0.5);
+    // Her brakes and selector held (since protocol 36).
+    m.left_brake = as_sent(0.25);
+    m.right_brake = as_sent(0.3);
+    m.selector = as_sent(1.0);
     m.levers.held_trim = as_sent(-0.25);
     m.levers.flaps_at = as_sent(0.5);
     return m;

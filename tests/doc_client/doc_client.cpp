@@ -102,11 +102,12 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // autopilot's speed capture holds, and on 2026-12-10 to 21, when a copilot's
 // route came to end in a vertical landing, and then to 22, when its waypoint
 // came to be flown over, and on 2026-12-11 to 23, when a route came to be
-// a landing alone - kinds this client never sends: the document gives the
-// envelope's version as `23`. A test
+// a landing alone - kinds this client never sends - and on 2026-12-15 to
+// 24, when `GIVEN_STATE` came to say her brakes and selector held, a kind
+// this client ignores: the document gives the envelope's version as `24`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x23;
+constexpr std::uint8_t kVersion = 0x24;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
