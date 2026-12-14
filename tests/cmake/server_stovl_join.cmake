@@ -37,6 +37,17 @@
 #              and on a selector worked out from `LAW_STATE`
 #              (docs/status/2026-12-15-an-f35b-joined-on-her-key-is-told-
 #              her-brakes-and-selector.md); since protocol 36 they say both.
+#   heavy      A flies her at her model's own loading, too heavy to hover:
+#              selected, her law holds her wing-borne and asks no hover,
+#              her selector held on. 600 inputs (20 s) after selecting it
+#              puts her brakes on as above, the selector left on
+#              (`--stovl-braked-at 600`), and leaves once the server has
+#              that input (`--leave-once-braked`). B joins on her key at
+#              the same loading. Her selector worked out from `LAW_STATE`
+#              (frontend::selector_told) is off, the law having asked no
+#              hover; the server holds it on. So this scene, not the
+#              braked one, is where B's selector told and B's selector
+#              worked out differ.
 #
 # **Not a take-over or a take-back**: server_stovl_take_over.cmake builds
 # those.
@@ -154,12 +165,19 @@ if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
 elseif(SCENE STREQUAL "braked")
     set(_a 600 --after 1 --key "${_player}"
                --aircraft f35b --loading vertical_landing --predict --stovl-land --stovl-level
-               --stovl-off-braked-at 2100 --leave-once-off-braked --no-goodbye
+               --stovl-off-braked-at 2100 --leave-once-braked --no-goodbye
                --done "${_gone}" --heard "${_heard_a}")
     set(_b 600 --after-ready "${_gone}"
                --key "${_player}" --aircraft f35b --loading vertical_landing ${_b_flies})
+elseif(SCENE STREQUAL "heavy")
+    set(_a 600 --after 1 --key "${_player}"
+               --aircraft f35b --predict --stovl-land --stovl-level
+               --stovl-braked-at 600 --leave-once-braked --no-goodbye
+               --done "${_gone}" --heard "${_heard_a}")
+    set(_b 600 --after-ready "${_gone}"
+               --key "${_player}" --aircraft f35b ${_b_flies})
 else()
-    message(FATAL_ERROR "SCENE is join, lost or braked, not '${SCENE}'")
+    message(FATAL_ERROR "SCENE is join, lost, braked or heavy, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, not in set(): test_ports.cmake
 # reads every port a script derives, and a set() naming one it cannot.
@@ -239,6 +257,21 @@ if(SCENE STREQUAL "braked")
         message(FATAL_ERROR "B was given her wing-borne, her law no longer converting her:\n${_said}")
     endif()
 endif()
+# **The heavy scene's, built**: A left with her selector on and her brakes
+# on, her law holding her wing-borne, and the server held her selector on -
+# where her law, asking no hover, says it off.
+if(SCENE STREQUAL "heavy")
+    file(READ "${_heard_a}" _a_said)
+    if(NOT _a_said MATCHES "stovl: left once her selector was on and her brakes on, and the server had that input, her law still flying her in stage 0")
+        message(FATAL_ERROR "A did not leave wing-borne under her law with her selector on:\n${_a_said}")
+    endif()
+    if(NOT _err MATCHES "held until its client's first input on [^\n]* left_brake 0.8000 right_brake 0.6000 selector 1.0000\n")
+        message(FATAL_ERROR "the server did not hold her on A's brakes on and selector on:\n${_err}")
+    endif()
+    if(NOT _stage EQUAL 0)
+        message(FATAL_ERROR "B was given her in stage ${_stage}, not held wing-borne:\n${_said}")
+    endif()
+endif()
 # **What the server held at the step of the message, to the digit**: not
 # only some 20 degrees, but the server's own.
 if(NOT _err MATCHES "STOVL law told to its client at [0-9.]+ s: stage ([0-9]+), bank held ([-0-9.]+) degrees")
@@ -250,7 +283,7 @@ if(NOT _stage STREQUAL CMAKE_MATCH_1 OR NOT _bank STREQUAL CMAKE_MATCH_2)
 endif()
 # **And the situation built**: A left once her law held its bank and the
 # server had the input that centred the stick, jet-borne, 20 degrees.
-if(NOT SCENE STREQUAL "braked")
+if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
     file(READ "${_heard_a}" _a_said)
     if(NOT _a_said MATCHES "stovl: left once her bank was held, ([-0-9.]+) degrees")
         message(FATAL_ERROR "A did not leave on her bank held:\n${_a_said}")

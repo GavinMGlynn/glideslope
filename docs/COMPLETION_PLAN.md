@@ -1801,8 +1801,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [x] **A client joining an F-35B on her key is told her brakes and her held
       selector** (2026-12-15, protocol 36): `GIVEN_STATE` now says the
       brakes and selector the server holds her on, and the command-line
-      client flies them until its first input. The windowed client is told
-      them but does not fly them yet: the next item.
+      client flies them until its first input: braked with her selector
+      off, and too heavy to hover with her selector held on where her law
+      says it off. The windowed client is told them but does not fly them
+      yet: the next item.
       *Verification: a join on her key with her brakes on and her selector
       off while her law still flies her, where the client's flown controls
       match the server's held ones, brakes and selector included.*
