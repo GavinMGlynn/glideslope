@@ -439,7 +439,7 @@ jobs:
         if: ${{ startsWith(matrix.preset, 'macos') }}
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
       - name: Build what the test runs
-        shell: ${{ startsWith(matrix.preset, 'windows') && 'cmd' || 'bash' }}
+        shell: bash
         run: cmake --build --preset ${{ matrix.preset }} --target glideslope_server glideslope_cli glideslope_impair
       - name: The test, five times
         shell: bash
