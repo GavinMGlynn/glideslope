@@ -32,4 +32,9 @@ its `nightly` label and its row in `tests/cmake/nightly_tests.cmake`.
 
 ## Verification
 
-See the pull request: the dispatched run's three jobs and their figures.
+Dispatched by hand on the branch (run 49284858204, `macos_network_repeats=0`,
+`held_up_unevenly=true`): the three jobs green, 5 passed of 5 on each, the
+other jobs skipped. 95th percentiles in mm over the five runs: macos-release
+7 to 12, windows-clang 7 to 10, windows-release 8 to 15 (bound 1,000); worst
+errors 1.0 to 2.7 m (not bounded at 3 m on this test); 99th percentiles up to
+788 mm on windows-release.
