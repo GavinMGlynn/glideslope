@@ -10,6 +10,7 @@
 #include "frontend/briefs.hpp"
 #include "frontend/held_levers.hpp"
 #include "frontend/law_told.hpp"
+#include "frontend/taken_over.hpp"
 #include "net/budget.hpp"
 #include "frontend/players_copilot.hpp"
 #include "frontend/route_file.hpp"
@@ -2511,6 +2512,9 @@ public:
     // selector's hundredth: 0.9973 on nightly 48743418200, run 5 of 5.
     glideslope::sim::Controls flown_on(std::uint32_t sequence,
                                        const glideslope::sim::Controls& c) const {
+        if (sequence == 0 && held_on_law_) {
+            return *held_on_law_;
+        }
         return sequence == 0 ? held_or(c) : c;
     }
     // Whether it may send inputs: always, but selecting at once, not until
@@ -2746,6 +2750,9 @@ public:
             }
             air_asked_at_s_.reset();
             prediction_->step(sequence, fed);
+            if (law_since_ && sequence == 0) {
+                ++law_steps_before_first_input_;
+            }
             const std::optional<double> air_at_s = air_asked_at_s_;
             const std::optional<std::int64_t> difference = prediction_->clocks_difference();
             busy_for(connect_slow_step_s);
@@ -2960,7 +2967,8 @@ public:
                             waiting_for_law_since_s_ = state.simulation_time_s;
                             ++waited_for_law_;
                         }
-                        if (law_heard_ && law_heard_->aircraft == state.your_aircraft) {
+                        if (law_heard_ && law_heard_->aircraft == state.your_aircraft &&
+                            given_for_law()) {
                             start_on_law();
                         } else if (state.simulation_time_s - waiting_for_law_since_s_ >=
                                    law_waited_most_s) {
@@ -4325,6 +4333,12 @@ public:
                 std::snprintf(line, sizeof line, "stovl: never selected - its prediction never settled");
             }
             lines.emplace_back(line);
+            lines.emplace_back(
+                "stovl: flown " + std::to_string(law_steps_before_first_input_) +
+                " steps on her law before its first input, on " +
+                (held_on_law_ ? "the levers the server holds her on: " + held_on_law_said_
+                              : std::string("its own stick, not told what the server holds her "
+                                            "on")));
             // **Her law as the prediction made it**, and the one flying her
             // now as it was made - flown again in a replay, a law is made
             // again - for a test to hold against the server's.
@@ -4375,12 +4389,31 @@ public:
     void law_told(const glideslope::net::LawState& law) {
         ++laws_told_;
         law_heard_ = law;
-        if (!prediction_ && waiting_for_law_ == law.aircraft && models_.count(law.aircraft) > 0) {
+        if (!prediction_ && waiting_for_law_ == law.aircraft && models_.count(law.aircraft) > 0 &&
+            given_for_law()) {
+            start_on_law();
+        }
+    }
+    // **Her engines, controls and levers as given** (`GIVEN_STATE`): sent in
+    // the same pass as her law, before it, at the same step. A prediction
+    // begun on her law flies the levers until this client's first input, as
+    // the server flies her (held_on_law_); so begun on the law only once
+    // both are heard, in either order.
+    void given(const glideslope::net::GivenState& g) {
+        given_ = Given{g.aircraft, g.simulation_time_s, g.none, g.levers};
+        if (!prediction_ && law_heard_ && waiting_for_law_ == law_heard_->aircraft &&
+            models_.count(law_heard_->aircraft) > 0 && given_for_law()) {
             start_on_law();
         }
     }
 
 private:
+    // Whether the `GIVEN_STATE` of her law's step is heard - or that there
+    // is none to say.
+    bool given_for_law() const {
+        return law_heard_ && given_ && given_->aircraft == law_heard_->aircraft &&
+               (given_->none || given_->simulation_time_s == law_heard_->simulation_time_s);
+    }
     // **Begun from the law told**: her motion and law at the server's step,
     // and this client's inputs since flown forward from there (start); the
     // prediction's errors counted afresh from it.
@@ -4667,6 +4700,15 @@ private:
         // from the updates, as it was given her - the count was fresh there,
         // the server applying the input the take-over came with (CI and
         // linux-debug, a_player_takes_over_an_ai_aircraft_with_no_step_at_200_ms...).
+        held_on_law_.reset();
+        if (law != nullptr && given_ && !given_->none && given_->aircraft == law->aircraft &&
+            given_->simulation_time_s == law->simulation_time_s) {
+            glideslope::sim::Controls held = glideslope::frontend::held_as_told(given_->levers);
+            held.stovl = glideslope::frontend::selector_told(*law);
+            held_on_law_ = glideslope::sim::Controls::from_list(
+                glideslope::net::as_sent(held.as_list()));
+            held_on_law_said_ = glideslope::frontend::levers_said(given_->levers);
+        }
         std::vector<std::pair<std::uint32_t, glideslope::sim::Controls>> to_fly;
         const auto known = input_began_.find(last_applied);
         const std::optional<long long> owing =
@@ -4696,6 +4738,9 @@ private:
             const std::uint64_t step = prediction_->steps();
             prediction_->step(sequence, flown_on(sequence, controls));
             ++caught_up;
+            if (law != nullptr && sequence == 0) {
+                ++law_steps_before_first_input_;
+            }
             // **Kept, as every step flown is**: the first words after
             // are about these steps, and are held against them
             // (frontend::OwnWords) - not counted in the error, flown
@@ -4877,6 +4922,20 @@ private:
         double pitch_trim = 0.0;
     };
     std::optional<LawMade> law_made_;
+    std::size_t law_steps_before_first_input_ = 0;
+    // **What the server holds her on until this client's first input, begun
+    // on her law** (`GIVEN_STATE`'s levers, her selector as `LAW_STATE` tells
+    // it): what its prediction flies until then. None where it was not told.
+    std::optional<glideslope::sim::Controls> held_on_law_;
+    std::string held_on_law_said_;
+    // The newest `GIVEN_STATE` heard, kept until a prediction begins.
+    struct Given {
+        std::uint8_t aircraft = 0;
+        double simulation_time_s = 0.0;
+        bool none = false;
+        glideslope::net::Watched levers;
+    };
+    std::optional<Given> given_;
     // The input the STOVL selector was first sent with (stovl_pilot).
     std::optional<std::uint32_t> stovl_selected_at_;
     // The newest input the server has said it applied.
@@ -6574,8 +6633,14 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     break;
                 }
                 // Her engines and flight controls as given: this client's
-                // prediction begins from its own (docs/status, 2026-12-05).
+                // prediction begins from its own (docs/status, 2026-12-05);
+                // her levers it takes, for a prediction begun on her law
+                // (Predicting::given).
                 case glideslope::net::Told::Heard::given_state:
+                    if (predicting) {
+                        predicting->given(*told.given_state());
+                    }
+                    break;
                 case glideslope::net::Told::Heard::nothing:
                     break;
                 }

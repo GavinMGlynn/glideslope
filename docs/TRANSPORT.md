@@ -1370,7 +1370,10 @@ engine and eight for each tank; each part is filled before the next is begun, an
 the 1,218 above, counting no sealing, is not.
 
 **Her levers** are what the server holds her on until her client's first
-input since she was given (a take-over's, or a player's joining's): her
+input since she was given (a take-over's, or a player's joining's; joined
+again on her key while she flies, the last input of the client before -
+not her model's levers, which a STOVL law flying her writes its own
+commands to, 2026-12-14): her
 client puts its stick there, and its prediction flies them until then,
 without asking them by a `WATCH` of her own - whose answer, never had, left
 a client taking her over to send the stick of the aircraft it left
