@@ -8,8 +8,9 @@ held selector". The tail from the review of #544
 - **Only the command-line client flies them.** The windowed client is told
   them too, but its join on her key under her law builds no held controls
   of its own (`taken->again`), and no windowed test joins an F-35B on her
-  key under load: that is the next item, "The windowed client joining an
-  F-35B mid-flight on her key is measured".
+  key under load: that is the tail added beside this item, "The windowed
+  client joining an F-35B on her key flies the brakes and selector it is
+  told".
 - **Without a law the new fields are told and not flown.** The
   command-line client flies `GIVEN_STATE`'s levers only when begun on a
   law, as before.
@@ -40,7 +41,9 @@ because the levers do not say them. It also worked out her selector from
   first input (`held_on_law_`), and prints them after the flown levers.
 - server_stovl_join.cmake's lever-by-lever check now compares brakes and
   selector too, in every scene.
-- **A new scene, built**: `braked`. A, 2,100 inputs after selecting,
+- **Two new scenes, built**: `braked`, and `heavy` (below, under "Seen
+  red").
+- `braked`: A, 2,100 inputs after selecting,
   puts her selector off and her brakes on, the left at 0.8 and the right
   at 0.6 (`--stovl-off-braked-at`). Her law converts her back from
   jet-borne. A leaves without a word once the server has applied that
@@ -58,13 +61,27 @@ once: "B flew her until its first input on ... left_brake 0.0000
 right_brake 0.0000 selector 0.0000 where the server held her on ...
 left_brake 0.8000 right_brake 0.6000 selector 0.0000". The revert was then
 undone, and the scene passed.
-- **Only the brakes were seen red.** With her selector off, her law's last
-  ask is wing-borne, so `selector_told` also gives 0, and the selector
-  agreed even before the fix. The selector the client flies is now the one
-  the server holds. A case where the two differ (a selector held on while
-  her law, too heavy to hover, asks wing-borne) is not built here.
+- **The braked scene shows only the brakes red.** With her selector off,
+  her law's last ask is wing-borne, so `selector_told` also gives 0, and
+  the selector agreed even before the fix.
+- **So the selector has a scene of its own, `heavy`** (from the review of
+  #546). A flies her at her model's own loading, too heavy to hover. Her
+  law holds her wing-borne and asks no hover while her selector is held
+  on. 600 inputs after selecting, A puts her brakes on with the selector
+  left on (`--stovl-braked-at`) and leaves once the server has that input.
+  B joins on her key at the same loading. Test:
+  `a_client_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws`.
+  - **Red** with the client's selector reverted to `selector_told`: "B flew
+    her ... left_brake 0.8000 right_brake 0.6000 selector 0.0000 where the
+    server held her on ... selector 1.0000".
+  - **Green** with it restored: B was given her in stage 0, wing-borne
+    under her law. It flew 27 steps on `selector 1.0000` and the held
+    brakes. Pitch was within 0.006 degrees; the median 0 mm, the 95th
+    percentile 1 mm and the worst 5 mm over 750 updates. The scene took
+    63 s.
 
 **Verification** (Linux debug, no display, under the heavy lock).
+- The heavy scene: green, figures above.
 - The braked scene: green. B began on her law in stage 2, jet-borne. A
   had left once the server applied her selector off, her law still flying
   her. It flew 27 steps before its first input on `left_brake 0.8000
@@ -85,3 +102,9 @@ undone, and the scene passed.
   - `compiles_clean_under_clang` (all three thirds).
 - The message-limit, seed-corpus and over-the-wire given-state unit tests:
   green.
+- After the heavy scene was added: the four join scenes, the windowed
+  join, every shard check, the transport-document tests, the C172P flaps
+  take-over and `compiles_clean_under_clang`, all green. The port check
+  found the first three ports tried taken by other tests' derived ports,
+  and the scene moved to 25000, a pair no test claims; the port check was
+  then re-run green.

@@ -3867,6 +3867,18 @@ add_test(NAME a_client_joining_an_f35b_on_her_key_braked_with_her_selector_off_f
 set_tests_properties(a_client_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_braked)
+# **And at a loading too heavy to hover, her selector held on while her law
+# asks no hover**: B flies the selector the server holds, on, not the one
+# her law says, off.
+add_test(NAME a_client_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_heavy -DPORT=25000 -DSCENE=heavy
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_join.cmake)
+set_tests_properties(a_client_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_heavy)
 # **And the client with the window, given her the same way**, drawing
 # offscreen with no display: it joins on the law the server told it. See
 # cmake/client_stovl_join.cmake.

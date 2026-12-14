@@ -408,12 +408,16 @@ bool connect_leave_once_bank_held = false;
 // **(`--stovl-off-braked-at N`)**: with `--stovl-land`, from N inputs after
 // the selection her selector off and her brakes on - the left at 0.8, the
 // right at 0.6 - so that her law converts her back, and still flies her.
-// **(`--leave-once-off-braked`)**: with it, it leaves once the server has
+// **(`--stovl-braked-at N`)**: the same brakes from N inputs after the
+// selection, her selector left on: at a loading too heavy to hover, her law
+// asks wing-borne flight with her selector held on.
+// **(`--leave-once-braked`)**: with either, it leaves once the server has
 // applied the first such input and her law still flies her: the event a
 // client joining her on her key then waits for
-// (server_stovl_join.cmake's braked scene), not a time.
+// (server_stovl_join.cmake's braked and heavy scenes), not a time.
 long connect_stovl_off_braked_at = -1;
-bool connect_leave_once_off_braked = false;
+bool connect_stovl_selector_stays = false;
+bool connect_leave_once_braked = false;
 // **(`--until-rolled N S`)**: with `--fly`, it leaves once the server's word
 // has had N players' aircraft, its own among them, each rolled past 90
 // degrees, and S more seconds have passed on the session's clock, SECONDS
@@ -878,8 +882,9 @@ void print_usage(std::FILE* out) {
         "                            holds the bank and the server has the input\n"
         "                            --stovl-off-braked-at N (with --stovl-land) puts\n"
         "                            her selector off and brakes on from N after\n"
-        "                            selecting; --leave-once-off-braked then leaves\n"
-        "                            once the server has it, her law still flying\n"
+        "                            selecting; --stovl-braked-at N the brakes alone;\n"
+        "                            --leave-once-braked then leaves once the server\n"
+        "                            has that input, her law still flying\n"
         "                            --from-held (with --predict) sends what the\n"
         "                            server held her on, once it has said it, as a\n"
         "                            player who touches nothing; --nudge with it\n"
@@ -2419,7 +2424,9 @@ public:
                 c.aileron = 1.0;
             }
             if (stovl_off_braked_at_ >= 0 && after >= stovl_off_braked_at_) {
-                c.stovl = 0.0;
+                if (!stovl_selector_stays_) {
+                    c.stovl = 0.0;
+                }
                 c.left_brake = 0.8;
                 c.right_brake = 0.6;
             }
@@ -2427,12 +2434,13 @@ public:
         return c;
     }
     // `--stovl-off-braked-at`.
-    void stovl_off_braked(long at) {
+    void stovl_off_braked(long at, bool selector_stays) {
         stovl_off_braked_at_ = at;
+        stovl_selector_stays_ = selector_stays;
     }
-    // **Her selector off and her brakes on, the server has it, and her law
-    // still flies her** (`--leave-once-off-braked`): the stage her law is
-    // in, or none.
+    // **Her brakes on (and her selector off, but with `--stovl-braked-at`),
+    // the server has it, and her law still flies her**
+    // (`--leave-once-braked`): the stage her law is in, or none.
     std::optional<int> off_braked_and_applied() const {
         if (stovl_off_braked_at_ < 0 || !stovl_selected_at_ || !prediction_ ||
             !prediction_->laws() || !prediction_->laws()->transition()) {
@@ -4937,6 +4945,7 @@ private:
     bool stovl_level_ = false;
     long stovl_bank_at_ = -1;
     long stovl_off_braked_at_ = -1;
+    bool stovl_selector_stays_ = false;
     bool from_held_ = false;
     // **The nudge** (`--nudge`): whether asked for, the input and this
     // client's step it began and ended at, and the first of each heard
@@ -5441,7 +5450,8 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 predicting->stovl_at_once();
             }
             predicting->stovl_stick(connect_stovl_level, connect_stovl_bank_at);
-            predicting->stovl_off_braked(connect_stovl_off_braked_at);
+            predicting->stovl_off_braked(connect_stovl_off_braked_at,
+                                         connect_stovl_selector_stays);
         }
         if (connect_from_held) {
             predicting->from_held(connect_nudge);
@@ -5635,13 +5645,13 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
         if (connect_stovl_land && predicting && predicting->stovl_done()) {
             break;
         }
-        if (connect_leave_once_off_braked && predicting) {
+        if (connect_leave_once_braked && predicting) {
             if (const auto stage = predicting->off_braked_and_applied()) {
                 char line[160];
                 std::snprintf(line, sizeof line,
-                              "stovl: left once her selector was off and her brakes on, and the "
+                              "stovl: left once her selector was %s and her brakes on, and the "
                               "server had that input, her law still flying her in stage %d",
-                              *stage);
+                              connect_stovl_selector_stays ? "on" : "off", *stage);
                 say_heard(line);
                 break;
             }
@@ -7750,8 +7760,13 @@ static int run_program(int argc, char** argv) {
                     connect_stovl_off_braked_at = std::stol(std::string(args[++i]));
                     continue;
                 }
-                if (args[i] == "--leave-once-off-braked") {
-                    connect_leave_once_off_braked = true;
+                if (args[i] == "--stovl-braked-at" && i + 1 < args.size()) {
+                    connect_stovl_off_braked_at = std::stol(std::string(args[++i]));
+                    connect_stovl_selector_stays = true;
+                    continue;
+                }
+                if (args[i] == "--leave-once-braked") {
+                    connect_leave_once_braked = true;
                     continue;
                 }
                 if (args[i] == "--leave-once-bank-held") {
