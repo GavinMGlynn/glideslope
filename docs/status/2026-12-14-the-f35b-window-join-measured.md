@@ -3,13 +3,16 @@
 Phase 12a, "The windowed client joining an F-35B mid-flight on her key is
 measured". Closed. The windowed client's lost-datagram join scene is now
 under test. Run beside 14 busy loops, it flies the server's held levers
-lever by lever, and her pitch stays within 0.026 to 0.032 degrees of the
+lever by lever, and her pitch stays within 0.029 to 0.035 degrees of the
 server's.
 
 **What is still not true first.**
-- **Her brakes are not told** on a join on her key. Her selector is
-  worked out from `LAW_STATE`, as the command-line client works it out.
-  Its own plan item has both (PR #546).
+- **Her first input's brakes and selector are still the client's own.**
+  Her brakes are the person's, and her selector is worked out from
+  `LAW_STATE`. Her held brakes and selector are told (protocol 36, #546),
+  and the steps owed are flown on them (see "On #546" below). The plan
+  item "The windowed client joining an F-35B on her key flies the brakes
+  and selector it is told" stays open for her first input.
 - **The steps owed are counted from when the session was made**, on this
   client's clock. The server counts from when it gave her, so a little
   is still short: the clocks' difference, first known, was 71 to 90

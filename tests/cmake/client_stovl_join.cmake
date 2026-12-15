@@ -177,7 +177,7 @@ endif()
 set(_held_selector "${CMAKE_MATCH_1}")
 if(NOT _flown_on STREQUAL _held_on)
     message(FATAL_ERROR "B flew her until its first input arrived on\n  ${_flown_on}\nwhere "
-                        "the server held her on\n  ${CMAKE_MATCH_1}")
+                        "the server held her on\n  ${_held_on}")
 endif()
 if(NOT _selector STREQUAL _held_selector OR NOT _selector STREQUAL "1")
     message(FATAL_ERROR "B's first input put her STOVL selector at ${_selector}, where the server "
