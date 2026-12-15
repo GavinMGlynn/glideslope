@@ -152,7 +152,10 @@ void Pacing::hold() {
     // hold until the new prediction's first words and on after them, and a
     // client taken back flew 47 steps fewer than the server (nightly
     // 49522563588, docs/status 2026-12-15).
-    pace_ = learnt();
+    // Never held, there is nothing learnt: the rate it was set to stays.
+    if (ever_held_) {
+        pace_ = learnt();
+    }
     held_.reset();
     looked_.reset();
     before_read_together_.reset();
