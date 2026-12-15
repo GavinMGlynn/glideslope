@@ -69,6 +69,8 @@ window's join and lost scenes, every windowed take-over test (the C172P
 flaps one among them), the three compiles-clean-under-clang tests, the
 shard and nightly checks, and the test-ports check.
 
-**Cost.** Estimated, not measured: the command-line braked and heavy
-scenes' figures and a fifth more on every table but macos-debug (146 s on
-Linux debug, 171 s on Windows debug).
+**Cost.** Not yet measured on CI. Here, idle on Linux debug, the braked
+scene took 117 and 191 s, the heavy one 66 and 70 s. Every table but
+macos-debug takes the heavy scene at the command-line scene's figure and a
+fifth more (146 s on Linux debug), and the braked scene at the 191 s it took
+here, the other presets in proportion (224 s on Windows debug).

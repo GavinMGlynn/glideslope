@@ -16,7 +16,7 @@
 # 2026-12-13: 1916 tests measured on runs 49077332548 and 49100324691 (#542's green full runs, on #541's; tools/ci_test_costs.py, the longer of the two), their figures taking the place of what was here - every piece's estimate from #540, #541 and #542 among them; 593 not run there (nightly, timing, gust_sweep, or another system's) keep theirs; no name in the table is gone from the build (no shard warned)
 # 2026-12-15: estimated, not measured, until a green run measures it: the F-35B joined on her key braked with her selector off, and too heavy to hover with it on, each at the lost-datagram join scene's figure (the same server, clients and relay, without the loss)
 # 2026-12-14: the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch estimated, not measured: the command-line client's lost scene's 139 s and a fifth more, for the window drawing beside it
-# 2026-12-15: the_client_with_the_window_joining_an_f35b_on_her_key braked and too-heavy-to-hover scenes estimated, not measured: the command-line client's scenes' 139 s and a fifth more, for the window drawing beside it
+# 2026-12-15: the_client_with_the_window_joining_an_f35b_on_her_key braked and too-heavy-to-hover scenes estimated, not measured: the command-line client's scenes' 139 s and a fifth more, for the window drawing beside it; the braked scene raised to the 191 s it took on Linux debug here, the others in proportion
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 162 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1850,7 +1850,7 @@
 33 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_sends_her_every_lever_first_not_its_own_sticks
 49 the_client_with_the_window_joining_again_in_a_short_s23_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
 167 the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
-167 the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
+218 the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
 167 the_client_with_the_window_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws
 18 the_client_with_the_window_joining_on_a_key_whose_aircraft_the_ai_flies_is_given_her
 33 the_client_with_the_window_joins_its_server_started_again_and_flies_the_aircraft_it_gives
