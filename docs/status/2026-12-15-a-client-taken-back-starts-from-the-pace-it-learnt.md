@@ -74,5 +74,18 @@ checks at 100 and 200 ms, take-over and take-back tests, servers behind
 real time and held up, the machine's-stall tests, the window client's
 hand-over). `compiles_clean_under_clang` green.
 
-The tripwire (`glideslope_cli selftest`) flies no prediction; its hash does
-not move.
+The six-states test is now seven: a prediction begun again before anything
+was ever held (taken over, or let go as not finite, while joining) keeps the
+rate `before_held` set - `learnt()` is 1.0 then, and `hold` changes the pace
+only once something has been held. Seen red without that guard: 1.0, not 0.6.
+
+The tripwire (`glideslope_cli selftest`) flies no prediction; its hash is
+unmoved, 5b8493497b1073e2 as on main.
+
+## Still not true
+
+`Pacing::flown_in` limits the steered part to `steered_without_a_word_s` (or
+`steered_looks` looks) per call, not since the last word: through a gap
+without words while frames keep coming, each frame's call flies `pace_` in
+full, not the integral the header promises. No effect on this fix, since
+`hold` resets `pace_`; named, not fixed.

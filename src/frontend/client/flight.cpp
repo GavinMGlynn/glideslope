@@ -263,7 +263,8 @@ void Flight::adopt(const sim::Motion& motion) {
     predicted_at_.clear();
     pitch_on_law_.reset();
     // A prediction begun again numbers its steps from nought: its clocks'
-    // difference is held anew, at the pace flown now.
+    // difference is held anew, from the pace the loop has learnt
+    // (sim::Pacing::hold).
     pacing_.hold();
 }
 

@@ -157,7 +157,8 @@ public:
     // **Held anew from the next difference heard** - a prediction started
     // again, whose steps are numbered from nought - at the pace the loop has
     // learnt (`learnt`), not the one it was steering at: that steered by the
-    // prediction gone.
+    // prediction gone. Before anything was ever held, at the rate it was
+    // set to (`before_held`).
     void hold();
 
     double pace() const { return pace_; }

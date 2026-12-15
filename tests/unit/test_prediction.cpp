@@ -3048,12 +3048,24 @@ GLIDESLOPE_TEST(through_a_gap_without_a_word_a_paced_client_flies_at_the_pace_it
 // rate; a difference fallen since flies it slower; and a prediction begun
 // again (`hold`, as a take-over's or take-back's adopt does) is held anew
 // from its own first word, at the pace the loop had learnt - not the one it
-// was steering at for the prediction gone - the rate no longer taken.
-// Six states, asserted.
+// was steering at for the prediction gone - the rate no longer taken; and
+// one begun again before anything was held keeps the rate it was set to.
+// Seven states, asserted.
 GLIDESLOPE_TEST(a_client_paces_itself_by_its_words_before_and_after_its_clocks_difference_is_known_and_after_starting_again) {
     std::size_t states = 0;
     Aircraft a(data() / "jsbsim", "c172p");
     set_up(a);
+    {
+        // Begun again before anything was held - taken over, or let go as
+        // not finite, while joining: the rate it was set to stays.
+        glideslope::sim::Pacing early;
+        early.before_held(0.6);
+        early.hold();
+        check(early.pace() == 0.6 && !early.holding(),
+              "begun again before anything was held: at the rate set, " +
+                  std::to_string(early.pace()));
+        ++states;
+    }
     glideslope::sim::Pacing pacing;
     {
         Prediction p(a);
@@ -3096,7 +3108,7 @@ GLIDESLOPE_TEST(a_client_paces_itself_by_its_words_before_and_after_its_clocks_d
           "begun again: held anew at the pace learnt, not the one steered at nor the rate: " +
               std::to_string(pacing.pace()));
     ++states;
-    check(states == 6, "six states were paced in: " + std::to_string(states));
+    check(states == 7, "seven states were paced in: " + std::to_string(states));
 }
 
 namespace {
