@@ -288,15 +288,18 @@ sim::Controls Online::fly(double local_s, const sim::Controls& stick, Flight& fl
             const sim::Controls& f = sent_;
             const bool gear = !joined_levers_ || joined_levers_->gear;
             const bool speedbrake = !joined_levers_ || joined_levers_->speedbrake;
-            std::printf("glideslope: the first input after joining: %s; her STOVL selector "
-                        "%.0f\n",
+            // Her brakes and selector after the levers, as the server says
+            // what it holds her on (since protocol 36).
+            std::printf("glideslope: the first input after joining: %s %s\n",
                         frontend::levers_said(
                             f.aileron, f.elevator, f.rudder, f.pitch_trim, f.roll_trim,
                             f.yaw_trim, f.throttle, f.flaps, f.mixture, f.propeller,
                             gear ? std::optional<double>(f.gear) : std::nullopt,
                             speedbrake ? std::optional<double>(f.speedbrake) : std::nullopt)
                             .c_str(),
-                        f.stovl);
+                        frontend::brakes_and_selector_said(f.left_brake, f.right_brake,
+                                                           f.stovl)
+                            .c_str());
             std::fflush(stdout);
         }
         if (say_first_after_) {
