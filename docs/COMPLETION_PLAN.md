@@ -2087,6 +2087,17 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       go of before the end, and every program says, and fails, if one is alive.
       *Verification: a test's client kept as before says so and ends 1, and
       as it is ends 0; red without the fix.* Done 2026-12-05.
+- [x] **A client taken back after a stall flew too few steps** (nightly
+      49522563588, macOS debug: 555 to the server's 602): a prediction begun
+      again started from a stall's moment of steering, not the pace learnt.
+      *Verification: a stall's low sample before a hand-over, at every server
+      rate from half to real time, flies the server's steps after the
+      take-back; red without the fix.* Done 2026-12-15.
+- [ ] **A counted steps run began before a stall's catch-up had settled**
+      (the same nightly: 570 to 590, the server still catching up past the
+      60 words). Count a run only once the held difference has settled.
+      *Verification: a built catch-up that outlasts the window, red counted
+      as now and green with the fix.*
 
 ---
 

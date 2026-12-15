@@ -3047,7 +3047,8 @@ GLIDESLOPE_TEST(through_a_gap_without_a_word_a_paced_client_flies_at_the_pace_it
 // one at that rate, never above real time; once known it is held, from the
 // rate; a difference fallen since flies it slower; and a prediction begun
 // again (`hold`, as a take-over's or take-back's adopt does) is held anew
-// from its own first word, at the pace flown then, the rate no longer taken.
+// from its own first word, at the pace the loop had learnt - not the one it
+// was steering at for the prediction gone - the rate no longer taken.
 // Six states, asserted.
 GLIDESLOPE_TEST(a_client_paces_itself_by_its_words_before_and_after_its_clocks_difference_is_known_and_after_starting_again) {
     std::size_t states = 0;
@@ -3084,14 +3085,151 @@ GLIDESLOPE_TEST(a_client_paces_itself_by_its_words_before_and_after_its_clocks_d
         ++states;
     }
     const double was = pacing.pace();
+    const double learnt = pacing.learnt();
+    check(learnt > was, "steered slower than it has learnt: " + std::to_string(was) +
+                            " against " + std::to_string(learnt));
     pacing.hold();
     Prediction again(a);
     words_at(again, 1, 30, 9000);
     pacing.follow(again, 3.0, 0.3);
-    check(pacing.holding() && pacing.off() == 0 && pacing.pace() == was,
-          "begun again: held anew at the pace flown, not the rate");
+    check(pacing.holding() && pacing.off() == 0 && pacing.pace() == learnt,
+          "begun again: held anew at the pace learnt, not the one steered at nor the rate: " +
+              std::to_string(pacing.pace()));
     ++states;
     check(states == 6, "six states were paced in: " + std::to_string(states));
+}
+
+namespace {
+
+// **A machine's stall, a hand-over and a take-back, on clocks the test
+// sets** - the order a starved macOS runner flew them in (nightly
+// 49522563588). A server at `rate` of real time; a client sending an input a
+// thirtieth of a second, each applied 0.1 s later, a word every
+// twenty-fifth of the server's second, as `fly_at_pace`, and the session
+// clock's fit giving the server's rate to start from, as both clients' do
+// (`Pacing::follow`). The machine stops the client 0.34 s; at 7.4 s, the first word's
+// sample is `dip` steps low - an input the stall held, flown late - and
+// leaves the pace's window ten words later; at 8 s the aircraft is handed to
+// the AI (no words, no prediction), at 14 s taken back (`Pacing::hold`) and
+// predicted again from its own first words. Returns the steps the client
+// flew, and the server's, from the first word it was steered by after the
+// take-back to 20 s: the run `server_impaired.cmake` counts.
+std::pair<std::int64_t, std::int64_t> stalled_then_taken_back(double rate, std::int64_t dip) {
+    constexpr double delay_s = 0.1, frame_s = 1.0 / 60.0;
+    constexpr double stall_s = 0.34, dip_at_s = 7.4, handed_s = 8.0, back_s = 14.0, end_s = 20.0;
+    glideslope::sim::Pacing pacing;
+    struct Sent {
+        double at_s;
+        std::int64_t began;
+    };
+    std::deque<Sent> sent;
+    std::deque<std::int64_t> offsets;
+    std::int64_t applied_at = 0, applied_began = -1;
+    double next_send_s = 0.0, next_word_s = 0.0;
+    bool dipped = false, held_again = false;
+    std::optional<std::pair<std::int64_t, std::int64_t>> from;
+    std::pair<std::int64_t, std::int64_t> to{0, 0};
+    const auto server_step = [=](double real_s) {
+        return static_cast<std::int64_t>(real_s * rate * 120.0);
+    };
+    for (int frame = 0; static_cast<double>(frame) * frame_s < end_s; ++frame) {
+        const double t = static_cast<double>(frame) * frame_s;
+        if (t >= dip_at_s - stall_s && t < dip_at_s) {
+            continue; // the machine's stall: nothing run
+        }
+        const auto flown = static_cast<std::int64_t>(pacing.at(t) * 120.0);
+        const bool handed = t >= handed_s && t < back_s;
+        if (t >= back_s && !held_again) {
+            // Taken back: a prediction begun again, its window empty.
+            pacing.hold();
+            offsets.clear();
+            sent.clear();
+            applied_began = -1;
+            held_again = true;
+        }
+        if (t >= next_send_s) {
+            if (!handed) {
+                sent.push_back({t, flown});
+            }
+            next_send_s += 1.0 / 30.0;
+        }
+        while (!sent.empty() && sent.front().at_s + delay_s <= t) {
+            applied_at = server_step(sent.front().at_s + delay_s);
+            applied_began = sent.front().began;
+            sent.pop_front();
+        }
+        const double server_s_heard = static_cast<double>(server_step(t - delay_s)) / 120.0;
+        while (server_s_heard >= next_word_s) {
+            next_word_s += 1.0 / 25.0;
+            if (handed || applied_began < 0) {
+                continue;
+            }
+            std::int64_t offset = applied_at - applied_began;
+            if (!dipped && t >= dip_at_s) {
+                offset += dip;
+                dipped = true;
+            }
+            offsets.push_back(offset);
+            while (offsets.size() > glideslope::sim::offset_window) {
+                offsets.pop_front();
+            }
+            if (offsets.size() < glideslope::sim::offset_settled) {
+                continue;
+            }
+            const std::int64_t least = *std::min_element(
+                offsets.end() - static_cast<std::ptrdiff_t>(
+                                    std::min(offsets.size(), glideslope::sim::pace_window)),
+                offsets.end());
+            pacing.heard(least, t, rate);
+            if (t >= back_s) {
+                if (!from) {
+                    from = std::make_pair(flown, server_step(t));
+                }
+                to = std::make_pair(flown, server_step(t));
+            }
+        }
+    }
+    if (!from) {
+        return {0, 0};
+    }
+    return {to.first - from->first, to.second - from->second};
+}
+
+} // namespace
+
+// **A client taken back after a stall flies as many steps as the server**:
+// the pace a prediction begun again (`Pacing::hold`) starts from is the one
+// its loop has learnt, not the steering of a moment. A stall's low sample
+// 0.6 s before the hand-over steered a starved macOS runner's client to 0.77;
+// kept through the six seconds the AI had it and the take-back's settling,
+// the new prediction flew 47 steps fewer than the server
+// (`server_impaired.cmake`'s "555 flown here while the server flew 602",
+// nightly 49522563588). Every server rate from half real time to real time
+// in tenths, each with no dip, a dip of 60 steps and one of 169, as there:
+// within the check's step a hundred, and two. **Seen to fail** with the pace
+// kept at `hold`: 6 of 18 out, 246 steps to the server's 235 at half real
+// time; 3 off at worst with the fix (docs/status, 2026-12-15).
+GLIDESLOPE_TEST(a_client_taken_back_after_a_stall_flies_as_many_steps_as_the_server) {
+    std::size_t flown = 0;
+    std::string wrong;
+    for (int tenths = 5; tenths <= 10; ++tenths) {
+        const double rate = tenths / 10.0;
+        for (const std::int64_t dip : {0, -60, -169}) {
+            const auto [here, there] = stalled_then_taken_back(rate, dip);
+            const std::int64_t allowed = there / 100 + 2;
+            std::printf("against %.1f, a dip of %lld: %lld steps flown here, %lld there\n",
+                        rate, static_cast<long long>(dip), static_cast<long long>(here),
+                        static_cast<long long>(there));
+            if (there < 120 || std::llabs(here - there) > allowed) {
+                wrong += " against " + std::to_string(rate) + " a dip of " +
+                         std::to_string(dip) + ": " + std::to_string(here) + " to " +
+                         std::to_string(there) + ";";
+            }
+            ++flown;
+        }
+    }
+    check(wrong.empty(), "steps flown after the take-back not the server's:" + wrong);
+    check(flown == 18, "six server rates at three dips were flown: " + std::to_string(flown));
 }
 
 namespace {
