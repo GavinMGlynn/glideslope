@@ -7,6 +7,13 @@ counted exactly". Closed.
 - **Measured in the lost scene only.** The bound is asserted there; the
   braked and too-heavy-to-hover scenes fly the same code and were not run
   under load.
+- **A lost initiation makes the count too many.** The server counts from
+  the copy it first hears; the window counts from the first copy sent. If
+  that copy is lost, the server hears a resend 0.25 s (`resend_every_s`)
+  or more later - up to `give_up_after_s` when the server is not yet
+  listening - and the window flies some 30 steps too many for each copy
+  lost, within the 1,920-step cap. The test drops sealed datagrams only, so
+  this is not exercised; a plan item is added for it (from the review).
 - **A session joined again** (net::Rejoin) sends another initiation, whose
   time is not kept: the window's steps owed are flown once, before its
   loop, at its first join, which is the only place they are counted.

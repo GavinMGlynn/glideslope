@@ -340,7 +340,10 @@ public:
     // the steps it owes from here, not from the answer, which comes back a
     // round trip and the server's pass later (client/main.cpp; docs/status/
     // 2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
-    // A resent copy is answered as the first, so the first's is the one.
+    // The first copy's time is right only when the server heard the first
+    // copy: if it was lost, the server counts from a resent one, heard
+    // `resend_every_s` (0.25 s, some 30 steps) or more later, and a client
+    // counting from here flies that many steps too many - a plan item.
     // The session's own: joining again sends another, and this says nothing
     // of it.
     std::chrono::steady_clock::time_point initiated_at() const { return initiated_; }
