@@ -1838,6 +1838,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       server from the copy it hears, some 30 steps later for each copy lost.
       *Verification: the windowed lost-datagram join scene with its first
       initiation dropped, its clocks' difference within 12 steps of the law's.*
+- [ ] **The windowed braked join scene keeps her off the ground**: once in
+      linux-release (run 49537069093) she was given in stage 1, the server
+      wrecked her 17 s into B's flight and began her again 12.5 km off, and
+      the window's pitch, compared across that, was 47 degrees out.
+      *Verification: the scene asserts no word of a wreck, green in ten
+      loaded linux-release runs.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now

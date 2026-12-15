@@ -80,3 +80,21 @@ compiles-clean-under-clang tests, and the test-ports check.
 
 **Cost.** Unchanged: the scene flies the same 30 s, and the extra flying
 is the few steps the first round took.
+
+**The braked scene's failure in this pull request's full run is not this
+change's** (run 49537069093, linux-release tests 1/5, once; the other five
+platforms passed it). `the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds`
+said her pitch 47.316 degrees off. Its own words say why:
+- She was given in stage 1, where every local run gave her in stage 2.
+- 125 of B's 763 words on her said she was a wreck: the server's ground
+  judge wrecked her about 17 s into B's 30 s. It then began her again, and
+  B's prediction stepped 12,508 m to her there (frame 2630).
+- Her first input and the 123 steps owed flown were the server's held line
+  exactly, and the clocks' difference, first known, was 1 step from the
+  law's. So this change did its part.
+- The server flies her on the inputs it is sent, and B's inputs were the
+  held line. Nothing this change touches (when the client counts from, and
+  how many steps its prediction flies) reaches the server's flight of her.
+  Flying her into the ground is the scene's own situation (#548's), not
+  the count's.
+A plan item is added for it.
