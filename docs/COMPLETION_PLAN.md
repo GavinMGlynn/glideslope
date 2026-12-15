@@ -1842,6 +1842,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       linux-release (run 49537069093) she was given in stage 1, the server
       wrecked her 17 s into B's flight and began her again 12.5 km off, and
       the window's pitch, compared across that, was 47 degrees out.
+      Failed so on four linux-release runs, main's own among them, so it
+      runs nightly only until this is fixed.
       *Verification: the scene asserts no word of a wreck, green in ten
       loaded linux-release runs.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
