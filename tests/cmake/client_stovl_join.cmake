@@ -39,6 +39,30 @@
 # her law's own levers, and, given the server's, flew none of the 700 to
 # 1,000 steps owed and threw her law away - her pitch up to 2 degrees off.
 # docs/status/2026-12-14-the-f35b-window-join-measured.md has the figures.
+#
+# **And joined on her key with her brakes on**, as server_stovl_join.cmake's
+# scenes of the same names build it, where her brakes and selector held
+# (`GIVEN_STATE`, since protocol 36) are what B must fly:
+#
+#   braked    A, 2,100 inputs after selecting, puts her selector off and
+#              her brakes on, the left at 0.8 and the right at 0.6
+#              (`--stovl-off-braked-at 2100`), and leaves without a word
+#              once the server has applied that input, her law still
+#              converting her back (`--leave-once-braked`). The window's
+#              own brakes were off.
+#   heavy      A flies her at her model's own loading, too heavy to hover:
+#              her law holds her wing-borne and asks no hover, her
+#              selector held on. 600 inputs after selecting A puts her
+#              brakes on as above, the selector left on
+#              (`--stovl-braked-at 600`), and leaves once the server has
+#              that input. B joins at the same loading. Her selector worked
+#              out from `LAW_STATE` is off; the server holds it on.
+#
+# In both, as in the lost scene, B's first input and the steps owed it
+# flew must be the server's held line whole - levers, brakes and selector
+# - and her pitch within half a degree over at least 600 updates.
+# docs/status/2026-12-15-the-window-joining-an-f35b-flies-her-held-brakes-
+# and-selector.md has the figures, red and green.
 cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
@@ -77,21 +101,30 @@ port_lock_hold(${_relay})
 set(_player "e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26")
 set(_lose)
 set(_shot_at 120)
+set(_loading --loading vertical_landing)
+set(_a_does --stovl-bank-at 2100 --leave-once-bank-held)
 if(SCENE STREQUAL "lost")
     set(_lose --drop-first-sealed 6)
     set(_shot_at 3600)
+elseif(SCENE STREQUAL "braked")
+    set(_shot_at 3600)
+    set(_a_does --stovl-off-braked-at 2100 --leave-once-braked)
+elseif(SCENE STREQUAL "heavy")
+    set(_shot_at 3600)
+    set(_loading)
+    set(_a_does --stovl-braked-at 600 --leave-once-braked)
 elseif(DEFINED SCENE AND NOT SCENE STREQUAL "join")
-    message(FATAL_ERROR "SCENE is join or lost, not '${SCENE}'")
+    message(FATAL_ERROR "SCENE is join, lost, braked or heavy, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, where test_ports.cmake reads them.
 execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
-            --aircraft f35b --loading vertical_landing --after-ready "${_gone}"
+            --aircraft f35b ${_loading} --after-ready "${_gone}"
             --server 127.0.0.1 ${_relay} --server-key ${_key} --player-key ${_player}
             --shot "${_shot}" --shot-at ${_shot_at} --stdout "${_said_b}"
     COMMAND "${AIRCLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1 --key "${_player}"
-            --aircraft f35b --loading vertical_landing --predict --stovl-land --stovl-level
-            --stovl-bank-at 2100 --leave-once-bank-held --no-goodbye --done "${_gone}"
+            --aircraft f35b ${_loading} --predict --stovl-land --stovl-level
+            ${_a_does} --no-goodbye --done "${_gone}"
             --heard "${_heard_a}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
@@ -128,16 +161,40 @@ if(NOT CMAKE_MATCH_1 STREQUAL _stage OR NOT CMAKE_MATCH_2 STREQUAL _bank)
     message(FATAL_ERROR "the client joined on stage ${CMAKE_MATCH_1}, ${CMAKE_MATCH_2} degrees; the "
                         "server told stage ${_stage}, ${_bank}:\n${_err}")
 endif()
-if(NOT _stage EQUAL 2 OR NOT _bank STREQUAL "20.000")
+if(SCENE STREQUAL "braked" OR SCENE STREQUAL "heavy")
+    # **The situation built**, as server_stovl_join.cmake's scenes: A left
+    # braked, the server held her on that, and her law still flew her -
+    # converting her back, or holding her wing-borne too heavy to hover.
+    file(READ "${_heard_a}" _a_said)
+    if(SCENE STREQUAL "braked")
+        set(_a_left "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage [0-9]")
+        set(_held_line "left_brake 0.8000 right_brake 0.6000 selector 0.0000")
+    else()
+        set(_a_left "stovl: left once her selector was on and her brakes on, and the server had that input, her law still flying her in stage 0")
+        set(_held_line "left_brake 0.8000 right_brake 0.6000 selector 1.0000")
+    endif()
+    if(NOT _a_said MATCHES "${_a_left}")
+        message(FATAL_ERROR "A did not leave as the ${SCENE} scene needs:\n${_a_said}")
+    endif()
+    if(NOT _err MATCHES "held until its client's first input on [^\n]* ${_held_line}\n")
+        message(FATAL_ERROR "the server did not hold her on ${_held_line}:\n${_err}")
+    endif()
+    if(SCENE STREQUAL "braked" AND _stage EQUAL 0)
+        message(FATAL_ERROR "B was given her wing-borne, her law no longer converting her:\n${_err}")
+    endif()
+    if(SCENE STREQUAL "heavy" AND NOT _stage EQUAL 0)
+        message(FATAL_ERROR "B was given her in stage ${_stage}, not held wing-borne:\n${_err}")
+    endif()
+elseif(NOT _stage EQUAL 2 OR NOT _bank STREQUAL "20.000")
     message(FATAL_ERROR "she was not given jet-borne with 20 degrees held (stage ${_stage}, "
                         "${_bank}):\n${_err}")
 endif()
-if(NOT SCENE STREQUAL "lost")
+if(SCENE STREQUAL "join" OR NOT DEFINED SCENE)
     message(STATUS "the client with the window joined on her law: stage ${_stage}, ${_bank} "
                    "degrees of bank held")
     return()
 endif()
-if(NOT "${_out}${_err}" MATCHES "impair: 6 of the first 6 sealed datagrams from the server dropped")
+if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 6 of the first 6 sealed datagrams from the server dropped")
     message(FATAL_ERROR "the relay did not drop the first six sealed datagrams:\n${_out}\n${_err}")
 endif()
 if(NOT _said MATCHES "glideslope: stovl: predicted pitch within ([0-9]+)\\.([0-9][0-9][0-9]) degrees of the server's over ([0-9]+) updates compared")
@@ -156,32 +213,28 @@ file(WRITE "${WORK}/figures.txt"
      "figure (${_which}): pitch within ${_pitch} degrees over ${_compared} updates, the median "
      "${CMAKE_MATCH_1} m, the 95th percentile ${CMAKE_MATCH_3} m, the worst ${CMAKE_MATCH_2} m\n")
 # **Flown, until the server applies it, on what the server holds her on**,
-# lever by lever: the first input after joining is what B's prediction
-# flies the steps the server flies her on her held levers.
-if(NOT _said MATCHES "glideslope: the first input after joining: ([^\n;]*); her STOVL selector ([0-9]+)\n")
+# lever by lever, and her brakes and selector: the first input after
+# joining is what B's prediction flies the steps the server flies her on
+# her held levers. Its brakes and selector were the window's own - brakes
+# off, the selector worked out from `LAW_STATE` - until 2026-12-15.
+if(NOT _said MATCHES "glideslope: the first input after joining: ([^\n;]*) (left_brake [^\n]*)\n")
     message(FATAL_ERROR "B did not say the first input it sent after joining:\n${_said}")
 endif()
-set(_flown_on "${CMAKE_MATCH_1}")
-set(_selector "${CMAKE_MATCH_2}")
+set(_flown_whole "${CMAKE_MATCH_1} ${CMAKE_MATCH_2}")
 # The server says her twelve levers, then her brakes and selector (since
-# protocol 36): the first input is held to the levers, and its selector to
-# the server's; the steps owed, below, to the whole.
+# protocol 36): the first input and the steps owed, below, are held to the
+# whole.
 if(NOT _err MATCHES "held until its client's first input on ([^\n]*) (left_brake [^\n]*)")
     message(FATAL_ERROR "the server did not say what it held her on:\n${_err}")
 endif()
-set(_held_on "${CMAKE_MATCH_1}")
 set(_held_whole "${CMAKE_MATCH_1} ${CMAKE_MATCH_2}")
-if(NOT CMAKE_MATCH_2 MATCHES "selector ([0-9])\\.0000$")
-    message(FATAL_ERROR "the server did not say the selector it held her on:\n${_err}")
+if(SCENE STREQUAL "lost" AND NOT CMAKE_MATCH_2 MATCHES "selector 1\\.0000$")
+    message(FATAL_ERROR "the server did not hold her selected in her law's mode:\n${_err}")
 endif()
-set(_held_selector "${CMAKE_MATCH_1}")
-if(NOT _flown_on STREQUAL _held_on)
-    message(FATAL_ERROR "B flew her until its first input arrived on\n  ${_flown_on}\nwhere "
-                        "the server held her on\n  ${_held_on}")
-endif()
-if(NOT _selector STREQUAL _held_selector OR NOT _selector STREQUAL "1")
-    message(FATAL_ERROR "B's first input put her STOVL selector at ${_selector}, where the server "
-                        "held her selected in her law's mode:\n${_said}")
+if(NOT _flown_whole STREQUAL _held_whole)
+    message(FATAL_ERROR "B's first input after joining, which it flew her on until the server "
+                        "applied it, was\n  ${_flown_whole}\nwhere the server held her on\n  "
+                        "${_held_whole}")
 endif()
 # **And the steps the server flew her on them before B's flight was built,
 # flown on them too**: begun at her law's step and flown no further, B's
@@ -211,6 +264,6 @@ if(_pitch_mdeg GREATER 500)
     message(FATAL_ERROR "her predicted pitch was ${_pitch} degrees off the server's, over half "
                         "a degree:\n${_said}")
 endif()
-message(STATUS "lost: the client with the window joined on her law, stage ${_stage}, ${_bank} "
+message(STATUS "${SCENE}: the client with the window joined on her law, stage ${_stage}, ${_bank} "
                "degrees of bank held, flew her on the server's held levers until its first "
                "input, and over ${_compared} updates her pitch within ${_pitch} degrees")

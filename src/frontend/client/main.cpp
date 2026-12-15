@@ -2282,7 +2282,23 @@ static int run_program(int argc, char** argv) {
         // joins: given her under her law, with the selector at this client's
         // own, off, its first input - flown by its prediction while the
         // server flew her selected - began converting her back.
-        if (joined && joined->law) {
+        // **And, where the server says them, her brakes and selector as it
+        // holds them** (`GIVEN_STATE`, since protocol 36; frontend::
+        // held_on_law), as the steps owed are flown below and as
+        // glideslope_cli flies its first steps: worked out from `LAW_STATE`,
+        // her selector is off where a law too heavy to hover asks none and
+        // the server holds it on, and this client's own brakes were off
+        // where the client before held them on (docs/status/
+        // 2026-12-15-the-window-joining-an-f35b-flies-her-held-brakes-and-
+        // selector.md). Left there as the brakes' hold key leaves them,
+        // until the person's own move.
+        if (joined && joined->law && joined->given) {
+            const glideslope::sim::Controls held =
+                glideslope::frontend::held_on_law(*joined->given);
+            controls.left_brake = held.left_brake;
+            controls.right_brake = held.right_brake;
+            controls.stovl = held.stovl;
+        } else if (joined && joined->law) {
             controls.stovl = glideslope::frontend::selector_told(joined->law);
         }
         if (o.stovl_at_once) {

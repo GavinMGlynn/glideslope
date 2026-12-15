@@ -3907,6 +3907,35 @@ add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first
 set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost)
+# **And on her key with her brakes on and her selector off while her law
+# still flies her**, as the command-line client's braked scene above: its
+# first input and the steps owed it flies are the server's held brakes and
+# selector as well as its levers. See cmake/client_stovl_join.cmake.
+add_test(NAME the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_braked -DPORT=25068 -DSCENE=braked
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
+set_tests_properties(the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_braked)
+# **And at a loading too heavy to hover, her selector held on while her law
+# asks no hover**, as the command-line client's heavy scene: the window
+# flies the selector the server holds, on, not the one her law says, off.
+add_test(NAME the_client_with_the_window_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_heavy -DPORT=25087 -DSCENE=heavy
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
+set_tests_properties(the_client_with_the_window_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_heavy)
 # **The client with the window, joining on a key whose aircraft the AI
 # flies, is given her**: no `GIVEN_STATE` is waited for where none is said.
 # See cmake/client_joins_ai_flown.cmake.

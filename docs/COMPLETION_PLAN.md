@@ -1808,12 +1808,14 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: a join on her key with her brakes on and her selector
       off while her law still flies her, where the client's flown controls
       match the server's held ones, brakes and selector included.*
-- [ ] **The windowed client joining an F-35B on her key flies the brakes
-      and selector it is told**: `GIVEN_STATE` says them since protocol 36,
-      but the windowed client's selector is still worked out from
-      `LAW_STATE` and its brakes are its own. *Verification: the braked
-      join scene with the windowed client, its flown brakes and selector
-      equal to the server's held ones.*
+- [x] **The windowed client joining an F-35B on her key flies the brakes
+      and selector it is told**: its first input, and what it flies until
+      the server applies it, take `GIVEN_STATE`'s brakes and selector, not
+      its own brakes and a selector worked out from `LAW_STATE`.
+      *Verification: the braked join scene with the windowed client, its
+      flown brakes and selector equal to the server's held ones.* Done
+      2026-12-15: the braked and too-heavy-to-hover scenes with the window,
+      red with the change reverted and green with it.
 - [x] **The windowed client joining an F-35B mid-flight on her key is
       measured**: it is compiled to fly the levers the server holds her on,
       but no test runs it under load. *Verification: the windowed client's
@@ -1822,7 +1824,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       causes fixed (her levers, the steps owed, her law thrown away); five
       loaded runs held every lever and her pitch within 0.029 to 0.035
       degrees.
-      Her brakes stay with the item above.
+      Her brakes and selector are flown since 2026-12-15 (the item above).
 - [ ] **The windowed client's steps owed at a join under her law are
       counted exactly**: it counts them from when its session was made, the
       server from when it gave her, and under load 71 to 90 steps are still
