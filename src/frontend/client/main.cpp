@@ -2339,7 +2339,7 @@ static int run_program(int argc, char** argv) {
             const glideslope::sim::Controls& f = held;
             std::printf(
                 "glideslope: stovl: flown %zu steps on her law before its first input, on the "
-                "levers the server holds her on: %s; her STOVL selector %.0f; in %.0f ms\n",
+                "levers the server holds her on: %s %s; in %.0f ms\n",
                 flown,
                 glideslope::frontend::levers_said(
                     f.aileron, f.elevator, f.rudder, f.pitch_trim, f.roll_trim, f.yaw_trim,
@@ -2348,7 +2348,10 @@ static int run_program(int argc, char** argv) {
                     joined->levers->speedbrake ? std::optional<double>(f.speedbrake)
                                                : std::nullopt)
                     .c_str(),
-                f.stovl, flying_took_s * 1000.0);
+                glideslope::frontend::brakes_and_selector_said(f.left_brake, f.right_brake,
+                                                               f.stovl)
+                    .c_str(),
+                flying_took_s * 1000.0);
             std::fflush(stdout);
         }
         glideslope::sim::FixedStep clock;

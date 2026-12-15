@@ -30,9 +30,10 @@
 # input B sent after joining - which its prediction flies her on while the
 # server flies her on what it holds her on, until that input arrives - is
 # every one of the twelve levers the server says it held her on, and her
-# STOVL selector the one her law is told; B flew the steps the server had
-# flown her on them before its flight was built on those same levers and
-# selector, as it says it flew them, and some were owed; and B's predicted pitch within half a degree of the server's at
+# STOVL selector the one the server holds; B flew the steps the server had
+# flown her on them before its flight was built on those same levers, and
+# on her held brakes and selector, as it says it flew them, and some were
+# owed; and B's predicted pitch within half a degree of the server's at
 # every update compared since it began on her law, as the command-line
 # client's is held. **Under load**, beside 14 busy loops: main's window flew
 # her law's own levers, and, given the server's, flew none of the 700 to
@@ -162,15 +163,23 @@ if(NOT _said MATCHES "glideslope: the first input after joining: ([^\n;]*); her 
 endif()
 set(_flown_on "${CMAKE_MATCH_1}")
 set(_selector "${CMAKE_MATCH_2}")
-if(NOT _err MATCHES "held until its client's first input on ([^\n]*)")
+# The server says her twelve levers, then her brakes and selector (since
+# protocol 36): the first input is held to the levers, and its selector to
+# the server's; the steps owed, below, to the whole.
+if(NOT _err MATCHES "held until its client's first input on ([^\n]*) (left_brake [^\n]*)")
     message(FATAL_ERROR "the server did not say what it held her on:\n${_err}")
 endif()
 set(_held_on "${CMAKE_MATCH_1}")
+set(_held_whole "${CMAKE_MATCH_1} ${CMAKE_MATCH_2}")
+if(NOT CMAKE_MATCH_2 MATCHES "selector ([0-9])\\.0000$")
+    message(FATAL_ERROR "the server did not say the selector it held her on:\n${_err}")
+endif()
+set(_held_selector "${CMAKE_MATCH_1}")
 if(NOT _flown_on STREQUAL _held_on)
     message(FATAL_ERROR "B flew her until its first input arrived on\n  ${_flown_on}\nwhere "
                         "the server held her on\n  ${CMAKE_MATCH_1}")
 endif()
-if(NOT _selector STREQUAL "1")
+if(NOT _selector STREQUAL _held_selector OR NOT _selector STREQUAL "1")
     message(FATAL_ERROR "B's first input put her STOVL selector at ${_selector}, where the server "
                         "held her selected in her law's mode:\n${_said}")
 endif()
@@ -179,23 +188,21 @@ endif()
 # law ran 700 to 1,000 steps behind the server's under load, and her pitch
 # 1.2 to 1.5 degrees off (2026-12-14). None flown is the situation not
 # built: B ready before the server's law had flown on.
-# Those steps' levers, as B flew them, held lever by lever to the server's
-# too, and her selector to its.
-if(NOT _said MATCHES "glideslope: stovl: flown ([0-9]+) steps on her law before its first input, on the levers the server holds her on: ([^\n;]*); her STOVL selector ([0-9]+); in [0-9]+ ms\n")
+# Those steps' levers, brakes and selector, as B flew them, held one by one
+# to the server's (`GIVEN_STATE`'s, since protocol 36).
+if(NOT _said MATCHES "glideslope: stovl: flown ([0-9]+) steps on her law before its first input, on the levers the server holds her on: ([^\n;]*); in [0-9]+ ms\n")
     message(FATAL_ERROR "B did not fly her law to now on the levers the server holds her "
                         "on:\n${_said}")
 endif()
 set(_owed_flown "${CMAKE_MATCH_1}")
 set(_owed_on "${CMAKE_MATCH_2}")
-set(_owed_selector "${CMAKE_MATCH_3}")
 if(_owed_flown EQUAL 0)
     message(FATAL_ERROR "B flew no steps on her law before its first input: nothing was owed, "
                         "and the scene does not test flying them:\n${_said}")
 endif()
-if(NOT _owed_on STREQUAL _held_on OR NOT _owed_selector STREQUAL "1")
-    message(FATAL_ERROR "B flew the ${_owed_flown} steps owed on\n  ${_owed_on}, selector "
-                        "${_owed_selector}\nwhere the server held her on\n  ${_held_on}, "
-                        "selector 1")
+if(NOT _owed_on STREQUAL _held_whole)
+    message(FATAL_ERROR "B flew the ${_owed_flown} steps owed on\n  ${_owed_on}\nwhere the "
+                        "server held her on\n  ${_held_whole}")
 endif()
 if(_compared LESS 600)
     message(FATAL_ERROR "only ${_compared} updates were compared since B began on her law:\n${_said}")
