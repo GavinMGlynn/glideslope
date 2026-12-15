@@ -24,6 +24,7 @@
 // Pure arithmetic on a clock it is handed, so a unit test can set both
 // machines' clocks.
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 
@@ -154,10 +155,15 @@ public:
     void follow(const Prediction& prediction, double local_s, std::optional<double> rate);
 
     // **Held anew from the next difference heard** - a prediction started
-    // again, whose steps are numbered from nought - at the pace it has now.
+    // again, whose steps are numbered from nought - at the pace the loop has
+    // learnt (`learnt`), not the one it was steering at: that steered by the
+    // prediction gone.
     void hold();
 
     double pace() const { return pace_; }
+    // **The server's pace as the loop has learnt it**: real time and the
+    // integral, within what may be flown.
+    double learnt() const { return std::clamp(1.0 + integral_, slowest, fastest); }
     // How far the difference has been from the one held, at worst and last,
     // in steps, since it was held.
     std::int64_t worst_off() const { return worst_off_; }

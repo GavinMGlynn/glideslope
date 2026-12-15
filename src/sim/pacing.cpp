@@ -25,8 +25,7 @@ double Pacing::flown_in(double dt) const {
     if (!held_) {
         return dt * pace_;
     }
-    const double learnt = std::clamp(1.0 + integral_, slowest, fastest);
-    return steered * pace_ + (dt - steered) * learnt;
+    return steered * pace_ + (dt - steered) * learnt();
 }
 
 void Pacing::heard(std::int64_t difference, double local_s, std::optional<double> rate) {
@@ -146,6 +145,14 @@ void Pacing::follow(const Prediction& prediction, double local_s, std::optional<
 }
 
 void Pacing::hold() {
+    // **From the pace learnt, not a moment's steering**: what the loop
+    // steered by was the difference of the prediction now gone, and what it
+    // is held to next is the new one's, so the proportional part steers
+    // towards nothing. Kept, a pace a stall had steered to was flown from the
+    // hold until the new prediction's first words and on after them, and a
+    // client taken back flew 47 steps fewer than the server (nightly
+    // 49522563588, docs/status 2026-12-15).
+    pace_ = learnt();
     held_.reset();
     looked_.reset();
     before_read_together_.reset();
