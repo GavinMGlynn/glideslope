@@ -88,6 +88,23 @@ revert was then undone, and the scene was green again (above).
     degrees, would have passed alone.
   - The revert was then undone.
 
+**On #546** (protocol 36, `GIVEN_STATE` says her brakes and selector).
+- The steps owed are flown on her held brakes and selector as
+  `GIVEN_STATE` tells them. The shared `frontend::held_on_law` takes them
+  now, and the command-line client flies #546's brakes and selector
+  through it.
+- The window says them, and the test holds them, with her levers, to the
+  server's whole line.
+- After the rebase, 46 tests are green: every command-line join scene, #546's
+  braked and heavy-selector ones among them, the window's join and
+  take-over tests, Clang, and the shard checks. The scene, five runs
+  under load: pitch within 0.029, 0.035, 0.030, 0.034 and 0.035 degrees,
+  786 to 957 steps owed flown in 424 to 765 ms.
+- Her first input's brakes are still the person's, and its selector is
+  still worked out from `LAW_STATE`. That is the plan's item "The windowed
+  client joining an F-35B on her key flies the brakes and selector it is
+  told", still open.
+
 **Verification** (Linux debug, no display, under the heavy lock):
 - The scene, five runs under load: all green (above).
 - 43 neighbouring tests, all green, with the fix restored after the revert:
