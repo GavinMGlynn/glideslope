@@ -77,6 +77,7 @@ std::optional<ClientSession> ClientSession::join(const platform::Address& server
     if (asking.before_sending && !asking.before_sending(all_of(first))) {
         return fail(NotJoined::held_back);
     }
+    const auto initiated = std::chrono::steady_clock::now();
     if (!socket->send(server, all_of(first))) {
         return fail(NotJoined::cannot_send);
     }
@@ -121,6 +122,7 @@ std::optional<ClientSession> ClientSession::join(const platform::Address& server
                     out.sealing_ = std::make_unique<Sealer>(session->sending);
                     out.opening_ = std::make_unique<Unsealer>(session->receiving);
                     out.initiation_ = first;
+                    out.initiated_ = initiated;
                     out.answer_.assign(into.begin(),
                                        into.begin() + static_cast<std::ptrdiff_t>(got));
                     out.mine_key_ = mine;

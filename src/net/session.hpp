@@ -44,6 +44,7 @@
 #include "net/told.hpp"
 #include "platform/socket.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -332,6 +333,17 @@ public:
     std::span<const std::uint8_t> initiation() const {
         return std::span<const std::uint8_t>(initiation_.data(), initiation_.size());
     }
+    // **When its initiation was first sent**, on this machine's steady
+    // clock: the server counts the steps it holds a joining client's
+    // aircraft on (`steps_into_input`) from hearing it, and an input sent a
+    // moment after it arrives that same moment after - so a client counts
+    // the steps it owes from here, not from the answer, which comes back a
+    // round trip and the server's pass later (client/main.cpp; docs/status/
+    // 2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+    // A resent copy is answered as the first, so the first's is the one.
+    // The session's own: joining again sends another, and this says nothing
+    // of it.
+    std::chrono::steady_clock::time_point initiated_at() const { return initiated_; }
     std::span<const std::uint8_t> first_answer() const {
         return std::span<const std::uint8_t>(answer_.data(), answer_.size());
     }
@@ -371,6 +383,7 @@ private:
     std::unique_ptr<Sealer> sealing_;
     std::unique_ptr<Unsealer> opening_;
     std::vector<std::uint8_t> initiation_;
+    std::chrono::steady_clock::time_point initiated_{};
     std::vector<std::uint8_t> answer_;
     std::size_t proof_size_ = 0;
     bool in_order_ = false;

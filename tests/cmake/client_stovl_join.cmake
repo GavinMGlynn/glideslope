@@ -260,6 +260,26 @@ endif()
 if(_compared LESS 600)
     message(FATAL_ERROR "only ${_compared} updates were compared since B began on her law:\n${_said}")
 endif()
+# **The steps owed counted from where the server counts them**: her
+# prediction's steps then number as the server's from her law's step, and
+# the clocks' difference, first known, is the law's step to within 12
+# steps, the relay's 100 ms one way: under load it was 1. Counted from when
+# its session was made - its answer heard, the relay's round trip of 24
+# steps after the server began counting - and once, not again for the 400
+# to 1,200 ms the flying took, it was 61 to 149 steps from it
+# (docs/status/2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+if(SCENE STREQUAL "lost")
+    if(NOT _said MATCHES "glideslope: stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's")
+        message(FATAL_ERROR "B did not say its clocks' difference from her law's step:\n${_said}")
+    endif()
+    set(_clocks_off "${CMAKE_MATCH_1}")
+    set(_clocks_within 12)
+    if(_clocks_off GREATER _clocks_within OR _clocks_off LESS -${_clocks_within})
+        message(FATAL_ERROR "B's clocks' difference, first known, was ${_clocks_off} steps from "
+                            "her law's, more than ${_clocks_within}: the steps owed at its join "
+                            "were not counted from where the server counts them:\n${_said}")
+    endif()
+endif()
 if(_pitch_mdeg GREATER 500)
     message(FATAL_ERROR "her predicted pitch was ${_pitch} degrees off the server's, over half "
                         "a degree:\n${_said}")
