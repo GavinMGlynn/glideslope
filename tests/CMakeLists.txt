@@ -3901,7 +3901,7 @@ add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first
         -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
         -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost -DPORT=24928 -DSCENE=lost
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost -DPORT=25083 -DSCENE=lost
         -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
 set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
