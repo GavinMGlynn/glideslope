@@ -1825,11 +1825,14 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       loaded runs held every lever and her pitch within 0.029 to 0.035
       degrees.
       Her brakes and selector are flown since 2026-12-15 (the item above).
-- [ ] **The windowed client's steps owed at a join under her law are
+- [x] **The windowed client's steps owed at a join under her law are
       counted exactly**: it counts them from when its session was made, the
       server from when it gave her, and under load 71 to 90 steps are still
       short. *Verification: the windowed lost-datagram join scene under load,
       its clocks' difference first known within a few steps of the law's.*
+      Done 2026-12-15: counted from its first initiation, and again for the
+      time the flying took; the scene holds it within 12 steps, red at 77
+      and 149 with the change reverted, 0 to 2 in five loaded runs.
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now

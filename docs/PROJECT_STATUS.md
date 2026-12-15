@@ -174,7 +174,9 @@ that the stick and prediction are put at them with no `WATCH` answered
 (protocol 29, 2026-12-06), and joining an F-35B on her key under her law,
 both clients fly her on what the server holds her on from her law's step
 to their first input - the window's pitch within 0.035 degree under load
-(2026-12-14), her held brakes and selector included (2026-12-15) - in every
+(2026-12-14), her held brakes and selector included, and the steps owed
+counted from where the server counts them, her clocks' difference first
+known within 12 steps of her law's (2026-12-15) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

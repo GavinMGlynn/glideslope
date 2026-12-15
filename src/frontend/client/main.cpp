@@ -1359,10 +1359,16 @@ static int run_program(int argc, char** argv) {
         std::optional<glideslope::net::ClientSession> session;
         std::optional<glideslope::client::Online> online;
         std::optional<glideslope::client::Joined> joined;
-        // When its session with the server was made, on this client's clock:
-        // about when the server gave her and began counting the steps it
-        // holds her on (`steps_into_input`).
-        double session_made_s = 0.0;
+        // **When its initiation was first sent**, on this client's clock
+        // (net::ClientSession::initiated_at): the server began counting the
+        // steps it holds her on (`steps_into_input`) when it heard it, and
+        // an input sent that much after it arrives that much after. Counted
+        // from when the session was made - its answer heard, a round trip
+        // and the server's pass later - the steps owed at a join under her
+        // law were short by that, 26 steps through a relay of 100 ms each
+        // way (docs/status/
+        // 2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+        double initiated_s = 0.0;
         // How many times the server had said what her own is loaded as when
         // her flight last took it (Online::own_loading); nothing for a flight
         // just made, which was made at it.
@@ -1441,8 +1447,13 @@ static int run_program(int argc, char** argv) {
             // simulated second. So a session with no word of an aircraft for
             // ten seconds is with a server that has nothing to fly, and this
             // flies alone and says so.
+            initiated_s =
+                std::chrono::duration<double>(session->initiated_at() - started).count();
             online.emplace(std::move(*session), [&] { return seconds_since_start(); });
-            session_made_s = seconds_since_start();
+            std::printf("glideslope: its session made %.0f ms after its initiation was first "
+                        "sent\n",
+                        (seconds_since_start() - initiated_s) * 1000.0);
+            std::fflush(stdout);
             if (o.take_overs_sent_late) {
                 online->send_take_overs_late();
             }
@@ -2324,8 +2335,9 @@ static int run_program(int argc, char** argv) {
         // on**, as glideslope_cli joins: the server has flown her on her held
         // levers since its law's step, the steps into them it said
         // (`steps_into_input`), while this client built her flight - by
-        // this client's clock since its session was made, as many more as
-        // that is past them (frontend::steps_owed_on_law). Begun at the
+        // this client's clock since its initiation was first sent, from
+        // which the server counts them, as many more as that is past them
+        // (frontend::steps_owed_on_law). Begun at the
         // law's step and flown no further, her law ran 700 to 1,000 steps
         // behind the server's under load, and her pitch 1.2 to 1.5 degrees
         // off (docs/status/2026-12-14-the-f35b-window-join-measured.md).
@@ -2334,17 +2346,31 @@ static int run_program(int argc, char** argv) {
             flight->predicting()) {
             const glideslope::sim::Controls held =
                 glideslope::frontend::held_on_law(*joined->given);
-            const auto since_made = static_cast<long long>(
-                (seconds_since_start() - session_made_s) *
-                static_cast<double>(glideslope::sim::steps_per_second));
-            // At most sim::most_owed_at_a_join, so that a clock gone wrong
-            // does not hold the window up flying her on.
-            const std::optional<long long> owed = glideslope::frontend::steps_owed_on_law(
-                since_made, 0, joined->law->motion.steps_into_input,
-                static_cast<long long>(glideslope::sim::most_owed_at_a_join));
-            const auto flown = static_cast<std::size_t>(owed.value_or(0));
+            // **Counted again once they are flown, and the steps the
+            // flying took flown too, until none are owed**: counted once, the
+            // 400 to 1,200 ms that flying 700 to 1,200 steps takes under load
+            // were not flown, and the clocks' difference, first known, was
+            // that much from the law's - 61 and 149 steps. Each round is
+            // flown faster than real time, so each is shorter; the total is
+            // at most sim::most_owed_at_a_join, so that a clock gone wrong,
+            // or a machine that flies slower than real time, does not hold
+            // the window up flying her on.
             const double flying_from_s = seconds_since_start();
-            flight->fly_held_on_law(flown, held);
+            std::size_t flown = 0;
+            for (;;) {
+                const auto since_initiated = static_cast<long long>(
+                    (seconds_since_start() - initiated_s) *
+                    static_cast<double>(glideslope::sim::steps_per_second));
+                const std::optional<long long> owed = glideslope::frontend::steps_owed_on_law(
+                    since_initiated, 0, joined->law->motion.steps_into_input,
+                    static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+                const auto due = static_cast<std::size_t>(owed.value_or(0));
+                if (due <= flown) {
+                    break;
+                }
+                flight->fly_held_on_law(due - flown, held);
+                flown = due;
+            }
             const double flying_took_s = seconds_since_start() - flying_from_s;
             // **What it flew, said** as the server says what it holds her on:
             // a test holds the two lever by lever.
