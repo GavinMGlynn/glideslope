@@ -1820,7 +1820,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       lost-datagram join scene under load, with its flown levers held to the
       server's and its pitch within half a degree.* Done 2026-12-14: three
       causes fixed (her levers, the steps owed, her law thrown away); five
-      loaded runs held every lever and her pitch within 0.032 degrees.
+      loaded runs held every lever and her pitch within 0.029 to 0.035
+      degrees.
       Her brakes stay with the item above.
 - [ ] **The windowed client's steps owed at a join under her law are
       counted exactly**: it counts them from when its session was made, the

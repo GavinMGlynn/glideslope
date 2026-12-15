@@ -2321,15 +2321,11 @@ static int run_program(int argc, char** argv) {
             const auto since_made = static_cast<long long>(
                 (seconds_since_start() - session_made_s) *
                 static_cast<double>(glideslope::sim::steps_per_second));
-            // **At most four times the steps a client keeps**
-            // (sim::most_unacknowledged), 16 s: a clock gone wrong does not
-            // hold a window up flying her on. Not once them, as glideslope_cli
-            // flies no more than it kept: under load 707 to 1,032 were owed,
-            // and capped at 480 her pitch was up to 2 degrees off in 3 runs
-            // of 5 (docs/status/2026-12-14-the-f35b-window-join-measured.md).
+            // At most sim::most_owed_at_a_join, so that a clock gone wrong
+            // does not hold the window up flying her on.
             const std::optional<long long> owed = glideslope::frontend::steps_owed_on_law(
                 since_made, 0, joined->law->motion.steps_into_input,
-                4LL * static_cast<long long>(glideslope::sim::most_unacknowledged));
+                static_cast<long long>(glideslope::sim::most_owed_at_a_join));
             const auto flown = static_cast<std::size_t>(owed.value_or(0));
             const double flying_from_s = seconds_since_start();
             flight->fly_held_on_law(flown, held);

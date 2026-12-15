@@ -50,6 +50,15 @@ inline constexpr double correction_blend_s = 0.25;
 // (PROJECT_STATUS.md, 2026-09-30).)
 inline constexpr std::size_t most_unacknowledged =
     static_cast<std::size_t>(4 * steps_per_second);
+// **The most steps a windowed client joined under her law flies to reach
+// the server's present before its first input**: four times
+// most_unacknowledged, 1,920 (16 s). Capped at 480, as glideslope_cli
+// flies no more than it kept, 3 runs of 5 under load were red, up to 2.0
+// degrees off: 707 to 1,032 steps were owed. Capped at 1,920, 5 runs of
+// 5 were green. Flying them is a pause at joining, and that pause is
+// accepted: 417 to 810 ms for about 1,000 steps on Linux debug, so about
+// 1.5 s at the most (docs/status/2026-12-14-the-f35b-window-join-measured.md).
+inline constexpr std::size_t most_owed_at_a_join = 4 * most_unacknowledged;
 // `offset_window`, `offset_settled` and `offset_lowered_after` are in
 // sim/clock_difference.hpp, with the figure they make.
 // **How many of the newest words a pace is steered by** (sim::Pacing): ten,
