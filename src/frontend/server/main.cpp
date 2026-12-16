@@ -6796,10 +6796,10 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             c.bytes_out += out.size();
         }
         connections[who] = std::move(c);
-        // **A copy past the first heard first, said**, for a test that
-        // loses the first to hold the client to it.
-        if (copy_heard > 0 && o.headless) {
-            std::printf("admitted %s on copy %u of its initiation, the first heard\n",
+        // **The copy heard first, said**, for a test that loses a copy or
+        // an answer to hold the client's count to it.
+        if (o.headless) {
+            std::printf("the initiation from %s made its session on copy %u, the first heard\n",
                         who.c_str(), static_cast<unsigned>(copy_heard));
             std::fflush(stdout);
         }

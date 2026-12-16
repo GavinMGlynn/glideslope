@@ -3590,6 +3590,16 @@ add_test(NAME a_repeated_handshake_initiation_does_not_take_a_live_session_away
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_duplicate.cmake)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_duplicate)
 
+# **A client whose first handshake answer is lost joins on the answer to
+# its resend**, counting from the copy the server heard first: a resent copy,
+# numbered one more, is the same initiation. See cmake/server_answer_lost.cmake.
+add_test(NAME a_client_whose_first_answer_is_lost_joins_on_its_resend_counting_from_the_copy_heard_first
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_answer_lost -DPORT=25003
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_answer_lost.cmake)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_answer_lost)
+
 # **A gearstick client is refused.** gearstick's first datagram, made from its
 # own TRANSPORT.md by tools/make_gearstick_hello.py, sent to a running server;
 # the answer must be NOT_THIS_PROTOCOL. See cmake/server_gearstick.cmake.
