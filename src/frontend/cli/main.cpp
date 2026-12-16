@@ -3345,6 +3345,11 @@ public:
                 // has wandered in the prediction shows first.
                 const double pitch_error = std::abs(at->pitch_deg - glideslope::frontend::pitch_of(m));
                 worst_pitch_error_deg_ = std::max(worst_pitch_error_deg_, pitch_error);
+                if (law_counted_from_ && !law_clocks_off_) {
+                    if (const auto difference = prediction_->clocks_difference()) {
+                        law_clocks_off_ = *difference - *law_counted_from_;
+                    }
+                }
                 // **The speed's error**: the server's word against what
                 // this client had flown it to, as the distance is.
                 const double server_speed =
@@ -4445,6 +4450,17 @@ public:
                           "update compared",
                           worst_pitch_error_deg_);
             lines.emplace_back(line);
+            // **Its clocks' difference, first known, against where the server
+            // began counting** (law_counted_from_): counted from the first copy
+            // of its initiation, with that copy lost, some 30 steps off
+            // (docs/status/2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
+            if (law_clocks_off_) {
+                std::snprintf(line, sizeof line,
+                              "stovl: its clocks' difference, first known, %lld steps from the "
+                              "step the server began counting her held from",
+                              static_cast<long long>(*law_clocks_off_));
+                lines.emplace_back(line);
+            }
             std::snprintf(line, sizeof line,
                           "stovl: predicted pitch where she was within %.3f degrees of the "
                           "server's over %zu updates outside the machine's stalls, the worst "
@@ -4508,6 +4524,15 @@ private:
         }
         law_heard_.reset();
         waiting_for_law_.reset();
+        // **Where the server began counting the steps it holds her on**: her
+        // law's step less the steps into her input it says. At a join this is
+        // the server's step when it heard the copy of the initiation this
+        // client's session clock begins at, so the clocks' difference, once
+        // known, is this to within the trips' difference.
+        law_counted_from_ =
+            static_cast<std::int64_t>(glideslope::frontend::server_steps_of(law.simulation_time_s)) -
+            static_cast<std::int64_t>(law.motion.steps_into_input);
+        law_clocks_off_.reset();
         char line[200];
         std::snprintf(line, sizeof line,
                       "stovl: prediction begun on the server's LAW_STATE at %.3f s: stage %u, "
@@ -5209,6 +5234,10 @@ private:
     // The worst of her pitch's error, the server's word against this
     // client's, over the updates compared, degrees.
     double worst_pitch_error_deg_ = 0.0;
+    // The server's step it began counting her held from, at the law told,
+    // and the clocks' difference first known against it.
+    std::optional<std::int64_t> law_counted_from_;
+    std::optional<std::int64_t> law_clocks_off_;
     // **And where she was**, against her pitch on the path flown, outside
     // the machine's stalls and not at an end of the steps kept, as the
     // error off the path is; with the worst at the placed step over those
@@ -7301,10 +7330,9 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
     // it lost, a client joining under her law flew the 0.25 s until the copy
     // heard too many (docs/status/
     // 2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
-    const auto began = std::make_shared<std::chrono::steady_clock::time_point>(
-        std::chrono::steady_clock::now());
-    const std::function<double()> session_now = [began] {
-        return std::chrono::duration<double>(std::chrono::steady_clock::now() - *began).count();
+    auto began = std::chrono::steady_clock::now();
+    const std::function<double()> session_now = [&began] {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     };
     glideslope::net::ClientSession::NotJoined why{};
     std::optional<glideslope::net::Refusal> refused;
@@ -7345,15 +7373,17 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
         return 1;
     }
     glideslope::net::ClientSession& session = *joined;
-    *began = session.initiated_at();
-    if (session.copy_heard() > 0) {
-        std::printf("copy %zu of its initiation heard first, %.0f ms after the first\n",
-                    session.copy_heard(),
-                    std::chrono::duration<double>(session.initiated_at() -
-                                                  session.first_initiated_at())
-                            .count() *
-                        1000.0);
-    }
+    began = session.initiated_at();
+    // **Which copy the server heard first, said** on standard error, which
+    // a test's pipeline keeps: the first copy lost, a resent one; the first
+    // answer lost, the first still.
+    std::fprintf(stderr, "glideslope_cli: copy %zu of its initiation heard first, %.0f ms after "
+                         "the first\n",
+                 session.copy_heard(),
+                 std::chrono::duration<double>(session.initiated_at() -
+                                               session.first_initiated_at())
+                         .count() *
+                     1000.0);
     // And something sealed, so the session is used and not merely agreed: a
     // pong nobody pinged for, which the session sends as it is made
     // (net::ClientSession's proof).

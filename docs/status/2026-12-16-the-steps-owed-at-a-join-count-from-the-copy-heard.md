@@ -4,12 +4,21 @@ Phase 12a, "The windowed client's steps owed at a join are not counted too
 many when its initiation is lost". Closed.
 
 **What is still not true first.**
-- **Measured with one copy lost, in the windowed lost scene only.** More
-  copies lost, or a server not yet listening, take the same path (the
-  number of the copy heard picks its time) and were not run.
-- **The command-line client was changed and not measured this way**: no
-  command-line scene drops an initiation. Its join scenes and session tests
-  were run green.
+- **Measured with one copy lost.** Losing more than one, or a server not
+  yet listening, takes the same code path: the client keeps every copy's
+  send time by its number, and the number the answer gives picks one. Only
+  one lost copy was run.
+- **The command-line client's fix is not measured.** Asked in review, its
+  lost scene (server_stovl_join.cmake) was run with B's first initiation
+  dropped and a new figure the client says - its clocks' difference, first
+  known, against the step the server began counting her held from (her
+  law's step less the steps into her input). It read **54** steps with the
+  client counting from its first copy and **50** counting from the copy
+  heard: the 30 steps the window shows do not show, so the figure measures
+  something else, or the command-line client's catching up does not rest on
+  its session clock the way its code reads. Not understood, so not
+  asserted; the scene is as it was, and a plan item is added. The figure is
+  still said.
 - **The copy's number is in the clear** (docs/THREATS.md): changed in
   flight, it moves only where a client begins counting, within
   `sim::most_owed_at_a_join`.
@@ -36,21 +45,30 @@ over the 0.25 s between copies picks the wrong one.
   the heard copy's (`first_initiated_at()` and `copy_heard()` beside it). A
   number past any sent is taken as the newest.
 - **The window** counts from it unchanged, and says which copy was heard.
-- **The command-line client has the same fault**, and is fixed the same
-  way: its session clock began just before the first copy, and its steps
-  are numbered by that clock, so with the first copy lost its catching up
-  on her law counted 30 steps more than the server. Its clock now begins,
-  once joined, at the heard copy's time.
-- glideslope_impair gains `--drop-first-initiations N`; the windowed lost
-  scene drops B's first initiation and asserts B's session was made on copy
-  1, the relay's drop, and the clocks' difference within 12 steps as
-  before.
+- **The command-line client, as its code reads, has the same fault**: its
+  session clock began just before the first copy, and its steps are
+  numbered by that clock. Its clock now begins, once joined, at the heard
+  copy's time; measured, see above.
+- glideslope_impair gains `--drop-first-initiations N` and
+  `--drop-first-responses N`. The window's lost scene
+  (client_stovl_join.cmake) drops B's first initiation and asserts B's
+  session was made on copy 1 and its clocks' difference, first known,
+  within 12 steps.
+- **From the review**: a new scene,
+  `a_client_whose_first_answer_is_lost_joins_on_its_resend_counting_from_the_copy_heard_first`
+  (server_answer_lost.cmake), drops the server's first answer: the client
+  must join on the answer to its resend - the server matching a repeat on
+  its Noise message, not the whole body - and count from the copy the
+  server says made its session. The server says, headless, which copy made
+  each session.
 - Every place a version moves: protocol.hpp, TRANSPORT.md, doc_client (its
   copies numbered and the answer's number read), test_protocol (24 added to
   the refused), test_runway_ground, server_gearstick (`25`), and the test
   stand-in server and test_rejoin, which answer initiations themselves.
 
-**Seen red.** Linux debug, no display, the windowed lost scene with B's first
+**Seen red.** The answer-lost scene, with the server matching a repeat
+on its whole body again: the client never joined (exit codes not 0, 60 s);
+reverted, green in 2.5 s. Linux debug, no display, the windowed lost scene with B's first
 initiation dropped and the client made to count from its first copy again
 (`initiated_at()` the first copy's, a deliberate bug): its clocks'
 difference, first known, **-29 steps** from her law's, past the 12 allowed;

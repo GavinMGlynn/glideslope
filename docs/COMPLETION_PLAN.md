@@ -1838,6 +1838,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       which the server heard (protocol 37); both clients count from that one.
       *Verification: the windowed lost-datagram join scene with its first
       initiation dropped, its clocks' difference within 12 steps of the law's.*
+- [ ] **The command-line client's steps owed at a join, measured with its
+      initiation lost**: it counts from the copy heard too, but its clocks'
+      difference against where the server began counting read 54 and 50
+      steps without and with that, so the measure is not yet understood.
+      *Verification: its lost join scene with its first initiation dropped,
+      within 12 steps, and red without the fix.*
 - [x] **The windowed braked join scene keeps her off the ground**: her
       brakes went on at 199.4 KCAS, a knot under her conversion speed, and on
       CI's release builds she converted back, went wing-borne to the

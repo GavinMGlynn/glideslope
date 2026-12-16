@@ -407,8 +407,9 @@ struct Initiator {
 
     // Reads message two on a copy, so that a message that does not complete
     // leaves this state as it was, ready for the real answer.
-    mutable std::uint16_t copy_heard = 0;
-    std::optional<std::pair<Key, Key>> read_message_two(std::span<const std::uint8_t> msg) const {
+    // And says, in `copy_heard`, the copy of message one the server heard first.
+    std::optional<std::pair<Key, Key>> read_message_two(std::span<const std::uint8_t> msg,
+                                                        std::uint16_t& copy_heard) const {
         if (msg.size() < kDhLen + kTagLen) return std::nullopt;
         SymmetricState t = ss;
         const auto re = msg.subspan(0, kDhLen);
@@ -814,6 +815,7 @@ int main(int argc, char** argv) {
     sockaddr_in from{};
     // Each copy numbered after message one, a u16 from 0 (since 25).
     std::uint16_t copies = 0;
+    std::uint16_t copy_heard = 0;
     while (!keys && Clock::now() < handshake_deadline) {
         if (Clock::now() >= next_send) {
             Bytes copy = initiation;
@@ -834,16 +836,16 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "the server refused the handshake: %s\n", refusal_name(body[0]));
             return 1;
         }
-        if (type == kTypeResponse) keys = hs.read_message_two(body);
+        if (type == kTypeResponse) keys = hs.read_message_two(body, copy_heard);
         // anything else, or a response that does not complete, is dropped
     }
     if (!keys) {
         std::fprintf(stderr, "no answer to the handshake\n");
         return 1;
     }
-    if (hs.copy_heard >= copies) {
+    if (copy_heard >= copies) {
         std::fprintf(stderr, "the answer says copy %u was heard, of %u sent\n",
-                     static_cast<unsigned>(hs.copy_heard), static_cast<unsigned>(copies));
+                     static_cast<unsigned>(copy_heard), static_cast<unsigned>(copies));
         return 1;
     }
     std::fprintf(stderr, "handshake complete\n");
