@@ -485,6 +485,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_local_velocity_becomes_the_same_velocity_in_the_earths_frame
     a_state_packet_written_and_read_back_is_the_same_packet
     a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
+    a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
     a_state_packet_filled_to_its_limits_fits_in_one_datagram
     every_truncation_of_a_state_packet_is_refused
     every_single_byte_change_to_a_state_packet_is_read_or_refused
@@ -3246,17 +3247,17 @@ set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_on_a_server
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipping)
 # **And on a server whose giving takes seconds**, held up 600 steps (5 s) as
-# it gives her the aircraft, on every build: her client counts the steps owed
-# from its asking for her levers, after the giving, so her first words are
-# placed within -12 to +7 steps of the word she began on (the script says why).
-# Same script, GIVING.
-add_test(NAME a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_twelve_steps_of_where_she_began
+# it gives her the aircraft, on every build: her flaps begun out, and where
+# her first words were placed said, with what the server's clock gained -
+# not held to a bound (the script says why; the rule's bound is held in the
+# unit tests). Same script, GIVING.
+add_test(NAME a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving -DPORT=25094
         -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_twelve_steps_of_where_she_began
+set_tests_properties(a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)
 # **And either client, taking an aircraft over or back while her flaps are

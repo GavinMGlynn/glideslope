@@ -109,7 +109,8 @@ list(LENGTH _flags _count)
 # put behind its clock (client_joins_s23_flaps_out.cmake).
 # --test-hold-giving holds the giving of a joining player's aircraft up, so
 # that her join's giving takes seconds on every build
-# (client_joins_s23_flaps_out.cmake, GIVING).
+# (client_joins_s23_flaps_out.cmake, GIVING); --test-say-owed says the steps
+# owed as each state update is sent, which that scene subtracts.
 # --test-nothing-to-fly flies nothing and gives nobody an aircraft, for the
 # tests that mint a key or are of sessions alone and have no data.
 set(_expected --headless --players --port --store --key --timeout --plain
@@ -120,7 +121,7 @@ set(_expected --headless --players --port --store --key --timeout --plain
               --test-stopped-once --test-say-controls --test-first-update-lost
               --test-slow-start
               --test-wreck-waits-for-joins
-              --test-held-up --test-slip --test-slip-at-join --test-hold-giving --test-say-slipped
+              --test-held-up --test-slip --test-slip-at-join --test-hold-giving --test-say-slipped --test-say-owed
               --drop-once-flown --lose-goodbyes --stop-once-flown
               --ai-planner --ai-task --ai-playback --ai-spacing
               --steps --fail-engine-at --hand-over-planner --hand-over-playback

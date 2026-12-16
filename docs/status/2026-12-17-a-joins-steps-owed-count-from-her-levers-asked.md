@@ -18,9 +18,12 @@ not (a new item below it in the plan).
 - **A command-line client that never asks for her levers** (plain
   `--predict`) still counts from its stay. It has its own plan item.
 - **Beside twice as many busy loops as cores the bound does not hold**:
-  her first words were placed 1 to 308 steps off (below). The server falls
+  her first words were placed -8 to 382 steps off (below). The server is
   behind real time and catches up after the word she began on, and nothing
-  counted at her join can know that. It has its own plan item.
+  counted at her join can see that. Subtracting the server's backlog, or
+  what its clock gained, did not account for it. So the multi-process
+  scenes say the figure and hold no bound, and the rule's bound is held in
+  a unit test. It has its own plan item.
 - The round trip counted is from the newest asking sent before the levers
   came. If an older asking is answered more than a second late, after one
   has been sent again, the count is short by up to 120 steps. Not built;
@@ -64,9 +67,17 @@ off with nothing caught up.
 - glideslope_cli says its clocks' difference, first known, against the word
   it began on (`prediction begun: its clocks' difference, first known, N
   steps from the word it began on`).
-- client_joins_s23_flaps_out.cmake takes `-DGIVING=N`. Without SLIPPING,
-  it holds that figure within **-12 to +7 steps**, with the giving held or
-  not. The bound is derived:
+- **The rule is held to its bound in a unit test, on a stated clock**:
+  `a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation`
+  (test_state.cpp). It counts with `frontend::steps_owed_on_levers`, the
+  CLI's own function. The giving is 0, 312 or 600 steps, caught up or let
+  slip; the one-way trip 12 or 60; her stay begins 0, 120 or 480 after the
+  answer; she asks 0 or 4 into it; the server reads the asking 0 or 1 late
+  and says her levers 0 to 5 steps on; she reads that word 0 or 4 late; her
+  input is applied 0 or 1 late. That is 3,456 combinations, each built and
+  counted. Every one is placed within **-12 to +7** (seen -6 to +1). Counted
+  from her stay, every one is out of the bound. Counted from her initiation,
+  every one whose giving was let slip is out (1,152). The bound is derived:
   - the server's answer goes out at the next twenty-fifth of a second, 0 to
     4.8 steps after it reads the asking, and it reads it up to a pass
     (≤ 1 step) after it arrives: -6 to 0;
@@ -75,8 +86,22 @@ off with nothing caught up.
   - a step of rounding in each of two counts: -2 to +2;
   - the first estimate of the clocks' difference, an input applied up to
     a server pass late: 0 to +1.
-  The scene also counts the server's single held giving, and refuses any
-  let slip at a join.
+  Seen red with `steps_owed_on_levers` counting 30 steps short: 0 of 3,456
+  within the bound, placed 24 to 31; reverted, green.
+- **The scenes say the placement and hold no bound on it.**
+  client_joins_s23_flaps_out.cmake takes `-DGIVING=N`. It says her clocks'
+  difference, first known, against the word she began on, and the word
+  that made it known. It also says what the server's clock gained on the
+  wall's between those two words (`--test-say-owed`, new: each state
+  update sent says the steps owed, those let slip, and its clock's lead on
+  the wall's). Quiet, the placement was -4 to 0 in every run. Beside 40
+  busy loops on 20 threads, it was off by up to 382 steps. Less the
+  server's backlog at her word, it was -2 to 7 in 7 of 12 runs, and 44,
+  119, -26 and -326 in the rest. Less what the server's clock gained by the
+  word that made it known: -1, 2, 3, 14, 17, 46, 53, 98, 101, 119 and 169,
+  in 11 runs (6 out); quiet, -4, -4 and -4. Neither model explains it, so no scene asserts the bound. The
+  loaded-server plan item owns it. The scene still counts the server's
+  single held giving and refuses any let slip at a join.
 - The SLIPPING scene now asserts that her catch-up is at least the slip
   the server said it held at her join, plus twelve. Before, it asserted
   twelve or more, which the round trip alone now passes. Seen red with the
@@ -109,13 +134,12 @@ a 100 ms relay):
 
   | Scene | Quiet: placed, caught up | 40 busy loops on 20 threads: placed, caught up |
   |---|---|---|
-  | none held | 0, 24; -3, 27; -1, 26 | 308, 29; 51, 34; 152, 30 (all red) |
-  | held 600 | -4, 28; 0, 25; -4, 29 | 1, 34; 22, 26; 249, 27 (two red) |
+  | none held | 0, 24; -3, 27; -1, 26; -2, 27 | 308, 29; 51, 34; 152, 30; 0, 29; 2, 28; 342, 31; 224, 30; 41, 31; 258, 29; 112, 32; 256, 32; 382, 30; 247, 28; 279, 27; 8, 27; 100, 26; 373, 29; 191, 28; 74, 28; 122, 30; 32, 28 |
+  | held 600 | -4, 28; 0, 25; -4, 29; -1, 25 | 1, 34; 22, 26; 249, 27; 2, 34; -8, 31; 244, 27; 212, 27; 8, 27; 299, 27; 368, 34; 203, 26; 24, 35; 340, 28 |
   | slipping | -418, 351; -418, 352; -418, 352 (slip of 200 held, 212 needed) | -317, 133; -250, 133; -172, 134 (slip of 100 held, 112 needed; all green) |
 
-  Quiet, every run is inside the bound. Busy, the client caught up about
-  a round trip every time, so the count at her join is the same; the
-  server, behind real time, then flies its backlog.
+  Busy, the client caught up about a round trip every time, so its count
+  is the same as when quiet. The rest is the server, behind real time.
 
 **Still green**: the three S.23 join scenes, the server's flag tests, the
 port and timeout checks, `compiles_clean_under_clang`.

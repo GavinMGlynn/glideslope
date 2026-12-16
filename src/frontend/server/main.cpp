@@ -255,6 +255,12 @@ struct Options {
     // For a test: say each time steps owed are let slip (`--test-say-slipped`,
     // net::CatchingUp), and how many in all.
     bool test_say_slipped = false;
+    // For a test: **the backlog each word leaves with** (`--test-say-owed`):
+    // as each state update is sent, the steps the server still owes - due
+    // by its clock and not yet flown, which it flies on after the word - and
+    // those let slip in all. A client placing her first words cannot see
+    // them; a test subtracts them from her placement.
+    bool test_say_owed = false;
     // For a test: **held up unevenly** (`--test-held-up EVERY_S MS`) - every
     // EVERY_S seconds on the session's clock it runs nothing for a quarter,
     // a half, three quarters and then all of MS milliseconds in turn, as a
@@ -518,6 +524,8 @@ void print_usage(std::FILE* out) {
         "  --test-hold-giving STEPS  as a joining player is given her aircraft,\n"
         "                     run nothing for STEPS steps' time more, for tests\n"
         "  --test-say-slipped  say each time steps owed are let slip, for tests\n"
+        "  --test-say-owed   say the steps owed as each state update is sent,\n"
+        "                     for tests\n"
         "  --test-move-taken-back S M  S simulated seconds after a player takes\n"
         "                     her aircraft back, move it M metres up, once: a\n"
         "                     correction built for her prediction, for tests\n"
@@ -766,6 +774,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             o.test_first_update_lost = true;
         } else if (a == "--test-say-slipped") {
             o.test_say_slipped = true;
+        } else if (a == "--test-say-owed") {
+            o.test_say_owed = true;
         } else if (a == "--test-slip-at-join") {
             o.test_slip_at_join = true;
         } else if (a == "--test-hold-giving") {
@@ -8119,6 +8129,23 @@ int run(const Options& o) {
             stepped * states_per_second / glideslope::sim::steps_per_second;
         if (fleet && twenty_fifth > said_where_for) {
             said_where_for = twenty_fifth;
+            if (o.test_say_owed) {
+                // And its clock's lead: steps flown less its wall clock's
+                // steps since it began, which moves only as it flies faster
+                // or slower than real time - catching up, letting slip.
+                const double wall_s =
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - began)
+                        .count();
+                std::fprintf(stderr, "a word for %.3f s sent with %lld steps owed, %lld let slip "
+                                     "in all, its clock %lld steps on from the wall's\n",
+                             static_cast<double>(stepped) /
+                                 static_cast<double>(glideslope::sim::steps_per_second),
+                             static_cast<long long>(owed.owed()),
+                             static_cast<long long>(owed.slipped()),
+                             static_cast<long long>(stepped) -
+                                 std::llround(wall_s * static_cast<double>(
+                                                           glideslope::sim::steps_per_second)));
+            }
             glideslope::net::StatePacket packet =
                 state_of(*fleet, static_cast<double>(stepped) /
                                      static_cast<double>(glideslope::sim::steps_per_second));

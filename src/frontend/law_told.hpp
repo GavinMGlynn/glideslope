@@ -172,4 +172,15 @@ inline std::optional<long long> steps_owed_on_law(long long now_step, long long 
     return std::clamp(now_step - (began_step + static_cast<long long>(steps_into)), 0LL, most);
 }
 
+// **The steps a prediction begun on her levers flies at a join** (glideslope_cli's
+// `start`): the round trip her asking for them (`WATCH`) took, from
+// `asked_step` to `read_step` when the word saying them was read - after
+// the server's giving of her aircraft, however long that took and whether it
+// caught it up or let it slip - flown on from the word she begins on, read
+// now: it left the server a one-way trip ago, and an input sent now arrives
+// a one-way trip on. Never fewer than none nor more than `most`.
+inline long long steps_owed_on_levers(long long asked_step, long long read_step, long long most) {
+    return std::clamp(read_step - asked_step, 0LL, most);
+}
+
 } // namespace glideslope::frontend

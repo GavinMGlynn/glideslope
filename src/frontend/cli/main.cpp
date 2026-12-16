@@ -3043,7 +3043,9 @@ public:
                 // the newest sent before they came - to now, on the clock
                 // `stepped_` counts by.
                 if (levers_asked_step_) {
-                    levers_round_trip_ = std::max(0LL, clock_step_now() - *levers_asked_step_);
+                    levers_round_trip_ = glideslope::frontend::steps_owed_on_levers(
+                        *levers_asked_step_, clock_step_now(),
+                        static_cast<long long>(glideslope::sim::most_owed_at_a_join));
                 }
             }
             if (!prediction_) {
@@ -3369,6 +3371,7 @@ public:
                 if (begun_step_ && !begun_off_) {
                     if (const auto difference = prediction_->clocks_difference()) {
                         begun_off_ = *difference - *begun_step_;
+                        begun_off_at_s_ = state.simulation_time_s;
                     }
                 }
                 // **The speed's error**: the server's word against what
@@ -4432,8 +4435,8 @@ public:
         if (begun_off_) {
             std::snprintf(line, sizeof line,
                           "prediction begun: its clocks' difference, first known, %lld steps "
-                          "from the word it began on",
-                          static_cast<long long>(*begun_off_));
+                          "from the word it began on, known at the word for %.3f s",
+                          static_cast<long long>(*begun_off_), begun_off_at_s_);
             lines.emplace_back(line);
         }
         std::snprintf(line, sizeof line, "its files' writes: the longest %.0f ms, %d failed",
@@ -4950,9 +4953,7 @@ private:
         levers_round_trip_.reset();
         std::optional<long long> owing;
         if (on_levers_joining) {
-            owing = glideslope::frontend::steps_owed_on_law(
-                std::max(stepped_, now_step), now_step - round_trip, 0,
-                static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+            owing = round_trip;
         } else if (on_law_joining) {
             owing = glideslope::frontend::steps_owed_on_law(
                 stepped_, initiated,
@@ -5383,6 +5384,7 @@ private:
     // difference first known against it (start).
     std::optional<std::int64_t> begun_step_;
     std::optional<std::int64_t> begun_off_;
+    double begun_off_at_s_ = 0.0;
     // **And where she was**, against her pitch on the path flown, outside
     // the machine's stalls and not at an end of the steps kept, as the
     // error off the path is; with the worst at the placed step over those
