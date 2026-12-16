@@ -4254,10 +4254,13 @@ public:
                           "paced in steps: %llu flown here while the server flew %llu, from the "
                           "first update compared to the last, outside the machine's stalls; "
                           "%llu of the server's while the clocks' difference settled, not "
-                          "counted",
+                          "counted, %llu of them in the %zu words after a stall or a "
+                          "prediction begun",
                           static_cast<unsigned long long>(steps.first),
                           static_cast<unsigned long long>(steps.second),
-                          static_cast<unsigned long long>(steps_counted_.unsettled()));
+                          static_cast<unsigned long long>(steps_counted_.unsettled()),
+                          static_cast<unsigned long long>(steps_counted_.settling()),
+                          glideslope::frontend::StepsCounted::settling_words);
             lines.emplace_back(line);
         }
         if (engine_stopped_at_s_) {

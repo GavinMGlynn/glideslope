@@ -39,11 +39,28 @@
 // four steps across a window (sim::offset_window, two seconds) is 2% of the
 // server's pace, and is counted: over the runs counted it is more than the
 // check's step in a hundred allows, so a wrong pace still fails. One faster
-// is never counted, and the steps left out are said (`unsettled`): a check
-// holds them to a floor.
+// is never counted, and so **the steps left out are held to a floor**.
+//
+// **The floor** (`within_the_floor`): of the server's steps between words
+// compared outside a stall's, those left out more than `settling_words`
+// after a stall's window or a prediction begun (or begun again) may be at
+// most a quarter. A client paced wrong by more than 2% is left out
+// throughout, and refused. **Why the settling apart, and why 200 words**:
+// that night's run was still settling 140 words after its stall's window,
+// its samples falling from 398 to 368; its pace loop's time constant is two
+// seconds (sim::Pacing) and the window two more, so eight seconds - 200
+// words - is the window and three time constants. Counted against the floor,
+// the built catch-ups that outlast the stall's window would leave 30% to 42%
+// out (the unit test), and a floor of a quarter or less would refuse the very
+// catch-up this counting is to forgive. **Why a quarter**: a built jump of 40
+// steps with no stall to forgive it leaves 11% out beyond the settling; the
+// most seen on a run here is 187 of 2,868 steps (7%, server_paced_prediction
+// held up unevenly, 2026-12-16); a client 3% slow throughout leaves 39% out
+// and is refused by it alone - its steps counted are within the allowance.
 //
 // Presentation-free: arithmetic on steps, for glideslope_cli.
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
@@ -54,14 +71,23 @@ namespace glideslope::frontend {
 class StepsCounted {
 public:
     static constexpr std::int64_t settled_within = 4;
+    static constexpr std::size_t settling_words = 200;
 
     // **Whether the clocks' difference has settled**: the prediction's
     // `known` (sim::Prediction::settled), the difference `held`, and the
-    // least of the window's newest and oldest samples.
+    // least of the window's newest and oldest samples, within `within`.
     static bool settled(bool known, std::optional<std::int64_t> held,
-                        std::optional<std::int64_t> newest, std::optional<std::int64_t> oldest) {
-        return known && held && newest && oldest && std::llabs(*newest - *held) <= settled_within &&
-               std::llabs(*oldest - *held) <= settled_within;
+                        std::optional<std::int64_t> newest, std::optional<std::int64_t> oldest,
+                        std::int64_t within = settled_within) {
+        return known && held && newest && oldest && std::llabs(*newest - *held) <= within &&
+               std::llabs(*oldest - *held) <= within;
+    }
+
+    // **The floor**: the steps left out after the settling at most a
+    // quarter of the server's, counted and left out.
+    static bool within_the_floor(std::uint64_t there, std::uint64_t unsettled,
+                                 std::uint64_t settling) {
+        return there > 0 && 4 * (unsettled - settling) <= there + unsettled;
     }
 
     // **A word compared**, at step `here` of this client's and `there` of
@@ -71,10 +97,12 @@ public:
         seen_ = true;
         if (across) {
             end();
+            since_ = 0;
         } else if (!settled) {
             end();
             if (last_there_ && there > *last_there_) {
                 unsettled_ += there - *last_there_;
+                settling_ += since_ < settling_words ? there - *last_there_ : 0;
             }
         } else {
             if (!first_) {
@@ -82,6 +110,7 @@ public:
             }
             last_ = std::make_pair(here, there);
         }
+        since_ += across ? 0 : 1;
         last_there_ = there;
     }
 
@@ -89,6 +118,7 @@ public:
     // afresh: summed, and the next counted from its first settled word.
     void ended() {
         end();
+        since_ = 0;
         last_there_.reset();
     }
 
@@ -102,8 +132,14 @@ public:
         add_run(sum);
         return sum;
     }
-    // The server's steps between words compared that had not settled.
+    // The server's steps between words compared that had not settled, and
+    // of them those within `settling_words` of a stall's window or a
+    // prediction begun.
     std::uint64_t unsettled() const { return unsettled_; }
+    std::uint64_t settling() const { return settling_; }
+    bool within_the_floor() const {
+        return within_the_floor(counted().second, unsettled_, settling_);
+    }
     // Whether a word has been compared yet, counted or not.
     bool any() const { return seen_; }
 
@@ -125,6 +161,9 @@ private:
     std::pair<std::uint64_t, std::uint64_t> sum_{0, 0};
     std::optional<std::uint64_t> last_there_;
     std::uint64_t unsettled_ = 0;
+    std::uint64_t settling_ = 0;
+    // Words outside a stall's since its window or the prediction began.
+    std::size_t since_ = 0;
     bool seen_ = false;
 };
 
