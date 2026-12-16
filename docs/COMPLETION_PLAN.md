@@ -2098,6 +2098,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       60 words). Count a run only once the held difference has settled.
       *Verification: a built catch-up that outlasts the window, red counted
       as now and green with the fix.*
+- [ ] **The slipping S.23 join does not build its twelve steps**
+      (#550's run 49664532664, macOS release: 9 caught up). Her prediction
+      began at once on the first word, before any slip; here it began 1.1 s
+      on, 137 steps. Make the slip land between that word and her beginning.
+      *Verification: the scene's catch-up is twelve or more on every run,
+      whenever she joins; red with the join as now.*
 
 ---
 
