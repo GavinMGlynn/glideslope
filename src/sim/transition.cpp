@@ -35,6 +35,9 @@ constexpr double nozzle_down_deg = 90.0;
 // second.
 constexpr double angle_gain = 2.0;
 constexpr double angle_integral = 0.3;
+// Gathering speed with the thrust all aft: degrees of attitude lowered for
+// each degree of the thrust's angle the speed would want past aft.
+constexpr double attitude_per_angle_deg = 0.1;
 
 // The height on the throttle: the hover law's (sim/hover.cpp).
 constexpr double height_gain = 0.4;
@@ -518,8 +521,8 @@ Hover::Command Transition::fly_jet_borne(const Target& target, bool back) {
     const double speed_error = speed - speed_asked_kt_;
     angle_integral_deg_ = std::clamp(
         angle_integral_deg_ + angle_integral * speed_error * dt, 0.0, fan_most_deg_);
-    double angle =
-        std::clamp(angle_integral_deg_ + angle_gain * speed_error, 0.0, fan_most_deg_);
+    const double angle_wanted_deg = angle_integral_deg_ + angle_gain * speed_error;
+    double angle = std::clamp(angle_wanted_deg, 0.0, fan_most_deg_);
     // Come to a stop asked for a hover, straight down for the hover law.
     if (target.hover && speed_asked_kt_ <= 0.0 && ground_kt(a_) < hover_kt) {
         angle = nozzle_down_deg;
@@ -550,6 +553,18 @@ Hover::Command Transition::fly_jet_borne(const Target& target, bool back) {
             0.0, 1.0);
         pitch_wanted_deg =
             pitch_from_deg_ + (gathering_pitch_deg_ - pitch_from_deg_) * share;
+        // **Her thrust all aft and still short of the speed asked, her
+        // attitude is lowered**, toward level, by `attitude_per_angle_deg`
+        // for each degree of the thrust's angle the speed would want past
+        // aft: the throttle holding her height then gives her more thrust
+        // aft, as her wing carries less. Held at her gathering attitude
+        // alone, at her vertical-landing loading at 1,700 ft she hung at
+        // 196 KCAS, under the 200 she converts back at, for as long as she
+        // was flown (2026-12-16).
+        if (angle_wanted_deg < 0.0 && pitch_wanted_deg > 0.0) {
+            pitch_wanted_deg -= std::min(-angle_wanted_deg * attitude_per_angle_deg,
+                                         pitch_wanted_deg);
+        }
     }
     const double pitch_error_deg = pitch_wanted_deg - s.pitch_deg;
     const double q_degps = s.q_radps * deg_per_rad;

@@ -1853,19 +1853,31 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: the scene asserts no word of a wreck, green in ten
       loaded linux-release runs; red, as CI was, with her conversion back
       moved 10 kt early in the old scene.*
-- [ ] **Asked back to wing-borne flight, an F-35B at her vertical-landing
+- [x] **Asked back to wing-borne flight, an F-35B at her vertical-landing
       loading reaches her conversion speed on some builds and not others**:
       jet-borne at about 1,700 ft she hung at 192 to 199.9 KCAS here, under
       the 200 she converts back at, and crossed it on CI's release builds.
+      Her thrust all aft, her law now lowers her attitude to gather speed.
       *Verification: from a hover, selector off, she converts back on every
-      platform, within a stated time.*
-- [ ] **Converted back to wing-borne with the stick centred, an F-35B dives
+      platform, within a stated time.* Done 2026-12-16: from a hover and
+      every 3 s of jet-borne flight, both loadings that hover, within 120 s
+      (86 s the most) (docs/status).
+- [x] **Converted back to wing-borne with the stick centred, an F-35B dives
       into the ground**: her law hands the stick back at about 200 KCAS and
       she lost some 1,700 ft in about 17 s, as a person joining on her key
       as she converts back would meet. Whether that is her untrimmed model,
       the law's hand-over of the stick, or a bug is this item's to find.
       *Verification: converted back at that height with the stick centred,
-      she holds her height within a stated band for a minute.*
+      she holds her height within a stated band for a minute.* Done
+      2026-12-16: her untrimmed model, let go to; her law now holds her
+      until a control moves, within 13.4 ft of 1,700 (bound 20) for a
+      minute (docs/status).
+- [ ] **Wing-borne, an F-35B's stick is her stabilator's, untrimmed**: her
+      model has dampers but no fly-by-wire pitch law, so once her pilot
+      moves a control after converting back, a centred stick with no trim
+      at 200 KCAS dives her as before. *Verification: wing-borne at 200
+      KCAS, the stick centred and no trim, she holds her flight path within
+      a stated band for a minute.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now

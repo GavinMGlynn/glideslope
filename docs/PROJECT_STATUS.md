@@ -694,7 +694,12 @@ are the risks the phase order is built around:
   untouched. Jet-borne her stick rolls her and, centred, holds her bank, as
   the VAAC Harrier's unified law does, and her pedals turn her heading
   (2026-10-21); the laws' figures are this model's - nothing published
-  gives hers.
+  gives hers. Asked back to wing-borne flight she converts back from every
+  jet-borne state at 1,700 ft within 120 s, her attitude lowered once her
+  thrust is all aft, and converted back she is held at her height and 200
+  KCAS until her pilot moves the stick, the pedals or the lever
+  (2026-12-16). Wing-borne her model still has no fly-by-wire pitch law:
+  once that control moves, a centred stick with no trim still dives her.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
   client draws the nine whole-degree cells around its start; fly out of them
   and there is sky below.

@@ -49,8 +49,10 @@
 //   climbs at the hover law's 10 ft/s, full forward sinks at its 6, and
 //   asked down to `land_below_ft` she lets down and lands. The selector
 //   back at 0 converts her back to wing-borne flight at her conversion
-//   speed, and once she is, the controls are the pilot's again, reached
-//   from the law's at a hand's pace; on the ground, at once. **And her
+//   speed, and once she is, the law holds her height and that speed until
+//   the stick, the pedals or the lever moves, and then the controls are the
+//   pilot's again, reached from the law's at a hand's pace; on the ground,
+//   at once. **And her
 //   left-hand inceptor, the stick's sideways and the pedals**
 //   (Transition::Inceptors): the throttle lever, once moved past
 //   `lever_release` from where it was at the selector's last rising edge,
@@ -647,6 +649,9 @@ public:
     // keyboard's or a network's rounding, moves it less).
     static constexpr double lever_detent_width = 0.02;
     static constexpr double lever_release = 0.05;
+    // The stick and the pedals are centred within this, converted back
+    // (controller.cpp, `hands_off`): the same hand's or rounding's margin.
+    static constexpr double stick_release = 0.05;
 
     // **Whether the AI is recovering from a stall it noticed coming**
     // (controller.cpp, `notice_a_stall`).
