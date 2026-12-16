@@ -1853,6 +1853,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       the 200 she converts back at, and crossed it on CI's release builds.
       *Verification: from a hover, selector off, she converts back on every
       platform, within a stated time.*
+- [ ] **Converted back to wing-borne with the stick centred, an F-35B dives
+      into the ground**: her law hands the stick back at about 200 KCAS and
+      she lost some 1,700 ft in about 17 s, as a person joining on her key
+      as she converts back would meet. Whether that is her untrimmed model,
+      the law's hand-over of the stick, or a bug is this item's to find.
+      *Verification: converted back at that height with the stick centred,
+      she holds her height within a stated band for a minute.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now

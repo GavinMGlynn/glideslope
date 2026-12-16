@@ -10,7 +10,14 @@ Closed.
   stick centred and no trim at about 200 KCAS, she went from some 1,700 ft
   above the ground into it within about 17 s. That is the scene's pilot,
   not her law, and is not changed here. The scene now keeps her jet-borne
-  past B's flight instead.
+  past B's flight instead. A person joining on her key as she converts
+  back would meet the same dive. Whether it is her untrimmed model, the
+  law's hand-over of the stick, or a bug is left to a plan item added for
+  it (from the review of #551).
+- **The margin is about 16 s, and the join time under load sets it.** B's HUD
+  reads 151 to 152 KT at its end. At 3 kt a second she is another 16 s short of
+  200 KCAS. A join slower than these runs' by that much would bring her
+  conversion back into B's flight.
 - **Jet-borne, she barely reaches her conversion speed.** Her law asks
   past 200 KCAS, but at this loading and height she hangs at 192 to 199.9
   KCAS. Whether she gets to 200, and so converts back, depends on the
@@ -45,9 +52,13 @@ is at 200 KCAS:
     its own aircraft said it was a wreck".
 - It comes back to pull requests: its `nightly` label and its entry in
   tests/cmake/nightly_tests.cmake are removed (NIGHTLY_COUNT 3).
-- The command-line braked scene (server_stovl_join.cmake) is not changed.
-  Its B flies her selector on and turns her back toward the hover, so she
-  never goes wing-borne there.
+- The command-line braked scene (server_stovl_join.cmake) was built the
+  same way, at 199.4 KCAS, and was given her in stage 2 here (from the
+  review of #551). It now puts the brakes on under 60 KCAS too, and
+  requires stage 2 and A's line saying so. It already refused any word of
+  a wreck.
+- `--stovl-off-braked-below` without `--stovl-off-braked-at` or
+  `--stovl-braked-at` is refused, as its siblings are.
 
 **Seen red.** Release (x86-64-v3) builds never cross the edge here: the old
 scene with the wreck check was green three times beside 14 busy loops, and
@@ -81,6 +92,14 @@ all green:
 - the test-ports check;
 - every preset's shard check and the shard-row check;
 - the three compiles-clean-under-clang tests.
+
+**After the review of #551** (the command-line braked scene built under
+60 KCAS too, and the lone `--stovl-off-braked-below` refused): that scene
+was green in three Linux release runs beside 14 busy loops (173.7 s in the
+first), with the brakes on at 59.94 to 59.96 KCAS and B given her in stage
+2. The same 21 neighbours were green again on Linux debug. Given
+`--stovl-off-braked-below 60` alone, glideslope_cli says "needs
+--stovl-off-braked-at or --stovl-braked-at" and exits 2.
 
 **Cost.** About unchanged. B is given her some 60 s later on the
 session's clock (137 s, against 78 s before), but the whole scene took
