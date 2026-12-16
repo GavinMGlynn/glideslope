@@ -285,8 +285,10 @@ std::optional<Controls> Controller::fly_lift_system() {
     // the pilot's selector - the first, and again after a 1, 0, 1 part-way
     // through a conversion - the lever is not the pilot's speed until it has
     // moved more than `lever_release` from where it was then.
+    // And at its falling edge, so that converted back she is held until
+    // the lever or the stick moves (`hands_off`, below).
     if (flying_ == Flying::pilot) {
-        if (selected && !selector_was_) {
+        if (selected != selector_was_) {
             lever_at_selection_ = pilot_.throttle;
         }
         selector_was_ = selected;
@@ -432,10 +434,29 @@ std::optional<Controls> Controller::fly_lift_system() {
     applied_.stovl = target.hover ? 1.0 : 0.0;
     held_lift_ = c.lift;
     lift_ = c.lift;
-    // Converted back and wing-borne: the controls are the pilot's again, at
-    // a hand's pace.
+    // **Converted back and wing-borne, held at her height and her
+    // conversion speed while her pilot's hands are off**: the stick and the
+    // pedals centred, within `stick_release`, and the lever within
+    // `lever_release` of where it was when the selector went back. Her
+    // unified law's stick, released, holds her height (the VAAC Harrier's,
+    // which hers descend from), and her model has no such law wing-borne:
+    // let go to a centred stick and no trim at 200 KCAS and 1,700 ft, she
+    // was in the ground within 17 s, and with her trim at 200 KCAS's she
+    // still lost 750 ft in a minute to her phugoid (2026-12-16). Once either
+    // moves, the controls are the pilot's again, at a hand's pace.
+    bool hands_off = false;
+    if (flying_ == Flying::pilot && !selected) {
+        if (lever_at_selection_ &&
+            std::abs(pilot_.throttle - *lever_at_selection_) > lever_release) {
+            lever_at_selection_.reset();
+        }
+        hands_off = lever_at_selection_ && std::abs(pilot_.elevator) <= stick_release &&
+                    std::abs(pilot_.aileron) <= stick_release &&
+                    std::abs(pilot_.rudder) <= stick_release;
+    }
     if (!target.hover && stovl_->stage() == Transition::Stage::wing_borne &&
-        a_.property("fcs/stovl-pos-norm") <= 0.0 && !(flying_ == Flying::pilot && selected)) {
+        a_.property("fcs/stovl-pos-norm") <= 0.0 && !(flying_ == Flying::pilot && selected) &&
+        !hands_off) {
         stovl_.reset();
         if (flying_ == Flying::ai) {
             // The AI's plan from here: the autopilot from the controls the

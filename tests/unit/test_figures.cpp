@@ -2267,13 +2267,14 @@ struct TransitionFlight {
 
 // Level at `height_ft` over flat ground at `kcas`, trimmed, the transition
 // law taking her as she is.
-TransitionFlight f35b_level_at(double height_ft, double kcas) {
+TransitionFlight f35b_level_at(double height_ft, double kcas,
+                               const std::string& loading = "vertical_landing") {
     using namespace glideslope::sim;
     const PublishedFigures figures = read_published_figures(figures_file("f35b"));
     TransitionFlight f;
     f.height_ft = height_ft;
     f.a = std::make_unique<Aircraft>(data_dir, "f35b");
-    f.a->load(figures.loadings.at("vertical_landing").loading);
+    f.a->load(figures.loadings.at(loading).loading);
     InitialConditions ic;
     ic.latitude_deg = -33.9461;
     ic.longitude_deg = 151.1772;
@@ -3953,4 +3954,220 @@ GLIDESLOPE_TEST(every_loading_a_figures_file_names_is_found_by_its_name_and_weig
               std::to_string(unnamed) + " unnamed of " + std::to_string(loadings));
     std::printf("%zu loadings of %zu models found by name; %zu unnamed, found by none\n", walked,
                 figured_models().size(), unnamed);
+}
+
+namespace {
+
+// **Her pilot's selector back from every jet-borne state at 1,700 ft**: begun
+// level at 200 KCAS, 1,700 ft above flat ground in calm air, her pilot's
+// hands off - the stick and the pedals at nought, the trim where her trim at
+// 200 KCAS put it (`trimmed`) or at nought, the lever where her trim put it
+// - and her selector to STOVL; put back at
+// `off_after_s` seconds after she is jet-borne (none: once hovering, 20 s
+// on). The seconds from the selector back to her converted back
+// wing-borne, or none within `most_s`; and the aircraft, controller and
+// pilot to fly on with.
+struct ConvertedBack {
+    TransitionFlight f;
+    glideslope::sim::Controls pilot;
+    std::unique_ptr<glideslope::sim::Controller> controller;
+    std::optional<double> back_s;
+    double off_kcas = 0.0;
+
+    void fly(double seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 120.0 + 0.5); ++i) {
+            step();
+        }
+    }
+    void step() {
+        controller->set_pilot(pilot);
+        glideslope::sim::apply(*f.a, *controller);
+        f.a->step();
+    }
+};
+
+ConvertedBack converted_back_at_1700_ft(const std::string& loading,
+                                        std::optional<double> off_after_s, double most_s,
+                                        bool trimmed) {
+    using namespace glideslope::sim;
+    ConvertedBack c{f35b_level_at(1700.0, 200.0, loading), {}, {}, {}, 0.0};
+    c.pilot = trimmed_controls(*c.f.a);
+    c.pilot.elevator = c.pilot.aileron = c.pilot.rudder = 0.0;
+    if (!trimmed) {
+        c.pilot.pitch_trim = c.pilot.roll_trim = c.pilot.yaw_trim = 0.0;
+    }
+    c.controller = std::make_unique<Controller>(*c.f.a, c.pilot);
+    c.pilot.stovl = 1.0;
+    const auto stage_is = [&](Transition::Stage stage) {
+        const Transition* t = c.controller->transition();
+        return t && t->stage() == stage;
+    };
+    bool there = false;
+    for (int i = 0; i < 600 * 120 && !there; ++i) {
+        c.step();
+        there = stage_is(off_after_s ? Transition::Stage::jet_borne : Transition::Stage::hovering);
+    }
+    check(there, "not jet-borne or hovering ten minutes after STOVL mode was selected");
+    c.fly(off_after_s ? *off_after_s : 20.0);
+    c.off_kcas = c.f.kcas();
+    c.pilot.stovl = 0.0;
+    for (int i = 1; i <= static_cast<int>(most_s * 120.0); ++i) {
+        c.step();
+        // Converted back: wing-borne with the fan's doors shut, held by her
+        // law or let go.
+        if ((c.controller->transition() == nullptr || stage_is(Transition::Stage::wing_borne)) &&
+            c.f.conversion() <= 0.0) {
+            c.back_s = i / 120.0;
+            break;
+        }
+    }
+    return c;
+}
+
+// Every place her selector goes back that the two tests below fly: each 3 s
+// from her becoming jet-borne to 30 s on, as she slows through 200 to 160
+// KCAS, and from her hover.
+std::vector<std::optional<double>> selector_back_points() {
+    std::vector<std::optional<double>> out;
+    for (int s = 0; s <= 30; s += 3) {
+        out.emplace_back(static_cast<double>(s));
+    }
+    out.emplace_back(std::nullopt);
+    return out;
+}
+
+// Her loadings light enough to hover, which the tests below fly: heavier,
+// STOVL mode is flown wing-borne at her conversion speed (Controller,
+// `too_heavy_to_hover`) and there is no jet-borne flight to convert back
+// from.
+std::vector<std::string> f35b_hovering_loadings(std::size_t& all) {
+    using namespace glideslope::sim;
+    const PublishedFigures figures = read_published_figures(figures_file("f35b"));
+    std::vector<std::string> out;
+    all = figures.loadings.size();
+    for (const auto& entry : figures.loadings) {
+        const TransitionFlight f = f35b_level_at(1700.0, 200.0, entry.first);
+        if (f.a->property("inertia/weight-lbs") <= f.a->property("fcs/stovl-hover-most-lbs")) {
+            out.push_back(entry.first);
+        }
+    }
+    return out;
+}
+
+std::string selector_back_said(const std::string& loading, std::optional<double> off,
+                               bool trimmed) {
+    return loading + (trimmed ? ", trimmed" : ", trim at nought") + (off ? ", selector back " + std::to_string(static_cast<int>(*off)) +
+                                " s after jet-borne"
+                          : ", selector back from her hover");
+}
+
+} // namespace
+
+// **Asked back to wing-borne flight, an F-35B converts back from every
+// jet-borne state within 120 s** (sim/transition.cpp, her attitude lowered
+// with her thrust all aft): at 1,700 ft, at each loading light enough to
+// hover, her selector put back at every point selector_back_points names,
+// her pilot's trim at her 200 KCAS trim and at nought - 24 a loading,
+// asserted. Held at her gathering attitude, at her
+// vertical-landing loading with the selector back 3 s after she was
+// jet-borne she hung at 196 KCAS, under the 200 she converts back at, for as
+// long as she was flown, and on other builds she crossed it (PROJECT_STATUS,
+// 2026-12-16). Measured: 6 to 86 s, the most from her hover.
+GLIDESLOPE_TEST(asked_back_to_wing_borne_flight_from_every_jet_borne_state_an_f35b_converts_back_within_120_s) {
+    std::size_t all = 0;
+    const std::vector<std::string> loadings = f35b_hovering_loadings(all);
+    std::printf("  %zu of %zu loadings light enough to hover\n", loadings.size(), all);
+    check(loadings.size() == 2 && all == 4,
+          std::to_string(loadings.size()) + " of " + std::to_string(all) +
+              " loadings light enough to hover, not her combat and vertical-landing loadings "
+              "of four: her full and short take-off loadings are heavier than she hovers");
+    check(!loadings.empty(), "no loading light enough to hover");
+    int flown = 0;
+    double most = 0.0;
+    for (const std::string& loading : loadings) {
+        for (const std::optional<double>& off : selector_back_points()) {
+          for (const bool trimmed : {true, false}) {
+            const ConvertedBack c = converted_back_at_1700_ft(loading, off, 120.0, trimmed);
+            const std::string what = selector_back_said(loading, off, trimmed);
+            check(c.back_s.has_value(), what + ": not converted back 120 s on, at " +
+                                            std::to_string(c.f.kcas()) + " KCAS");
+            std::printf("  %s: from %.1f KCAS, converted back in %.1f s\n", what.c_str(),
+                        c.off_kcas, *c.back_s);
+            most = std::max(most, *c.back_s);
+            ++flown;
+        }
+          }
+    }
+    check(flown == static_cast<int>(loadings.size() * 24),
+          std::to_string(flown) + " flown, not 24 a loading");
+    std::printf("  %d flown, the longest %.1f s\n", flown, most);
+}
+
+// **Converted back with her pilot's hands off, an F-35B holds her height**
+// (Controller, `hands_off`): at each loading light enough to hover, each
+// point selector_back_points names and her trim either way, the stick, the pedals and the trim at
+// nought and the lever unmoved, she is within 20 ft of the 1,700 she was
+// asked for a minute after she is converted back, and at its end within 5
+// kt of 200 KCAS, her law still flying her. Then, from her hover at her vertical-landing
+// loading, each of the stick fore and aft, the stick sideways, the pedals
+// and the lever - 4 of 4, asserted - moved by a tenth hands her controls to
+// her pilot within 5 s. Let go to a centred stick and no trim, she was in
+// the ground within 17 s (PROJECT_STATUS, 2026-12-16).
+GLIDESLOPE_TEST(converted_back_with_her_pilots_hands_off_an_f35b_holds_her_height_for_a_minute_until_a_control_moves) {
+    std::size_t all = 0;
+    const std::vector<std::string> loadings = f35b_hovering_loadings(all);
+    check(!loadings.empty(), "no loading light enough to hover");
+    int held = 0;
+    double most_off_ft = 0.0;
+    for (const std::string& loading : loadings) {
+        for (const std::optional<double>& off : selector_back_points()) {
+          for (const bool trimmed : {true, false}) {
+            ConvertedBack c = converted_back_at_1700_ft(loading, off, 120.0, trimmed);
+            const std::string what = selector_back_said(loading, off, trimmed);
+            check(c.back_s.has_value(), what + ": not converted back 120 s on");
+            double off_ft = 0.0;
+            for (int i = 0; i < 60 * 120; ++i) {
+                c.step();
+                off_ft = std::max(off_ft, std::abs(c.f.agl() - 1700.0));
+            }
+            const double off_kt = std::abs(c.f.kcas() - 200.0);
+            check(c.controller->transition() != nullptr,
+                  what + ": her controls were let go with her pilot's hands off");
+            check(off_ft <= 20.0, what + ": " + std::to_string(off_ft) + " ft off 1,700");
+            check(off_kt <= 5.0, what + ": " + std::to_string(off_kt) + " kt off 200");
+            most_off_ft = std::max(most_off_ft, off_ft);
+            ++held;
+        }
+          }
+    }
+    check(held == static_cast<int>(loadings.size() * 24),
+          std::to_string(held) + " held, not 24 a loading");
+    std::printf("  %d held a minute, at most %.1f ft off\n", held, most_off_ft);
+    check(loadings.size() == 2, std::to_string(loadings.size()) + " loadings light enough to hover, not "
+                                "her combat and vertical-landing loadings");
+
+    using Mover = void (*)(glideslope::sim::Controls&);
+    const std::vector<std::pair<std::string, Mover>> movers = {
+        {"the stick fore and aft", [](glideslope::sim::Controls& p) { p.elevator = 0.1; }},
+        {"the stick sideways", [](glideslope::sim::Controls& p) { p.aileron = 0.1; }},
+        {"the pedals", [](glideslope::sim::Controls& p) { p.rudder = 0.1; }},
+        {"the lever", [](glideslope::sim::Controls& p) { p.throttle += 0.1; }},
+    };
+    int released = 0;
+    for (const auto& [name, move] : movers) {
+        ConvertedBack c = converted_back_at_1700_ft("vertical_landing", std::nullopt, 120.0, false);
+        check(c.back_s.has_value(), name + ": not converted back 120 s on");
+        c.fly(5.0);
+        check(c.controller->transition() != nullptr, name + ": let go before it moved");
+        move(c.pilot);
+        bool hers = false;
+        for (int i = 0; i < 5 * 120 && !hers; ++i) {
+            c.step();
+            hers = c.controller->transition() == nullptr;
+        }
+        check(hers, name + " moved: her controls not her pilot's 5 s on");
+        ++released;
+    }
+    check(released == static_cast<int>(movers.size()) && released == 4,
+          std::to_string(released) + " of 4 controls hand her back");
 }
