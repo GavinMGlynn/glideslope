@@ -8208,6 +8208,11 @@ static int run_program(int argc, char** argv) {
                                      "held her on, and --stovl-land lands her on hers\n");
                 return 2;
             }
+            if (connect_stovl_off_braked_below_kcas >= 0.0 && connect_stovl_off_braked_at < 0) {
+                std::fprintf(stderr, "glideslope_cli: --stovl-off-braked-below needs "
+                                     "--stovl-off-braked-at or --stovl-braked-at\n");
+                return 2;
+            }
             if (connect_until_rolled > 0 && (stay_s <= 0.0 || !fly)) {
                 std::fprintf(stderr, "glideslope_cli: --until-rolled needs --fly "
                                      "and seconds to fly for at the most\n");

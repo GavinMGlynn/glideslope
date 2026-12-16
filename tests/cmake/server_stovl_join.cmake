@@ -25,10 +25,16 @@
 #              before the server lets A's session go, and is given her as
 #              she is - mid-bank, turning, jet-borne.
 #
-#   braked    A, 2,100 inputs after selecting, puts her selector off and
-#              her brakes on - the left at 0.8, the right at 0.6
-#              (`--stovl-off-braked-at 2100`) - so that her law converts
-#              her back from jet-borne, and leaves without a word once the
+#   braked    A, once her law has slowed her jet-borne under 60 KCAS
+#              (`--stovl-off-braked-at 0 --stovl-off-braked-below 60`), an
+#              event, puts her selector off and her brakes on - the left
+#              at 0.8, the right at 0.6 - so that her law converts her back
+#              from jet-borne, gathering to 200 KCAS at 3 kt a second, and
+#              B is given her jet-borne (stage 2). Put on 2,100 inputs after
+#              selecting, they went on at 199.4 KCAS, a knot under the
+#              speed she converts back at (docs/status/2026-12-16-the-
+#              windowed-braked-join-scene-keeps-her-off-the-ground.md). It
+#              leaves without a word once the
 #              server has applied that input, her law still flying her
 #              (`--leave-once-off-braked`): the event, not a time. B joins
 #              on her key as above. The server holds her on A's last input:
@@ -165,7 +171,7 @@ if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
 elseif(SCENE STREQUAL "braked")
     set(_a 600 --after 1 --key "${_player}"
                --aircraft f35b --loading vertical_landing --predict --stovl-land --stovl-level
-               --stovl-off-braked-at 2100 --leave-once-braked --no-goodbye
+               --stovl-off-braked-at 0 --stovl-off-braked-below 60 --leave-once-braked --no-goodbye
                --done "${_gone}" --heard "${_heard_a}")
     set(_b 600 --after-ready "${_gone}"
                --key "${_player}" --aircraft f35b --loading vertical_landing ${_b_flies})
@@ -245,16 +251,21 @@ endif()
 # server's, and not to brakes off and a selector her law would say anyway.
 if(SCENE STREQUAL "braked")
     file(READ "${_heard_a}" _a_said)
-    if(NOT _a_said MATCHES "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage ([0-9])")
-        message(FATAL_ERROR "A did not leave with her selector off and brakes on:\n${_a_said}")
+    if(NOT _a_said MATCHES "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage 2; put on at ([0-9]+)\\.[0-9]+ KCAS")
+        message(FATAL_ERROR "A did not leave with her selector off and brakes on, jet-borne:\n${_a_said}")
+    endif()
+    if(CMAKE_MATCH_1 GREATER_EQUAL 60)
+        message(FATAL_ERROR "A put her brakes on at ${CMAKE_MATCH_1} KCAS, not under 60:\n${_a_said}")
     endif()
     if(NOT _err MATCHES "held until its client's first input on [^\n]* left_brake 0.8000 right_brake 0.6000 selector 0.0000\n")
         message(FATAL_ERROR "the server did not hold her on A's brakes on and selector off:\n${_err}")
     endif()
-    # And her law still flew her when B was given her: told, and not
-    # wing-borne.
-    if(_stage EQUAL 0)
-        message(FATAL_ERROR "B was given her wing-borne, her law no longer converting her:\n${_said}")
+    # And her law still flew her jet-borne when B was given her: put on
+    # at 199.4 KCAS, a knot under her conversion speed, whether she was
+    # still jet-borne was the build's floating point (the window's scene of
+    # the same name converted her back first on CI's linux-release).
+    if(NOT _stage EQUAL 2)
+        message(FATAL_ERROR "B was given her in stage ${_stage}, not jet-borne:\n${_said}")
     endif()
 endif()
 # **The heavy scene's, built**: A left with her selector on and her brakes
