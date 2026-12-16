@@ -4,6 +4,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
 #         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DAFTER=<s>]
+#         [-DGIVING=<steps>]
 #         -P client_joins_s23_flaps_out.cmake
 #
 # **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
@@ -30,6 +31,13 @@
 # scene tests the catch-up rule on the count that item asks for. AFTER, the
 # client's wait before joining (1 s), is for a run by hand joining later;
 # seen red with the slip on the clock alone and a join begun at once.
+#
+# **GIVING, for a run by hand** (`--test-hold-giving`, `--test-say-slipped`):
+# the server is held up that many steps more as it gives her the aircraft, on
+# every build. The client says where her first words were placed - its
+# clocks' difference, first known, against the word it began on - and the
+# scene says it; it holds no bound on it yet (the plan's item on a join's
+# giving counted before her client's clock begins).
 #
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
@@ -107,17 +115,23 @@ if(SLIPPING)
     set(_slip --test-slip 0.5 200 --test-slip-at-join)
     set(_held_s 40)
 endif()
+set(_giving)
+if(DEFINED GIVING)
+    set(_giving --test-hold-giving ${GIVING} --test-say-slipped)
+endif()
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
             --aircraft short_s23 --predict --from-held --until-held ${_held_s}
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}"
-            --players-on-final YSSY/16R ${_slip}
+            --players-on-final YSSY/16R ${_slip} ${_giving}
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
+# What the programs said, kept for a run read by hand.
+file(WRITE "${WORK}/said.txt" "${_out}\n${_err}")
 if(NOT _rcs STREQUAL "0;0;0")
     message(FATAL_ERROR "the programs' exit codes were ${_rcs}:\n${_out}\n${_err}")
 endif()
@@ -144,6 +158,10 @@ if(NOT _said MATCHES "prediction begun: at [0-9.]+ s, ([0-9]+) steps caught up")
     message(FATAL_ERROR "the client did not say how its prediction began:\n${_said}")
 endif()
 set(_caught_up "${CMAKE_MATCH_1}")
+if(_said MATCHES "prediction begun: its clocks' difference, first known, (-?[0-9]+) steps from the word it began on")
+    message(STATUS "her clocks' difference, first known, ${CMAKE_MATCH_1} steps from the word "
+                   "she began on, ${_caught_up} steps caught up")
+endif()
 if(SLIPPING)
     # One join, so one slip held at it: counted, not believed.
     string(REGEX MATCHALL "held up to slip [0-9]+ steps at a player's join" _at_joins "${_err}")

@@ -3360,6 +3360,11 @@ public:
                         law_clocks_off_ = *difference - *law_step_;
                     }
                 }
+                if (begun_step_ && !begun_off_) {
+                    if (const auto difference = prediction_->clocks_difference()) {
+                        begun_off_ = *difference - *begun_step_;
+                    }
+                }
                 // **The speed's error**: the server's word against what
                 // this client had flown it to, as the distance is.
                 const double server_speed =
@@ -4398,6 +4403,16 @@ public:
         for (const std::string& b : begins_) {
             lines.push_back("prediction begun: " + b);
         }
+        // **Where its first words were placed**: its clocks' difference,
+        // first known, against the word the newest prediction began on - 0
+        // where it began where the server was (`begun_step_`).
+        if (begun_off_) {
+            std::snprintf(line, sizeof line,
+                          "prediction begun: its clocks' difference, first known, %lld steps "
+                          "from the word it began on",
+                          static_cast<long long>(*begun_off_));
+            lines.emplace_back(line);
+        }
         std::snprintf(line, sizeof line, "its files' writes: the longest %.0f ms, %d failed",
                       own_longest_write_s() * 1000.0, writes_failed.load());
         lines.emplace_back(line);
@@ -4709,6 +4724,18 @@ private:
         const double began_at_s = since_began();
         const double began_cpu_s = glideslope::platform::thread_cpu_s();
         std::size_t caught_up = 0;
+        // **The word it begins on, by its step**: this prediction's step 0.
+        // Begun where the server is, its clocks' difference, once known, is
+        // this (`begun_off_`).
+        begun_step_.reset();
+        begun_off_.reset();
+        if (law != nullptr) {
+            begun_step_ = static_cast<std::int64_t>(
+                glideslope::frontend::server_steps_of(law->simulation_time_s));
+        } else if (reconciled_s_) {
+            begun_step_ =
+                static_cast<std::int64_t>(glideslope::frontend::server_steps_of(*reconciled_s_));
+        }
         trap_aircraft = aircraft_.get();
         aircraft_model_ = model;
         // **At the loading the server gave her**, before she is put
@@ -5294,6 +5321,10 @@ private:
     // known against it.
     std::optional<std::int64_t> law_step_;
     std::optional<std::int64_t> law_clocks_off_;
+    // The step of the word the newest prediction began on, and the clocks'
+    // difference first known against it (start).
+    std::optional<std::int64_t> begun_step_;
+    std::optional<std::int64_t> begun_off_;
     // **And where she was**, against her pitch on the path flown, outside
     // the machine's stalls and not at an end of the steps kept, as the
     // error off the path is; with the worst at the placed step over those
