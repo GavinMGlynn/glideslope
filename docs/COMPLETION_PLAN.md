@@ -2148,8 +2148,14 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       a one-way trip behind. Count from where her client's clock begins.
       *Verification: a join whose giving takes seconds has her first words
       placed within a few stated steps, red counted as now.* glideslope_cli
-      on her levers counts from asking for them: -1 step, held 600 steps
-      or not (+24 before). Not done: the window, its item below.
+      on her levers counts the round trip her asking for them took: -4 to
+      0 steps, held 600 steps or not (+24 before). Not done: the window,
+      its item below.
+- [ ] **Beside a loaded machine, a join's first words are placed past the
+      bound**: with 40 busy loops on 20 threads, 1 to 308 steps. The
+      server, behind real time, catches up after the word she began on.
+      *Verification: the S.23 giving scene beside 40 busy loops, five runs
+      within -12 to +7 steps; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: flying the steps since it asked
       for her levers before its loop left it at 478. Find what its clocks'
@@ -2160,6 +2166,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       server let slip are flown anyway (526 too many, measured on the S.23).
       *Verification: an F-35B join with the giving held 600 steps, her
       clocks' difference within 12 of her law's; red as now.*
+- [ ] **A levers request answered after it was sent again counts short**:
+      glideslope_cli counts from its newest `WATCH`, sent again each second,
+      so an older one answered more than a second late undercounts by up to
+      120 steps. *Verification: a first `WATCH` held past a second and
+      answered, her first words within the bound; red as now.*
 - [ ] **A command-line client that never asks for her levers** (plain
       `--predict`) still counts her join from its stay, a round trip
       behind. *Verification: such a join, giving held 600 steps and none,

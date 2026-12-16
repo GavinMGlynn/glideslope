@@ -3039,8 +3039,12 @@ public:
                 state.watched->aircraft == state.your_aircraft) {
                 levers_ = state.watched;
                 levers_told_s_ = state.simulation_time_s;
-                // The asking they answer: the newest sent before they came.
-                levers_answered_step_ = levers_asked_step_;
+                // **The round trip they took**: from the asking they answer -
+                // the newest sent before they came - to now, on the clock
+                // `stepped_` counts by.
+                if (levers_asked_step_) {
+                    levers_round_trip_ = std::max(0LL, clock_step_now() - *levers_asked_step_);
+                }
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
@@ -3956,9 +3960,19 @@ public:
     // **When it asked for its own aircraft's levers** (`WATCH`), on this
     // stay's clock (`up_s`): the server answers with the word her prediction
     // begins on, so the steps owed at a join are counted from here (start).
+    // On the paced clock `stepped_` counts by (`advance`), not the
+    // machine's: a server behind real time flies fewer steps a second, and
+    // so, then, does this.
+    // This stay's clock now, in steps, as `advance` counts them (paced).
+    long long clock_step_now() const {
+        const double at_s = since_began();
+        return static_cast<long long>((paced_ ? pacing_.would_be_at(at_s) : at_s) *
+                                      static_cast<double>(glideslope::sim::steps_per_second));
+    }
     void levers_asked_at(double up_s) {
+        const double flown_s = paced_ ? pacing_.would_be_at(up_s) : up_s;
         levers_asked_step_ = static_cast<long long>(
-            up_s * static_cast<double>(glideslope::sim::steps_per_second));
+            flown_s * static_cast<double>(glideslope::sim::steps_per_second));
     }
     void initiation_heard_before(double before_s) {
         initiation_step_ = stepped_ - static_cast<long long>(std::llround(
@@ -4913,32 +4927,29 @@ private:
             law != nullptr && last_applied == 0 ? initiation_step_ : std::nullopt;
         initiation_step_.reset();
         // **Joining on her levers, no input of its applied yet, not under
-        // her law**: counted from its asking for them (`WATCH`), which the
-        // server heard a one-way trip after and answered with the word that
-        // said them - after the giving, however long that took and whether
-        // the server caught it up or let it slip. Its steps since the
-        // asking, and as many more as the word begun on is behind the one
-        // that said them, are the steps owed, to at most
-        // sim::most_owed_at_a_join. Counted from its stay, begun after the
-        // giving, every join began a round trip behind (24 steps through a
-        // 100 ms relay); from its initiation, 526 steps too far on, the
-        // server having let a giving held 600 steps slip (docs/status/
+        // her law**: a round trip of steps owed - the one her asking for
+        // them (`WATCH`) took, which comes after the giving however long it
+        // took - from the word she begins on, read now: it left the server
+        // a one-way trip ago, and an input sent now arrives a one-way trip
+        // on. Counted from the stay, begun after the giving, she began a
+        // round trip behind (24 steps through a 100 ms relay); from her
+        // initiation, 526 steps on, the server having let a giving held
+        // 600 steps slip. From the asking itself to the word begun on,
+        // beside 40 busy loops, none at all: the server, catching up,
+        // flew 2.6 s of steps between the word that said her levers and
+        // the word she began on in less, and her first words were placed
+        // 285 to 369 steps off (docs/status/
         // 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
+        const long long now_step = clock_step_now();
         const std::optional<long long> from_levers =
-            law == nullptr && last_applied == 0 && levers_ && levers_answered_step_ &&
-                    levers_told_s_ && reconciled_s_
-                ? std::optional<long long>(
-                      *levers_answered_step_ -
-                      (static_cast<long long>(
-                           glideslope::frontend::server_steps_of(*levers_told_s_)) -
-                       static_cast<long long>(
-                           glideslope::frontend::server_steps_of(*reconciled_s_))))
+            law == nullptr && last_applied == 0 && levers_ && levers_round_trip_
+                ? std::optional<long long>(now_step - *levers_round_trip_)
                 : std::nullopt;
-        levers_answered_step_.reset();
+        levers_round_trip_.reset();
         const std::optional<long long> owing =
             from_levers
                 ? glideslope::frontend::steps_owed_on_law(
-                      stepped_, *from_levers, 0,
+                      std::max(stepped_, now_step), *from_levers, 0,
                       static_cast<long long>(glideslope::sim::most_owed_at_a_join))
             : initiated
                 ? glideslope::frontend::steps_owed_on_law(
@@ -4986,6 +4997,10 @@ private:
                                      std::nullopt});
         }
         before_.clear();
+        // Flown to now: the next pass flies on from there.
+        if (from_levers) {
+            stepped_ = std::max(stepped_, now_step);
+        }
         const double ended_s = since_began();
         char line[200];
         std::snprintf(line, sizeof line,
@@ -5254,7 +5269,7 @@ private:
     // (levers_asked_at), and the asking the levers it has answer, until a
     // prediction is begun from it.
     std::optional<long long> levers_asked_step_;
-    std::optional<long long> levers_answered_step_;
+    std::optional<long long> levers_round_trip_;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;
