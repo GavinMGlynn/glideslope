@@ -6,12 +6,13 @@
 #include "frontend/steps_counted.hpp"
 #include "sim/clock_difference.hpp"
 
-#include <cstddef>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <string>
 
@@ -271,27 +272,41 @@ GLIDESLOPE_TEST(a_word_older_than_one_put_right_from_is_compared_and_superseded_
 
 namespace {
 
+// **A steady difference's scatter, as heard**: the samples of nightly
+// 49522563588's take-back at 200 ms of delay and 60 of jitter (macOS debug,
+// 99 words), less their least - 0 to 10 steps, the least of ten up to four
+// above the least of fifty.
+constexpr std::int64_t heard_scatter[] = {
+    3, 3, 6, 7, 8, 8, 8, 10, 5, 4, 6, 2, 4, 3, 5, 2, 3, 3, 7, 4, 4, 6, 8, 3, 4,
+    4, 6, 6, 6, 7, 8, 7, 7, 7, 10, 7, 3, 3, 6, 6, 0, 0, 1, 1, 1, 7, 3, 7, 0, 0,
+    0, 4, 2, 4, 2, 2, 8, 8, 7, 6, 2, 1, 1, 1, 6, 1, 1, 6, 2, 2, 5, 2, 4, 4, 0,
+    4, 2, 2, 2, 3, 5, 1, 4, 2, 2, 4, 3, 4, 1, 1, 8, 2, 2, 2, 2, 2, 7, 1, 2};
+
 // **A predicting client's words, built**: 25 a second, the server 4.8 steps
-// on between them, each word's sample `difference(k)` plus a jitter of 0 to
-// 6 steps repeating every seven words - the least of ten of them is the least of
-// fifty, as through 60 ms of jitter. Each word is placed at the server's step
-// less the clocks' difference held (sim::ClockDifference), and counted
-// (frontend::StepsCounted) across a machine's stall at word `stall_at`, if
+// on between them, each word's sample `difference(k)` plus the scatter heard
+// (cycled). Each word is placed at the server's step less the clocks'
+// difference held (sim::ClockDifference), and counted (frontend::StepsCounted,
+// settled within `within`) across a machine's stall at word `stall_at`, if
 // any - eight words of its catching up, then MachineStalls' 60 - and a
 // prediction begun again at `begun_at`, if any, which renumbers the steps
 // and empties the window.
 struct Flown {
-    std::pair<std::uint64_t, std::uint64_t> counted;
+    std::int64_t here = 0;
+    std::int64_t there = 0;
     std::uint64_t unsettled = 0;
+    std::uint64_t settling = 0;
+    bool within_the_floor = false;
 };
 
 Flown flown_and_counted(int words, int stall_at, int begun_at,
-                        const std::function<std::int64_t(int)>& difference) {
+                        const std::function<std::int64_t(int)>& difference,
+                        std::int64_t within) {
     using glideslope::frontend::StepsCounted;
     using glideslope::sim::ClockDifference;
     MachineStalls stalls;
     ClockDifference held;
     StepsCounted counted;
+    constexpr auto scatter_size = static_cast<int>(std::size(heard_scatter));
     for (int k = 0; k < words; ++k) {
         if (k == stall_at) {
             stalls.frame(100.0, 0.5, 0.0, (stall_at + 8) / 25.0);
@@ -300,7 +315,7 @@ Flown flown_and_counted(int words, int stall_at, int begun_at,
             held = ClockDifference{};
             counted.ended();
         }
-        held.hear(difference(k) + (k * 3) % 7);
+        held.hear(difference(k) + heard_scatter[k % scatter_size]);
         const auto there = static_cast<std::uint64_t>(10000 + std::llround(k * 4.8));
         const auto here = static_cast<std::uint64_t>(static_cast<std::int64_t>(there) -
                                                      *held.value());
@@ -309,9 +324,19 @@ Flown flown_and_counted(int words, int stall_at, int begun_at,
                      StepsCounted::settled(held.size() >= glideslope::sim::offset_settled,
                                            held.value(),
                                            held.recent_least(glideslope::sim::pace_window),
-                                           held.oldest_least(glideslope::sim::pace_window)));
+                                           held.oldest_least(glideslope::sim::pace_window),
+                                           within));
     }
-    return {counted.counted(), counted.unsettled()};
+    const auto steps = counted.counted();
+    return {static_cast<std::int64_t>(steps.first), static_cast<std::int64_t>(steps.second),
+            counted.unsettled(), counted.settling(), counted.within_the_floor()};
+}
+
+// **What the checks hold it to**: within a step a hundred and two
+// (server_impaired.cmake; server_paced_prediction.cmake's step a hundred),
+// and the floor on the steps left out (StepsCounted::within_the_floor).
+bool passes(const Flown& f) {
+    return std::llabs(f.here - f.there) <= f.there / 100 + 2 && f.within_the_floor;
 }
 
 } // namespace
@@ -320,16 +345,24 @@ Flown flown_and_counted(int words, int stall_at, int begun_at,
 // settled**, not at the 60th word after a machine's stall
 // (frontend::StepsCounted): a starved macOS runner's server still catching up
 // after them moved the difference 357 to 378 across the run counted, "570
-// flown here while the server flew 590" (nightly 49522563588). Built: a
-// catch-up climbing 21 steps over the hundred words after a stall, and one
-// falling as far - each still moving 30 words past the stall's 60 - a jump of
-// 20 steps with no stall, a prediction begun again and then climbing, and a
-// steady flight, which must be counted whole. Each within the check's step a
-// hundred and two (server_impaired.cmake), at least 120 of the server's
-// steps counted. **Seen to fail** with every word taken as settled once the
-// difference is known - the count as it was: the climb 780 to the server's
-// 797, the fall 807 to 797, the jump 1108 to 1128, begun again 988 to 1008,
-// each outside its 9 to 13 allowed (docs/status, 2026-12-16).
+// flown here while the server flew 590" (nightly 49522563588). **And a pace
+// wrong throughout is refused**, never settled and so never counted.
+//
+// The space: each event - a stall, a jump of the server's clock with no
+// stall, a prediction begun again - with the difference climbing 40 steps
+// after it or falling as far, over a hundred words (a jump: at once), each
+// catch-up after a stall still moving 30 words past its 60; and a steady
+// flight; all must pass. A client 3% fast and one 3% slow throughout must
+// not. A steady flight settled within no step at all must not either: the
+// scatter heard exercises the margin. Left out: a move with no event, which
+// is a pace wrong for a while, and is the drifts' case.
+//
+// **Seen to fail** with every word taken as settled once the difference is
+// known - the count as it was: all six events refused, the climb after a
+// stall 1553 to the server's 1584 and 17 allowed, the jump falling 1957 to
+// 1915; and the steady flight within no step passed, 1849 to 1848. Without
+// the floor the client 3% slow passed, 459 to 465 with 1406 left out, and
+// the steady flight within no step, 77 to 77 (docs/status, 2026-12-16).
 GLIDESLOPE_TEST(a_counted_steps_run_begins_only_once_a_stalls_catch_up_has_settled) {
     const auto ramp = [](int k, int from, int to, std::int64_t a, std::int64_t b) {
         if (k <= from) {
@@ -340,53 +373,78 @@ GLIDESLOPE_TEST(a_counted_steps_run_begins_only_once_a_stalls_catch_up_has_settl
         }
         return a + (b - a) * (k - from) / (to - from);
     };
-    struct Case {
-        const char* name;
-        int stall_at;
-        int begun_at;
-        std::function<std::int64_t(int)> difference;
-        bool steady;
-    };
-    const Case cases[] = {
-        {"a catch-up climbing after a stall", 50, -1,
-         [&](int k) { return ramp(k, 50, 150, 357, 378); }, false},
-        {"a catch-up falling after a stall", 50, -1,
-         [&](int k) { return ramp(k, 50, 150, 378, 357); }, false},
-        {"a jump without a stall", -1, -1, [](int k) { return k < 100 ? 357 : 377; }, false},
-        {"a prediction begun again, climbing", -1, 50,
-         [&](int k) { return k < 50 ? 357 : ramp(k, 50, 150, 2027, 2048); }, false},
-        {"a steady flight", -1, -1, [](int) { return std::int64_t{357}; }, true},
-    };
-    const int words = 260;
+    enum class Event { stall, jump, begun_again };
+    const Event events[] = {Event::stall, Event::jump, Event::begun_again};
+    const std::int64_t moves[] = {40, -40};
+    const int words = 400;
     std::size_t covered = 0;
     std::string wrong;
-    for (const Case& c : cases) {
-        // The situation built: past the stall's 8 and 60 words, still moving.
-        if (c.stall_at >= 0) {
-            const int after = c.stall_at + 8 + 60;
-            check(std::llabs(c.difference(after + 30) - c.difference(after)) >= 5,
-                  std::string(c.name) + ": still moving past the stall's 60 words");
-        }
-        const Flown f = flown_and_counted(words, c.stall_at, c.begun_at, c.difference);
-        const auto here = static_cast<std::int64_t>(f.counted.first);
-        const auto there = static_cast<std::int64_t>(f.counted.second);
-        const std::int64_t allowed = there / 100 + 2;
-        std::printf("%s: %lld steps here, %lld there, %llu unsettled\n", c.name,
-                    static_cast<long long>(here), static_cast<long long>(there),
-                    static_cast<unsigned long long>(f.unsettled));
-        if (there < 120 || std::llabs(here - there) > allowed) {
-            wrong += std::string(" ") + c.name + ": " + std::to_string(here) + " to " +
-                     std::to_string(there) + ";";
-        }
-        // Steady, all is counted but the words before the difference is
-        // known (sim::offset_settled): 24 words' steps, 115.
-        if (c.steady && (f.unsettled > 115 || f.counted.second + f.unsettled + 5 < 1243)) {
-            wrong += std::string(" ") + c.name + " not counted whole: " +
-                     std::to_string(f.counted.second) + ", " + std::to_string(f.unsettled) +
-                     " unsettled;";
+    const auto judge = [&](const std::string& name, const Flown& f, bool should_pass) {
+        std::printf("%s: %lld steps here, %lld there, %llu left out (%llu settling): %s\n",
+                    name.c_str(), static_cast<long long>(f.here),
+                    static_cast<long long>(f.there),
+                    static_cast<unsigned long long>(f.unsettled),
+                    static_cast<unsigned long long>(f.settling),
+                    passes(f) ? "passes" : "refused");
+        if (passes(f) != should_pass) {
+            wrong += " " + name + (should_pass ? " refused" : " passed") + ": " +
+                     std::to_string(f.here) + " to " + std::to_string(f.there) + ", " +
+                     std::to_string(f.unsettled) + " left out;";
         }
         ++covered;
+    };
+    for (const Event e : events) {
+        for (const std::int64_t move : moves) {
+            const char* what = e == Event::stall  ? "a stall"
+                               : e == Event::jump ? "a jump"
+                                                  : "a prediction begun again";
+            const std::string name = std::string(what) + (move > 0 ? ", climbing" : ", falling");
+            std::function<std::int64_t(int)> difference;
+            int stall_at = -1;
+            int begun_at = -1;
+            if (e == Event::stall) {
+                stall_at = 50;
+                difference = [&, move](int k) { return ramp(k, 50, 150, 357, 357 + move); };
+                // The situation built: past the stall's 8 and 60 words, still
+                // moving.
+                check(std::llabs(difference(148) - difference(118)) >= 5,
+                      name + ": still moving past the stall's 60 words");
+            } else if (e == Event::jump) {
+                difference = [move](int k) { return k < 250 ? std::int64_t{357} : 357 + move; };
+            } else {
+                begun_at = 50;
+                difference = [&, move](int k) {
+                    return k < 50 ? std::int64_t{357} : ramp(k, 50, 150, 2027, 2027 + move);
+                };
+            }
+            judge(name, flown_and_counted(words, stall_at, begun_at, difference,
+                                          glideslope::frontend::StepsCounted::settled_within),
+                  true);
+        }
     }
-    check(wrong.empty(), "steps counted not the server's:" + wrong);
-    check(covered == 5, "five flights built and counted: " + std::to_string(covered));
+    const auto steady = [](int) { return std::int64_t{357}; };
+    const Flown whole = flown_and_counted(words, -1, -1, steady,
+                                          glideslope::frontend::StepsCounted::settled_within);
+    judge("a steady flight", whole, true);
+    // Steady, all is counted but the words before the difference is known
+    // (sim::offset_settled), 24 words' steps, 115, and at most a step in
+    // fifty where the scatter heard puts a least of ten five steps over.
+    check(whole.unsettled <= 115 + static_cast<std::uint64_t>(whole.there) / 50,
+          "a steady flight is counted all but a step in fifty: " +
+              std::to_string(whole.unsettled) + " left out");
+    for (const double drift : {0.03, -0.03}) {
+        judge(std::string("a client ") + (drift > 0 ? "3% fast" : "3% slow") + " throughout",
+              flown_and_counted(words, -1, -1,
+                                [drift](int k) {
+                                    return 357 - std::llround(drift * 4.8 * k);
+                                },
+                                glideslope::frontend::StepsCounted::settled_within),
+              false);
+    }
+    judge("a steady flight settled within no step", flown_and_counted(words, -1, -1, steady, 0),
+          false);
+    check(wrong.empty(), "steps counted not as the checks should judge them:" + wrong);
+    const std::size_t space = std::size(events) * std::size(moves) + 1 + 2 + 1;
+    check(covered == space, std::to_string(covered) + " flights judged of the " +
+                                std::to_string(space) + " in the space");
 }

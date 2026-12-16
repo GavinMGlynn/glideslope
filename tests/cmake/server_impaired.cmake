@@ -204,6 +204,21 @@ if(_steps_apart LESS 0)
     math(EXPR _steps_apart "0 - ${_steps_apart}")
 endif()
 math(EXPR _steps_allowed "${_steps_there} / 100 + 2")
+# **And the steps left out while the clocks' difference settled**
+# (frontend::StepsCounted): a client paced wrong never settles and is never
+# counted, so beyond the 200 words after a stall or a prediction begun at
+# most a quarter of the server's steps, counted and left out, may be left
+# out - and some must be counted (docs/status, 2026-12-16).
+if(NOT _said MATCHES "outside the machine's stalls; ([0-9]+) of the server's while the clocks' difference settled, not counted, ([0-9]+) of them in the")
+    message(FATAL_ERROR "the predicting client did not say the steps it left out:\n${_said}")
+endif()
+math(EXPR _steps_left_out "${CMAKE_MATCH_1} - ${CMAKE_MATCH_2}")
+math(EXPR _steps_left_out_most "(${_steps_there} + ${CMAKE_MATCH_1}) / 4")
+if(_steps_there EQUAL 0 OR _steps_left_out GREATER _steps_left_out_most)
+    message(FATAL_ERROR "${_steps_left_out} of the server's steps left out after the settling "
+                        "(${CMAKE_MATCH_1} in all, ${_steps_there} counted), over a quarter: "
+                        "its pace did not settle:\n${_said}")
+endif()
 if(_steps_there LESS 120 OR _steps_apart GREATER _steps_allowed)
     message(FATAL_ERROR "${_steps_here} steps flown here while the server flew "
                         "${_steps_there}:\n${_said}")
