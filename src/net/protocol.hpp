@@ -24,6 +24,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -140,7 +141,11 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // Version 36 (`24`): the same ground, and a `GIVEN_STATE` that says her
 // brakes and her STOVL selector as the server holds her on them, which a
 // client of `23` would refuse to read (2026-12-15).
-inline constexpr std::uint8_t protocol_version = 36;
+// Version 37 (`25`): the same ground, and each copy of an initiation
+// numbered after its Noise message, and the number of the copy heard first
+// in the answer's payload, so that a client whose first copy was lost counts
+// the steps owed at its join from the one heard (2026-12-16).
+inline constexpr std::uint8_t protocol_version = 37;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.
@@ -249,6 +254,30 @@ private:
 
 // Writes the envelope to the front of a new buffer.
 Writer begin(Type type);
+
+// **Which copy of an initiation this is** (since version 37): a
+// `HANDSHAKE_INITIATION`'s body is the Noise message and then two bytes
+// numbering the copy, 0 for the first and one more for each resend, the
+// Noise message the same in every copy. The server says in its answer's
+// payload the number of the copy that made the session, and counts the
+// steps it holds a joining aircraft on (`steps_into_input`) from hearing it:
+// so a client whose first copy was lost counts from the copy that was heard,
+// not from the first sent (docs/status/
+// 2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
+inline constexpr std::size_t copy_number_size = 2;
+// The initiation datagram `datagram` (envelope, Noise message and its copy's
+// number) numbered `copy` instead.
+void number_copy(std::vector<std::uint8_t>& datagram, std::uint16_t copy);
+// A body read as its Noise message and its copy's number; nothing for one
+// too short to carry the number.
+struct InitiationCopy {
+    std::span<const std::uint8_t> noise;
+    std::uint16_t copy = 0;
+};
+std::optional<InitiationCopy> read_initiation_copy(std::span<const std::uint8_t> body);
+// The answer's payload: the number of the copy heard first.
+std::vector<std::uint8_t> write_copy_heard(std::uint16_t copy);
+std::optional<std::uint16_t> read_copy_heard(std::span<const std::uint8_t> payload);
 
 // Reads an envelope. Returns the reason it is not one on failure; the reader
 // is left positioned after the envelope on success.

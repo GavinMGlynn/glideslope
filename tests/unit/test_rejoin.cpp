@@ -8,6 +8,7 @@
 #include "net/sealing.hpp"
 #include "platform/socket.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <span>
 #include <string>
@@ -65,7 +66,18 @@ GLIDESLOPE_TEST(joining_again_goes_back_only_on_the_old_sessions_answer_to_its_o
     const auto first = rejoin.due(0.0);
     check(first.size() == 2, "the first call sends the initiation and a knock");
     check(rejoin.due(0.1).empty(), "nothing again before a quarter of a second");
-    check(rejoin.due(0.25).size() == 2, "both again after a quarter of a second");
+    const auto second = rejoin.due(0.25);
+    check(second.size() == 2, "both again after a quarter of a second");
+    // **The same Noise message, numbered one more** (net::number_copy): the
+    // server says which copy it heard first.
+    const auto copy_0 = glideslope::net::read_initiation_copy(
+        all_of(first[0]).subspan(glideslope::net::envelope_size));
+    const auto copy_1 = glideslope::net::read_initiation_copy(
+        all_of(second[0]).subspan(glideslope::net::envelope_size));
+    check(copy_0 && copy_1 && copy_0->copy == 0 && copy_1->copy == 1 &&
+              std::equal(copy_0->noise.begin(), copy_0->noise.end(), copy_1->noise.begin(),
+                         copy_1->noise.end()),
+          "a resent copy is the same Noise message, numbered one more");
     check(first[0] == rejoin.initiation(), "the initiation is the one it began with");
 
     // The knock opens under the old session as a `PING` carrying its token.
@@ -101,7 +113,10 @@ GLIDESLOPE_TEST(joining_again_goes_back_only_on_the_old_sessions_answer_to_its_o
     check(again.token() != rejoin.token(), "each attempt knocks with a token of its own");
     const auto sent = again.due(0.0);
     glideslope::net::Responder responder(server_key);
-    const auto answer = responder.answer(all_of(sent[0]).subspan(glideslope::net::envelope_size));
+    const auto copy =
+        glideslope::net::read_initiation_copy(all_of(sent[0]).subspan(glideslope::net::envelope_size));
+    check(copy && copy->copy == 0, "the first copy sent is numbered 0");
+    const auto answer = responder.answer(copy->noise, all_of(glideslope::net::write_copy_heard(0)));
     check(answer.has_value(), "the server answers the new initiation");
     glideslope::net::Writer w = glideslope::net::begin(glideslope::net::Type::handshake_response);
     w.bytes(answer->message);

@@ -85,7 +85,8 @@ public:
                std::span<const std::uint8_t> datagram);
 
     const SessionKeys& keys() const { return *keys_; }
-    // The initiation, envelope and all: what the new session was begun by.
+    // The initiation, envelope and all: what the new session was begun by,
+    // as its first copy; each sent after is numbered one more.
     const std::vector<std::uint8_t>& initiation() const { return initiation_; }
     // How many datagrams opened under the old session that were not its
     // answer: held from before, or sent before the knock arrived.
@@ -95,6 +96,7 @@ public:
 private:
     Initiator initiator_;
     std::vector<std::uint8_t> initiation_;
+    std::uint16_t copies_ = 0; // sent so far
     Sealer& old_sealing_;
     Unsealer& old_opening_;
     std::uint64_t token_ = 0;

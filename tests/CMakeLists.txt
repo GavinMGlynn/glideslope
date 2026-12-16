@@ -538,6 +538,7 @@ set(GLIDESLOPE_UNIT_TESTS
     every_change_to_a_sealed_body_is_refused
     a_client_and_a_server_complete_a_session_over_a_socket
     a_stranger_on_the_port_cannot_complete_a_session
+    a_session_counts_from_the_copy_of_its_initiation_the_server_heard_first
     a_client_whose_first_sealed_datagram_is_lost_still_proves_its_session
     a_session_joined_again_hands_up_nothing_of_the_one_let_go
     a_join_that_comes_to_nothing_says_how

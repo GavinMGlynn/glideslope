@@ -4,6 +4,8 @@
 
 #include <sodium.h>
 
+#include <algorithm>
+
 namespace glideslope::net {
 
 std::optional<Refusal> refusal_from(const platform::Address& server,
@@ -39,6 +41,7 @@ Rejoin::Rejoin(const KeyPair& mine, const PublicKey& theirs, Sealer& old_sealing
     : initiator_(mine, theirs), old_sealing_(old_sealing), old_opening_(old_opening) {
     Writer w = begin(Type::handshake_initiation);
     w.bytes(initiator_.begin(payload));
+    w.u16(0); // its copy's number (net::number_copy), counted up as it is resent
     initiation_ = w.take();
     // **A token nothing sent before can have carried**: random, so that a
     // `PONG` held from an earlier attempt to join again is not this one's.
@@ -50,10 +53,13 @@ std::vector<std::vector<std::uint8_t>> Rejoin::due(double now_s) {
         return {};
     }
     sent_s_ = now_s;
+    std::vector<std::uint8_t> copy = initiation_;
+    number_copy(copy, copies_);
+    copies_ = static_cast<std::uint16_t>(std::min<int>(copies_ + 1, 65535));
     const std::vector<std::uint8_t> ping = knock(Inside::ping, token_);
     Writer w = begin(Type::sealed);
     w.bytes(old_sealing_.seal(std::span<const std::uint8_t>(ping.data(), ping.size())));
-    return {initiation_, w.take()};
+    return {copy, w.take()};
 }
 
 Rejoin::Heard Rejoin::hear(const platform::Address& server, const platform::Address& from,

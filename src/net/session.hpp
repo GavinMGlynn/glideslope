@@ -333,20 +333,29 @@ public:
     std::span<const std::uint8_t> initiation() const {
         return std::span<const std::uint8_t>(initiation_.data(), initiation_.size());
     }
-    // **When its initiation was first sent**, on this machine's steady
-    // clock: the server counts the steps it holds a joining client's
-    // aircraft on (`steps_into_input`) from hearing it, and an input sent a
-    // moment after it arrives that same moment after - so a client counts
-    // the steps it owes from here, not from the answer, which comes back a
-    // round trip and the server's pass later (client/main.cpp; docs/status/
+    // **When the copy of its initiation the server heard first was sent**,
+    // on this machine's steady clock: the server counts the steps it holds
+    // a joining client's aircraft on (`steps_into_input`) from hearing it,
+    // and an input sent a moment after it arrives that same moment after -
+    // so a client counts the steps it owes from here, not from the answer,
+    // which comes back a round trip and the server's pass later
+    // (client/main.cpp; docs/status/
     // 2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
-    // The first copy's time is right only when the server heard the first
-    // copy: if it was lost, the server counts from a resent one, heard
-    // `resend_every_s` (0.25 s, some 30 steps) or more later, and a client
-    // counting from here flies that many steps too many - a plan item.
+    // **Not the first copy's, unless that was heard**: the server's answer
+    // says which copy it heard first (net::read_copy_heard, since version
+    // 37). Counted from the first, with it lost, a client flew the 0.25 s
+    // (`resend_every_s`, some 30 steps) or more until the copy heard too
+    // many (docs/status/
+    // 2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
     // The session's own: joining again sends another, and this says nothing
     // of it.
     std::chrono::steady_clock::time_point initiated_at() const { return initiated_; }
+    // When the first copy was sent, and the number of the copy heard first:
+    // 0 when the first was heard.
+    std::chrono::steady_clock::time_point first_initiated_at() const {
+        return first_initiated_;
+    }
+    std::size_t copy_heard() const { return copy_heard_; }
     std::span<const std::uint8_t> first_answer() const {
         return std::span<const std::uint8_t>(answer_.data(), answer_.size());
     }
@@ -387,6 +396,8 @@ private:
     std::unique_ptr<Unsealer> opening_;
     std::vector<std::uint8_t> initiation_;
     std::chrono::steady_clock::time_point initiated_{};
+    std::chrono::steady_clock::time_point first_initiated_{};
+    std::size_t copy_heard_ = 0;
     std::vector<std::uint8_t> answer_;
     std::size_t proof_size_ = 0;
     bool in_order_ = false;

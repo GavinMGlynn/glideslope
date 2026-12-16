@@ -179,6 +179,11 @@ Said first, because a transport's limits matter more than its features.
   until her client's first input (below), so that a client joining an
   F-35B again on her key while her law flies her flies the brakes and
   selector the client before left, and not its own.
+  Version `25` is on the same ground, and is the first whose
+  `HANDSHAKE_INITIATION` numbers its copy after the Noise message, and
+  whose `HANDSHAKE_RESPONSE`'s payload says the number of the copy heard
+  first (below), so that a client whose first copy was lost counts the
+  steps owed at its join from the copy the server counts from.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -189,7 +194,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `24` |
+| 4 | 1 | version | `25` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -202,7 +207,7 @@ first four bytes rather than somewhere deeper and less clearly.
 
 | value | name | body |
 | --- | --- | --- |
-| `01` | `HANDSHAKE_INITIATION` | the Noise handshake's first message |
+| `01` | `HANDSHAKE_INITIATION` | the Noise handshake's first message, then its copy's number |
 | `02` | `HANDSHAKE_RESPONSE` | the Noise handshake's second message |
 | `03` | `SEALED` | ciphertext |
 | `04` | `REFUSAL` | one byte, a reason |
@@ -236,7 +241,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `24`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `25`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -272,13 +277,30 @@ nothing on the wire names a session - so a client sends everything from one
 socket. A client whose address changes is a stranger to the server, and must
 handshake again once its old session has been let go.
 
-**The handshake is two datagrams**, with no framing of their own: the body of
-each is exactly one Noise message (see "Sealing" for the suite).
+**The handshake is two datagrams**: the body of the response is exactly one
+Noise message (see "Sealing" for the suite), and the body of the initiation
+one Noise message and then two bytes, its copy's number.
 
 | datagram | body | size with the shortest payload |
 | --- | --- | --- |
-| `HANDSHAKE_INITIATION`, client to server | Noise message one: the client's ephemeral key (32), its static key sealed (32 + 16), the payload sealed (n + 16) | 100, the layout alone, so a 106-byte datagram |
-| `HANDSHAKE_RESPONSE`, server to client | Noise message two: the server's ephemeral key (32), the payload sealed (n + 16) | 48, empty, so a 54-byte datagram |
+| `HANDSHAKE_INITIATION`, client to server | Noise message one: the client's ephemeral key (32), its static key sealed (32 + 16), the payload sealed (n + 16); then the copy's number, a `u16` in the clear (since `25`) | 102, the layout alone, so a 108-byte datagram |
+| `HANDSHAKE_RESPONSE`, server to client | Noise message two: the server's ephemeral key (32), the payload sealed (n + 16) | 50, the copy heard first, so a 56-byte datagram |
+
+**The copy's number** (since `25`) is 0 in the first copy of an initiation
+and one more in each copy resent - the Noise message the same in all of
+them - kept at 65,535 past that. **The answer's payload is that number of
+the copy the server heard first**, a `u16`, which made the session; every
+copy after it is answered with the same answer, so it says that copy still.
+The server counts the steps it holds a joining aircraft on
+(`steps_into_input`) from hearing that copy, and a client counts the steps
+it owes at its join from when it sent it: counted from the first copy sent,
+with that one lost, this project's client with the window flew the quarter
+of a second until the next too many, some 30 steps. **The number is not
+sealed**: whoever can change a datagram on its way can change it, and with
+it only where a client begins counting, which a client caps
+(`sim::most_owed_at_a_join`) and which the clocks' difference it measures
+after puts right; such a one can as well hold the datagram back that long.
+A number past any the client sent is taken as its newest.
 
 **The initiation's payload is the client's layout and the aeroplane asked
 for** (the aeroplane since version `04`, 2026-10-06; the layout since `14`),
@@ -333,13 +355,15 @@ starts where the plan's starts, at its own starting speed; every client is
 told what it is by its `AIRCRAFT` message, as any aircraft is. A second
 session for a key already in shares the key's aircraft, whatever it asks for;
 a client joining again asks again, in its new initiation. The answer's
-payload is empty. **The answer is the admission**:
+payload is the number of the copy heard first (since `25`; empty before).
+**The answer is the admission**:
 a client that gets a `HANDSHAKE_RESPONSE` has a slot, and one that gets
 `SERVER_FULL` has not. The client is not told which slot; the lobby that
 would say so is one of the reliable messages, which do not travel yet.
 
-**A lost handshake is sent again, unchanged.** If no answer comes, the client
-sends the same initiation, byte for byte - this project's client every quarter
+**A lost handshake is sent again, unchanged** but for its copy's number. If
+no answer comes, the client sends the same initiation, the same Noise
+message byte for byte, numbered one more - this project's client every quarter
 of a second, until it gives up after however long it was told to wait; the
 interval is the client's to choose. **A `HANDSHAKE_RESPONSE` that does not
 complete the handshake ends this project's clients' attempt**: both
@@ -349,8 +373,8 @@ response is sent in the clear, so anybody who can put a datagram at the
 client's address can end its attempt with a forged one. A client may instead
 drop such a response and go on waiting for the real one, and the server
 neither knows nor cares which it does. The server answers a repeat of the
-initiation it has already taken from that address with the same answer and
-changes nothing. A *different* initiation from an address that already has a
+initiation it has already taken from that address - the same Noise message,
+whatever its copy's number - with the same answer and changes nothing. A *different* initiation from an address that already has a
 session is dropped without a word, so that nobody can take a live player's
 session with one datagram; the address can start again once the server has
 let the old session go.

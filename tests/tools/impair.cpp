@@ -33,6 +33,10 @@
 // them, lost on the way in, made rather than hoped for. Reliable messages are
 // sent again (net::Reliable); updates are not.
 //
+// With `--drop-first-initiations N`, the first N handshake initiations
+// from the clients are dropped: a client's first copies lost on the way out,
+// so that the server hears a resent one, made rather than hoped for.
+//
 // With `--forge-refusal-after N`, once N datagrams have come from the server,
 // a session is made quiet and a forger refuses it - built, not waited for.
 // **It is for one client**: the hold is of everything the server sends, to
@@ -117,6 +121,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: glideslope_impair LISTEN_PORT SERVER_HOST:PORT --delay MS "
                              "--jitter MS --loss PERCENT --seed N [--until-input-ends] "
                              "[--seconds S] [--gap MS --every S] [--drop-first-sealed N] "
+                             "[--drop-first-initiations N] "
                              "[--forge-refusal-after N | --hold-until-let-go-after N]\n");
         return 2;
     }
@@ -131,6 +136,8 @@ int main(int argc, char** argv) {
     // `--drop-first-sealed N`: how many sealed datagrams from the server are
     // dropped before any gets through, and how many have been.
     std::uint64_t drop_sealed = 0, dropped_sealed = 0;
+    // `--drop-first-initiations N`: the same, of the clients' initiations.
+    std::uint64_t drop_initiations = 0, dropped_initiations = 0;
     // How many datagrams from the server before the hold and the forging
     // begin; 0 is never.
     std::uint64_t forge_after = 0;
@@ -156,6 +163,8 @@ int main(int argc, char** argv) {
         else if (flag == "--seconds") seconds = number(argv[i + 1]);
         else if (flag == "--drop-first-sealed")
             drop_sealed = std::strtoull(argv[i + 1], nullptr, 10);
+        else if (flag == "--drop-first-initiations")
+            drop_initiations = std::strtoull(argv[i + 1], nullptr, 10);
         else if (flag == "--gap") gap_ms = number(argv[i + 1]);
         else if (flag == "--every") gap_every_s = number(argv[i + 1]);
         else if (flag == "--forge-refusal-after")
@@ -263,6 +272,12 @@ int main(int argc, char** argv) {
         if (!to_server && dropped_sealed < drop_sealed &&
             is_a(glideslope::net::Type::sealed, data, n)) {
             ++dropped_sealed;
+            return;
+        }
+        // The first initiations from the clients, lost.
+        if (to_server && dropped_initiations < drop_initiations &&
+            is_a(glideslope::net::Type::handshake_initiation, data, n)) {
+            ++dropped_initiations;
             return;
         }
         // In a gap, nothing from the server gets through.
@@ -458,6 +473,11 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(dropped_up),
                 static_cast<unsigned long long>(dropped_down));
     std::printf("impair: %llu dropped in gaps\n", static_cast<unsigned long long>(gapped));
+    if (drop_initiations > 0) {
+        std::printf("impair: %llu of the first %llu initiations from the clients dropped\n",
+                    static_cast<unsigned long long>(dropped_initiations),
+                    static_cast<unsigned long long>(drop_initiations));
+    }
     if (drop_sealed > 0) {
         std::printf("impair: %llu of the first %llu sealed datagrams from the server dropped\n",
                     static_cast<unsigned long long>(dropped_sealed),

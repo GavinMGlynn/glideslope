@@ -104,10 +104,12 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // came to be flown over, and on 2026-12-11 to 23, when a route came to be
 // a landing alone - kinds this client never sends - and on 2026-12-15 to
 // 24, when `GIVEN_STATE` came to say her brakes and selector held, a kind
-// this client ignores: the document gives the envelope's version as `24`. A test
+// this client ignores, and on 2026-12-16 to 25, when each copy of the
+// initiation came to be numbered and the answer to say which was heard
+// first: the document gives the envelope's version as `25`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x24;
+constexpr std::uint8_t kVersion = 0x25;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -405,6 +407,7 @@ struct Initiator {
 
     // Reads message two on a copy, so that a message that does not complete
     // leaves this state as it was, ready for the real answer.
+    mutable std::uint16_t copy_heard = 0;
     std::optional<std::pair<Key, Key>> read_message_two(std::span<const std::uint8_t> msg) const {
         if (msg.size() < kDhLen + kTagLen) return std::nullopt;
         SymmetricState t = ss;
@@ -416,7 +419,11 @@ struct Initiator {
         const auto se = dh(s, re);
         if (!se) return std::nullopt;
         t.mix_key(*se);
-        if (!t.decrypt_and_hash(msg.subspan(kDhLen))) return std::nullopt;
+        // The payload, since 25 (2026-12-16): the number of the copy of
+        // message one the server heard first, a u16.
+        const auto payload = t.decrypt_and_hash(msg.subspan(kDhLen));
+        if (!payload || payload->size() != 2) return std::nullopt;
+        copy_heard = static_cast<std::uint16_t>((*payload)[0] | ((*payload)[1] << 8));
         return t.split();
     }
 };
@@ -805,9 +812,15 @@ int main(int argc, char** argv) {
     auto next_send = Clock::now();
     Bytes d;
     sockaddr_in from{};
+    // Each copy numbered after message one, a u16 from 0 (since 25).
+    std::uint16_t copies = 0;
     while (!keys && Clock::now() < handshake_deadline) {
         if (Clock::now() >= next_send) {
-            udp.send(server, initiation);
+            Bytes copy = initiation;
+            copy.push_back(static_cast<std::uint8_t>(copies));
+            copy.push_back(static_cast<std::uint8_t>(copies >> 8));
+            ++copies;
+            udp.send(server, copy);
             next_send = Clock::now() + resend_every;
         }
         if (!udp.receive(milliseconds_until(next_send), d, from)) continue;
@@ -826,6 +839,11 @@ int main(int argc, char** argv) {
     }
     if (!keys) {
         std::fprintf(stderr, "no answer to the handshake\n");
+        return 1;
+    }
+    if (hs.copy_heard >= copies) {
+        std::fprintf(stderr, "the answer says copy %u was heard, of %u sent\n",
+                     static_cast<unsigned>(hs.copy_heard), static_cast<unsigned>(copies));
         return 1;
     }
     std::fprintf(stderr, "handshake complete\n");

@@ -7294,9 +7294,17 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
         asking.before_sending = copy_first;
     }
     // The session's clock, from now: it runs on across every stay in it.
-    const auto began = std::chrono::steady_clock::now();
+    // **Begun again, once joined, from when the copy of the initiation the
+    // server heard first was sent** (net::ClientSession::initiated_at): the
+    // server counts the steps it holds her on from hearing it, and this
+    // client's steps are numbered by this clock. From the first copy, with
+    // it lost, a client joining under her law flew the 0.25 s until the copy
+    // heard too many (docs/status/
+    // 2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
+    const auto began = std::make_shared<std::chrono::steady_clock::time_point>(
+        std::chrono::steady_clock::now());
     const std::function<double()> session_now = [began] {
-        return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - *began).count();
     };
     glideslope::net::ClientSession::NotJoined why{};
     std::optional<glideslope::net::Refusal> refused;
@@ -7337,6 +7345,15 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
         return 1;
     }
     glideslope::net::ClientSession& session = *joined;
+    *began = session.initiated_at();
+    if (session.copy_heard() > 0) {
+        std::printf("copy %zu of its initiation heard first, %.0f ms after the first\n",
+                    session.copy_heard(),
+                    std::chrono::duration<double>(session.initiated_at() -
+                                                  session.first_initiated_at())
+                            .count() *
+                        1000.0);
+    }
     // And something sealed, so the session is used and not merely agreed: a
     // pong nobody pinged for, which the session sends as it is made
     // (net::ClientSession's proof).
