@@ -2123,6 +2123,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       for her levers, so she always begins on a word behind her clock.
       *Verification: the scene's catch-up is twelve or more joining early,
       late and under load; red with the slip left to the clock.*
+- [ ] **A join's giving is counted before her client's clock begins**: the
+      steps a server owes while giving her the aircraft (her terrain, 2.6 s
+      in debug) count into her first steps, so every joining client starts
+      a one-way trip behind. Count from where her client's clock begins.
+      *Verification: a join whose giving takes seconds has her first words
+      placed within a few stated steps, red counted as now.*
 
 ---
 

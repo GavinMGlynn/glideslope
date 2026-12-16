@@ -24,9 +24,12 @@
 # the slip fell where it fell, and a client quick to build her began on the
 # first word, before any slip since joining - 9 caught up on macOS release
 # (run 49664532664) where a slower build began 1.1 s on with 137; held at her
-# levers alone, the giving's 281 steps outweighed it, and none were. AFTER, the client's wait before joining (1 s), is for a run by hand
-# joining later; seen red with the slip on the clock alone and a join begun
-# at once.
+# levers alone, the giving's 281 steps outweighed it, and none were. Letting
+# the giving's steps slip is a count no real server makes: it counts them
+# (the plan's item on a join's giving counted before her clock), and so this
+# scene tests the catch-up rule on the count that item asks for. AFTER, the
+# client's wait before joining (1 s), is for a run by hand joining later;
+# seen red with the slip on the clock alone and a join begun at once.
 #
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
@@ -149,9 +152,25 @@ if(SLIPPING)
         message(FATAL_ERROR "the server said ${_joins_slipped} slips held at a join, not the "
                             "one for her one join:\n${_err}")
     endif()
-    string(REGEX MATCH "held up to slip ([0-9]+) steps at a player's join at ([0-9.]+) s" _ "${_err}")
+    string(REGEX MATCH "held up to slip ([0-9]+) steps at a player's join at ([0-9.]+) s"
+           _ "${_err}")
     message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
                    "${CMAKE_MATCH_2} s on its clock")
+    # And the steps owed for giving her the aircraft let slip, once, and some:
+    # without them the giving's steps outweigh the slip (see above).
+    string(REGEX MATCHALL "let [0-9]+ steps owed for giving a player her aircraft slip"
+           _giving "${_err}")
+    list(LENGTH _giving _givings)
+    if(NOT _givings EQUAL 1 OR NOT _err MATCHES
+       "let ([0-9]+) steps owed for giving a player her aircraft slip")
+        message(FATAL_ERROR "the server said ${_givings} lets of the steps owed for giving "
+                            "her the aircraft, not the one for her one join:\n${_err}")
+    endif()
+    if(CMAKE_MATCH_1 LESS 1)
+        message(FATAL_ERROR "the server let no steps owed for giving her the aircraft slip:"
+                            "\n${_err}")
+    endif()
+    message(STATUS "the server let ${CMAKE_MATCH_1} steps owed for giving her the aircraft slip")
 endif()
 if(SLIPPING AND _caught_up LESS 12)
     message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the twelve "
