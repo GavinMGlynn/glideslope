@@ -3039,6 +3039,8 @@ public:
                 state.watched->aircraft == state.your_aircraft) {
                 levers_ = state.watched;
                 levers_told_s_ = state.simulation_time_s;
+                // The asking they answer: the newest sent before they came.
+                levers_answered_step_ = levers_asked_step_;
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
@@ -3951,6 +3953,13 @@ public:
     // and more behind where the server applies an input sent now, whichever
     // copy was heard (docs/status/
     // 2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+    // **When it asked for its own aircraft's levers** (`WATCH`), on this
+    // stay's clock (`up_s`): the server answers with the word her prediction
+    // begins on, so the steps owed at a join are counted from here (start).
+    void levers_asked_at(double up_s) {
+        levers_asked_step_ = static_cast<long long>(
+            up_s * static_cast<double>(glideslope::sim::steps_per_second));
+    }
     void initiation_heard_before(double before_s) {
         initiation_step_ = stepped_ - static_cast<long long>(std::llround(
                                           before_s * static_cast<double>(
@@ -4903,8 +4912,35 @@ private:
         const std::optional<long long> initiated =
             law != nullptr && last_applied == 0 ? initiation_step_ : std::nullopt;
         initiation_step_.reset();
+        // **Joining on her levers, no input of its applied yet, not under
+        // her law**: counted from its asking for them (`WATCH`), which the
+        // server heard a one-way trip after and answered with the word that
+        // said them - after the giving, however long that took and whether
+        // the server caught it up or let it slip. Its steps since the
+        // asking, and as many more as the word begun on is behind the one
+        // that said them, are the steps owed, to at most
+        // sim::most_owed_at_a_join. Counted from its stay, begun after the
+        // giving, every join began a round trip behind (24 steps through a
+        // 100 ms relay); from its initiation, 526 steps too far on, the
+        // server having let a giving held 600 steps slip (docs/status/
+        // 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
+        const std::optional<long long> from_levers =
+            law == nullptr && last_applied == 0 && levers_ && levers_answered_step_ &&
+                    levers_told_s_ && reconciled_s_
+                ? std::optional<long long>(
+                      *levers_answered_step_ -
+                      (static_cast<long long>(
+                           glideslope::frontend::server_steps_of(*levers_told_s_)) -
+                       static_cast<long long>(
+                           glideslope::frontend::server_steps_of(*reconciled_s_))))
+                : std::nullopt;
+        levers_answered_step_.reset();
         const std::optional<long long> owing =
-            initiated
+            from_levers
+                ? glideslope::frontend::steps_owed_on_law(
+                      stepped_, *from_levers, 0,
+                      static_cast<long long>(glideslope::sim::most_owed_at_a_join))
+            : initiated
                 ? glideslope::frontend::steps_owed_on_law(
                       stepped_, *initiated,
                       static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
@@ -5214,6 +5250,11 @@ private:
     // join's first, for its own aircraft: let go at a take-over, a hand-over
     // or a take-back, which the server counts from instead.
     std::optional<long long> initiation_step_;
+    // The step of this stay's clock it last asked for its own levers at
+    // (levers_asked_at), and the asking the levers it has answer, until a
+    // prediction is begun from it.
+    std::optional<long long> levers_asked_step_;
+    std::optional<long long> levers_answered_step_;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;
@@ -6376,6 +6417,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     watch_for = *wanted;
                     asked_own_levers = true;
                     asked_own_levers_at_s = up_s;
+                    predicting->levers_asked_at(up_s);
                     // Asked again as a prediction begins again (`ask_levers_again`):
                     // riding in nothing once more once they are said.
                     rides_in_nothing = false;
