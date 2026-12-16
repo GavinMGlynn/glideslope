@@ -50,7 +50,7 @@
 //   asked down to `land_below_ft` she lets down and lands. The selector
 //   back at 0 converts her back to wing-borne flight at her conversion
 //   speed, and once she is, the law holds her height and that speed until
-//   the stick, the pedals or the lever moves, and then the controls are the
+//   the stick, the pedals, the trim or the lever moves, and then the controls are the
 //   pilot's again, reached from the law's at a hand's pace; on the ground,
 //   at once. **And her
 //   left-hand inceptor, the stick's sideways and the pedals**

@@ -437,7 +437,9 @@ std::optional<Controls> Controller::fly_lift_system() {
     // **Converted back and wing-borne, held at her height and her
     // conversion speed while her pilot's hands are off**: the stick and the
     // pedals centred, within `stick_release`, and the lever within
-    // `lever_release` of where it was when the selector went back. Her
+    // `lever_release` of where it was when the selector went back, and the
+    // trim where her law has it - as it was when STOVL mode was selected,
+    // or she was taken back in it, for no law moves it. Her
     // unified law's stick, released, holds her height (the VAAC Harrier's,
     // which hers descend from), and her model has no such law wing-borne:
     // let go to a centred stick and no trim at 200 KCAS and 1,700 ft, she
@@ -452,7 +454,10 @@ std::optional<Controls> Controller::fly_lift_system() {
         }
         hands_off = lever_at_selection_ && std::abs(pilot_.elevator) <= stick_release &&
                     std::abs(pilot_.aileron) <= stick_release &&
-                    std::abs(pilot_.rudder) <= stick_release;
+                    std::abs(pilot_.rudder) <= stick_release &&
+                    std::abs(pilot_.pitch_trim - c.controls.pitch_trim) <= stick_release &&
+                    std::abs(pilot_.roll_trim - c.controls.roll_trim) <= stick_release &&
+                    std::abs(pilot_.yaw_trim - c.controls.yaw_trim) <= stick_release;
     }
     if (!target.hover && stovl_->stage() == Transition::Stage::wing_borne &&
         a_.property("fcs/stovl-pos-norm") <= 0.0 && !(flying_ == Flying::pilot && selected) &&
@@ -547,7 +552,14 @@ void Controller::take_law(const LawState& told) {
     lever_at_selection_ = told.lever_at_selection;
     selector_at_take_back_ = told.selector_at_take_back;
     selected_at_take_back_ = told.selected_at_take_back;
-    selector_was_ = true;
+    // **Her selector as her law was last asked**, so that a client joining
+    // her with it off sees no edge the server did not: set on, a join
+    // converting back on a selector off latched the lever afresh at once,
+    // and held her converted back where the server, its lever moved since,
+    // had let her go (2026-12-17). Asked wing-borne flight, she is selected
+    // on the server only heavier than she hovers, where the lever is flown
+    // by nothing and is latched again as the selector goes off.
+    selector_was_ = told.law.last_asked_hover.value_or(true);
     hovering_since_s_.reset();
     over_point_since_s_.reset();
 }

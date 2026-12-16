@@ -697,7 +697,7 @@ are the risks the phase order is built around:
   gives hers. Asked back to wing-borne flight she converts back from every
   jet-borne state at 1,700 ft within 120 s, her attitude lowered once her
   thrust is all aft, and converted back she is held at her height and 200
-  KCAS until her pilot moves the stick, the pedals or the lever
+  KCAS until her pilot moves the stick, the pedals, the trim or the lever
   (2026-12-16). Wing-borne her model still has no fly-by-wire pitch law:
   once that control moves, a centred stick with no trim still dives her.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
