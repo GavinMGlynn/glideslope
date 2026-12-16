@@ -1844,6 +1844,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       wrong step; both now as the window's.
       *Verification: its lost join scene with its first initiation dropped,
       within 12 steps of her law's (1), and red without the fix (26).*
+- [ ] **A rejoined F-35B's steps owed under her law count from the
+      rejoin's initiation**: a command-line client that joins again
+      (net::Rejoin) keeps no time for that initiation, so a stay after it
+      counts them from its own start, a round trip and more short.
+      *Verification: a rejoin scene's clocks' difference, first known, within
+      12 steps of her law's, and red as it is now.*
 - [x] **The windowed braked join scene keeps her off the ground**: her
       brakes went on at 199.4 KCAS, a knot under her conversion speed, and on
       CI's release builds she converted back, went wing-borne to the

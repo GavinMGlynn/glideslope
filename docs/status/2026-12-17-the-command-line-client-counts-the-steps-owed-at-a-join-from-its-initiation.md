@@ -4,11 +4,18 @@ Phase 12a, "The command-line client's steps owed at a join, measured with
 its initiation lost". Closed.
 
 **What is still not true first.**
-- **Measured in the lost scene only**, with one copy lost, as the window's
-  was. The join, braked and too-heavy scenes fly the same code; they were
-  run green but assert no bound on it.
+- **Asserted in the lost scene, one copy lost, and the plain join scene.**
+  The braked and too-heavy scenes fly the same code; they were run green
+  but assert no bound on it.
 - **A session joined again** (net::Rejoin) still keeps no initiation time
   of its own: a stay after a rejoin counts as before, from its own start.
+  A plan item is added for it (from the review).
+- **No test holds that a take-over begun first owes nothing from the
+  initiation.** The initiation is let go at a take-over, a hand-over and a
+  take-back, and used only by the first prediction begun (from the review);
+  but every command-line take-over scene begins its own aircraft first,
+  which uses it up, so none would go red without that guard. Its take-over
+  scene's figure read -1 step from the law's, 26 steps caught up.
 - **Saturated `steps_into_input`** (65,535) counts nothing, as before.
 
 **Why it read about 50 steps either way.** Two things, neither the lost
@@ -37,10 +44,12 @@ puts that on the stay's step clock (negative). Begun on a law told with no
 input of its applied, `start` counts the steps owed as the window does -
 `frontend::steps_owed_on_law` from that step, to at most
 `sim::most_owed_at_a_join` - flying the newest kept and the rest before
-them on what the server holds her on. Once, at the first prediction. The
+them on what the server holds her on. Once, at the first prediction, and let go at a take-over, hand-over or
+take-back. The
 review figure now says "steps from the law's", as the window's line does,
 and server_stovl_join.cmake's lost scene drops B's first initiation too,
-asserts the session made on copy 1, and the figure within 12 steps.
+asserts the session made on copy 1, and the figure within 12 steps; the
+plain join scene asserts the same bound.
 
 **Seen red** (Linux debug, no display, under the heavy lock):
 - No initiation time given (the count from the stay's start, as before):
@@ -50,7 +59,10 @@ asserts the session made on copy 1, and the figure within 12 steps.
 Each was reverted.
 
 **Green**: three runs, **1, 0 and 0 steps** from her law's; 77 steps caught
-up; her pitch within 0.024 to 0.026 degree; about 120 s each.
+up; her pitch within 0.024 to 0.026 degree; about 120 s each. The plain
+join scene, three runs: **0, 0 and 0**; after the review's guard, the
+lost scene and the five command-line F-35B take-over and take-back scenes
+green.
 
 **Verification**: the lost scene red twice and green three times as above;
 then the neighbouring tests listed in the pull request - every command-line

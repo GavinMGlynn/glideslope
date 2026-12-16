@@ -3699,6 +3699,9 @@ public:
         resuming_ = true;
         resumed_from_ = sequence + 1;
         prediction_.reset();
+        // **Its initiation is its join's, not this aircraft's**: the server
+        // counts a take-over's steps from the take-over (initiation_step_).
+        initiation_step_.reset();
         ask_levers_again();
         shown_window_.clear(); // as the prediction's own window is (`gust_clock_`)
         drop_words("a take-over");
@@ -3726,6 +3729,9 @@ public:
             return;
         }
         ai_flying_ = to_ai;
+        // Handed over or taken back, the join's initiation counts nothing
+        // more: the server counts a take-back's from the take-back.
+        initiation_step_.reset();
         if (to_ai) {
             ++handed_over_;
         } else {
@@ -5177,7 +5183,9 @@ private:
     long long stepped_ = 0;
     // The step of this stay's clock the copy of its initiation the server
     // heard first was sent at (initiation_heard_before; negative, before the
-    // stay began), until a prediction is begun on a law told from it.
+    // stay began), until a prediction is begun on a law told from it - its
+    // join's first, for its own aircraft: let go at a take-over, a hand-over
+    // or a take-back, which the server counts from instead.
     std::optional<long long> initiation_step_;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.

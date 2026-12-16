@@ -352,9 +352,10 @@ endif()
 # initiation the server heard first, the clocks' difference, first known, is
 # her law's step to within 12, the relay's 100 ms one way. Counted from the
 # start of its stay - a round trip, its proof and its ground's making after
-# that copy - it was some 25 steps from it, whichever copy was heard
+# that copy - it was some 25 steps from it, whichever copy was heard. The
+# join scene too, its first copy heard
 # (docs/status/2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
-if(SCENE STREQUAL "lost")
+if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
     if(NOT _said MATCHES "stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's")
         message(FATAL_ERROR "B did not say its clocks' difference from her law's step:\n${_said}")
     endif()
