@@ -69,7 +69,12 @@
 # **And joining with the first sealed datagrams from the server lost**
 # (`-DSCENE=lost`, impair's `--drop-first-sealed 6`): B's first updates and
 # the law told with them are gone, the law sent again, and B joins on it
-# all the same.
+# all the same. **And B's first initiation lost too**
+# (`--drop-first-initiations 1`): the server hears the copy resent 0.25 s
+# later and counts the steps it holds her on from that, and so must B: its
+# clocks' difference, first known, within 12 steps of her law's step, as
+# client_stovl_join.cmake's lost scene holds the window
+# (docs/status/2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
 #
 # **What must hold**: no wreck; the server said her law to B once
 # (`aircraft N's STOVL law told to its client`), B heard it and began its
@@ -159,7 +164,7 @@ if(SCENE STREQUAL "lost")
     # **The first sealed datagrams from the server lost on their way to B**:
     # its first updates, and the law told with them, sent again by the
     # reliable layer; B joins all the same.
-    set(_lose --drop-first-sealed 6)
+    set(_lose --drop-first-sealed 6 --drop-first-initiations 1)
 endif()
 if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
     set(_a 600 --after 1 --key "${_player}"
@@ -205,6 +210,14 @@ if(_out MATCHES "is a wreck" OR _err MATCHES "is a wreck")
 endif()
 if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 6 of the first 6 sealed datagrams from the server dropped")
     message(FATAL_ERROR "the relay did not drop the first six sealed datagrams:\n${_out}\n${_err}")
+endif()
+# **Her first initiation lost, and the next heard**: the situation built,
+# B's session made on its second copy, sent a quarter of a second after.
+if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 1 of the first 1 initiations from the clients dropped")
+    message(FATAL_ERROR "the relay did not drop B's first initiation:\n${_out}\n${_err}")
+endif()
+if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "glideslope_cli: copy 1 of its initiation heard first, [0-9]+ ms after the first\n")
+    message(FATAL_ERROR "B's session was not made on its second copy:\n${_out}\n${_err}")
 endif()
 file(READ "${_heard_b}" _said)
 # The server's stdout reaches standard error through the pipe, a line at a
@@ -333,6 +346,25 @@ file(WRITE "${WORK}/figures.txt"
 if(_pitch_mdeg GREATER 500)
     message(FATAL_ERROR "her predicted pitch was ${_pitch} degrees off the server's, over half "
                         "a degree:\n${_said}")
+endif()
+# **The steps owed at its join counted from where the server counts them**:
+# her prediction's step 0 is her law's, and flown on from the copy of its
+# initiation the server heard first, the clocks' difference, first known, is
+# her law's step to within 12, the relay's 100 ms one way. Counted from the
+# start of its stay - a round trip, its proof and its ground's making after
+# that copy - it was some 25 steps from it, whichever copy was heard
+# (docs/status/2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+if(SCENE STREQUAL "lost")
+    if(NOT _said MATCHES "stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's")
+        message(FATAL_ERROR "B did not say its clocks' difference from her law's step:\n${_said}")
+    endif()
+    set(_clocks_off "${CMAKE_MATCH_1}")
+    set(_clocks_within 12)
+    if(_clocks_off GREATER _clocks_within OR _clocks_off LESS -${_clocks_within})
+        message(FATAL_ERROR "B's clocks' difference, first known, was ${_clocks_off} steps from "
+                            "her law's, more than ${_clocks_within}: the steps owed at its join "
+                            "were not counted from where the server counts them:\n${_said}")
+    endif()
 endif()
 if(_compared LESS 750)
     message(FATAL_ERROR "only ${_compared} updates were compared:\n${_said}")
