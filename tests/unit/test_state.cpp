@@ -23,6 +23,7 @@
 #include <iterator>
 #include <limits>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1245,108 +1246,137 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
 // from her initiation (docs/status/
 // 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
 //
-// **Built on a stated clock**, in steps of the wall's: the client sends its
-// initiation at 0; the server hears it a one-way trip `ow` on and gives her
-// the aircraft for `giving` steps, then answers; her stay begins `prep` after
-// the answer arrives, and she asks for her levers `pass` steps into it. The
-// server reads the asking up to `read` steps after it arrives, says her
-// levers on the next twenty-fifth of a second, `wait` steps on (0 to 5), and
-// she reads that word `late` steps after it arrives, and begins on it. An
-// input sent then is applied `poll` steps after it arrives. The server's
-// clock is the wall's from her hearing on, less the giving where it let the
-// giving slip. Her placement is the server's step her input is applied at,
-// less the steps she flew from the word, less the word's step: what her
-// clocks' difference, first known, is from the word she began on.
+// **Built on a stated clock**, in steps of the wall's. The client sends its
+// initiation at 0; it reaches the server `out` later, and the server gives
+// her the aircraft for `giving` steps, catching that time up or letting it
+// slip, then answers, `in` back. Her stay begins `prep` after the answer, and
+// she asks for her levers `pass` into it. The asking takes `out`; the server
+// reads it up to `read` late, its clock gains `gain` on the wall's (catching
+// up) before it says her levers on the next twenty-fifth, `wait` on (0 to 5).
+// That word takes `in`, and she reads it `levers_late` late (0 to 4). The word
+// she begins on is `later` steps after it, read `word_late` late (0 to 4). Her
+// round trip is counted on a clock that rounds each end down (`round_asked`,
+// `round_read`, 0 or 1), and the clocks' difference she is placed by is a
+// whole step either way (`round_placed`, -1 to 1). Her input takes `out` and
+// is applied up to `poll` late. **Every part of the bound is built at both its
+// ends**: the answer's -6 to 0, the levers' word read late -4, the word begun
+// on read late +4, the rounding -2 to +2, the poll 0 to +1 - and the trips
+// unequal each way, and a catch-up during the trip. Every combination is
+// built and counted, and so are the distinct placements.
 //
-// Every combination is built, and counted against the number there are.
+// **Not built, and why the bound does not claim them**: a server catching up
+// or letting slip after the word she begins on, which no count at her join
+// can see (the plan's item on a loaded server); a path whose way out changes
+// between her asking and her input, which moves her placement by as much
+// (the network's, not the count's); and an asking answered after it was
+// sent again (its own plan item).
 GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation) {
     using glideslope::frontend::steps_owed_on_levers;
     constexpr long long most = 1920;
-    const long long givings[] = {0, 312, 600};
-    const bool slips[] = {false, true};
-    const long long one_ways[] = {12, 60};
-    const long long preps[] = {0, 120, 480};
-    const long long passes[] = {0, 4};
-    const long long reads[] = {0, 1};
-    const long long waits[] = {0, 1, 2, 3, 4, 5};
-    const long long lates[] = {0, 4};
-    const long long polls[] = {0, 1};
     std::size_t built = 0;
     std::size_t levers_within = 0;
     std::size_t stay_out = 0;
     std::size_t initiation_out = 0;
     std::size_t initiation_out_expected = 0;
-    long long least = 1 << 30;
-    long long greatest = -(1 << 30);
-    for (const long long giving : givings) {
-        for (const bool slip : slips) {
-            for (const long long ow : one_ways) {
-                for (const long long prep : preps) {
-                    for (const long long pass : passes) {
-                        for (const long long read : reads) {
-                            for (const long long wait : waits) {
-                                for (const long long late : lates) {
-                                    for (const long long poll : polls) {
-                                        ++built;
-                                        const long long heard = ow;
-                                        // The server's step at wall time t, after the giving.
-                                        const auto server = [&](long long t) {
-                                            return t - heard - (slip ? giving : 0);
-                                        };
-                                        // Steps it has flown her since hearing her (`steps_into_input`).
-                                        const auto into = [&](long long t) { return server(t); };
-                                        const long long answered = heard + giving + ow;
-                                        const long long stay = answered + prep;
-                                        const long long asked = stay + pass;
-                                        const long long said = asked + ow + read + wait;
-                                        const long long now = said + ow + late;
-                                        const long long word = server(said);
-                                        const long long applied = server(now + ow) + poll;
-                                        const auto placed = [&](long long owed) {
-                                            return applied - owed - word;
-                                        };
-                                        const long long by_levers =
-                                            placed(steps_owed_on_levers(asked, now, most));
-                                        least = std::min(least, by_levers);
-                                        greatest = std::max(greatest, by_levers);
-                                        if (by_levers >= -12 && by_levers <= 7) {
-                                            ++levers_within;
-                                        }
-                                        const long long by_stay = placed(
-                                            std::clamp(now - stay - into(said), 0LL, most));
-                                        if (by_stay < -12 || by_stay > 7) {
-                                            ++stay_out;
-                                        }
-                                        const long long by_initiation =
-                                            placed(std::clamp(now - into(said), 0LL, most));
-                                        if (slip && giving > 0) {
-                                            ++initiation_out_expected;
-                                            if (by_initiation < -12 || by_initiation > 7) {
-                                                ++initiation_out;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+    std::set<long long> placements;
+    for (const long long giving : {0LL, 312LL, 600LL}) {
+     for (const bool slip : {false, true}) {
+      for (const long long out : {12LL, 60LL}) {
+       for (const long long in : {12LL, 60LL}) {
+        for (const long long prep : {0LL, 480LL}) {
+         for (const long long pass : {0LL, 4LL}) {
+          for (const long long read : {0LL, 1LL}) {
+           for (const long long gain : {0LL, 120LL}) {
+            for (const long long wait : {0LL, 1LL, 2LL, 3LL, 4LL, 5LL}) {
+             for (const long long levers_late : {0LL, 4LL}) {
+              for (const long long later : {0LL, 120LL}) {
+               for (const long long word_late : {0LL, 4LL}) {
+                for (const long long round_asked : {0LL, 1LL}) {
+                 for (const long long round_read : {0LL, 1LL}) {
+                  for (const long long round_placed : {-1LL, 0LL, 1LL}) {
+                   for (const long long poll : {0LL, 1LL}) {
+                    ++built;
+                    const long long heard = out;
+                    const long long given = heard + giving;
+                    const long long asked = given + in + prep + pass;
+                    const long long asking_read = asked + out + read;
+                    const long long said = asking_read + wait;
+                    // The server's step at wall time t: the wall's since it
+                    // heard her, less the giving let slip, and the catch-up
+                    // it made once it had read her asking.
+                    const auto server = [&](long long t) {
+                        return t - heard - (slip ? giving : 0) + (t >= asking_read ? gain : 0);
+                    };
+                    const long long levers_read = said + in + levers_late;
+                    const long long begun_said = said + later;
+                    const long long now = begun_said + in + word_late;
+                    const long long word = server(begun_said);
+                    const long long applied = server(now + out) + poll;
+                    const auto placed = [&](long long owed) {
+                        return applied - owed - word + round_placed;
+                    };
+                    const long long by_levers = placed(steps_owed_on_levers(
+                        asked - round_asked, levers_read - round_read, most));
+                    placements.insert(by_levers);
+                    if (by_levers >= -12 && by_levers <= 7) {
+                        ++levers_within;
+                    }
+                    // Steps flown since hearing her (`steps_into_input`):
+                    // the server's step, from nought as it heard her - less
+                    // the giving where it let that slip.
+                    const long long into = server(begun_said);
+                    const long long stay = given + in + prep;
+                    const long long by_stay =
+                        placed(std::clamp(now - stay - into, 0LL, most));
+                    if (by_stay < -12 || by_stay > 7) {
+                        ++stay_out;
+                    }
+                    const long long by_initiation =
+                        placed(std::clamp(now - into, 0LL, most));
+                    if (slip && giving > 0) {
+                        ++initiation_out_expected;
+                        if (by_initiation < -12 || by_initiation > 7) {
+                            ++initiation_out;
                         }
                     }
+                   }
+                  }
+                 }
                 }
+               }
+              }
+             }
             }
+           }
+          }
+         }
         }
+       }
+      }
+     }
     }
-    const std::size_t space = 3 * 2 * 2 * 3 * 2 * 2 * 6 * 2 * 2;
+    const std::size_t space = 3 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 6 * 2 * 2 * 2 * 2 * 2 * 3 * 2;
     check(built == space, "every combination built: " + std::to_string(built) + " of " +
                               std::to_string(space));
     check(levers_within == space,
           "counted from her levers asked, every one within -12 to +7: " +
-              std::to_string(levers_within) + " of " + std::to_string(space) + ", from " +
-              std::to_string(least) + " to " + std::to_string(greatest));
-    check(stay_out == space, "counted from her stay, every one out of it, a round trip "
-                             "behind: " + std::to_string(stay_out) + " of " +
-                                 std::to_string(space));
+              std::to_string(levers_within) + " of " + std::to_string(space));
+    check(placements.size() == 20 && *placements.begin() == -12 && *placements.rbegin() == 7,
+          "every placement from -12 to +7 reached, the bound's both ends: " +
+              std::to_string(placements.size()) + " distinct, from " +
+              std::to_string(*placements.begin()) + " to " +
+              std::to_string(*placements.rbegin()));
+    check(stay_out == space, "counted from her stay, every one out of it: " +
+                                 std::to_string(stay_out) + " of " + std::to_string(space));
     check(initiation_out == initiation_out_expected && initiation_out_expected == space / 3,
           "counted from her initiation, every giving let slip out of it: " +
               std::to_string(initiation_out) + " of " + std::to_string(initiation_out_expected));
+    // **And the clamp reached**: a round trip past sim::most_owed_at_a_join
+    // (16 s) is flown only to it, and her first words are placed the rest
+    // behind - the cap the windowed law path has too, out of the bound.
+    check(steps_owed_on_levers(0, most + 80, most) == most,
+          "a round trip past the most is flown only to the most");
+    check(steps_owed_on_levers(10, 5, most) == 0, "and a read before the asking flies none");
 }
 
 namespace {

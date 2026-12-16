@@ -2138,10 +2138,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: a built catch-up that outlasts the window, red counted
       as now and green with the fix.* Done 2026-12-16.
 - [x] **The slipping S.23 join builds its twelve steps**: the test server
-      lets her join's own hold-up slip and holds a slip as she first asks
-      for her levers, so she always begins on a word behind her clock.
-      *Verification: the scene's catch-up is twelve or more joining early,
-      late and under load; red with the slip left to the clock.*
+      holds a slip as she first asks for her levers, so she always begins
+      on a word behind her clock. *Verification: the scene's catch-up is
+      the slip held at her join plus twelve or more, quiet and beside 40
+      busy loops; red with the slip said but not held.*
 - [ ] **A join's giving is counted before her client's clock begins**: the
       steps a server owes while giving her the aircraft (her terrain, 2.6 s
       in debug) count into her first steps, so every joining client starts
