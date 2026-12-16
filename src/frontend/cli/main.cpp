@@ -456,7 +456,7 @@ bool connect_hand_over_when_slowing = false;
 // (server_stovl_take_over.cmake). **(`--selector-off-once-handed-over`)**:
 // with `--stovl-land`, its pilot's STOVL selector is off from the hand-over
 // on, the rest of the stick as it was: a person taking her back on a
-// conventional selector.
+// conventional selector, who moves the lever once she is converted back.
 bool connect_when_converting_back = false;
 bool connect_selector_off_once_handed_over = false;
 // **(`--from-held`)**: with `--predict`, it joins as the windowed client does
@@ -2447,6 +2447,16 @@ public:
                 }
                 c.left_brake = 0.8;
                 c.right_brake = 0.6;
+            }
+            // **Her selector off, converted back, her lever moved**: with
+            // her pilot's hands off her law holds her converted back
+            // (sim::Controller, `hands_off`), so a person flying her on
+            // moves the lever, and she is let go.
+            if (selector_off_ && prediction_ && prediction_->laws() &&
+                prediction_->laws()->transition() &&
+                prediction_->laws()->transition()->stage() ==
+                    glideslope::sim::Transition::Stage::wing_borne) {
+                c.throttle = 0.8;
             }
         }
         return c;
