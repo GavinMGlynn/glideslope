@@ -73,14 +73,20 @@ std::optional<ClientSession> ClientSession::join(const platform::Address& server
     Initiator initiator(mine, theirs);
     Writer w = begin(Type::handshake_initiation);
     w.bytes(initiator.begin(all_of(asking.payload)));
+    // **Each copy numbered** (net::number_copy), this one 0: the server
+    // says which it heard first, and counts from hearing it.
+    w.u16(0);
     const std::vector<std::uint8_t> first = w.take();
     if (asking.before_sending && !asking.before_sending(all_of(first))) {
         return fail(NotJoined::held_back);
     }
-    const auto initiated = std::chrono::steady_clock::now();
+    // When each copy went, by its number.
+    std::vector<std::chrono::steady_clock::time_point> copies_sent{
+        std::chrono::steady_clock::now()};
     if (!socket->send(server, all_of(first))) {
         return fail(NotJoined::cannot_send);
     }
+    std::vector<std::uint8_t> copy = first;
 
     // **Resent while nothing comes**: a handshake over UDP has to expect its
     // first datagram to be lost, and a server that is not listening yet
@@ -108,12 +114,20 @@ std::optional<ClientSession> ClientSession::join(const platform::Address& server
                     return fail(NotJoined::refused);
                 }
                 if (envelope.type == Type::handshake_response) {
+                    std::vector<std::uint8_t> said;
                     const auto session =
                         initiator.finish(std::span<const std::uint8_t>(into.data(), got)
-                                             .subspan(envelope_size));
-                    if (!session) {
+                                             .subspan(envelope_size),
+                                         &said);
+                    // **The copy the server heard first**, which its answer
+                    // says (since version 37). Its number came in the clear;
+                    // one past any sent is taken as the newest.
+                    const auto heard = read_copy_heard(all_of(said));
+                    if (!session || !heard) {
                         return fail(NotJoined::did_not_open);
                     }
+                    const std::size_t heard_copy =
+                        std::min<std::size_t>(*heard, copies_sent.size() - 1);
                     ClientSession out;
                     out.socket_ = std::make_unique<platform::UdpSocket>(
                         std::move(*socket));
@@ -122,7 +136,9 @@ std::optional<ClientSession> ClientSession::join(const platform::Address& server
                     out.sealing_ = std::make_unique<Sealer>(session->sending);
                     out.opening_ = std::make_unique<Unsealer>(session->receiving);
                     out.initiation_ = first;
-                    out.initiated_ = initiated;
+                    out.initiated_ = copies_sent[heard_copy];
+                    out.first_initiated_ = copies_sent.front();
+                    out.copy_heard_ = heard_copy;
                     out.answer_.assign(into.begin(),
                                        into.begin() + static_cast<std::ptrdiff_t>(got));
                     out.mine_key_ = mine;
@@ -136,7 +152,16 @@ std::optional<ClientSession> ClientSession::join(const platform::Address& server
             return fail(NotJoined::no_answer);
         }
         if (waited - sent_at_s >= asking.resend_every_s) {
-            (void)socket->send(server, all_of(first));
+            // The same Noise message, numbered one more - the last number
+            // kept for every copy after it, which a server not listening
+            // for 4.5 hours of quarter-seconds would hear.
+            const auto number = static_cast<std::uint16_t>(
+                std::min<std::size_t>(copies_sent.size(), 65535));
+            number_copy(copy, number);
+            if (number == copies_sent.size()) {
+                copies_sent.push_back(std::chrono::steady_clock::now());
+            }
+            (void)socket->send(server, all_of(copy));
             sent_at_s = waited;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));

@@ -1359,8 +1359,12 @@ static int run_program(int argc, char** argv) {
         std::optional<glideslope::net::ClientSession> session;
         std::optional<glideslope::client::Online> online;
         std::optional<glideslope::client::Joined> joined;
-        // **When its initiation was first sent**, on this client's clock
-        // (net::ClientSession::initiated_at): the server began counting the
+        // **When the copy of its initiation the server heard first was
+        // sent**, on this client's clock (net::ClientSession::initiated_at;
+        // counted from the first copy, with it lost, the window flew some 30
+        // steps too many, docs/status/
+        // 2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md):
+        // the server began counting the
         // steps it holds her on (`steps_into_input`) when it heard it, and
         // an input sent that much after it arrives that much after. Counted
         // from when the session was made - its answer heard, a round trip
@@ -1449,10 +1453,18 @@ static int run_program(int argc, char** argv) {
             // flies alone and says so.
             initiated_s =
                 std::chrono::duration<double>(session->initiated_at() - started).count();
+            const std::size_t copy_heard = session->copy_heard();
+            const double heard_after_first_s =
+                std::chrono::duration<double>(session->initiated_at() -
+                                              session->first_initiated_at())
+                    .count();
             online.emplace(std::move(*session), [&] { return seconds_since_start(); });
-            std::printf("glideslope: its session made %.0f ms after its initiation was first "
-                        "sent\n",
-                        (seconds_since_start() - initiated_s) * 1000.0);
+            // **And which copy the server heard first** (since protocol 37):
+            // the first lost, the server counts from a resent one.
+            std::printf("glideslope: its session made %.0f ms after the copy of its initiation "
+                        "the server heard first was sent, copy %zu, %.0f ms after the first\n",
+                        (seconds_since_start() - initiated_s) * 1000.0, copy_heard,
+                        heard_after_first_s * 1000.0);
             std::fflush(stdout);
             if (o.take_overs_sent_late) {
                 online->send_take_overs_late();

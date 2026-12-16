@@ -67,8 +67,15 @@ struct StandIn {
                 continue;
             }
             net::Responder responder(key);
-            const auto answer = responder.answer(
+            // The Noise message, its copy's number after it (since version
+            // 37), and that number said in the answer.
+            const auto copy = net::read_initiation_copy(
                 std::span<const std::uint8_t>(got).subspan(glideslope::net::envelope_size));
+            if (!copy) {
+                return false;
+            }
+            const std::vector<std::uint8_t> says = net::write_copy_heard(copy->copy);
+            const auto answer = responder.answer(copy->noise, bytes_of(says));
             if (!answer) {
                 return false;
             }

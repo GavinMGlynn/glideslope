@@ -1833,9 +1833,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       Done 2026-12-15: counted from its first initiation, and again for the
       time the flying took; the scene holds it within 12 steps, red at 77
       and 149 with the change reverted, 0 to 2 in five loaded runs.
-- [ ] **The windowed client's steps owed at a join are not counted too many
-      when its initiation is lost**: it counts from the first copy sent, the
-      server from the copy it hears, some 30 steps later for each copy lost.
+- [x] **The windowed client's steps owed at a join are not counted too many
+      when its initiation is lost**: each copy is numbered and the answer says
+      which the server heard (protocol 37); both clients count from that one.
       *Verification: the windowed lost-datagram join scene with its first
       initiation dropped, its clocks' difference within 12 steps of the law's.*
 - [x] **The windowed braked join scene keeps her off the ground**: her

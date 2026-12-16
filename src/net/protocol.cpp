@@ -216,4 +216,41 @@ bool read_envelope(Reader& reader, Envelope& out, Refusal& why) {
     return true;
 }
 
+void number_copy(std::vector<std::uint8_t>& datagram, std::uint16_t copy) {
+    if (datagram.size() < envelope_size + copy_number_size) {
+        return;
+    }
+    Writer w;
+    w.u16(copy);
+    std::copy(w.out().begin(), w.out().end(),
+              datagram.end() - static_cast<std::ptrdiff_t>(copy_number_size));
+}
+
+std::optional<InitiationCopy> read_initiation_copy(std::span<const std::uint8_t> body) {
+    if (body.size() <= copy_number_size) {
+        return std::nullopt;
+    }
+    const std::size_t noise = body.size() - copy_number_size;
+    Reader r(body.subspan(noise));
+    InitiationCopy out;
+    out.noise = body.first(noise);
+    out.copy = r.u16();
+    return out;
+}
+
+std::vector<std::uint8_t> write_copy_heard(std::uint16_t copy) {
+    Writer w;
+    w.u16(copy);
+    return w.take();
+}
+
+std::optional<std::uint16_t> read_copy_heard(std::span<const std::uint8_t> payload) {
+    Reader r(payload);
+    const std::uint16_t copy = r.u16();
+    if (!r.done()) {
+        return std::nullopt;
+    }
+    return copy;
+}
+
 } // namespace glideslope::net

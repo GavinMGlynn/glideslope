@@ -10,6 +10,7 @@
 #include "net/state.hpp"
 #include "platform/socket.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <functional>
@@ -162,6 +163,58 @@ GLIDESLOPE_TEST(a_stranger_on_the_port_cannot_complete_a_session) {
           "and could make nothing of it");
 }
 
+// **A session counts from the copy of its initiation the server heard
+// first**, not the first sent (since protocol 37): the server counts the
+// steps it holds a joining aircraft on from hearing it. A stand-in server
+// throws the first copy away and answers the second, saying so; the
+// session's `initiated_at()` is then that copy's time, a resend interval
+// after the first's. Counted from the first, the window flew 29 steps too
+// many (docs/status/2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
+GLIDESLOPE_TEST(a_session_counts_from_the_copy_of_its_initiation_the_server_heard_first) {
+    auto server_socket = UdpSocket::bound(0);
+    check(server_socket.has_value(), "the stand-in server has a socket");
+    const KeyPair server_key = glideslope::net::mint_key_pair();
+    const std::string where = "127.0.0.1:" + std::to_string(server_socket->port());
+    std::optional<glideslope::net::ClientSession> client;
+    std::thread connecting([&] {
+        if (auto made = glideslope::net::ClientSession::connect(where, server_key.publik.text(),
+                                                                0, 5.0, 0.25)) {
+            client.emplace(std::move(*made));
+        }
+    });
+    Address from;
+    const std::vector<std::uint8_t> lost = wait_for(*server_socket, from);
+    const std::vector<std::uint8_t> heard = wait_for(*server_socket, from);
+    const auto first = glideslope::net::read_initiation_copy(
+        std::span<const std::uint8_t>(lost).subspan(glideslope::net::envelope_size));
+    const auto second = glideslope::net::read_initiation_copy(
+        std::span<const std::uint8_t>(heard).subspan(glideslope::net::envelope_size));
+    check(first && second && first->copy == 0 && second->copy == 1,
+          "the first copy is numbered 0 and the resent one 1");
+    check(first && second &&
+              std::equal(first->noise.begin(), first->noise.end(), second->noise.begin(),
+                         second->noise.end()),
+          "and both are the same Noise message");
+    Responder responder(server_key);
+    const std::vector<std::uint8_t> says = glideslope::net::write_copy_heard(1);
+    const auto answer = responder.answer(second->noise, all_of(says));
+    check(answer.has_value(), "the stand-in server answers the second");
+    glideslope::net::Writer aw =
+        glideslope::net::begin(glideslope::net::Type::handshake_response);
+    aw.bytes(answer->message);
+    const std::vector<std::uint8_t> reply = aw.take();
+    check(server_socket->send(from, all_of(reply)), "the answer is sent");
+    connecting.join();
+    check(client.has_value(), "the client completed its session");
+    const double after_s = std::chrono::duration<double>(client->initiated_at() -
+                                                         client->first_initiated_at())
+                               .count();
+    check(client->copy_heard() == 1, "it knows the server heard its second copy first");
+    check(after_s >= 0.25, "and counts from that copy, a resend interval after the first");
+    std::printf("  counted from copy %zu, %.0f ms after the first\n", client->copy_heard(),
+                after_s * 1000.0);
+}
+
 // **A client whose first sealed datagram is lost still proves its session.**
 // A server sends a session nothing but its handshake answer until something
 // sealed under it has opened (docs/TRANSPORT.md), so a client that sealed one
@@ -194,8 +247,12 @@ GLIDESLOPE_TEST(a_client_whose_first_sealed_datagram_is_lost_still_proves_its_se
     const std::vector<std::uint8_t> arrived = wait_for(*server_socket, from);
     check(!arrived.empty(), "the stand-in server heard the initiation");
     Responder responder(server_key);
-    const auto answer = responder.answer(
+    // The Noise message, and the copy heard said in the answer (since 37).
+    const auto copy = glideslope::net::read_initiation_copy(
         std::span<const std::uint8_t>(arrived).subspan(glideslope::net::envelope_size));
+    check(copy.has_value(), "it carries its copy's number");
+    const std::vector<std::uint8_t> says = glideslope::net::write_copy_heard(copy->copy);
+    const auto answer = responder.answer(copy->noise, all_of(says));
     check(answer.has_value(), "and answers it");
     glideslope::net::Writer aw =
         glideslope::net::begin(glideslope::net::Type::handshake_response);

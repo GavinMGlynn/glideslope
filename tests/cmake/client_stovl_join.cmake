@@ -26,6 +26,9 @@
 # (`-DSCENE=lost`, impair's `--drop-first-sealed 6`), as
 # server_stovl_join.cmake's lost scene: B's first updates and the law told
 # with them are gone, the law sent again, and B joins on it all the same.
+# **And B's first initiation lost too** (`--drop-first-initiations 1`): the
+# server hears the copy resent 0.25 s later, and counts from that, as B must
+# (docs/status/2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
 # B flies on to its tick 3,600 (30 s), and then also must hold: the first
 # input B sent after joining - which its prediction flies her on while the
 # server flies her on what it holds her on, until that input arrives - is
@@ -115,7 +118,7 @@ set(_shot_at 120)
 set(_loading --loading vertical_landing)
 set(_a_does --stovl-bank-at 2100 --leave-once-bank-held)
 if(SCENE STREQUAL "lost")
-    set(_lose --drop-first-sealed 6)
+    set(_lose --drop-first-sealed 6 --drop-first-initiations 1)
     set(_shot_at 3600)
 elseif(SCENE STREQUAL "braked")
     set(_shot_at 3600)
@@ -218,6 +221,14 @@ endif()
 if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 6 of the first 6 sealed datagrams from the server dropped")
     message(FATAL_ERROR "the relay did not drop the first six sealed datagrams:\n${_out}\n${_err}")
 endif()
+# **Her first initiation lost, and the next heard**: the situation built,
+# B's session made on its second copy, sent a quarter of a second after.
+if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 1 of the first 1 initiations from the clients dropped")
+    message(FATAL_ERROR "the relay did not drop B's first initiation:\n${_out}\n${_err}")
+endif()
+if(SCENE STREQUAL "lost" AND NOT _said MATCHES "glideslope: its session made [0-9]+ ms after the copy of its initiation the server heard first was sent, copy 1, [0-9]+ ms after the first\n")
+    message(FATAL_ERROR "B's session was not made on its second copy:\n${_said}")
+endif()
 if(NOT _said MATCHES "glideslope: stovl: predicted pitch within ([0-9]+)\\.([0-9][0-9][0-9]) degrees of the server's over ([0-9]+) updates compared")
     message(FATAL_ERROR "B did not say its pitch error since begun on her law:\n${_said}")
 endif()
@@ -289,6 +300,8 @@ endif()
 # steps after the server began counting - and once, not again for the 400
 # to 1,200 ms the flying took, it was 61 to 149 steps from it
 # (docs/status/2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+# Counted from its first copy, lost, not the copy the server heard, it was
+# some 30 steps from it (2026-12-16).
 if(SCENE STREQUAL "lost")
     if(NOT _said MATCHES "glideslope: stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's")
         message(FATAL_ERROR "B did not say its clocks' difference from her law's step:\n${_said}")

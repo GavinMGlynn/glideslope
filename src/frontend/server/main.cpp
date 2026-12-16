@@ -6587,6 +6587,16 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
 
     switch (envelope.type) {
     case glideslope::net::Type::handshake_initiation: {
+        // **The Noise message, and the number of its copy** (since version
+        // 37, net::read_initiation_copy): every copy is the same message,
+        // and the answer says which was heard first, from which the steps a
+        // joining aircraft is held are counted (`steps_into_input`). One too
+        // short to carry a number is no initiation, and is refused as one
+        // that does not complete.
+        const auto numbered = glideslope::net::read_initiation_copy(body);
+        const std::span<const std::uint8_t> noise =
+            numbered ? numbered->noise : std::span<const std::uint8_t>{};
+        const std::uint16_t copy_heard = numbered ? numbered->copy : 0;
         const auto already = connections.find(who);
         if (already != connections.end()) {
             // **An address that already has a session is not given another
@@ -6604,8 +6614,8 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             // price of one datagram. So a different one is dropped in
             // silence, and the address is usable again once the timeout
             // sweep has let the old session go.
-            if (body.size() == already->second.initiation.size() &&
-                std::equal(body.begin(), body.end(),
+            if (noise.size() == already->second.initiation.size() &&
+                std::equal(noise.begin(), noise.end(),
                            already->second.initiation.begin())) {
                 // **Not heard from, for this.** A copy of an initiation is
                 // anybody's to send, so it keeps no session alive: an
@@ -6625,7 +6635,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
         // again** (see `Taken`): a copy that arrives after its session has
         // gone makes nothing. Said once for each initiation, so that a test
         // can tell a copy dropped from one that never arrived.
-        const auto remembered = Taken::key_of(body, who);
+        const auto remembered = Taken::key_of(noise, who);
         if (remembered && taken.has(*remembered)) {
             if (!taken.first_said(*remembered)) {
                 return;
@@ -6666,7 +6676,12 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
         // (net::read_joining, net::read_asked_aircraft), or nothing after the
         // layout.
         std::vector<std::uint8_t> payload;
-        const auto answer = responder.answer(body, {}, &payload);
+        // **The answer's payload says the copy heard first**, so that its
+        // client counts from the copy it sent then; a resend is answered
+        // with this same answer, so it says that copy still.
+        const std::vector<std::uint8_t> says = glideslope::net::write_copy_heard(copy_heard);
+        const auto answer = responder.answer(
+            noise, std::span<const std::uint8_t>(says.data(), says.size()), &payload);
         if (!answer) {
             if (full) {
                 refuse(socket, from, glideslope::net::Refusal::server_full);
@@ -6729,7 +6744,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             std::make_unique<glideslope::net::Unsealer>(answer->session.receiving);
         c.last_heard_s = now_s;
         c.admitted_s = now_s;
-        c.initiation.assign(body.begin(), body.end());
+        c.initiation.assign(noise.begin(), noise.end());
         // **A slot is not an aeroplane.** A server with nothing to fly has no
         // terrain loaded and nowhere to put one, so the client gets a slot
         // and no aircraft, and its state updates say so with `no_aircraft`.
@@ -6781,6 +6796,13 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             c.bytes_out += out.size();
         }
         connections[who] = std::move(c);
+        // **A copy past the first heard first, said**, for a test that
+        // loses the first to hold the client to it.
+        if (copy_heard > 0 && o.headless) {
+            std::printf("admitted %s on copy %u of its initiation, the first heard\n",
+                        who.c_str(), static_cast<unsigned>(copy_heard));
+            std::fflush(stdout);
+        }
         // **At most `most_unproven_per_key` unproven sessions on a key**, the
         // oldest let go to make room: a replayer with one captured initiation
         // and many addresses holds no more than that, and the newest - an

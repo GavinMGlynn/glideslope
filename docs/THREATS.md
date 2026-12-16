@@ -244,6 +244,15 @@ review of PR #53:
   initiation. Clients seal something at once to be sent the rest.
 - **At most two unproven sessions per key**, the oldest let go for a newer,
   so an honest restart is never the one refused.
+- **A copy's number is in the clear** (since protocol `25`): each copy of
+  an initiation is numbered after its Noise message, and the answer says,
+  sealed, which copy the server heard first. Whoever can change a datagram
+  in flight can change the number, and with it only where the client
+  begins counting the steps it owes at its join - capped
+  (`sim::most_owed_at_a_join`), put right by the clocks' difference measured
+  after, and no more than holding the datagram back would do. A copy with
+  another number is the same initiation to the server: it is matched on
+  its Noise message alone, so numbering admits no second session.
 
 Held by `a_second_session_for_a_key_takes_over_its_players_slot_and_aircraft`
 (two aircraft with the sharing taken out),
