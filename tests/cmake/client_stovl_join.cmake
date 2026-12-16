@@ -44,12 +44,23 @@
 # scenes of the same names build it, where her brakes and selector held
 # (`GIVEN_STATE`, since protocol 36) are what B must fly:
 #
-#   braked    A, 2,100 inputs after selecting, puts her selector off and
-#              her brakes on, the left at 0.8 and the right at 0.6
-#              (`--stovl-off-braked-at 2100`), and leaves without a word
+#   braked    A, once her law has slowed her jet-borne under 60 KCAS,
+#              puts her selector off and her brakes on, the left at 0.8
+#              and the right at 0.6 (`--stovl-off-braked-at 0
+#              --stovl-off-braked-below 60`), and leaves without a word
 #              once the server has applied that input, her law still
-#              converting her back (`--leave-once-braked`). The window's
-#              own brakes were off.
+#              flying her (`--leave-once-braked`). The window's own brakes
+#              were off. **Under 60 KCAS, an event, not 2,100 inputs**:
+#              her law gathers her back to her conversion speed, 200
+#              KCAS, at 3 kt a second, so she is jet-borne some 45 s, past
+#              B's 30 s. Put off 2,100 inputs after selecting, she was at
+#              199 KCAS: she converted back within seconds - given in
+#              stage 1 on CI's release runs - wing-borne her law let go,
+#              the window's hands-off stick flew her into the ground, and
+#              the server began her again 12.5 km off. So B is given her
+#              jet-borne, and no word of a wreck is heard
+#              (docs/status/2026-12-16-the-windowed-braked-join-scene-
+#              keeps-her-off-the-ground.md).
 #   heavy      A flies her at her model's own loading, too heavy to hover:
 #              her law holds her wing-borne and asks no hover, her
 #              selector held on. 600 inputs after selecting A puts her
@@ -108,7 +119,7 @@ if(SCENE STREQUAL "lost")
     set(_shot_at 3600)
 elseif(SCENE STREQUAL "braked")
     set(_shot_at 3600)
-    set(_a_does --stovl-off-braked-at 2100 --leave-once-braked)
+    set(_a_does --stovl-off-braked-at 0 --stovl-off-braked-below 60 --leave-once-braked)
 elseif(SCENE STREQUAL "heavy")
     set(_shot_at 3600)
     set(_loading)
@@ -167,7 +178,8 @@ if(SCENE STREQUAL "braked" OR SCENE STREQUAL "heavy")
     # converting her back, or holding her wing-borne too heavy to hover.
     file(READ "${_heard_a}" _a_said)
     if(SCENE STREQUAL "braked")
-        set(_a_left "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage [0-9]")
+        # Put on jet-borne, under 60 KCAS (checked below).
+        set(_a_left "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage 2; put on at ([0-9]+)\\.[0-9]+ KCAS")
         set(_held_line "left_brake 0.8000 right_brake 0.6000 selector 0.0000")
     else()
         set(_a_left "stovl: left once her selector was on and her brakes on, and the server had that input, her law still flying her in stage 0")
@@ -176,11 +188,15 @@ if(SCENE STREQUAL "braked" OR SCENE STREQUAL "heavy")
     if(NOT _a_said MATCHES "${_a_left}")
         message(FATAL_ERROR "A did not leave as the ${SCENE} scene needs:\n${_a_said}")
     endif()
+    if(SCENE STREQUAL "braked" AND CMAKE_MATCH_1 GREATER_EQUAL 60)
+        message(FATAL_ERROR "A put her brakes on at ${CMAKE_MATCH_1} KCAS, not under 60:\n${_a_said}")
+    endif()
     if(NOT _err MATCHES "held until its client's first input on [^\n]* ${_held_line}\n")
         message(FATAL_ERROR "the server did not hold her on ${_held_line}:\n${_err}")
     endif()
-    if(SCENE STREQUAL "braked" AND _stage EQUAL 0)
-        message(FATAL_ERROR "B was given her wing-borne, her law no longer converting her:\n${_err}")
+    if(SCENE STREQUAL "braked" AND NOT _stage EQUAL 2)
+        message(FATAL_ERROR "B was given her in stage ${_stage}, not jet-borne: the scene "
+                            "needs her law to fly her jet-borne past B's flight:\n${_a_said}\n${_err}")
     endif()
     if(SCENE STREQUAL "heavy" AND NOT _stage EQUAL 0)
         message(FATAL_ERROR "B was given her in stage ${_stage}, not held wing-borne:\n${_err}")
@@ -193,6 +209,11 @@ if(SCENE STREQUAL "join" OR NOT DEFINED SCENE)
     message(STATUS "the client with the window joined on her law: stage ${_stage}, ${_bank} "
                    "degrees of bank held")
     return()
+endif()
+# **No word of a wreck**: wrecked, she is begun again elsewhere, and the
+# prediction compared across that is the server's restart, not her law.
+if(NOT _said MATCHES "glideslope: 0 words on its own aircraft said it was a wreck\n")
+    message(FATAL_ERROR "B heard her said to be a wreck, or did not say:\n${_said}")
 endif()
 if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 6 of the first 6 sealed datagrams from the server dropped")
     message(FATAL_ERROR "the relay did not drop the first six sealed datagrams:\n${_out}\n${_err}")

@@ -415,7 +415,17 @@ bool connect_leave_once_bank_held = false;
 // applied the first such input and her law still flies her: the event a
 // client joining her on her key then waits for
 // (server_stovl_join.cmake's braked and heavy scenes), not a time.
+// **(`--stovl-off-braked-below KT`)**: with `--stovl-off-braked-at`, not
+// from N inputs after the selection but from the first input past them at
+// which her law flies her jet-borne under KT KCAS: an event, so that her
+// conversion back takes as long as the scene needs. Put off 70 s after
+// selecting she was at 199 KCAS, a knot under her conversion speed, and
+// converted back seconds later - wing-borne, the controls her joining
+// client's hands-off stick, and into the ground (client_stovl_join.cmake's
+// braked scene; docs/status/2026-12-16-the-windowed-braked-join-scene-keeps-
+// her-off-the-ground.md).
 long connect_stovl_off_braked_at = -1;
+double connect_stovl_off_braked_below_kcas = -1.0;
 bool connect_stovl_selector_stays = false;
 bool connect_leave_once_braked = false;
 // **(`--until-rolled N S`)**: with `--fly`, it leaves once the server's word
@@ -882,7 +892,9 @@ void print_usage(std::FILE* out) {
         "                            holds the bank and the server has the input\n"
         "                            --stovl-off-braked-at N (with --stovl-land) puts\n"
         "                            her selector off and brakes on from N after\n"
-        "                            selecting; --stovl-braked-at N the brakes alone;\n"
+        "                            selecting (--stovl-off-braked-below KT: and\n"
+        "                            once jet-borne under KT KCAS);\n"
+        "                            --stovl-braked-at N the brakes alone;\n"
         "                            --leave-once-braked then leaves once the server\n"
         "                            has that input, her law still flying\n"
         "                            --from-held (with --predict) sends what the\n"
@@ -2423,7 +2435,12 @@ public:
             if (stovl_bank_at_ >= 0 && after >= stovl_bank_at_ && after < stovl_bank_at_ + 60) {
                 c.aileron = 1.0;
             }
-            if (stovl_off_braked_at_ >= 0 && after >= stovl_off_braked_at_) {
+            if (stovl_off_braked_at_ >= 0 && after >= stovl_off_braked_at_ && !stovl_off_from_ &&
+                (stovl_off_below_kcas_ < 0.0 || stovl_jet_borne_under(stovl_off_below_kcas_))) {
+                stovl_off_from_ = sequence;
+                stovl_off_kcas_ = aircraft_ ? aircraft_->property("velocities/vc-kts") : 0.0;
+            }
+            if (stovl_off_from_ && sequence >= *stovl_off_from_) {
                 if (!stovl_selector_stays_) {
                     c.stovl = 0.0;
                 }
@@ -2434,20 +2451,33 @@ public:
         return c;
     }
     // `--stovl-off-braked-at`.
-    void stovl_off_braked(long at, bool selector_stays) {
+    void stovl_off_braked(long at, bool selector_stays, double below_kcas) {
         stovl_off_braked_at_ = at;
         stovl_selector_stays_ = selector_stays;
+        stovl_off_below_kcas_ = below_kcas;
+    }
+    // `--stovl-off-braked-below`: her prediction's law flies her jet-borne,
+    // under `kcas`.
+    bool stovl_jet_borne_under(double kcas) const {
+        return aircraft_ && prediction_ && prediction_->laws() &&
+               prediction_->laws()->transition() &&
+               prediction_->laws()->transition()->stage() ==
+                   glideslope::sim::Transition::Stage::jet_borne &&
+               aircraft_->property("velocities/vc-kts") < kcas;
+    }
+    // Her KCAS at the input that put her brakes on, as her prediction had it.
+    double stovl_off_kcas() const {
+        return stovl_off_kcas_;
     }
     // **Her brakes on (and her selector off, but with `--stovl-braked-at`),
     // the server has it, and her law still flies her**
     // (`--leave-once-braked`): the stage her law is in, or none.
     std::optional<int> off_braked_and_applied() const {
-        if (stovl_off_braked_at_ < 0 || !stovl_selected_at_ || !prediction_ ||
-            !prediction_->laws() || !prediction_->laws()->transition()) {
+        if (!stovl_off_from_ || !prediction_ || !prediction_->laws() ||
+            !prediction_->laws()->transition()) {
             return std::nullopt;
         }
-        const long off = static_cast<long>(*stovl_selected_at_) + stovl_off_braked_at_;
-        if (static_cast<long>(applied_seen_) < off) {
+        if (applied_seen_ < *stovl_off_from_) {
             return std::nullopt;
         }
         return static_cast<int>(prediction_->laws()->transition()->stage());
@@ -4942,6 +4972,10 @@ private:
     long stovl_bank_at_ = -1;
     long stovl_off_braked_at_ = -1;
     bool stovl_selector_stays_ = false;
+    double stovl_off_below_kcas_ = -1.0;
+    // The input her brakes went on from, and her KCAS then.
+    std::optional<std::uint32_t> stovl_off_from_;
+    double stovl_off_kcas_ = 0.0;
     bool from_held_ = false;
     // **The nudge** (`--nudge`): whether asked for, the input and this
     // client's step it began and ended at, and the first of each heard
@@ -5447,7 +5481,8 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
             }
             predicting->stovl_stick(connect_stovl_level, connect_stovl_bank_at);
             predicting->stovl_off_braked(connect_stovl_off_braked_at,
-                                         connect_stovl_selector_stays);
+                                         connect_stovl_selector_stays,
+                                         connect_stovl_off_braked_below_kcas);
         }
         if (connect_from_held) {
             predicting->from_held(connect_nudge);
@@ -5643,11 +5678,13 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
         }
         if (connect_leave_once_braked && predicting) {
             if (const auto stage = predicting->off_braked_and_applied()) {
-                char line[160];
+                char line[220];
                 std::snprintf(line, sizeof line,
                               "stovl: left once her selector was %s and her brakes on, and the "
-                              "server had that input, her law still flying her in stage %d",
-                              connect_stovl_selector_stays ? "on" : "off", *stage);
+                              "server had that input, her law still flying her in stage %d; "
+                              "put on at %.3f KCAS",
+                              connect_stovl_selector_stays ? "on" : "off", *stage,
+                              predicting->stovl_off_kcas());
                 say_heard(line);
                 break;
             }
@@ -7754,6 +7791,10 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--stovl-off-braked-at" && i + 1 < args.size()) {
                     connect_stovl_off_braked_at = std::stol(std::string(args[++i]));
+                    continue;
+                }
+                if (args[i] == "--stovl-off-braked-below" && i + 1 < args.size()) {
+                    connect_stovl_off_braked_below_kcas = std::stod(std::string(args[++i]));
                     continue;
                 }
                 if (args[i] == "--stovl-braked-at" && i + 1 < args.size()) {

@@ -3921,7 +3921,7 @@ add_test(NAME the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_
         -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
 set_tests_properties(the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE LABELS nightly)
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_braked)
 # **And at a loading too heavy to hover, her selector held on while her law
 # asks no hover**, as the command-line client's heavy scene: the window
