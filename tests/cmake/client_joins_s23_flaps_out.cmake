@@ -3,7 +3,7 @@
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
-#         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1]
+#         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DAFTER=<s>]
 #         -P client_joins_s23_flaps_out.cmake
 #
 # **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
@@ -16,7 +16,17 @@
 # 9879 here (136 steps caught up). Built, not hoped for: it fails unless the
 # prediction began by catching up at least twelve steps, a tenth of a second
 # - more than her motor needs to wind her flaps in past the thousandth this
-# allows.
+# allows. **The slip is held at her join** (`--test-slip-at-join`), as her
+# client first asks for her levers (`WATCH`) and before any word with them,
+# which she begins on - and said once; and the steps owed for the time giving
+# her the aircraft took (her terrain loaded, 2.6 s in a debug build) are let
+# slip, not counted into her steps before her clock began. On the clock alone
+# the slip fell where it fell, and a client quick to build her began on the
+# first word, before any slip since joining - 9 caught up on macOS release
+# (run 49664532664) where a slower build began 1.1 s on with 137; held at her
+# levers alone, the giving's 281 steps outweighed it, and none were. AFTER, the client's wait before joining (1 s), is for a run by hand
+# joining later; seen red with the slip on the clock alone and a join begun
+# at once.
 #
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
@@ -79,6 +89,9 @@ execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
+if(NOT DEFINED AFTER)
+    set(AFTER 1)
+endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_heard "${WORK}/heard.txt")
@@ -88,11 +101,11 @@ file(REMOVE "${_heard}")
 set(_slip)
 set(_held_s 20)
 if(SLIPPING)
-    set(_slip --test-slip 0.5 200)
+    set(_slip --test-slip 0.5 200 --test-slip-at-join)
     set(_held_s 40)
 endif()
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
+    COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
             --aircraft short_s23 --predict --from-held --until-held ${_held_s}
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
@@ -128,6 +141,18 @@ if(NOT _said MATCHES "prediction begun: at [0-9.]+ s, ([0-9]+) steps caught up")
     message(FATAL_ERROR "the client did not say how its prediction began:\n${_said}")
 endif()
 set(_caught_up "${CMAKE_MATCH_1}")
+if(SLIPPING)
+    # One join, so one slip held at it: counted, not believed.
+    string(REGEX MATCHALL "held up to slip [0-9]+ steps at a player's join" _at_joins "${_err}")
+    list(LENGTH _at_joins _joins_slipped)
+    if(NOT _joins_slipped EQUAL 1)
+        message(FATAL_ERROR "the server said ${_joins_slipped} slips held at a join, not the "
+                            "one for her one join:\n${_err}")
+    endif()
+    string(REGEX MATCH "held up to slip ([0-9]+) steps at a player's join at ([0-9.]+) s" _ "${_err}")
+    message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
+                   "${CMAKE_MATCH_2} s on its clock")
+endif()
 if(SLIPPING AND _caught_up LESS 12)
     message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the twelve "
                         "a server letting steps slip is here to make:\n${_said}")

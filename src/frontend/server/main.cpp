@@ -268,6 +268,15 @@ struct Options {
     // slow to catch up does (net::CatchingUp); zero is never.
     double test_slip_every_s = 0.0;
     std::int64_t test_slip_steps = 0;
+    // For a test: **a slip at each join** (`--test-slip-at-join`) - with
+    // `--test-slip`, one of its slips held as a player given her aircraft on
+    // joining first asks for its levers (`WATCH`), before any word with
+    // them, as well as those on its clock: a client beginning its prediction
+    // on her levers begins on a word the slip has put behind its own clock,
+    // however soon it begins; and the steps owed for the time giving her
+    // the aircraft took let slip, uncounted. A turn on final given later,
+    // while she waited, is not; nor a client that never asks for her levers.
+    bool test_slip_at_join = false;
     // For a test: **a large correction built** (`--test-move-taken-back S
     // M`) - S simulated seconds after a player takes her aircraft back from
     // the AI, the server moves it M metres up, once each take-back, so that
@@ -497,6 +506,10 @@ void print_usage(std::FILE* out) {
         "                     clock run nothing for a quarter, a half, three\n"
         "                     quarters, then all of STEPS steps' time in turn,\n"
         "                     and let them slip, for tests\n"
+        "  --test-slip-at-join  with --test-slip, hold one of its slips too\n"
+        "                     as each player joining first asks for her own\n"
+        "                     aircraft's levers, before any word with them,\n"
+        "                     and let the time giving it took slip, for tests\n"
         "  --test-say-slipped  say each time steps owed are let slip, for tests\n"
         "  --test-move-taken-back S M  S simulated seconds after a player takes\n"
         "                     her aircraft back, move it M metres up, once: a\n"
@@ -595,6 +608,10 @@ std::string wrong_with(const Options& o) {
     }
     if (o.nothing_to_fly && (o.ai > 0 || !o.fly.empty())) {
         return "--test-nothing-to-fly flies nothing, so it wants --ai 0 and no --fly";
+    }
+    if (o.test_slip_at_join && o.test_slip_every_s <= 0.0) {
+        return "--test-slip-at-join holds one of --test-slip's slips at each join, and there "
+               "is none without it";
     }
     if (o.lose_goodbyes && !o.drop_once_flown) {
         return "--lose-goodbyes loses the goodbyes of --drop-once-flown's drop, and there is "
@@ -734,6 +751,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             o.test_first_update_lost = true;
         } else if (a == "--test-say-slipped") {
             o.test_say_slipped = true;
+        } else if (a == "--test-slip-at-join") {
+            o.test_slip_at_join = true;
         } else if (a == "--test-move-taken-back") {
             if (!next(value)) return std::nullopt;
             const auto after = number(value);
@@ -1226,6 +1245,14 @@ void print_settings(const Options& o, std::FILE* out) {
 // open.
 struct Connection {
     glideslope::net::PublicKey who;
+    // `--test-slip-at-join`: given her aircraft as she joined, and not yet
+    // asked for its levers (`WATCH`); and asked, the slip for it not yet
+    // held - held before the pass sends any word with them.
+    bool slip_at_join = false;
+    bool slip_now = false;
+    // And given it in this pass: the steps owed for the time giving it took
+    // let slip, as they come due.
+    bool slip_given = false;
     std::unique_ptr<glideslope::net::Sealer> sealing;
     std::unique_ptr<glideslope::net::Unsealer> opening;
     double last_heard_s = 0.0;
@@ -6783,6 +6810,8 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             } else {
                 c.aircraft = fleet->give(*slot, asked, unreadable);
                 c.told_later = fleet->take_not_on_final();
+                c.slip_at_join = o.test_slip_at_join;
+                c.slip_given = o.test_slip_at_join;
             }
         }
 
@@ -6993,6 +7022,10 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                 glideslope::net::Watch watch;
                 if (glideslope::net::read(request, watch)) {
                     c.watching = watch.aircraft;
+                    if (c.slip_at_join && watch.aircraft == c.aircraft) {
+                        c.slip_at_join = false;
+                        c.slip_now = true;
+                    }
                     continue;
                 }
                 // **Another aircraft asked for**: taking over an AI's, if the
@@ -7615,6 +7648,9 @@ int run(const Options& o) {
     int slip_times = 0;
     std::int64_t slip_due = 0;
     std::int64_t slip_let = 0;
+    // `--test-slip-at-join`: a player given her aircraft in this pass, so
+    // that what is owed for the time giving it took is let slip.
+    bool slip_given = false;
     auto last = began;
     glideslope::sim::FixedStep clock;
     // Steps the clock says are due and the fleet has not yet taken - caught
@@ -7694,6 +7730,53 @@ int run(const Options& o) {
             take(*socket, mine, slots, connections, taken, full_reads, dropped, fleet ? &*fleet : nullptr,
                  from,
                  std::span<const std::uint8_t>(into.data(), one), up_s, o, happened);
+        }
+        // `--test-slip-at-join`: **a slip held as she joins**, when she
+        // first asks for her own aircraft's levers (`WATCH`) and before this
+        // pass steps or sends a word with them. A client beginning on her
+        // levers begins on no word before that one, and it asks from its
+        // session, its clock already running - so the slip is between her
+        // clock's start and her beginning, however soon she begins. Held at
+        // the handshake that gave her the aircraft, it was before her
+        // clock began, and 0 steps were caught up (2026-12-16). The slips on
+        // the session's clock run on as they were.
+        //
+        // **And the time giving her the aircraft took, let slip**: her
+        // terrain is loaded as she is given her place on final, 2.6 s in a
+        // debug build here, and the steps owed for it, caught up, counted
+        // into her first input's steps before her client's clock had begun
+        // - 281 steps more said than it had flown, more than a slip of 50
+        // made up, and she began catching up none (2026-12-16). Let slip,
+        // the server's count of her steps begins about where her clock does,
+        // however long the giving took.
+        if (fleet) {
+            bool joined = false;
+            for (auto& connection : connections) {
+                joined = joined || connection.second.slip_now;
+                connection.second.slip_now = false;
+                slip_given = slip_given || connection.second.slip_given;
+                connection.second.slip_given = false;
+            }
+            if (slip_given) {
+                // The time giving took, owed from here.
+                now = std::chrono::steady_clock::now();
+                up_s = std::chrono::duration<double>(now - began).count();
+            }
+            if (joined) {
+                const std::int64_t steps =
+                    std::max<std::int64_t>(1, o.test_slip_steps * (slip_times % 4 + 1) / 4);
+                slip_due += steps;
+                std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
+                    1000.0 * static_cast<double>(steps) /
+                    static_cast<double>(glideslope::sim::steps_per_second)));
+                ++slip_times;
+                std::fprintf(stderr,
+                             "held up to slip %lld steps at a player's join at %.2f s, %d "
+                             "times in all\n",
+                             static_cast<long long>(steps), fleet->now_s(), slip_times);
+                now = std::chrono::steady_clock::now();
+                up_s = std::chrono::duration<double>(now - began).count();
+            }
         }
 
         // **The server knocks on every connection once a second**, and the
@@ -7807,6 +7890,15 @@ int run(const Options& o) {
                 std::fprintf(stderr, "let %lld held-up steps slip at %.4f s, %lld in all\n",
                              static_cast<long long>(let), fleet->now_s(),
                              static_cast<long long>(slip_let));
+            }
+            if (slip_given) {
+                const std::int64_t let = owed.let_slip(owed.owed());
+                slipped += let;
+                slip_given = false;
+                std::fprintf(stderr,
+                             "let %lld steps owed for giving a player her aircraft slip at "
+                             "%.4f s\n",
+                             static_cast<long long>(let), fleet->now_s());
             }
             if (slipped > 0 && o.test_say_slipped) {
                 // On the error stream: a test runs the server in a pipeline,

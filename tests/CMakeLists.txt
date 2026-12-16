@@ -3062,6 +3062,11 @@ add_test(NAME the_server_refuses_nothing_to_fly_with_an_aircraft_to_fly
         "-DARGS=--test-nothing-to-fly --ai 0 --fly c172p@-33.90,151.40,0 --dry-run"
         -DEXIT=2 "-DSTDERR_MATCHES=--test-nothing-to-fly flies nothing, so it wants --ai 0 and no --fly"
         -P ${GLIDESLOPE_EXPECT_RUN})
+add_test(NAME the_server_refuses_a_slip_at_each_join_without_slips
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-slip-at-join --dry-run"
+        -DEXIT=2 "-DSTDERR_MATCHES=--test-slip-at-join holds one of --test-slip's slips at each join, and there is none without it"
+        -P ${GLIDESLOPE_EXPECT_RUN})
 add_test(NAME the_server_refuses_lost_goodbyes_without_a_drop
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--lose-goodbyes --dry-run"
