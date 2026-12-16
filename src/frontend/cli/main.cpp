@@ -3355,9 +3355,9 @@ public:
                 // has wandered in the prediction shows first.
                 const double pitch_error = std::abs(at->pitch_deg - glideslope::frontend::pitch_of(m));
                 worst_pitch_error_deg_ = std::max(worst_pitch_error_deg_, pitch_error);
-                if (law_counted_from_ && !law_clocks_off_) {
+                if (law_step_ && !law_clocks_off_) {
                     if (const auto difference = prediction_->clocks_difference()) {
-                        law_clocks_off_ = *difference - *law_counted_from_;
+                        law_clocks_off_ = *difference - *law_step_;
                     }
                 }
                 // **The speed's error**: the server's word against what
@@ -3929,6 +3929,22 @@ public:
     void track_to(std::ostream& out) { track_ = &out; }
     // This client's clock's nought, which every time it says is from.
     void began_at(std::chrono::steady_clock::time_point t) { began_ = t; }
+    // **When the copy of its session's initiation the server heard first
+    // was sent** (net::ClientSession::initiated_at), `before_s` before this
+    // stay's clock began: the server counts the steps it holds her on from
+    // hearing it (`steps_into_input`), and an input sent that much after it
+    // arrives that much after, so the steps owed at a join under her law are
+    // counted from there (start), as the windowed client counts them.
+    // Counted from this stay's start instead - a round trip, the proof sent
+    // and her ground made after that copy - the prediction began 25 steps
+    // and more behind where the server applies an input sent now, whichever
+    // copy was heard (docs/status/
+    // 2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
+    void initiation_heard_before(double before_s) {
+        initiation_step_ = stepped_ - static_cast<long long>(std::llround(
+                                          before_s * static_cast<double>(
+                                                         glideslope::sim::steps_per_second)));
+    }
     void long_frame_after_switch() { long_frame_after_switch_ = true; }
     // **Flown at this machine's pace, not the server's** (`--unpaced`): what
     // a test shows going wrong against a server behind real time.
@@ -4460,14 +4476,16 @@ public:
                           "update compared",
                           worst_pitch_error_deg_);
             lines.emplace_back(line);
-            // **Its clocks' difference, first known, against where the server
-            // began counting** (law_counted_from_): counted from the first copy
-            // of its initiation, with that copy lost, some 30 steps off
-            // (docs/status/2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
+            // **Its clocks' difference, first known, against her law's step**
+            // (law_step_), as the windowed client says it: the steps owed at
+            // its join counted from its stay's start, not the initiation the
+            // server counts from, it was a round trip and more from it
+            // (docs/status/2026-12-17-the-command-line-client-counts-the-steps-
+            // owed-at-a-join-from-its-initiation.md).
             if (law_clocks_off_) {
                 std::snprintf(line, sizeof line,
                               "stovl: its clocks' difference, first known, %lld steps from the "
-                              "step the server began counting her held from",
+                              "law's",
                               static_cast<long long>(*law_clocks_off_));
                 lines.emplace_back(line);
             }
@@ -4534,14 +4552,17 @@ private:
         }
         law_heard_.reset();
         waiting_for_law_.reset();
-        // **Where the server began counting the steps it holds her on**: her
-        // law's step less the steps into her input it says. At a join this is
-        // the server's step when it heard the copy of the initiation this
-        // client's session clock begins at, so the clocks' difference, once
-        // known, is this to within the trips' difference.
-        law_counted_from_ =
-            static_cast<std::int64_t>(glideslope::frontend::server_steps_of(law.simulation_time_s)) -
-            static_cast<std::int64_t>(law.motion.steps_into_input);
+        // **Her law's step**, which this prediction's step 0 is: flown on to
+        // where an input sent now reaches the server (start), the clocks'
+        // difference, once known, is this, as the windowed client measures
+        // it (client::Flight's `law_steps`). Measured against the step the
+        // server began counting from - this less the steps into her input -
+        // it read some 50 steps whether or not the fix of 2026-12-16 was in:
+        // those steps into her input, added to a count short by its own
+        // (docs/status/2026-12-17-the-command-line-client-counts-the-steps-
+        // owed-at-a-join-from-its-initiation.md).
+        law_step_ =
+            static_cast<std::int64_t>(glideslope::frontend::server_steps_of(law.simulation_time_s));
         law_clocks_off_.reset();
         char line[200];
         std::snprintf(line, sizeof line,
@@ -4841,8 +4862,21 @@ private:
         }
         std::vector<std::pair<std::uint32_t, glideslope::sim::Controls>> to_fly;
         const auto known = input_began_.find(last_applied);
+        // **Joining under her law, no input of its applied yet**: the steps
+        // the server has held her on are counted from the copy of its
+        // initiation it heard first (initiation_heard_before), and as many
+        // more as this client's clock is past them, to at most
+        // sim::most_owed_at_a_join - as the windowed client flies them. Once.
+        const std::optional<long long> initiated =
+            law != nullptr && last_applied == 0 ? initiation_step_ : std::nullopt;
+        initiation_step_.reset();
         const std::optional<long long> owing =
-            law != nullptr && began == before_.end() && known != input_began_.end()
+            initiated
+                ? glideslope::frontend::steps_owed_on_law(
+                      stepped_, *initiated,
+                      static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
+                      static_cast<long long>(glideslope::sim::most_owed_at_a_join))
+            : law != nullptr && began == before_.end() && known != input_began_.end()
                 ? glideslope::frontend::steps_owed_on_law(
                       stepped_, known->second,
                       static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
@@ -5141,6 +5175,10 @@ private:
     }
     std::unique_ptr<glideslope::sim::Prediction> prediction_;
     long long stepped_ = 0;
+    // The step of this stay's clock the copy of its initiation the server
+    // heard first was sent at (initiation_heard_before; negative, before the
+    // stay began), until a prediction is begun on a law told from it.
+    std::optional<long long> initiation_step_;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;
@@ -5244,9 +5282,9 @@ private:
     // The worst of her pitch's error, the server's word against this
     // client's, over the updates compared, degrees.
     double worst_pitch_error_deg_ = 0.0;
-    // The server's step it began counting her held from, at the law told,
-    // and the clocks' difference first known against it.
-    std::optional<std::int64_t> law_counted_from_;
+    // Her law's step, at the law told, and the clocks' difference first
+    // known against it.
+    std::optional<std::int64_t> law_step_;
     std::optional<std::int64_t> law_clocks_off_;
     // **And where she was**, against her pitch on the path flown, outside
     // the machine's stalls and not at an end of the steps kept, as the
@@ -5487,7 +5525,8 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
          double take_over_at_s, int take_over_aircraft, bool take_over_once_ai,
          bool long_frame_after_switch, bool late_update_after_take_over, bool goodbye,
          bool stall_once_rolled, bool until_rolled, SessionStreams& streams, Ended& ended,
-         bool until_applied = false) {
+         bool until_applied = false,
+         std::optional<std::chrono::steady_clock::time_point> initiation_heard = std::nullopt) {
     ended = Ended::stayed;
     // A client that predicts flies a pilot of its own (Predicting::pilot).
     std::optional<Predicting> predicting;
@@ -5622,6 +5661,12 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
     const auto began = std::chrono::steady_clock::now();
     if (predicting) {
         predicting->began_at(began);
+        // At its first stay, the session's own initiation: a session joined
+        // again (net::Rejoin) does not keep its own.
+        if (initiation_heard) {
+            predicting->initiation_heard_before(
+                std::chrono::duration<double>(began - *initiation_heard).count());
+        }
     }
     // The server's knocks answered in this stay (the session answers them).
     const int answered_before = session.answered();
@@ -7334,12 +7379,12 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
     }
     // The session's clock, from now: it runs on across every stay in it.
     // **Begun again, once joined, from when the copy of the initiation the
-    // server heard first was sent** (net::ClientSession::initiated_at): the
-    // server counts the steps it holds her on from hearing it, and this
-    // client's steps are numbered by this clock. From the first copy, with
-    // it lost, a client joining under her law flew the 0.25 s until the copy
-    // heard too many (docs/status/
-    // 2026-12-16-the-steps-owed-at-a-join-count-from-the-copy-heard.md).
+    // server heard first was sent** (net::ClientSession::initiated_at). Its
+    // prediction's steps are not numbered by this clock but by its stay's
+    // (`stay`'s `up_s`): the steps owed at a join are counted from that copy
+    // by handing its time to the first stay (Predicting::
+    // initiation_heard_before; docs/status/
+    // 2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
     auto began = std::chrono::steady_clock::now();
     const std::function<double()> session_now = [&began] {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
@@ -7445,7 +7490,7 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
                   track_file, hand_over_at_s, take_back_at_s, dive_after_s, watch_ai,
                   take_over_at_s, take_over_aircraft, take_over_once_ai,
                   long_frame_after_switch, late_update_after_take_over, goodbye,
-                  stall_once_rolled, false, streams, ended);
+                  stall_once_rolled, false, streams, ended, false, session.initiated_at());
     // **A client the server has let go joins again by itself** - the
     // session does (net::ClientSession, by net::Rejoin), the old session
     // knocked on meanwhile and gone back to only on its answer to that knock
