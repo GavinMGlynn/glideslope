@@ -1237,6 +1237,118 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
     check(!owed(65535, 1000 + 200000).has_value(), "nor when the AI flew her far longer");
 }
 
+// **A join's first words are placed within -12 to +7 steps when her client
+// counts the round trip her asking for her levers took** (frontend::
+// steps_owed_on_levers), however long the server's giving of her aircraft
+// took and whether it caught that time up or let it slip - and not when she
+// counts from her stay, begun after the giving, nor, the giving let slip,
+// from her initiation (docs/status/
+// 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
+//
+// **Built on a stated clock**, in steps of the wall's: the client sends its
+// initiation at 0; the server hears it a one-way trip `ow` on and gives her
+// the aircraft for `giving` steps, then answers; her stay begins `prep` after
+// the answer arrives, and she asks for her levers `pass` steps into it. The
+// server reads the asking up to `read` steps after it arrives, says her
+// levers on the next twenty-fifth of a second, `wait` steps on (0 to 5), and
+// she reads that word `late` steps after it arrives, and begins on it. An
+// input sent then is applied `poll` steps after it arrives. The server's
+// clock is the wall's from her hearing on, less the giving where it let the
+// giving slip. Her placement is the server's step her input is applied at,
+// less the steps she flew from the word, less the word's step: what her
+// clocks' difference, first known, is from the word she began on.
+//
+// Every combination is built, and counted against the number there are.
+GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation) {
+    using glideslope::frontend::steps_owed_on_levers;
+    constexpr long long most = 1920;
+    const long long givings[] = {0, 312, 600};
+    const bool slips[] = {false, true};
+    const long long one_ways[] = {12, 60};
+    const long long preps[] = {0, 120, 480};
+    const long long passes[] = {0, 4};
+    const long long reads[] = {0, 1};
+    const long long waits[] = {0, 1, 2, 3, 4, 5};
+    const long long lates[] = {0, 4};
+    const long long polls[] = {0, 1};
+    std::size_t built = 0;
+    std::size_t levers_within = 0;
+    std::size_t stay_out = 0;
+    std::size_t initiation_out = 0;
+    std::size_t initiation_out_expected = 0;
+    long long least = 1 << 30;
+    long long greatest = -(1 << 30);
+    for (const long long giving : givings) {
+        for (const bool slip : slips) {
+            for (const long long ow : one_ways) {
+                for (const long long prep : preps) {
+                    for (const long long pass : passes) {
+                        for (const long long read : reads) {
+                            for (const long long wait : waits) {
+                                for (const long long late : lates) {
+                                    for (const long long poll : polls) {
+                                        ++built;
+                                        const long long heard = ow;
+                                        // The server's step at wall time t, after the giving.
+                                        const auto server = [&](long long t) {
+                                            return t - heard - (slip ? giving : 0);
+                                        };
+                                        // Steps it has flown her since hearing her (`steps_into_input`).
+                                        const auto into = [&](long long t) { return server(t); };
+                                        const long long answered = heard + giving + ow;
+                                        const long long stay = answered + prep;
+                                        const long long asked = stay + pass;
+                                        const long long said = asked + ow + read + wait;
+                                        const long long now = said + ow + late;
+                                        const long long word = server(said);
+                                        const long long applied = server(now + ow) + poll;
+                                        const auto placed = [&](long long owed) {
+                                            return applied - owed - word;
+                                        };
+                                        const long long by_levers =
+                                            placed(steps_owed_on_levers(asked, now, most));
+                                        least = std::min(least, by_levers);
+                                        greatest = std::max(greatest, by_levers);
+                                        if (by_levers >= -12 && by_levers <= 7) {
+                                            ++levers_within;
+                                        }
+                                        const long long by_stay = placed(
+                                            std::clamp(now - stay - into(said), 0LL, most));
+                                        if (by_stay < -12 || by_stay > 7) {
+                                            ++stay_out;
+                                        }
+                                        const long long by_initiation =
+                                            placed(std::clamp(now - into(said), 0LL, most));
+                                        if (slip && giving > 0) {
+                                            ++initiation_out_expected;
+                                            if (by_initiation < -12 || by_initiation > 7) {
+                                                ++initiation_out;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    const std::size_t space = 3 * 2 * 2 * 3 * 2 * 2 * 6 * 2 * 2;
+    check(built == space, "every combination built: " + std::to_string(built) + " of " +
+                              std::to_string(space));
+    check(levers_within == space,
+          "counted from her levers asked, every one within -12 to +7: " +
+              std::to_string(levers_within) + " of " + std::to_string(space) + ", from " +
+              std::to_string(least) + " to " + std::to_string(greatest));
+    check(stay_out == space, "counted from her stay, every one out of it, a round trip "
+                             "behind: " + std::to_string(stay_out) + " of " +
+                                 std::to_string(space));
+    check(initiation_out == initiation_out_expected && initiation_out_expected == space / 3,
+          "counted from her initiation, every giving let slip out of it: " +
+              std::to_string(initiation_out) + " of " + std::to_string(initiation_out_expected));
+}
+
 namespace {
 
 // **Her engines and flight controls as given** (`GIVEN_STATE`), every

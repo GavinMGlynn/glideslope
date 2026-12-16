@@ -2152,10 +2152,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       0 steps, held 600 steps or not (+24 before). Not done: the window,
       its item below.
 - [ ] **Beside a loaded machine, a join's first words are placed past the
-      bound**: with 40 busy loops on 20 threads, 1 to 308 steps. The
-      server, behind real time, catches up after the word she began on.
-      *Verification: the S.23 giving scene beside 40 busy loops, five runs
-      within -12 to +7 steps; red as now.*
+      bound**: with 40 busy loops on 20 threads, -8 to 382 steps. The
+      server, behind real time, catches up after the word she began on;
+      its backlog and its clock's gain, subtracted, did not account for it.
+      The scenes say the figure, unbounded. *Verification: the S.23 giving
+      scene beside 40 busy loops, 11 runs within -12 to +7 steps, the bound
+      asserted on every run; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: flying the steps since it asked
       for her levers before its loop left it at 478. Find what its clocks'
