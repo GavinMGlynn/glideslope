@@ -4,6 +4,12 @@ Phase 12a, "The slipping S.23 join does not build its twelve steps".
 Closed.
 
 **What is still not true first.**
+- **The scene tests the catch-up rule on a count no real server makes.**
+  `--test-slip-at-join` discards the steps owed while she is given her
+  aircraft. A real server counts them (next point), so until the plan item
+  "A join's giving is counted before her client's clock begins" lands, the
+  scene's twelve-step catch-up is a property of the test server's count, not
+  of what a real join does.
 - **Only a join that asks for her levers is slipped at.** The slip at a join
   is held as the client first asks for her own aircraft's levers (`WATCH`),
   as every client beginning on them does (`--from-held`, `--stovl-at-once`,
@@ -16,9 +22,8 @@ Closed.
   (`steps_into_input`) before her client's clock has begun: 281 steps more
   than the client had flown, here, in a debug build. Her client then catches
   up nothing, and begins about a one-way trip behind until the next word
-  puts her right. Only the test option lets those steps slip. Whether the
-  server should start her count where her client's clock starts is not
-  changed here.
+  puts her right, on every join to every server. Only the test option lets
+  those steps slip. It is the plan item named above, not fixed here.
 
 **What was wrong.** The catch-up at her beginning is her client's steps
 since its session began, less the steps the server says it has flown her
@@ -43,7 +48,9 @@ neither:
   lists it.
 - client_joins_s23_flaps_out.cmake's SLIPPING scene uses it, and counts the
   server's "held up to slip N steps at a player's join" lines: exactly one,
-  for her one join. It still requires twelve or more caught up. A new
+  for her one join. It also requires the "let N steps owed for giving a
+  player her aircraft slip" line exactly once, with N above nought (from the
+  review of #554). It still requires twelve or more caught up. A new
   `-DAFTER=` sets the client's wait before joining (default 1 s), for runs
   by hand.
 
