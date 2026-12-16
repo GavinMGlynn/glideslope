@@ -4923,8 +4923,11 @@ private:
         // initiation it heard first (initiation_heard_before), and as many
         // more as this client's clock is past them, to at most
         // sim::most_owed_at_a_join - as the windowed client flies them. Once.
-        const std::optional<long long> initiated =
-            law != nullptr && last_applied == 0 ? initiation_step_ : std::nullopt;
+        // Each count's value read only where it is there - not carried in
+        // an optional through the choice below, which GCC 14's release
+        // build took as perhaps unset (-Wmaybe-uninitialized).
+        const bool on_law_joining = law != nullptr && last_applied == 0 && initiation_step_;
+        const long long initiated = on_law_joining ? *initiation_step_ : 0;
         initiation_step_.reset();
         // **Joining on her levers, no input of its applied yet, not under
         // her law**: a round trip of steps owed - the one her asking for
@@ -4941,27 +4944,26 @@ private:
         // 285 to 369 steps off (docs/status/
         // 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
         const long long now_step = clock_step_now();
-        const std::optional<long long> from_levers =
-            law == nullptr && last_applied == 0 && levers_ && levers_round_trip_
-                ? std::optional<long long>(now_step - *levers_round_trip_)
-                : std::nullopt;
+        const bool on_levers_joining =
+            law == nullptr && last_applied == 0 && levers_ && levers_round_trip_;
+        const long long round_trip = on_levers_joining ? *levers_round_trip_ : 0;
         levers_round_trip_.reset();
-        const std::optional<long long> owing =
-            from_levers
-                ? glideslope::frontend::steps_owed_on_law(
-                      std::max(stepped_, now_step), *from_levers, 0,
-                      static_cast<long long>(glideslope::sim::most_owed_at_a_join))
-            : initiated
-                ? glideslope::frontend::steps_owed_on_law(
-                      stepped_, *initiated,
-                      static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
-                      static_cast<long long>(glideslope::sim::most_owed_at_a_join))
-            : law != nullptr && began == before_.end() && known != input_began_.end()
-                ? glideslope::frontend::steps_owed_on_law(
-                      stepped_, known->second,
-                      static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
-                      static_cast<long long>(glideslope::sim::most_unacknowledged))
-                : std::nullopt;
+        std::optional<long long> owing;
+        if (on_levers_joining) {
+            owing = glideslope::frontend::steps_owed_on_law(
+                std::max(stepped_, now_step), now_step - round_trip, 0,
+                static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+        } else if (on_law_joining) {
+            owing = glideslope::frontend::steps_owed_on_law(
+                stepped_, initiated,
+                static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
+                static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+        } else if (law != nullptr && began == before_.end() && known != input_began_.end()) {
+            owing = glideslope::frontend::steps_owed_on_law(
+                stepped_, known->second,
+                static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
+                static_cast<long long>(glideslope::sim::most_unacknowledged));
+        }
         if (owing) {
             const long long owed = *owing;
             const auto kept = std::min(static_cast<std::size_t>(owed), before_.size());
@@ -4998,7 +5000,7 @@ private:
         }
         before_.clear();
         // Flown to now: the next pass flies on from there.
-        if (from_levers) {
+        if (on_levers_joining) {
             stepped_ = std::max(stepped_, now_step);
         }
         const double ended_s = since_began();
