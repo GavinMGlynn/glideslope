@@ -9,16 +9,25 @@ F-35B dives into the ground". Both closed.
 - **Wing-borne, her model still has no fly-by-wire pitch law.** Her
   stick is still the stabilator's, with dampers. What changed is that her
   STOVL law keeps flying her after the conversion back until her pilot
-  moves something. Once the pilot moves the stick, the pedals or the lever,
-  the stick is the stabilator's again, untrimmed. A pilot who nudges the
+  moves something. Once the pilot moves the stick, the pedals, the trim or
+  the lever, the stick is the stabilator's again, untrimmed. A pilot who nudges the
   stick and lets go at 200 KCAS with no trim gets the same dive as before.
 - **Measured at 1,700 ft only**, over flat ground in calm air, at her two
   loadings light enough to hover (combat and vertical landing). The other
   two are heavier than she hovers and never fly jet-borne.
-- **The margin is measured on this machine's x86-64-v3 build alone.** With
+- **"On every platform" rests on CI.** These figures are this machine's
+  x86-64-v3 (FMA) builds alone, release and debug. It was not measured in
+  an x86-64-v2 build here: that needs a whole build of its own, and CI's
+  builds are not FMA. The test runs on every platform's CI, and the
+  verification is its green on the full run of this pull request. With
   the old law she hung at 196 KCAS, 4 kt short. With the new law nothing
   is left on that edge: she accelerates through 200 KCAS on a lowered
-  attitude. CI's builds run the same tests.
+  attitude.
+- **A trim moved in STOVL mode ends the hold at once.** Converted back,
+  her pilot's trim is compared with her law's, and no law moves its trim
+  (it is the trim she had when STOVL mode was selected, or she was taken
+  back in it). So a pilot who trimmed in the hover is let go as soon as
+  she is converted back.
 
 **What was wrong.**
 - **Her conversion speed.** Gathering speed jet-borne, her law puts the
@@ -58,11 +67,20 @@ F-35B dives into the ground". Both closed.
   selector off, the law (its wing-borne autopilot, at her height asked and
   her conversion speed) keeps flying her while her pilot's hands are off:
   - stick and pedals within `stick_release` (0.05);
+  - the pitch, roll and yaw trim within `stick_release` of her law's;
   - the lever within `lever_release` of its latch.
   When any of these moves, the controls are the pilot's at a hand's pace,
   as before. An AI's F-35B is handed to its autopilot as before.
 - No protocol change: the latch is the lever latch `LAW_STATE` already
   carries.
+- `Controller::take_law` sets the selector's last state from her law's
+  last ask (a hover: on), instead of always on (from the review of #555).
+  Set on, a client joining her converting back on a selector off saw a
+  falling edge on its first step and latched the lever afresh. The server
+  had let her go once the lever moved, and the client held her. Asked
+  wing-borne flight, she is selected on the server only when heavier than
+  she hovers. There nothing flies the lever, and it is latched again on
+  both sides as the selector goes off.
 - The selftest (the C172P) flies no lift system, so its hash does not
   move.
 
@@ -77,9 +95,21 @@ F-35B dives into the ground". Both closed.
 - `converted_back_with_her_pilots_hands_off_an_f35b_holds_her_height_for_a_minute_until_a_control_moves`:
   - in the same 48 flights, held a minute: at most 13.4 ft off 1,700 (the
     bound is 20), and within 5 kt of 200 KCAS at the end;
-  - then the stick fore and aft, the stick sideways, the pedals and the
-    lever, each moved a tenth, hand her to her pilot within 5 s (4 of 4,
-    asserted).
+  - then, from her hover at both loadings, trimmed and not, the stick fore
+    and aft, the stick sideways, the pedals, the pitch trim and the lever,
+    each moved a tenth, hand her to her pilot within 5 s (5 controls at 4
+    starts, 20, asserted).
+- `a_client_joining_an_f35b_converting_back_on_a_selector_off_holds_her_or_lets_her_go_as_the_server_does`
+  (tests/unit/test_prediction.cpp):
+  - a server's Controller and a client's sim::Prediction, told her law as
+    a join tells it;
+  - joined jet-borne 4 s after the selector went back, and converting back;
+  - her lever moved, or left: 4 joins, asserted.
+  - Measured: let go on the server's step 3031, and at 3030 and 3031 here;
+    held on both sides with the lever left.
+  - This is a unit test rather than a server_stovl_take_over scene. It
+    flies the same take_law a client's prediction runs, and the scene
+    would cost some 200 s of serial run time for it.
 
 **Seen red.**
 - With the attitude cut disabled, the first test failed: "combat,
@@ -87,7 +117,13 @@ F-35B dives into the ground". Both closed.
   at 196.078821 KCAS".
 - With `hands_off` forced false, the second failed: "her controls were let
   go with her pilot's hands off".
-- Both bugs were reverted.
+- With the trim's check left out, the second failed: "combat, trimmed,
+  selector back from her hover, the pitch trim moved: her controls not her
+  pilot's 5 s on".
+- With `take_law`'s selector put back to on, the join test failed: "lever
+  moved, joined jet-borne: the server's law let her go at step 3031, the
+  client's held her".
+- Each bug was reverted.
 
 **Tests changed.** Two tests waited, with their pilot's hands off, for the
 law to let go after a conversion back. Both now check the hold first and
@@ -105,3 +141,18 @@ then move the lever:
 Run here in linux-release: the 186 tests matching the F-35B's lift
 system, the transition law, taking over and back, and her selector. Those
 two failed before the change above and pass after it.
+
+After the review's fixes, 194 tests were run in linux-release and all
+passed:
+- the same set;
+- every `an_f35b`/`the_f35b` test but the circuits' and traffic's, which
+  fly no transition;
+- among them the copilot's two recorded F-35B plans,
+  `an_f35b_planned_..._land_vertically_...`.
+
+**No recorded F-35B figure or nightly name moved** with the transition
+law's change. Her published figures are checked by `the_f35b_*` tests,
+all green. Neither F-35B name in tests/cmake/nightly_tests.cmake was
+touched, and both pass here:
+- `a_client_joining_an_f35b_mid_bank_...`;
+- `a_predicting_f35b_whose_client_stops_...`.

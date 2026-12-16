@@ -1861,7 +1861,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: from a hover, selector off, she converts back on every
       platform, within a stated time.* Done 2026-12-16: from a hover and
       every 3 s of jet-borne flight, both loadings that hover, within 120 s
-      (86 s the most) (docs/status).
+      (86 s the most here), on every platform in #555's full CI run
+      (docs/status).
 - [x] **Converted back to wing-borne with the stick centred, an F-35B dives
       into the ground**: her law hands the stick back at about 200 KCAS and
       she lost some 1,700 ft in about 17 s, as a person joining on her key

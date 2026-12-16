@@ -5809,3 +5809,150 @@ GLIDESLOPE_TEST(a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_
     }
     check(flights == 4, "each end alone, told and not: " + std::to_string(flights));
 }
+
+// **A client joining an F-35B converting back on a selector off holds her
+// or lets her go as the server does** (sim::Controller::take_law, her
+// selector as her law was last asked): begun level at 200 KCAS 1,700 ft
+// above flat ground, her pilot's hands off the stick, STOVL selected, and
+// put back 3 s after she is jet-borne; her lever then moved a tenth 2 s
+// later, or left. A client is told her law 4 s after the selector went back
+// - jet-borne, gathering speed - and again once she is converting back, 0.5
+// s in: 2 join points by 2 levers, 4, asserted. Flown on its own inputs, the
+// server's words put right every fifth step, its law lets her go on the
+// server's step within 2, or holds her as the server's does, 60 s after
+// she is converted back. Told her selector on, a client joined after the
+// lever moved latched it afresh on its first step and held her, where the
+// server had let her go.
+GLIDESLOPE_TEST(a_client_joining_an_f35b_converting_back_on_a_selector_off_holds_her_or_lets_her_go_as_the_server_does) {
+    using glideslope::sim::apply;
+    using glideslope::sim::Controller;
+    using glideslope::sim::Motion;
+    using glideslope::sim::Transition;
+    const auto figures = glideslope::sim::read_published_figures(
+        std::string(GLIDESLOPE_TEST_FIGURES_DIR) + "/f35b.xml");
+    const auto start = [&](Aircraft& a) {
+        a.load(figures.loadings.at("vertical_landing").loading);
+        a.set_terrain(flat_ground());
+        InitialConditions ic;
+        ic.latitude_deg = -33.98;
+        ic.longitude_deg = 151.1772;
+        ic.heading_deg = 0.0;
+        ic.altitude_ft = 1700.0;
+        ic.terrain_elevation_ft = 0.0;
+        ic.airspeed_kts = 200.0;
+        ic.gear = 0.0;
+        ic.trim = true;
+        a.initialize(ic);
+    };
+    constexpr int selected = 120;
+    struct At {
+        Motion motion;
+        std::optional<double> height_ft;
+        Transition::Carried carried;
+        std::optional<Controller::LawState> law;
+        bool law_flies = false;
+        bool converting_back = false;
+    };
+    int flights = 0;
+    for (const bool lever_moves : {true, false}) {
+        Aircraft server_aircraft(data() / "jsbsim", "f35b");
+        start(server_aircraft);
+        Controls hands_off = glideslope::sim::trimmed_controls(server_aircraft);
+        hands_off.elevator = hands_off.aileron = hands_off.rudder = 0.0;
+        Controller server(server_aircraft, hands_off);
+        std::vector<Controls> inputs;
+        std::vector<At> at;
+        std::optional<int> jet_borne;
+        std::optional<int> off;
+        std::optional<int> converting;
+        std::optional<int> converted;
+        std::optional<glideslope::sim::ReplayState> selected_her;
+        for (int step = 0; !converted || step <= *converted + 60 * 120; ++step) {
+            check(step < 120 * 600, "she never converted back");
+            Controls c = hands_off;
+            c.stovl = step >= selected && (!off || step < *off) ? 1.0 : 0.0;
+            if (lever_moves && off && step >= *off + 240) {
+                c.throttle += 0.1;
+            }
+            inputs.push_back(c);
+            server.set_pilot(c);
+            apply(server_aircraft, server);
+            server_aircraft.step();
+            At now;
+            now.motion = server_aircraft.motion();
+            if (const Transition* t = server.transition()) {
+                now.law_flies = true;
+                now.height_ft =
+                    static_cast<double>(static_cast<float>(server.stovl_height_asked_ft()));
+                now.carried = as_the_wire_carries(t->carried());
+                now.law = server.law_state();
+                if (!jet_borne && t->stage() == Transition::Stage::jet_borne) {
+                    jet_borne = step;
+                    off = step + 360;
+                }
+                now.converting_back = off && t->stage() == Transition::Stage::converting;
+                if (off && !converting && now.converting_back) {
+                    converting = step;
+                }
+                if (converting && !converted && t->stage() == Transition::Stage::wing_borne) {
+                    converted = step;
+                }
+            } else if (converting && !converted) {
+                converted = step;
+            }
+            if (step == selected) {
+                selected_her = server_aircraft.replay_state();
+            }
+            at.push_back(now);
+        }
+        std::optional<int> server_let_go;
+        for (int i = *converted; i < static_cast<int>(at.size()) && !server_let_go; ++i) {
+            if (!at[static_cast<std::size_t>(i)].law_flies) {
+                server_let_go = i;
+            }
+        }
+        check(server_let_go.has_value() == lever_moves,
+              std::string("the server's law ") + (server_let_go ? "let her go" : "held her") +
+                  (lever_moves ? " with her lever moved" : " with her lever left"));
+        for (const int from : {*off + 480, *converting + 60}) {
+            const At& begun = at[static_cast<std::size_t>(from)];
+            check(begun.law.has_value(), "no law to tell at the join");
+            Aircraft a(data() / "jsbsim", "f35b");
+            start(a);
+            a.set_replay_state(*selected_her);
+            Prediction client(a);
+            (void)client.reconcile(begun.motion, 0, 0, static_cast<std::uint64_t>(from + 1),
+                                   begun.height_ft, begun.carried, begun.law);
+            std::optional<int> client_let_go;
+            for (int i = from + 1; i < static_cast<int>(at.size()); ++i) {
+                client.step(static_cast<std::uint32_t>(i - from), inputs[static_cast<std::size_t>(i)]);
+                if (!client_let_go && client.laws()->transition() == nullptr) {
+                    client_let_go = i;
+                }
+                if ((i - from) % 5 == 0) {
+                    const At& said = at[static_cast<std::size_t>(i)];
+                    (void)client.reconcile(said.motion, static_cast<std::uint32_t>(i - from), 1,
+                                           static_cast<std::uint64_t>(i + 1), said.height_ft,
+                                           said.carried);
+                }
+            }
+            const std::string which = std::string(lever_moves ? "lever moved" : "lever left") +
+                                      (from < *converting ? ", joined jet-borne"
+                                                          : ", joined converting back");
+            std::printf("  %s: the server's law %s, the client's %s\n", which.c_str(),
+                        server_let_go ? ("let her go at step " + std::to_string(*server_let_go)).c_str()
+                                      : "held her",
+                        client_let_go ? ("let her go at step " + std::to_string(*client_let_go)).c_str()
+                                      : "held her");
+            check(client_let_go.has_value() == server_let_go.has_value(),
+                  which + ": the client's law and the server's parted");
+            if (server_let_go && client_let_go) {
+                check(std::abs(*client_let_go - *server_let_go) <= 2,
+                      which + ": let go " + std::to_string(*client_let_go - *server_let_go) +
+                          " steps from the server");
+            }
+            ++flights;
+        }
+    }
+    check(flights == 4, std::to_string(flights) + " joins flown, not 4");
+}
