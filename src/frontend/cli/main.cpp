@@ -17,6 +17,7 @@
 #include "frontend/fetchers_left.hpp"
 #include "frontend/same_air.hpp"
 #include "frontend/machine_stalls.hpp"
+#include "frontend/steps_counted.hpp"
 #include "frontend/own_words.hpp"
 #include "frontend/sent_stamp.hpp"
 #include "frontend/shown.hpp"
@@ -3318,15 +3319,16 @@ public:
                 // two updates either side of one are the server's late
                 // flying of what came meanwhile, and the pace's steering
                 // by the clocks' difference it moved (MachineStalls).
+                // **Nor before the difference has settled** after one, a
+                // jump or a prediction begun again: a server still
+                // catching up moves it, not the pace (StepsCounted).
                 // Run by run, outside them, the steps are summed.
-                if (across) {
-                    end_steps_run();
-                } else {
-                    if (!first_compared_) {
-                        first_compared_ = std::make_pair(*c.at_step, server_step);
-                    }
-                    last_compared_ = std::make_pair(*c.at_step, server_step);
-                }
+                steps_counted_.word(
+                    *c.at_step, server_step, across,
+                    glideslope::frontend::StepsCounted::settled(
+                        prediction_->settled(), prediction_->clocks_difference(),
+                        prediction_->recent_clocks_difference(),
+                        prediction_->oldest_clocks_difference()));
                 errors_m_.push_back(error);
                 // **Before the air's ground was had, and after**
                 // (`--until-compared-on-ground`): the error while the
@@ -4246,14 +4248,16 @@ public:
         lines.emplace_back(line);
         // **And in steps**, which no clock's granularity moves: as many as
         // the server's, flown at its pace.
-        if (first_compared_ || steps_outside_stalls_.second > 0) {
-            std::pair<std::uint64_t, std::uint64_t> steps = steps_outside_stalls_;
-            add_steps_run(steps);
+        if (steps_counted_.any()) {
+            const std::pair<std::uint64_t, std::uint64_t> steps = steps_counted_.counted();
             std::snprintf(line, sizeof line,
                           "paced in steps: %llu flown here while the server flew %llu, from the "
-                          "first update compared to the last, outside the machine's stalls",
+                          "first update compared to the last, outside the machine's stalls; "
+                          "%llu of the server's while the clocks' difference settled, not "
+                          "counted",
                           static_cast<unsigned long long>(steps.first),
-                          static_cast<unsigned long long>(steps.second));
+                          static_cast<unsigned long long>(steps.second),
+                          static_cast<unsigned long long>(steps_counted_.unsettled()));
             lines.emplace_back(line);
         }
         if (engine_stopped_at_s_) {
@@ -4534,9 +4538,7 @@ private:
         worst_pitch_on_path_off_m_ = 0.0;
         worst_pitch_on_path_deg_ = 0.0;
         worst_pitch_on_path_at_s_ = 0.0;
-        first_compared_.reset();
-        last_compared_.reset();
-        steps_outside_stalls_ = {0, 0};
+        steps_counted_.clear();
     }
 
     static std::unique_ptr<glideslope::sim::Aircraft> build(const std::string& model) {
@@ -4731,7 +4733,7 @@ private:
         // stall's is, not subtracted across (nightly 43988660972: "paced in
         // steps: 18446744073709551541", the take-back's steps from the
         // first compared before it).
-        end_steps_run();
+        steps_counted_.ended();
         // **On the levers the server holds her on**, where it has said them
         // (`--stovl-at-once`, `--from-held`), as the windowed client begins.
         if (levers_) {
@@ -5110,28 +5112,10 @@ private:
     std::uint64_t most_sent_late_ = 0;
     std::int64_t most_sampled_late_ = 0;
     glideslope::sim::Pacing pacing_;
-    // This client's step and the server's at the first update compared and
-    // the last.
-    std::optional<std::pair<std::uint64_t, std::uint64_t>> first_compared_;
-    std::optional<std::pair<std::uint64_t, std::uint64_t>> last_compared_;
-    // The steps of the runs between the machine's stalls before the latest.
-    std::pair<std::uint64_t, std::uint64_t> steps_outside_stalls_{0, 0};
-
-    // **A run of steps, from the first update compared to the last**, added
-    // to a sum: its own steps here and the server's there.
-    void add_steps_run(std::pair<std::uint64_t, std::uint64_t>& sum) const {
-        if (first_compared_ && last_compared_) {
-            sum.first += last_compared_->first - first_compared_->first;
-            sum.second += last_compared_->second - first_compared_->second;
-        }
-    }
-    // **The run ended**, at a machine's stall or a prediction begun again:
-    // summed, and the next counted afresh.
-    void end_steps_run() {
-        add_steps_run(steps_outside_stalls_);
-        first_compared_.reset();
-        last_compared_.reset();
-    }
+    // **This client's steps and the server's**, from the first update
+    // compared to the last, in runs where the clocks' difference had settled
+    // (frontend::StepsCounted).
+    glideslope::frontend::StepsCounted steps_counted_;
     bool paced_ = true;
     std::deque<std::pair<std::uint32_t, glideslope::sim::Controls>> before_;
     glideslope::net::SessionClock clock_;

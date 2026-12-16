@@ -2107,11 +2107,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: a stall's low sample before a hand-over, at every server
       rate from half to real time, flies the server's steps after the
       take-back; red without the fix.* Done 2026-12-15.
-- [ ] **A counted steps run began before a stall's catch-up had settled**
+- [x] **A counted steps run began before a stall's catch-up had settled**
       (the same nightly: 570 to 590, the server still catching up past the
-      60 words). Count a run only once the held difference has settled.
+      60 words). A run is now counted only where the held difference has settled.
       *Verification: a built catch-up that outlasts the window, red counted
-      as now and green with the fix.*
+      as now and green with the fix.* Done 2026-12-16.
 - [ ] **The slipping S.23 join does not build its twelve steps**
       (#550's run 49664532664, macOS release: 9 caught up). Her prediction
       began at once on the first word, before any slip; here it began 1.1 s

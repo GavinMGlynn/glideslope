@@ -363,6 +363,11 @@ public:
     std::optional<std::int64_t> recent_clocks_difference() const {
         return offsets_.recent_least(pace_window);
     }
+    // **And over the oldest `pace_window` of the window**: with the newest,
+    // whether the difference has settled (frontend::StepsCounted).
+    std::optional<std::int64_t> oldest_clocks_difference() const {
+        return offsets_.oldest_least(pace_window);
+    }
     // How many steps this client has flown, which numbers them.
     std::uint64_t steps() const { return steps_; }
     // **The server's word that an engine has stopped** (a state update's

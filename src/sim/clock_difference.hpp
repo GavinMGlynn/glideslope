@@ -96,6 +96,16 @@ public:
                               : window_.begin();
         return *std::min_element(from, window_.end());
     }
+    // The least of the oldest `n` samples - with `recent_least`, whether the
+    // window has moved across it (frontend::StepsCounted).
+    std::optional<std::int64_t> oldest_least(std::size_t n) const {
+        if (window_.empty()) {
+            return std::nullopt;
+        }
+        const auto to = window_.size() > n ? window_.begin() + static_cast<std::ptrdiff_t>(n)
+                                           : window_.end();
+        return *std::min_element(window_.begin(), to);
+    }
     std::size_t size() const { return window_.size(); }
     bool empty() const { return window_.empty(); }
 
