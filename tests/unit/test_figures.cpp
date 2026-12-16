@@ -2598,7 +2598,8 @@ GLIDESLOPE_TEST(an_ai_plan_flies_the_f35b_to_a_point_converts_hovers_and_lands_v
 // at the height she had; the stick full forward lets her down onto the
 // ground under 6 ft/s; full back lifts her off again to 150 ft; and the
 // selector back to conventional flight converts her back to wing-borne
-// flight, where the controls are the pilot's again. Her wheels touch only
+// flight, held there by her law until her lever moves, and then the
+// controls are the pilot's again. Her wheels touch only
 // on the landing, and her attitudes stay within 15 degrees of pitch and 10
 // of bank throughout.
 GLIDESLOPE_TEST(a_pilots_stovl_selector_and_stick_fly_the_f35b_to_a_hover_onto_the_ground_up_and_back_to_wing_borne) {
@@ -2658,11 +2659,21 @@ GLIDESLOPE_TEST(a_pilots_stovl_selector_and_stick_fly_the_f35b_to_a_hover_onto_t
               std::to_string(controller.stovl_height_asked_ft()) + " asked");
     pilot.stovl = 0.0;
     double kcas_released = 0.0;
-    const bool back = fly(300.0, [&] {
+    const bool converted = fly(300.0, [&] {
+        const Transition* t = controller.transition();
+        return t && t->stage() == Transition::Stage::wing_borne && f.conversion() <= 0.0;
+    });
+    check(converted, "not converted back five minutes after conventional flight was selected");
+    // Her pilot's hands off, her law holds her (Controller, `hands_off`)
+    // until the lever moves.
+    fly(5.0, [] { return false; });
+    check(controller.transition() != nullptr, "let go converted back with her pilot's hands off");
+    pilot.throttle += 0.1;
+    const bool back = fly(5.0, [&] {
         kcas_released = f.kcas();
         return controller.transition() == nullptr;
     });
-    check(back, "not wing-borne five minutes after conventional flight was selected");
+    check(back, "not the pilot's 5 s after her lever moved, converted back");
     check(f.conversion() <= 0.0 && kcas_released >= 190.0,
           "handed back at " + std::to_string(kcas_released) + " KCAS, converted " +
               std::to_string(f.conversion()));

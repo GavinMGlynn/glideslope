@@ -89,6 +89,19 @@ F-35B dives into the ground". Both closed.
   go with her pilot's hands off".
 - Both bugs were reverted.
 
-**Tests changed.** Tests that waited for the law to let go after a
-conversion back, with their pilot's hands off, now move the stick or the
-lever first (listed in the pull request).
+**Tests changed.** Two tests waited, with their pilot's hands off, for the
+law to let go after a conversion back. Both now check the hold first and
+then move the lever:
+- `a_pilots_stovl_selector_and_stick_fly_the_f35b_to_a_hover_onto_the_ground_up_and_back_to_wing_borne`
+  checks she is still held 5 s after converting back. Then its lever
+  moves a tenth, and she is the pilot's within 5 s.
+- `a_client_taking_back_its_f35b_converting_back_with_her_selector_off_is_let_go_converted_and_predicts_it`:
+  - glideslope_cli's `--selector-off-once-handed-over` pilot now moves
+    the lever from 0.7 to 0.8 once her prediction's law is wing-borne;
+  - before that, she was held. The client waited 754 s for a let-go that
+    never came, while the AI's F-35B ran out of hover fuel and was
+    wrecked.
+
+Run here in linux-release: the 186 tests matching the F-35B's lift
+system, the transition law, taking over and back, and her selector. Those
+two failed before the change above and pass after it.

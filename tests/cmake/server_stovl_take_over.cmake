@@ -54,8 +54,10 @@
 #              The server says her law last asked wing-borne flight as she
 #              was taken back, and her selector - the situation built. Her
 #              selector says what she does: on, her law asks a hover; off,
-#              it lets her go, converted; the server's flight and her
-#              client's prediction alike. Before 2026-12-04, taken back on,
+#              it holds her converted until her lever moves, which the
+#              client moves once she is (sim::Controller, `hands_off`),
+#              and lets her go; the server's flight and her client's
+#              prediction alike. Before 2026-12-04, taken back on,
 #              she was held converting until the selector moved off and on.
 #
 # Either way it stays until 750 updates are compared since its prediction
