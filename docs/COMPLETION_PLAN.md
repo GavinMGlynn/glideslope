@@ -1838,14 +1838,21 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       server from the copy it hears, some 30 steps later for each copy lost.
       *Verification: the windowed lost-datagram join scene with its first
       initiation dropped, its clocks' difference within 12 steps of the law's.*
-- [ ] **The windowed braked join scene keeps her off the ground**: once in
-      linux-release (run 49537069093) she was given in stage 1, the server
-      wrecked her 17 s into B's flight and began her again 12.5 km off, and
-      the window's pitch, compared across that, was 47 degrees out.
-      Failed so on four linux-release runs, main's own among them, so it
-      runs nightly only until this is fixed.
+- [x] **The windowed braked join scene keeps her off the ground**: her
+      brakes went on at 199.4 KCAS, a knot under her conversion speed, and on
+      CI's release builds she converted back, went wing-borne to the
+      window's hands-off stick and was wrecked. They now go on once she is
+      jet-borne under 60 KCAS, so she is still jet-borne when B's flight
+      ends, and the scene runs on pull requests again.
       *Verification: the scene asserts no word of a wreck, green in ten
-      loaded linux-release runs.*
+      loaded linux-release runs; red, as CI was, with her conversion back
+      moved 10 kt early in the old scene.*
+- [ ] **Asked back to wing-borne flight, an F-35B at her vertical-landing
+      loading reaches her conversion speed on some builds and not others**:
+      jet-borne at about 1,700 ft she hung at 192 to 199.9 KCAS here, under
+      the 200 she converts back at, and crossed it on CI's release builds.
+      *Verification: from a hover, selector off, she converts back on every
+      platform, within a stated time.*
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
