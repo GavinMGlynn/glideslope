@@ -184,6 +184,10 @@ NOT_FLOWN = {
      'PilotsHover',
      'pilot'):
         'a holder, filled with her trimmed controls before it is flown',
+    ('unit/test_figures.cpp',
+     'ConvertedBack',
+     'pilot'):
+        'a holder, filled with her trimmed controls before it is flown',
     ('unit/test_input.cpp',
      'every_axis_button_and_hat_of_a_virtual_stick_and_throttle_moves_the_controls',
      'controls'):
