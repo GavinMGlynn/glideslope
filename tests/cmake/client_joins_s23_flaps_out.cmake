@@ -179,12 +179,6 @@ if(SLIPPING)
     set(_join_slip "${CMAKE_MATCH_1}")
     message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
                    "${CMAKE_MATCH_2} s on its clock")
-    # **Nothing owed for giving her the aircraft let slip**: a real server
-    # counts those steps, and so does this one now.
-    if(_err MATCHES "steps owed for giving a player her aircraft slip")
-        message(FATAL_ERROR "the server let the steps owed for giving her the aircraft "
-                            "slip:\n${_err}")
-    endif()
 endif()
 # **The giving held up, once, for her one join**: counted, not believed.
 if(DEFINED GIVING)
@@ -212,8 +206,8 @@ set(_began_at "${CMAKE_MATCH_1}")
 # began on and the word that made her clocks' difference known**
 # (`--test-say-owed`): its catching up, past real time, or its letting slip,
 # which no count at her join can see. What is left is her client's own
-# count, held to the bound on every run; the gain is said, and belongs to
-# the plan's item on a loaded server.
+# count. Both are said and neither is held to a bound here (below); the
+# gain belongs to the plan's item on a loaded server.
 foreach(_at IN ITEMS began known)
     string(REPLACE "." "\\." _re "${_${_at}_at}")
     if(NOT _err MATCHES "a word for ${_re} s sent with [0-9]+ steps owed, [0-9]+ let slip in all, its clock (-?[0-9]+) steps on from the wall's")

@@ -69,25 +69,35 @@ off with nothing caught up.
   steps from the word it began on`).
 - **The rule is held to its bound in a unit test, on a stated clock**:
   `a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation`
-  (test_state.cpp). It counts with `frontend::steps_owed_on_levers`, the
-  CLI's own function. The giving is 0, 312 or 600 steps, caught up or let
-  slip; the one-way trip 12 or 60; her stay begins 0, 120 or 480 after the
-  answer; she asks 0 or 4 into it; the server reads the asking 0 or 1 late
-  and says her levers 0 to 5 steps on; she reads that word 0 or 4 late; her
-  input is applied 0 or 1 late. That is 3,456 combinations, each built and
-  counted. Every one is placed within **-12 to +7** (seen -6 to +1). Counted
-  from her stay, every one is out of the bound. Counted from her initiation,
-  every one whose giving was let slip is out (1,152). The bound is derived:
+  (test_state.cpp), which counts with `frontend::steps_owed_on_levers`, the
+  CLI's own function. Every part of the bound is built at both its ends.
+  It also builds the giving (0, 312 or 600 steps, caught up or let slip),
+  unequal trips each way (12 or 60 out and back), a catch-up of 120 steps
+  during the round trip, her stay begun 0 or 480 after the answer, and a
+  word begun on 0 or 120 steps after the levers' word. That is 442,368
+  combinations, built and counted. Every one is placed within **-12 to
+  +7**, and all 20 placements from -12 to +7 are reached. Counted from her
+  stay, every one is out of the bound. Counted from her initiation, every
+  one whose giving was let slip is out (147,456). The clamp is reached: a
+  round trip past sim::most_owed_at_a_join is flown only to it. **Not built,
+  and so not claimed by the bound** (named in the test):
+  - a server catching up or letting slip after the word she begins on (the
+    loaded-server item);
+  - a way out that changes between her asking and her input (the network's);
+  - an asking answered after it was sent again (its own item).
+
+  The bound's parts:
   - the server's answer goes out at the next twenty-fifth of a second, 0 to
-    4.8 steps after it reads the asking, and it reads it up to a pass
-    (≤ 1 step) after it arrives: -6 to 0;
-  - this client reads each word up to a pass after it arrives (4 steps):
-    the levers' word read late gives -4, the word begun on read late +4;
-  - a step of rounding in each of two counts: -2 to +2;
-  - the first estimate of the clocks' difference, an input applied up to
-    a server pass late: 0 to +1.
-  Seen red with `steps_owed_on_levers` counting 30 steps short: 0 of 3,456
-  within the bound, placed 24 to 31; reverted, green.
+    5 steps after it reads the asking, and it reads it up to a pass (≤ 1
+    step) after it arrives: -6 to 0;
+  - the levers' word read up to 4 steps late counts the trip long: -4;
+  - the word begun on read up to 4 steps late leaves them uncounted: +4;
+  - a step of rounding at each end of the trip, and in her clocks'
+    difference: -2 to +2;
+  - an input applied up to a server pass late: 0 to +1.
+  Seen red with `steps_owed_on_levers` counting 30 steps short (0 of
+  442,368 within) and one step long (441,984 within); each was reverted,
+  and the test is green.
 - **The scenes say the placement and hold no bound on it.**
   client_joins_s23_flaps_out.cmake takes `-DGIVING=N`. It says her clocks'
   difference, first known, against the word she began on, and the word
@@ -115,7 +125,7 @@ off with nothing caught up.
 - Her asking is put on the paced clock `stepped_` counts by
   (`pacing_.would_be_at`), not the machine's.
 - A new test,
-  `a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_twelve_steps_of_where_she_began`
+  `a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed`
   (GIVING=600, port 25094). Its cost is estimated in the six tables at the
   unslipped scene's figure plus 5 s; macOS debug takes it as awaiting
   measurement. The timeout check's totals are unchanged: the same script,
