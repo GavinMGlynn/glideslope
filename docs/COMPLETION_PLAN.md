@@ -2147,7 +2147,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       in debug) count into her first steps, so every joining client starts
       a one-way trip behind. Count from where her client's clock begins.
       *Verification: a join whose giving takes seconds has her first words
-      placed within a few stated steps, red counted as now.*
+      placed within a few stated steps, red counted as now.* Not done:
+      measured (`--test-hold-giving`), counted from her stay she begins 24
+      steps (the relay's round trip) behind, giving held or not; counted
+      from her initiation, 526 too far on, as the server let the held
+      giving's steps slip. An anchor after the giving, or the server saying
+      its hold, is still to be chosen.
 
 ---
 

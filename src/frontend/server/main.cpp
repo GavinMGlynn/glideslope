@@ -277,6 +277,12 @@ struct Options {
     // the aircraft took let slip, uncounted. A turn on final given later,
     // while she waited, is not; nor a client that never asks for her levers.
     bool test_slip_at_join = false;
+    // For a test: **a slow giving built** (`--test-hold-giving STEPS`) - as
+    // a joining player is given her aircraft, the server runs nothing for
+    // STEPS steps' time more, as a debug build loading her terrain does
+    // (2.6 s here), whatever the build. What is owed for it is caught up or
+    // let slip as any hold-up's is (net::CatchingUp). 0, unset, is no hold.
+    std::int64_t test_hold_giving_steps = 0;
     // For a test: **a large correction built** (`--test-move-taken-back S
     // M`) - S simulated seconds after a player takes her aircraft back from
     // the AI, the server moves it M metres up, once each take-back, so that
@@ -510,6 +516,8 @@ void print_usage(std::FILE* out) {
         "                     as each player joining first asks for her own\n"
         "                     aircraft's levers, before any word with them,\n"
         "                     and let the time giving it took slip, for tests\n"
+        "  --test-hold-giving STEPS  as a joining player is given her aircraft,\n"
+        "                     run nothing for STEPS steps' time more, for tests\n"
         "  --test-say-slipped  say each time steps owed are let slip, for tests\n"
         "  --test-move-taken-back S M  S simulated seconds after a player takes\n"
         "                     her aircraft back, move it M metres up, once: a\n"
@@ -753,6 +761,14 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             o.test_say_slipped = true;
         } else if (a == "--test-slip-at-join") {
             o.test_slip_at_join = true;
+        } else if (a == "--test-hold-giving") {
+            if (!next(value)) return std::nullopt;
+            const auto steps = whole(value);
+            if (!steps || *steps < 1 || *steps > 6000) {
+                why = "--test-hold-giving wants the steps a giving is held up for, 1 to 6000";
+                return std::nullopt;
+            }
+            o.test_hold_giving_steps = *steps;
         } else if (a == "--test-move-taken-back") {
             if (!next(value)) return std::nullopt;
             const auto after = number(value);
@@ -6810,6 +6826,17 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             } else {
                 c.aircraft = fleet->give(*slot, asked, unreadable);
                 c.told_later = fleet->take_not_on_final();
+                // `--test-hold-giving`: **the giving made slow**, as a debug
+                // build loading her terrain makes it, and said, so that a
+                // test counts the hold it built.
+                if (o.test_hold_giving_steps > 0) {
+                    std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
+                        1000.0 * static_cast<double>(o.test_hold_giving_steps) /
+                        static_cast<double>(glideslope::sim::steps_per_second)));
+                    std::fprintf(stderr, "held the giving of a player's aircraft up for %lld "
+                                         "steps\n",
+                                 static_cast<long long>(o.test_hold_giving_steps));
+                }
                 c.slip_at_join = o.test_slip_at_join;
                 c.slip_given = o.test_slip_at_join;
             }
