@@ -3070,6 +3070,11 @@ add_test(NAME the_server_refuses_a_slip_at_each_join_without_slips
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-slip-at-join --dry-run"
         -DEXIT=2 "-DSTDERR_MATCHES=--test-slip-at-join holds one of --test-slip's slips at each join, and there is none without it"
         -P ${GLIDESLOPE_EXPECT_RUN})
+add_test(NAME the_server_refuses_a_held_giving_as_long_as_its_timeout
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-hold-giving 1200 --dry-run"
+        -DEXIT=2 "-DSTDERR_MATCHES=--test-hold-giving holds the server up as long as its"
+        -P ${GLIDESLOPE_EXPECT_RUN})
 add_test(NAME the_server_refuses_lost_goodbyes_without_a_drop
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--lose-goodbyes --dry-run"
@@ -3243,14 +3248,15 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipp
 # **And on a server whose giving takes seconds**, held up 600 steps (5 s) as
 # it gives her the aircraft, on every build: her client counts the steps owed
 # from its asking for her levers, after the giving, so her first words are
-# placed within 6 steps of the word she began on. Same script, GIVING.
-add_test(NAME a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_six_steps_of_where_she_began
+# placed within -12 to +7 steps of the word she began on (the script says why).
+# Same script, GIVING.
+add_test(NAME a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_twelve_steps_of_where_she_began
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving -DPORT=25094
         -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_six_steps_of_where_she_began
+set_tests_properties(a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_twelve_steps_of_where_she_began
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)
 # **And either client, taking an aircraft over or back while her flaps are

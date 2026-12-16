@@ -15,9 +15,9 @@
 # levers it holds her on. Flown on this client's own untouched stick, flaps
 # up, her motor wound them in for as long: 9973/10000 on that night, and
 # 9879 here (136 steps caught up). Built, not hoped for: it fails unless the
-# prediction began by catching up at least twelve steps, a tenth of a second
-# - more than her motor needs to wind her flaps in past the thousandth this
-# allows. **The slip is held at her join** (`--test-slip-at-join`), as her
+# prediction began by catching up at least twelve steps more than the slip
+# held at her join - a tenth of a second, more than her motor needs to wind
+# her flaps in past the thousandth this allows. **The slip is held at her join** (`--test-slip-at-join`), as her
 # client first asks for her levers (`WATCH`) and before any word with them,
 # which she begins on - and said once. On the clock alone the slip fell where
 # it fell, and a client quick to build her began on the first word, before
@@ -34,15 +34,30 @@
 # server is held up that many steps more as it gives her the aircraft, on
 # every build, and catches up or lets slip what is owed for it as any
 # hold-up's (`--test-say-slipped` says which). Her client counts the steps
-# owed at her join from its asking for her levers (`WATCH`), which comes
-# after the giving and is answered with the word she begins on, so her first
-# words are placed where she began: her clocks' difference, first known,
-# within 6 steps of the word she began on - the 5 steps between the server's
-# words, and one for the rounding. Counted from its stay, as before
-# 2026-12-17, she began 24 steps behind (the relay's round trip), giving held
-# or not; counted from its initiation, 526 steps too far on, the server
-# having let the held giving slip. Without SLIPPING the bound is held on
-# every run, GIVING or not.
+# owed at her join as the round trip her asking for her levers (`WATCH`)
+# took - after the giving - from the word she begins on. Her first words
+# are placed where she began, her clocks' difference, first known, against
+# that word, within -12 to +7 steps (negative: her client a little ahead):
+#   - the server's answer: the word saying her levers leaves at the next
+#     twenty-fifth of a second, 0 to 4.8 steps after the server reads the
+#     asking, and it reads it up to a pass after it arrives (a 2 ms nap, a
+#     step at most): the round trip counted 0 to 6 long, -6 to 0;
+#   - this client's passes: each word is read up to a pass after it
+#     arrives (inputs every thirtieth of a second, 4 steps): the levers'
+#     word late counts the trip long, -4, the word begun on late leaves
+#     steps uncounted, +4;
+#   - rounding, a step in each of two counts: -2 to +2;
+#   - the first estimate of the clocks' difference, the least of its words:
+#     an input applied up to a server pass late, 0 to +1.
+# Seen on a quiet linux-debug: -4 to 0 over three runs each, held and not.
+# **Beside twice as many busy loops as cores it does not hold**: the server
+# falls behind real time and catches up after the word she began on, which
+# no count at her join can know (51 to 308 steps, docs/status/
+# 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md; a plan item).
+# Counted from her stay, as before 2026-12-17, she began 24 steps behind
+# (the relay's round trip), giving held or not; counted from her initiation,
+# 526 steps too far on, the server having let the held giving slip. Without
+# SLIPPING the bound is held on every run, GIVING or not.
 
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
@@ -173,6 +188,7 @@ if(SLIPPING)
     endif()
     string(REGEX MATCH "held up to slip ([0-9]+) steps at a player's join at ([0-9.]+) s"
            _ "${_err}")
+    set(_join_slip "${CMAKE_MATCH_1}")
     message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
                    "${CMAKE_MATCH_2} s on its clock")
     # **Nothing owed for giving her the aircraft let slip**: a real server
@@ -201,13 +217,22 @@ endif()
 set(_placed "${CMAKE_MATCH_1}")
 message(STATUS "her clocks' difference, first known, ${_placed} steps from the word she "
                "began on, ${_caught_up} steps caught up")
-if(NOT SLIPPING AND (_placed LESS -6 OR _placed GREATER 6))
+if(NOT SLIPPING AND (_placed LESS -12 OR _placed GREATER 7))
     message(FATAL_ERROR "her clocks' difference, first known, was ${_placed} steps from the "
-                        "word she began on, not within 6:\n${_said}")
+                        "word she began on, not within -12 to +7 (see GIVING above):\n${_said}")
 endif()
-if(SLIPPING AND _caught_up LESS 12)
-    message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the twelve "
-                        "a server letting steps slip is here to make:\n${_said}")
+# **The slip at her join seen**: her client counts from its asking for her
+# levers, and the slip is held between that and the word that says them, so
+# her catch-up is the slip and the round trip (24 steps through the relay) -
+# twelve or more past the slip the server said it held. Twelve past nothing
+# was passed by the round trip alone, the slip or not.
+if(SLIPPING)
+    math(EXPR _need "${_join_slip} + 12")
+    if(_caught_up LESS _need)
+        message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
+                            "${_need} the server's slip of ${_join_slip} at her join and twelve "
+                            "make:\n${_said}")
+    endif()
 endif()
 if(NOT _said MATCHES "flaps: the prediction's begun at ([0-9])\\.([0-9][0-9][0-9][0-9]), told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9.]+) the lever; flown and put right, ([0-9])\\.([0-9][0-9][0-9][0-9]) to ([0-9.]+)")
     message(FATAL_ERROR "the client did not say where its prediction's flaps were:\n${_said}")

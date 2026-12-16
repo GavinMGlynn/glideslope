@@ -620,6 +620,14 @@ std::string wrong_with(const Options& o) {
         return "--test-slip-at-join holds one of --test-slip's slips at each join, and there "
                "is none without it";
     }
+    // **A held giving under the timeout**: nothing is read while it is held,
+    // so a hold as long as `--timeout` lets every other client go for a
+    // silence the server made.
+    if (o.test_hold_giving_steps > 0 && static_cast<double>(o.test_hold_giving_steps) >=
+        o.timeout_s * static_cast<double>(glideslope::sim::steps_per_second)) {
+        return "--test-hold-giving holds the server up as long as its --timeout or longer, "
+               "and every other client would be let go";
+    }
     if (o.lose_goodbyes && !o.drop_once_flown) {
         return "--lose-goodbyes loses the goodbyes of --drop-once-flown's drop, and there is "
                "none without it";
@@ -763,6 +771,9 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
         } else if (a == "--test-hold-giving") {
             if (!next(value)) return std::nullopt;
             const auto steps = whole(value);
+            // At most 6,000, 50 s: the longest a debug build here was seen
+            // to take is 2.6 s, and a hold must also be under `--timeout`
+            // (below).
             if (!steps || *steps < 1 || *steps > 6000) {
                 why = "--test-hold-giving wants the steps a giving is held up for, 1 to 6000";
                 return std::nullopt;
