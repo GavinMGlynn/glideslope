@@ -3240,6 +3240,19 @@ add_test(NAME a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_lettin
 set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipping)
+# **And on a server whose giving takes seconds**, held up 600 steps (5 s) as
+# it gives her the aircraft, on every build: her client counts the steps owed
+# from its asking for her levers, after the giving, so her first words are
+# placed within 6 steps of the word she began on. Same script, GIVING.
+add_test(NAME a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_six_steps_of_where_she_began
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving -DPORT=25094
+        -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(a_client_joining_a_short_s23_whose_giving_takes_five_seconds_has_her_first_words_placed_within_six_steps_of_where_she_began
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)
 # **And either client, taking an aircraft over or back while her flaps are
 # out, begins them where the server's are**: her levers asked again at the
 # swap, her flaps said over their travel (protocol 26). glideslope_cli in

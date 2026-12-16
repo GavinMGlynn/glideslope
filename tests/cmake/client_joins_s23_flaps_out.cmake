@@ -3,8 +3,8 @@
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
-#         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DAFTER=<s>]
-#         [-DGIVING=<steps>]
+#         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DGIVING=<steps>]
+#         [-DAFTER=<s>]
 #         -P client_joins_s23_flaps_out.cmake
 #
 # **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
@@ -19,26 +19,31 @@
 # - more than her motor needs to wind her flaps in past the thousandth this
 # allows. **The slip is held at her join** (`--test-slip-at-join`), as her
 # client first asks for her levers (`WATCH`) and before any word with them,
-# which she begins on - and said once; and the steps owed for the time giving
-# her the aircraft took (her terrain loaded, 2.6 s in a debug build) are let
-# slip, not counted into her steps before her clock began. On the clock alone
-# the slip fell where it fell, and a client quick to build her began on the
-# first word, before any slip since joining - 9 caught up on macOS release
-# (run 49664532664) where a slower build began 1.1 s on with 137; held at her
-# levers alone, the giving's 281 steps outweighed it, and none were. Letting
-# the giving's steps slip is a count no real server makes: it counts them
-# (the plan's item on a join's giving counted before her clock), and so this
-# scene tests the catch-up rule on the count that item asks for. AFTER, the
-# client's wait before joining (1 s), is for a run by hand joining later;
-# seen red with the slip on the clock alone and a join begun at once.
+# which she begins on - and said once. On the clock alone the slip fell where
+# it fell, and a client quick to build her began on the first word, before
+# any slip since joining - 9 caught up on macOS release (run 49664532664)
+# where a slower build began 1.1 s on with 137. Held at her levers alone,
+# the time giving her the aircraft took (her terrain loaded, 2.6 s in a debug
+# build) outweighed it and none were, while her client counted from its stay
+# and not its initiation; the server let those steps slip, a count no real
+# server makes, until it did (2026-12-17). AFTER, the client's wait before
+# joining (1 s), is for a run by hand joining later; seen red with the slip
+# on the clock alone and a join begun at once.
 #
-# **GIVING, for a run by hand** (`--test-hold-giving`, `--test-say-slipped`):
-# the server is held up that many steps more as it gives her the aircraft, on
-# every build. The client says where her first words were placed - its
-# clocks' difference, first known, against the word it began on - and the
-# scene says it; it holds no bound on it yet (the plan's item on a join's
-# giving counted before her client's clock begins).
-#
+# **With GIVING, a giving that takes seconds** (`--test-hold-giving`): the
+# server is held up that many steps more as it gives her the aircraft, on
+# every build, and catches up or lets slip what is owed for it as any
+# hold-up's (`--test-say-slipped` says which). Her client counts the steps
+# owed at her join from its asking for her levers (`WATCH`), which comes
+# after the giving and is answered with the word she begins on, so her first
+# words are placed where she began: her clocks' difference, first known,
+# within 6 steps of the word she began on - the 5 steps between the server's
+# words, and one for the rounding. Counted from its stay, as before
+# 2026-12-17, she began 24 steps behind (the relay's round trip), giving held
+# or not; counted from its initiation, 526 steps too far on, the server
+# having let the held giving slip. Without SLIPPING the bound is held on
+# every run, GIVING or not.
+
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
 # S.23's flaps are wound by a motor, a minute end to end, so a prediction
@@ -158,10 +163,6 @@ if(NOT _said MATCHES "prediction begun: at [0-9.]+ s, ([0-9]+) steps caught up")
     message(FATAL_ERROR "the client did not say how its prediction began:\n${_said}")
 endif()
 set(_caught_up "${CMAKE_MATCH_1}")
-if(_said MATCHES "prediction begun: its clocks' difference, first known, (-?[0-9]+) steps from the word it began on")
-    message(STATUS "her clocks' difference, first known, ${CMAKE_MATCH_1} steps from the word "
-                   "she began on, ${_caught_up} steps caught up")
-endif()
 if(SLIPPING)
     # One join, so one slip held at it: counted, not believed.
     string(REGEX MATCHALL "held up to slip [0-9]+ steps at a player's join" _at_joins "${_err}")
@@ -174,21 +175,35 @@ if(SLIPPING)
            _ "${_err}")
     message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
                    "${CMAKE_MATCH_2} s on its clock")
-    # And the steps owed for giving her the aircraft let slip, once, and some:
-    # without them the giving's steps outweigh the slip (see above).
-    string(REGEX MATCHALL "let [0-9]+ steps owed for giving a player her aircraft slip"
-           _giving "${_err}")
-    list(LENGTH _giving _givings)
-    if(NOT _givings EQUAL 1 OR NOT _err MATCHES
-       "let ([0-9]+) steps owed for giving a player her aircraft slip")
-        message(FATAL_ERROR "the server said ${_givings} lets of the steps owed for giving "
-                            "her the aircraft, not the one for her one join:\n${_err}")
+    # **Nothing owed for giving her the aircraft let slip**: a real server
+    # counts those steps, and so does this one now.
+    if(_err MATCHES "steps owed for giving a player her aircraft slip")
+        message(FATAL_ERROR "the server let the steps owed for giving her the aircraft "
+                            "slip:\n${_err}")
     endif()
-    if(CMAKE_MATCH_1 LESS 1)
-        message(FATAL_ERROR "the server let no steps owed for giving her the aircraft slip:"
-                            "\n${_err}")
+endif()
+# **The giving held up, once, for her one join**: counted, not believed.
+if(DEFINED GIVING)
+    string(REGEX MATCHALL "held the giving of a player's aircraft up for ${GIVING} steps"
+           _held_givings "${_err}")
+    list(LENGTH _held_givings _givings)
+    if(NOT _givings EQUAL 1)
+        message(FATAL_ERROR "the server said ${_givings} givings held up for ${GIVING} "
+                            "steps, not the one for her one join:\n${_err}")
     endif()
-    message(STATUS "the server let ${CMAKE_MATCH_1} steps owed for giving her the aircraft slip")
+endif()
+# **Her first words placed where she began** (see GIVING above): her clocks'
+# difference, first known, against the word she began on. Slipping, the
+# slips move it, and it is not held.
+if(NOT _said MATCHES "prediction begun: its clocks' difference, first known, (-?[0-9]+) steps from the word it began on")
+    message(FATAL_ERROR "the client did not say where her first words were placed:\n${_said}")
+endif()
+set(_placed "${CMAKE_MATCH_1}")
+message(STATUS "her clocks' difference, first known, ${_placed} steps from the word she "
+               "began on, ${_caught_up} steps caught up")
+if(NOT SLIPPING AND (_placed LESS -6 OR _placed GREATER 6))
+    message(FATAL_ERROR "her clocks' difference, first known, was ${_placed} steps from the "
+                        "word she began on, not within 6:\n${_said}")
 endif()
 if(SLIPPING AND _caught_up LESS 12)
     message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the twelve "

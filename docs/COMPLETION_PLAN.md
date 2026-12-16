@@ -2147,12 +2147,23 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       in debug) count into her first steps, so every joining client starts
       a one-way trip behind. Count from where her client's clock begins.
       *Verification: a join whose giving takes seconds has her first words
-      placed within a few stated steps, red counted as now.* Not done:
-      measured (`--test-hold-giving`), counted from her stay she begins 24
-      steps (the relay's round trip) behind, giving held or not; counted
-      from her initiation, 526 too far on, as the server let the held
-      giving's steps slip. An anchor after the giving, or the server saying
-      its hold, is still to be chosen.
+      placed within a few stated steps, red counted as now.* glideslope_cli
+      on her levers counts from asking for them: -1 step, held 600 steps
+      or not (+24 before). Not done: the window, its item below.
+- [ ] **The window's join on her levers places her first words 449 steps
+      off with a giving held 600 steps**: flying the steps since it asked
+      for her levers before its loop left it at 478. Find what its clocks'
+      difference counts from. *Verification: the window's S.23 join, giving
+      held 600 steps and none, first words within 6 steps; red as now.*
+- [ ] **A join under her law overshoots when her giving slips**: both
+      clients count her steps owed from her initiation, so steps the
+      server let slip are flown anyway (526 too many, measured on the S.23).
+      *Verification: an F-35B join with the giving held 600 steps, her
+      clocks' difference within 12 of her law's; red as now.*
+- [ ] **A command-line client that never asks for her levers** (plain
+      `--predict`) still counts her join from its stay, a round trip
+      behind. *Verification: such a join, giving held 600 steps and none,
+      within 6 steps; red as now.*
 
 ---
 
