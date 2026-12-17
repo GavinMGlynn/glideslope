@@ -869,7 +869,7 @@ glideslope::net::LawState law_converting() {
 // NaN and an infinity in every one of its 73
 // `f64` numbers past the clock (35 of the law, 7 of the hover law, 31 of the
 // autopilot) and the clock itself, and in each of the own motion's 20 floats
-// (since version 38 its six told values with them) - counted, every
+// (since version 39 its six told values with them) - counted, every
 // one refused, and the space walked stated.
 GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     using glideslope::net::LawState;
@@ -1146,7 +1146,7 @@ GLIDESLOPE_TEST(a_state_packets_stovl_speed_held_rides_with_the_pitch_integral_a
 
 // **What of her flight controls her catalogue tells rides with a count, and
 // is read exactly or refused** (docs/TRANSPORT.md, "State updates"; since
-// `26`). Every count from none to six, with values either side of nought,
+// `27`). Every count from none to six, with values either side of nought,
 // written, read back equal and to the same bytes (7); every count past six
 // refused (249); in each slot past the count, 1 and -0 refused (6 counts
 // with slots past them, 21 slots, 42); a NaN and an infinity in a counted
