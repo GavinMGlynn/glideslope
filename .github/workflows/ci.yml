@@ -149,6 +149,10 @@ env:
 #     46776420945); 36.2 at 5. Rocky's, the same tests in 45 minutes, went to
 #     6 the same day, 30.1 each: its shards had been sized against Ubuntu's
 #     60, the two jobs' rows being the same text (tests/cmake/ci_shards.cmake).
+#     Rocky's went to 7 on 2026-12-17: #559's four join scenes, estimated at
+#     their twins' local shares (218 s on linux-release), put each of 6 at
+#     33.9 of 33.75 on a gust sweep night (run 50053492940 said 34.2 before
+#     the estimates were corrected); 29.1 at 7.
 #     macOS debug went to 9 on 2026-11-26: at 8 the shards test on macOS
 #     found each at 33.9 minutes of work, over 33.75 (#411's full run); and
 #     to 10 on 2026-11-30: all nine held 33.7 a night (run 46287359017),
@@ -493,7 +497,8 @@ jobs:
   # (run 38777694219), the longest job of every run. Three shards took 18.4,
   # 14.6 and 10.0 minutes of tests (run 38805735233), the first too near 20
   # with a six-minute test on its way, so there were four; six since
-  # 2026-12-02, sized against its own 45 minutes (see the header). A shard installs what the
+  # 2026-12-02, sized against its own 45 minutes, and seven since 2026-12-17
+  # (see the header). A shard installs what the
   # build did (.github/actions/rocky-setup), unpacks the build's tree, and
   # runs its share; the dealing reads linux-release's cost table, measured on
   # Ubuntu's runners, since it is the same preset's list.
@@ -632,12 +637,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-release, shard: 1, of: 6 }
-          - { preset: linux-release, shard: 2, of: 6 }
-          - { preset: linux-release, shard: 3, of: 6 }
-          - { preset: linux-release, shard: 4, of: 6 }
-          - { preset: linux-release, shard: 5, of: 6 }
-          - { preset: linux-release, shard: 6, of: 6 }
+          - { preset: linux-release, shard: 1, of: 7 }
+          - { preset: linux-release, shard: 2, of: 7 }
+          - { preset: linux-release, shard: 3, of: 7 }
+          - { preset: linux-release, shard: 4, of: 7 }
+          - { preset: linux-release, shard: 5, of: 7 }
+          - { preset: linux-release, shard: 6, of: 7 }
+          - { preset: linux-release, shard: 7, of: 7 }
     steps:
       - name: git, for the checkout
         run: |
