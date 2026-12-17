@@ -197,9 +197,22 @@ struct OwnMotion {
         bool operator==(const SpeedHeld&) const = default;
     };
     SpeedHeld stovl_speed_held;
+    // **And what of her flight controls her catalogue tells**
+    // (sim::Aircraft::told): the state of a law in her model that her
+    // prediction cannot work out from her motion - an F-35B's pitch law's
+    // integrator, its path's angle a step before, its weight fading in -
+    // in her catalogue's order, at most `most_told`; none for most models.
+    // Flown on from the prediction's own, the two ends' integrators stayed
+    // apart once their sticks had differed: her pitch 0.16 degree off
+    // (docs/status, 2026-12-17). Since version 39.
+    std::vector<float> told;
 
     bool operator==(const OwnMotion&) const = default;
 };
+
+// The most values of her flight controls an own motion tells
+// (sim::most_told, which a test holds to this).
+inline constexpr std::size_t most_told = 6;
 
 // The height asked of her STOVL law, or none where no law flies her, as a
 // prediction takes it (sim::Prediction::reconcile).
@@ -220,8 +233,10 @@ inline std::optional<double> stovl_pitch_integral(const OwnMotion& m) {
 
 // The flag and the motion after it: three doubles, ten floats, the steps,
 // the height asked, the pitch integral's flag and value, and the speed held:
-// its two flags in a byte, and two floats.
-inline constexpr std::size_t own_motion_bytes = 1 + 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4 + 1 + 2 * 4;
+// its two flags in a byte, and two floats; and the told values' count in a
+// byte, and `most_told` floats, nought past the count.
+inline constexpr std::size_t own_motion_bytes =
+    1 + 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4 + 1 + 2 * 4 + 1 + most_told * 4;
 
 // **The controls of the aircraft this client is watching** (`WATCH`), which
 // only its own state update carries: riding along in another aircraft shows

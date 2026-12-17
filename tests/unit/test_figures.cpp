@@ -4312,3 +4312,69 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
                     band->said, band->gamma_deg, band->worst.c_str(), band->ft);
     }
 }
+
+// **Wing-borne, an F-35B's stick pulled full back holds her angle of attack
+// at her law's limit, short of her stall** (tools/make_f35b.py,
+// PITCH_LAW_ALPHA_DEG, 20 degrees; her model's lift peaks at 31.5). Begun
+// level and trimmed over flat ground in calm air, flown 4 s as her law fades
+// in, then her stick full back for 15 s, her lever where her trim put it:
+// at every loading her figures file names (4), at 1,700, 10,000 and 25,000
+// ft and at 200, 300 and 400 KCAS - 36 flights, asserted. Her angle of
+// attack never more than 3 degrees past the limit; and the limit is what
+// holds her, not her stick's 7 g, in at least a third of them (asserted:
+// within 2 degrees of it there), so that the test tests the limiter.
+GLIDESLOPE_TEST(wing_borne_with_her_stick_full_back_an_f35bs_angle_of_attack_is_held_at_her_laws_limit) {
+    using namespace glideslope::sim;
+    constexpr double limit_deg = 20.0;    // PITCH_LAW_ALPHA_DEG
+    constexpr double overshoot_deg = 3.0; // the band past it
+    const PublishedFigures figures = read_published_figures(figures_file("f35b"));
+    int flown = 0;
+    int held_by_limit = 0;
+    double most_deg = 0.0;
+    std::string worst;
+    for (const auto& entry : figures.loadings) {
+        for (const double height : {1700.0, 10000.0, 25000.0}) {
+            for (const double kcas : {200.0, 300.0, 400.0}) {
+                const std::string what = entry.first + " at " +
+                                         std::to_string(static_cast<int>(height)) + " ft, " +
+                                         std::to_string(static_cast<int>(kcas)) + " KCAS";
+                TransitionFlight f = f35b_level_at(height, kcas, entry.first);
+                Controls c = trimmed_controls(*f.a);
+                c.aileron = c.rudder = 0.0;
+                Controller controller(*f.a, c);
+                const auto fly = [&](int steps) {
+                    double most = -90.0;
+                    for (int i = 0; i < steps; ++i) {
+                        controller.set_pilot(c);
+                        apply(*f.a, controller);
+                        f.a->step();
+                        most = std::max(most, f.a->property("aero/alpha-deg"));
+                    }
+                    return most;
+                };
+                (void)fly(4 * 120);
+                check(f.a->property("fcs/pitch-law-weight") == 1.0,
+                      what + ": her law not in 4 s on");
+                c.elevator = 1.0;
+                const double most = fly(15 * 120);
+                check(most <= limit_deg + overshoot_deg,
+                      what + ": pulled full back, her angle of attack " + std::to_string(most) +
+                          " degrees");
+                if (most > most_deg) {
+                    most_deg = most;
+                    worst = what;
+                }
+                held_by_limit += most >= limit_deg - 2.0 ? 1 : 0;
+                ++flown;
+            }
+        }
+    }
+    std::printf("  %d flights pulled full back: her angle of attack at most %.2f degrees (%s); "
+                "%d held by the limit\n",
+                flown, most_deg, worst.c_str(), held_by_limit);
+    check(figures.loadings.size() == 4 && flown == 36,
+          std::to_string(flown) + " flown, not 4 loadings at 3 heights and 3 speeds");
+    check(held_by_limit * 3 >= flown,
+          std::to_string(held_by_limit) + " of " + std::to_string(flown) +
+              " held by the limit: the limiter was not what was tested");
+}

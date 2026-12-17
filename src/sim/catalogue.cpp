@@ -168,6 +168,11 @@ CatalogueEntry parse_catalogue_entry(const std::string& id, std::string_view tex
                 throw wrong("squat-switch, alone");
             }
             e.squat_switch = true;
+        } else if (w[0] == "told") {
+            if (w.size() < 2 || w.size() > 1 + most_told || !e.told.empty()) {
+                throw wrong("told NAME..., one line of 1 to " + std::to_string(most_told));
+            }
+            e.told.assign(w.begin() + 1, w.end());
         } else if (w[0] == "flap-limit") {
             if (w.size() != 3) {
                 throw wrong("flap-limit DEG KCAS");

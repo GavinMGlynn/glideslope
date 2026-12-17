@@ -38,6 +38,9 @@ using glideslope::test::check;
 
 namespace {
 
+// The told values' count and slots, last in an own motion (since version 39).
+constexpr std::size_t told_bytes = 1 + 4 * glideslope::net::most_told;
+
 // An aircraft whose every field is different from every other, so that a
 // field written or read in the wrong order shows up rather than cancelling.
 // Nothing here is zero: a flipped sign bit on a zero gives a value that
@@ -365,18 +368,21 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_clients_own_motion) {
     // integral's flag and value, nought with none (since version 13); and
     // last the speed held, nought with none (since version 32) - just before
     // the watched controls' flag.
-    check((*with)[with->size() - 21] == 0x34 && (*with)[with->size() - 20] == 0x12,
+    check((*with)[with->size() - told_bytes - 21] == 0x34 && (*with)[with->size() - told_bytes - 20] == 0x12,
           "the steps into the input follow the rates, least first");
-    check((*with)[with->size() - 19] == 0x00 && (*with)[with->size() - 18] == 0x00 &&
-              (*with)[with->size() - 17] == 0xC0 && (*with)[with->size() - 16] == 0x3F,
+    check((*with)[with->size() - told_bytes - 19] == 0x00 && (*with)[with->size() - told_bytes - 18] == 0x00 &&
+              (*with)[with->size() - told_bytes - 17] == 0xC0 && (*with)[with->size() - told_bytes - 16] == 0x3F,
           "the height asked follows them, an f32, least first");
-    check((*with)[with->size() - 15] == 0x00 && (*with)[with->size() - 14] == 0x00 &&
-              (*with)[with->size() - 13] == 0x00 && (*with)[with->size() - 12] == 0x00 &&
-              (*with)[with->size() - 11] == 0x00,
+    check((*with)[with->size() - told_bytes - 15] == 0x00 && (*with)[with->size() - told_bytes - 14] == 0x00 &&
+              (*with)[with->size() - told_bytes - 13] == 0x00 && (*with)[with->size() - told_bytes - 12] == 0x00 &&
+              (*with)[with->size() - told_bytes - 11] == 0x00,
           "and no pitch integral is its flag, 00, and four bytes of nought");
-    check(std::all_of(with->end() - 10, with->end() - 1,
+    check(std::all_of(with->end() - told_bytes - 10, with->end() - told_bytes - 1,
                       [](std::uint8_t b) { return b == 0x00; }),
           "and no speed held is nine bytes of nought");
+    check(std::all_of(with->end() - told_bytes - 1, with->end() - 1,
+                      [](std::uint8_t b) { return b == 0x00; }),
+          "and no told values are a count of nought and six slots of nought");
     const auto back = read_state(all_of(*with));
     check(back.has_value() && *back == s, "and is read back the same");
 
@@ -439,7 +445,7 @@ GLIDESLOPE_TEST(a_state_packets_stovl_height_asked_is_none_at_minus_one_and_refu
         std::uint32_t bits = 0;
         std::memcpy(&bits, &ft, sizeof(bits));
         for (std::size_t i = 0; i < 4; ++i) {
-            bytes[bytes.size() - 19 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
+            bytes[bytes.size() - told_bytes - 19 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
         }
         const auto back = read_state(all_of(bytes));
         check(back && *back == with(ft), "a good height put in the bytes is read as that height");
@@ -451,7 +457,7 @@ GLIDESLOPE_TEST(a_state_packets_stovl_height_asked_is_none_at_minus_one_and_refu
         std::uint32_t bits = 0;
         std::memcpy(&bits, &ft, sizeof(bits));
         for (std::size_t i = 0; i < 4; ++i) {
-            bytes[bytes.size() - 19 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
+            bytes[bytes.size() - told_bytes - 19 + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
         }
         check(!read_state(all_of(bytes)).has_value(),
               "and being read: " + std::to_string(ft));
@@ -495,7 +501,7 @@ GLIDESLOPE_TEST(a_state_packets_stovl_pitch_integral_rides_with_a_flag_and_is_re
     const auto none = *write_state(with(450.0F, std::nullopt));
     // The flag, its value's four bytes, the speed held's nine, and the watched
     // controls' flag.
-    const std::size_t flag_at = none.size() - 15;
+    const std::size_t flag_at = none.size() - told_bytes - 15;
     check(none[flag_at] == 0x00, "with none the flag is 00");
     for (int flag = 2; flag < 256; ++flag) {
         auto bytes = none;
@@ -1101,7 +1107,7 @@ GLIDESLOPE_TEST(a_state_packets_stovl_speed_held_rides_with_the_pitch_integral_a
         return bytes;
     };
     const std::vector<std::uint8_t> some = *write_state(with(2.5F, {}));
-    const std::size_t held_at = some.size() - 10;
+    const std::size_t held_at = some.size() - told_bytes - 10;
     std::size_t refused = 0;
     for (int flags = 4; flags < 256; ++flags) {
         auto bytes = some;
@@ -1132,6 +1138,80 @@ GLIDESLOPE_TEST(a_state_packets_stovl_speed_held_rides_with_the_pitch_integral_a
     }
     check(kept == 4 && refused == 263,
           "four kept and 263 refused, not " + std::to_string(kept) + " and " +
+              std::to_string(refused));
+}
+
+// **What of her flight controls her catalogue tells rides with a count, and
+// is read exactly or refused** (docs/TRANSPORT.md, "State updates"; since
+// `26`). Every count from none to six, with values either side of nought,
+// written, read back equal and to the same bytes (7); every count past six
+// refused (249); in each slot past the count, 1 and -0 refused (6 counts
+// with slots past them, 21 slots, 42); a NaN and an infinity in a counted
+// slot refused by the reader (2) and by the writer (2), and seven values by
+// the writer (1). 7 kept and 296 refused.
+GLIDESLOPE_TEST(a_state_packets_told_values_ride_with_a_count_and_are_read_exactly_or_refused) {
+    constexpr std::size_t most = glideslope::net::most_told;
+    const auto with = [](std::vector<float> told) {
+        StatePacket s = a_packet(1);
+        glideslope::net::OwnMotion m;
+        m.attitude = {1.0F, 0.0F, 0.0F, 0.0F};
+        m.told = std::move(told);
+        s.yours = m;
+        return s;
+    };
+    const auto put = [](std::vector<std::uint8_t> bytes, std::size_t at, float v) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &v, sizeof bits);
+        for (std::size_t i = 0; i < 4; ++i) {
+            bytes[at + i] = static_cast<std::uint8_t>((bits >> (8 * i)) & 0xFFu);
+        }
+        return bytes;
+    };
+    const std::vector<float> values = {0.8125F, -1.0F, 0.00390625F, 1.0F, -0.375F, 3.5e-5F};
+    std::size_t kept = 0;
+    std::size_t refused = 0;
+    std::size_t slots_walked = 0;
+    for (std::size_t count = 0; count <= most; ++count) {
+        const StatePacket s =
+            with(std::vector<float>(values.begin(), values.begin() + static_cast<long>(count)));
+        const auto bytes = write_state(s);
+        check(bytes.has_value(), std::to_string(count) + " told values are written");
+        const std::size_t count_at = bytes->size() - told_bytes - 1;
+        check((*bytes)[count_at] == count, "their count is written before them");
+        const auto back = read_state(all_of(*bytes));
+        check(back && *back == s, std::to_string(count) + " told values are read back the same");
+        check(back && *write_state(*back) == *bytes, "and write back to the same bytes");
+        ++kept;
+        for (std::size_t slot = count; slot < most; ++slot) {
+            for (const float v : {1.0F, -0.0F}) {
+                check(!read_state(all_of(put(*bytes, count_at + 1 + 4 * slot, v))),
+                      "a slot past the count not nought is refused");
+                ++refused;
+            }
+            ++slots_walked;
+        }
+    }
+    const auto none = *write_state(with({}));
+    const std::size_t count_at = none.size() - told_bytes - 1;
+    for (int count = static_cast<int>(most) + 1; count < 256; ++count) {
+        auto bytes = none;
+        bytes[count_at] = static_cast<std::uint8_t>(count);
+        refused += read_state(all_of(bytes)) ? 0u : 1u;
+    }
+    const auto one = *write_state(with({0.5F}));
+    for (const float v : {std::numeric_limits<float>::quiet_NaN(),
+                          std::numeric_limits<float>::infinity()}) {
+        check(!read_state(all_of(put(one, count_at + 1, v))), "a counted slot not a number is refused");
+        ++refused;
+        check(!write_state(with({v})), "nor is it written");
+        ++refused;
+    }
+    check(!write_state(with(std::vector<float>(most + 1, 0.5F))),
+          "more values than the slots are not written");
+    ++refused;
+    check(slots_walked == 21, "21 slots past a count, not " + std::to_string(slots_walked));
+    check(kept == most + 1 && refused == 296,
+          "7 kept and 296 refused, not " + std::to_string(kept) + " and " +
               std::to_string(refused));
 }
 

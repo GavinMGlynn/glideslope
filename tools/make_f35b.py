@@ -78,10 +78,23 @@ her STOVL selector is on until her doors are shut again, her STOVL law flying
 it through every conversion as it was made to. Faded in over
 PITCH_LAW_BLEND_S once she is off her wheels with her selector off and her
 doors shut, and out over the same.
-**Not modelled**: an angle-of-attack limiter (she can be pulled to the
-stall, as before), and any g limit beyond the stick's reach; the gains,
-stick shape and negative limit are estimates, each named below; the real
-law's own numbers are not public.
+**And an angle-of-attack limiter**: past PITCH_LAW_ALPHA_DEG her angle of
+attack takes PITCH_LAW_ALPHA_G_PER_DEG of load factor off what her stick
+asks for every degree over, so that her law, its integrator and whoever flies
+her stick - her autopilots too - cannot pull her past it and into the stall.
+The real F-35 is flown to 50 degrees: the F-35A's high angle-of-attack
+testing took her to her "50 degree limit" in 2012 (Edwards AFB, "F-35 pushes
+the envelope", 2012; Lockheed Martin's own account of the same tests), and
+her pitch law limits her angle of attack as a fly-by-wire fighter's does;
+the B's own limit is not published. Her model's lift, the F-4C's, peaks at
+STALL_ALPHA (31.5 degrees), so 50 would be deep in its stall: her limiter
+holds her at PITCH_LAW_ALPHA_DEG, where her lift is still rising. Her angle
+of attack for it is worked out from her state's own velocity, attitude and
+the wind (pitch_law_alpha), not `aero/alpha-deg`, which JSBSim works out
+after her flight controls run, as her path's angle is.
+**Not modelled**: any g limit beyond the stick's reach; the gains, stick
+shape, negative limit and the limiter's gain are estimates, each named
+below; the real law's own numbers are not public.
 
 **Why the B and not the A.** FGAddon has no F-35A, so the A could have no
 visual model and nothing to rest on with its wheels up. It has an F-35B, under
@@ -412,6 +425,24 @@ PITCH_LAW_GAIN_MIN, PITCH_LAW_GAIN_MAX = 0.15, 3.0
 # On her wheels the stick is her stabilator's; off them the law fades in
 # over this many seconds (NASA TM-112208 and the A320, tools/make_f22.py).
 PITCH_LAW_BLEND_S = 3.0
+# Her angle-of-attack limiter: the angle it holds her at, degrees - her
+# model's lift peaking at STALL_ALPHA, 31.5 degrees, and still rising here,
+# at 0.93 of its peak at Mach 0.3 - and the load factor it takes off her
+# stick's for each degree past it, so that a full pull's 6 g is answered at
+# 2 degrees past. Both ESTIMATES: the real F-35 is cleared to 50 degrees
+# (the docstring), which her model's lift cannot reach.
+PITCH_LAW_ALPHA_DEG = 20.0
+PITCH_LAW_ALPHA_G_PER_DEG = 1.0
+# And the stabilator it moves at once, nose down, for each degree past it, on
+# the same schedule as the law's gains: the integrator alone, wound up by the
+# pull, carried her 3.5 degrees past. An ESTIMATE.
+# And her angle of attack taken that many seconds ahead on her pitch rate
+# (`velocities/q-rad_sec`, her state's), so that the limit is met as her
+# nose comes up and not after: on her angle alone her pitch's momentum
+# carried her 3.5 degrees past, and the law then swung her stabilator stop
+# to stop. An ESTIMATE.
+PITCH_LAW_ALPHA_LEAD_S = 0.1
+PITCH_LAW_ALPHA_KP = 0.05
 
 
 # **Her LiftSystem** (the docstring). Rolls-Royce's thrusts, shared out of
@@ -741,13 +772,22 @@ def pitch_law():
               f"<pow>{p('velocities/v-east-fps')}<value>2</value></pow><pow>{p('velocities/v-down-fps')}"
               f"<value>2</value></pow></sum></sqrt><value>32.174</value></quotient>"
               f"{p('fcs/pitch-law-path-rate')}</product>\n{i}        </difference>\n")
+    # Her angle of attack from her state (pitch_law_alpha's docstring), taken
+    # ahead on her pitch rate, less her limiter's angle: degrees over it,
+    # negative under.
+    out += pitch_law_alpha(i)
+    out += fn("pitch-law-alpha-over-deg",
+              f"{i}        <difference><sum>{p('fcs/pitch-law-alpha-deg')}<product>"
+              f"<value>{PITCH_LAW_ALPHA_LEAD_S * 57.29577951308232!r}</value>"
+              f"{p('velocities/q-rad_sec')}</product></sum><value>{PITCH_LAW_ALPHA_DEG}</value></difference>\n")
     out += fn("pitch-law-gain",
               f"{i}        <min><value>{PITCH_LAW_GAIN_MAX}</value><max><value>{PITCH_LAW_GAIN_MIN}</value>"
               f"<quotient><value>{PITCH_LAW_QBAR_PSF:.1f}</value><max><value>1</value>{p('aero/qbar-psf')}"
               f"</max></quotient></max></min>\n")
     out += fn("pitch-law-integrand",
-              f"{i}        <product>{p('fcs/pitch-law-g-error')}{p('fcs/pitch-law-gain')}"
-              f"{p('fcs/pitch-law-weight')}</product>\n")
+              f"{i}        <product><min>{p('fcs/pitch-law-g-error')}<product>"
+              f"<value>{-PITCH_LAW_ALPHA_G_PER_DEG}</value>{p('fcs/pitch-law-alpha-over-deg')}</product></min>"
+              f"{p('fcs/pitch-law-gain')}{p('fcs/pitch-law-weight')}</product>\n")
     # Reset off the law; held while JSBSim trims her, its time stopped (a pid
     # integrates by the step it was built with, stopped or not), and at its
     # stop while asked past it.
@@ -767,12 +807,44 @@ def pitch_law():
     out += fn("pitch-law",
               f"{i}        <product>\n{i}            <value>-1</value>\n{i}            {p('fcs/pitch-law-weight')}\n"
               f"{i}            <difference>{p('fcs/pitch-law-integral')}<product><value>{PITCH_LAW_KQ}</value>"
-              f"{p('fcs/pitch-law-gain')}{p('velocities/q-aero-rad_sec')}</product></difference>\n"
+              f"{p('fcs/pitch-law-gain')}{p('velocities/q-aero-rad_sec')}</product>"
+              f"<product><value>{PITCH_LAW_ALPHA_KP}</value>{p('fcs/pitch-law-gain')}"
+              f"<max><value>0</value>{p('fcs/pitch-law-alpha-over-deg')}</max></product>"
+              f"</difference>\n"
               f"{i}        </product>\n")
     out += fn("pitch-law-stick",
               f"{i}        <product><difference><value>1</value>{p('fcs/pitch-law-weight')}</difference>"
               f"{p('fcs/elevator-cmd-norm')}</product>\n")
     return out
+
+
+def pitch_law_alpha(i):
+    """`fcs/pitch-law-alpha-deg`: her angle of attack, degrees, atan2(w, u) of
+    her velocity through the air along her own axes - her state's velocity
+    over the Earth (`velocities/u-fps`, `w-fps`, JSBSim's Propagate) less the
+    wind (`atmosphere/total-wind-*-fps`, north-east-down, which JSBSim's
+    winds work out before her flight controls) turned into her axes by her
+    state's attitude (`attitude/*-rad`). Not `aero/alpha-deg`: JSBSim works
+    that out after her flight controls run, so a prediction put back to an
+    earlier step would read the newest step's."""
+    p = lambda name: f"<property>{name}</property>"
+    sin = lambda a: f"<sin>{p('attitude/' + a + '-rad')}</sin>"
+    cos = lambda a: f"<cos>{p('attitude/' + a + '-rad')}</cos>"
+    n, e, d = (p(f"atmosphere/total-wind-{w}-fps") for w in ("north", "east", "down"))
+    # The wind along her axes: u forward and w down.
+    wind_u = (f"<sum><product>{n}{cos('theta')}{cos('psi')}</product>"
+              f"<product>{e}{cos('theta')}{sin('psi')}</product>"
+              f"<product><value>-1</value>{d}{sin('theta')}</product></sum>")
+    wind_w = (f"<sum><product>{n}<sum><product>{cos('phi')}{sin('theta')}{cos('psi')}</product>"
+              f"<product>{sin('phi')}{sin('psi')}</product></sum></product>"
+              f"<product>{e}<difference><product>{cos('phi')}{sin('theta')}{sin('psi')}</product>"
+              f"<product>{sin('phi')}{cos('psi')}</product></difference></product>"
+              f"<product>{d}{cos('phi')}{cos('theta')}</product></sum>")
+    return (f"{i}<fcs_function name=\"fcs/pitch-law-alpha-deg\">\n{i}    <function>\n"
+            f"{i}        <product><value>57.29577951308232</value><atan2>\n"
+            f"{i}            <difference>{p('velocities/w-fps')}{wind_w}</difference>\n"
+            f"{i}            <difference>{p('velocities/u-fps')}{wind_u}</difference>\n"
+            f"{i}        </atan2></product>\n{i}    </function>\n{i}</fcs_function>\n")
 
 
 def cg_x():

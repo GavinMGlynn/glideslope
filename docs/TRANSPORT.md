@@ -189,6 +189,13 @@ Said first, because a transport's limits matter more than its features.
   number of the asking they answer (below), so that a client that asked
   again while unanswered counts the round trip of the asking answered and
   not of the newest it sent.
+  Version `27` is on the same ground, and is the first whose state update
+  carries, in a client's own motion, what of her flight controls her
+  aircraft's catalogue tells (below, "State updates") - an F-35B's
+  wing-borne pitch law's integrator, its path's angle a step before and its
+  weight - so that a prediction whose stick once differed from the
+  server's is put back to the server's law; so do the own motions in
+  `LAW_STATE` and `GIVEN_STATE`.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -199,7 +206,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `26` |
+| 4 | 1 | version | `27` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -246,7 +253,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `26`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `27`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1282,7 +1289,7 @@ arrives**, and draws her from the updates meanwhile.
 | `u8` | her number, as the state update's |
 | `f64` | the simulation's clock at that step, seconds |
 | `u32` | the newest input sequence from this client the server has applied |
-| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the throttle integral: 84 bytes |
+| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the last of the told values: 109 bytes |
 | `u8` | the law's stage: `00` wing-borne, `01` converting, `02` jet-borne, `03` hovering |
 | `u8` | flags: `01` a wing-borne autopilot flies her; `02` the law has been asked which way to go; `04` it was last asked for a hover (only with `02`); `08` the lever is latched at the selection; `10` the hover law follows (exactly when the stage is `03`); `20` that hover law is flying a ground speed asked (only with `10`); `40` the selector is held as it was when she was taken back or over; `80` while it is, she is held in STOVL mode - her law was last asked for a hover, or not yet asked, at the take-back - and not, converting back (only with `40`) |
 | `f64` | the height above the ground the law is asked to hold, feet |
@@ -1391,7 +1398,7 @@ another.
 | `u16` | how many this part carries |
 | | in the first part alone: |
 | `u32` | the newest input sequence from this client the server has applied |
-| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the throttle integral: 84 bytes |
+| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the last of the told values: 109 bytes |
 | `u8` | how many engines, at most 8 engines; and each: |
 | `u8` | flags: `01` it has an N1; `02` an N2; `04` a manifold pressure; `08` a phase |
 | `u8` | its phase as JSBSim numbers a turbine's or turboprop's: `0` off, `1` running, `2` spinning up, `3` starting, and a turbine's `4` stalled, `5` seized, `6` trim, a turboprop's `4` trim; `00` without the flag `08`. A client refuses a phase its model's engine has none of: past `04` for a turboprop, any for a piston |
@@ -1894,12 +1901,15 @@ prediction can be put right (see "Predicting your own aircraft" below):
 | `u8` | what that autopilot's speed capture holds: `01` it holds her speed, not her height; `02` it took that up early, before the throttle's stop - so `00` to `03` (since `20`) |
 | `f32` | the climb it holds back to, ft/min (since `20`) |
 | `f32` | its throttle integral, `0` idle to `1` (since `20`) |
+| `u8` | how many of her flight controls' values follow, `00` to `06`: those her aircraft's catalogue tells, `00` for most (since `27`) |
+| `f32` x6 | those values, in her catalogue's order, each in her flight model's own unit - and `00 00 00 00`, every bit nought, in each slot past the count (since `27`) |
 
-With no pitch integral the last three are nought, every bit of them. A flag
-other than `00` or `01`, a speed capture's past `03`, or a NaN or infinity in any of the seventeen
-numbers, or a height asked below nought other than exactly -1, or a pitch
+With no pitch integral the three after it are nought, every bit of them. A flag
+other than `00` or `01`, a speed capture's past `03`, a count of values past
+`06`, or a NaN or infinity in any of the seventeen numbers or the values
+counted, or a height asked below nought other than exactly -1, or a pitch
 integral with a height of -1, or anything but nought after a `00` pitch
-integral flag, makes the packet unreadable.
+integral flag or in a slot past the count, makes the packet unreadable.
 
 **The height asked, the pitch integral and the speed capture are what a predicting client
 cannot work out for itself.** In STOVL mode the pilot's stick asks a height,
@@ -1917,6 +1927,19 @@ faster than a knot a second towards the speed asked, the autopilot opens its
 throttle and holds her climb back. The two ends' trends differ in the third
 figure, so now and then one end alone takes it up, and its throttle integral
 is off from then on (until `20`, for as long as she flew).
+
+**The values of her flight controls are what a law in her flight model
+carries from step to step** and her motion does not say. An F-35B's
+wing-borne pitch law asks a load factor of her stick through an integrator
+(her catalogue names four values: its sum and its output, her flight path's
+angle at the step before, from which it takes the path's rate, and the
+law's weight as it fades in or out). Each end integrates its own stick; once
+the two sticks have differed - a client flying ahead of its inputs reaching
+the server - a prediction put back to the server's motion alone flew on from
+its own integrator, and stayed apart for good. So a client puts these on its
+prediction, after what it keeps of the step and before it flies the steps
+since again. Which values an aircraft tells, and in what order, is in its
+catalogue; both ends read the same one.
 
 **Last, the controls of the aircraft this client is watching** (`WATCH`),
 after a flag of their own. Each is a 16-bit fraction, as inputs are, of -1 to
@@ -1996,7 +2019,7 @@ the server's to hand out.
 **20 aircraft is the most one can hold**, which is the four players
 `--players` allows and the sixteen AI aircraft `--ai` allows. A packet that
 full, with the client's own motion and a watched aircraft's controls, is
-1,132 bytes, and 1,162 with the
+1,157 bytes, and 1,187 with the
 envelope and the sealing in front of it, inside the 1,232 a datagram holds; a test fills one to its limits and
 holds it to that. Each aircraft's four surfaces would not have fitted
 twenty times beside its velocity's three `f32`s: 1,273 bytes sealed.
@@ -2121,7 +2144,8 @@ them would make every update many times larger for nothing. The one exception
 is what of her STOVL law the client's own began from her as the client saw
 her, or chose on what it saw, and so does not have: the height it is asked to
 hold and its autopilot's pitch integral (since `0D`, above), and what that
-autopilot's speed capture holds (since `20`).
+autopilot's speed capture holds (since `20`); and what a law in her flight
+model carries that her motion does not say (since `27`, above).
 
 ## Sealing
 

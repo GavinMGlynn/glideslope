@@ -530,7 +530,7 @@ void Online::hear(Flight& flight) {
     const auto placed_before = flight.placed_under();
     const auto c =
         flight.reconcile(word.motion, word.last_applied, settled->at_step, word.engine_stopped,
-                         word.wrecked, word.stovl_height_asked_ft, word.stovl_carried);
+                         word.wrecked, word.stovl_height_asked_ft, word.stovl_carried, word.told);
     if (flight.let_go() != let_go_before) {
         // **Let go of, not finite** (Flight::let_go_if_lost), and started
         // again from the server's word: what was held for it is dropped,
@@ -998,6 +998,7 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             word.server_steps = server_steps;
             word.stovl_height_asked_ft = net::stovl_height_asked(*state.yours);
             word.stovl_carried = frontend::carried_told(*state.yours);
+            word.told = frontend::told_heard(*state.yours);
             if (own != state.aircraft.end() &&
                 own->condition == net::Condition::engine_stopped) {
                 word.engine_stopped = static_cast<int>(own->stopped_engine);

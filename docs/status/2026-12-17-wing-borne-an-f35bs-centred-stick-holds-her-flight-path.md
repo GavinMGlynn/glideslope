@@ -5,29 +5,66 @@ Phase 12a: "Wing-borne, an F-35B's stick is her stabilator's, untrimmed".
 (below).
 
 **What is still not true first.**
-- **Her law's integrator is not put right by the server's words.** It is
-  in her flight controls, which a client is given whole only when she is
-  given to it (`GIVEN_STATE`); a state update puts back her motion and her
-  STOVL law's state, not this. Once the two ends' sticks differ for a while
-  the integrators stay apart. Red here for that:
-  - `a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_right_by_the_servers_words`
-    (release): told, her pitch 0.163 degrees off (bound 0.05);
-  - `a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_server_does_and_never_goes_to_a_nan`
-    (debug, a pre-push quick test, so the branch is not pushed): flying
-    again after the wreck, 0.022 m off in the last second (bound 0.005).
-    Its stand-in server starts her afresh as the real one does; the
-    prediction carries its integrator through the wreck.
-- **Her AI's glide round her tightest orbit stalls at 188 kt**
+- **Her AI's glide round her tightest orbit does not go round at 188 kt**
   (`the_f35b_glides_round_its_tightest_orbit_from_188_to_204_kt_without_stalling`):
-  her autopilots fly her stick through the law now, and the law has no
-  angle-of-attack limiter.
-- **Not yet rerun with the arming below**: the four multi-process prediction
-  tests and the rest of the 209 F-35B tests. With arming on who flies her
-  the four failed. Where the two ends differed was found by logging both by
-  step: in the heavy-F-35B selector test the server's controller held a
-  STOVL law from its first step (5.333 s), selector off, and the client's
-  prediction only from selection (28.69 s); arming no longer reads it
-  (plan item).
+  no longer stalled (her angle of attack held at 22.5 degrees, was 83), but
+  she slows to 132 kt and reaches 1,000 ft 0.83 of the way round. On main
+  (a build of 2026-12-09) the same glide held 174 to 195 kt at 13.7
+  degrees. Her autopilot flies her stick as a stabilator: an elevator trim
+  integral (sim/autopilot.cpp, `elevator_per_degree` 0.05) in series with
+  the law's own integrator. At 193 kt and up she goes round, but at 16.4
+  degrees where main's flew 12.3. Not a limiter matter: the autopilot's
+  stick through the law (plan item).
+- **Her angle-of-attack limiter swings**
+  (`wing_borne_with_her_stick_full_back_an_f35bs_angle_of_attack_is_held_at_her_laws_limit`,
+  red): pulled full back at 1,700 ft and 200 KCAS she reaches 23.5 degrees
+  against her 20 degree limit and 3 degree band. Her law's integrator swings
+  from stop to stop round the limit, a period of about 3.5 s, its gain
+  growing as the dynamic pressure falls. Tried, each with a lead on her
+  pitch rate of 0.1 to 0.3 s: the limit taken off as a load factor of 3, 6
+  and 12 g a degree (23.5, 23.2 degrees); a proportional stabilator term
+  (0.05 to 0.15 a degree, 23.3); and the limit as a cap on the g error
+  (1 and 3 g a degree, 23.5 and 29.8).
+- **Her stall figure no longer holds**
+  (`the_f35b_stalls_where_its_own_model_said_it_would`): decelerated as the
+  published stall speeds are measured, her limiter holds her at 20 degrees
+  and she "stalls" at 121 KCAS against her model's 97.4. It needs to be
+  either measured with her law off or re-measured as the limiter's.
+- **Run here, release, with the limiter**: 160 F-35B tests (`-R f35b`),
+  four multi-process prediction tests among them: 156 passed, 1 skipped (no
+  key), 3 failed: the three above. Not run: linux-debug's quick tests,
+  `compiles_clean_under_clang`.
+- **Fixed here: her law's state is put right by the server's words.** Every
+  state update's own motion now carries what of her flight controls her
+  catalogue tells (`told` in assets/aircraft/f35b.aircraft, sim::Aircraft::told):
+  her pitch law's integrator sum and output, her path's angle a step before
+  (its rate's last input) and the law's weight. Her prediction puts them on
+  after what it keeps of the step, before it flies the steps since again
+  (sim::Prediction::reconcile_placed). Protocol 38 (`26`): docs/TRANSPORT.md,
+  "State updates". Figures:
+  - `a_speed_capture_one_end_alone…`: told, her pitch 0.008 and 0.011
+    degrees off (bound 0.05; was 0.163);
+  - `a_prediction_told_its_aircraft_is_a_wreck…` (release): 0.000343 m in
+    the last second (bound 0.005; was 0.022 in debug);
+  - `an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers`:
+    her integral 0.333 off before the word, the server's to a float after;
+    over 5 s her pitch 0.00000 degrees off told, 0.053 not.
+  Seen red: with `put_told` taken out of the reconcile, all three failed
+  (0.333 against 0.0014; 0.0223 m; 0.163 degrees). Then put back.
+  `a_state_packets_told_values_ride_with_a_count_and_are_read_exactly_or_refused`:
+  7 kept, 296 refused, asserted; seen red with the reader's check of the
+  slots past the count taken out. `every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps`:
+  16 aircraft, the F-35B alone telling.
+- **The limiter's angle of attack is worked out from her state**
+  (velocity, attitude and wind), not `aero/alpha-deg`, which JSBSim works out
+  after her flight controls, so a replay reads the step's own. **Sources**:
+  the F-35A's high angle-of-attack tests took her to her "50 degree limit"
+  in 2012 (Edwards AFB, "F-35 pushes the envelope"); the B's own limit is
+  not published. Her model's lift (the F-4C's) peaks at 31.5 degrees, so
+  her limit is 20, an estimate. Searched: "F-35B angle of attack limit
+  degrees up-and-away flight control law", "F-35 high angle of attack
+  testing 50 degrees F-35B limited AOA flight sciences", "DOT&E F-35B high
+  angle of attack testing completed limit degrees".
 - **Her law holds her flight path, not the path she had.** Its integrator
   takes up whatever trim her model needs. With her trim at nought, or let go
   by her STOVL law after converting back, her path settles off level by
@@ -38,9 +75,8 @@ Phase 12a: "Wing-borne, an F-35B's stick is her stabilator's, untrimmed".
 - **Her speed is not held.** Nothing moves her lever. Trimmed at 200 KCAS
   at 1,700 ft her speed falls to about 150 KCAS in a minute while her path
   stays within 0.2 degree of level.
-- **No angle-of-attack limiter, no g limiter** beyond the stick's reach
-  (7 g full back, -3 g full forward). She can be pulled to the stall, as
-  before.
+- **No g limiter** beyond the stick's reach (7 g full back, -3 g full
+  forward).
 - **The law's gains, stick shape and negative limit are estimates.** The
   real law's numbers are not public.
 - **Measured on this machine's x86-64-v3 (FMA) release build alone.** CI's
@@ -102,9 +138,10 @@ assets/jsbsim/aircraft/f35b/f35b.xml):
 - On her wheels and in STOVL mode her stick is her stabilator's, which her
   STOVL law and her take-off fly. The integrator is reset at weight nought,
   and held at its stops.
-- No protocol change: the integrator is a pid in her flight controls, which
-  `GIVEN_STATE` and her prediction's replay already carry (every pid's sum
-  and last input, sim::ReplayState).
+- A protocol change (38): `GIVEN_STATE` and her prediction's replay
+  already carried the integrator (every pid's sum and last input,
+  sim::ReplayState), but a state update did not, so a prediction flew on
+  from its own (above).
 - The selftest flies the C172P; its hash does not move.
 
 **#555's hands-off hold is kept.** It flies her height and her conversion

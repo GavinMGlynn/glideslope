@@ -107,11 +107,13 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // this client ignores, and on 2026-12-16 to 25, when each copy of the
 // initiation came to be numbered and the answer to say which was heard
 // first, and on 2026-12-17 to 26, when `WATCH` came to number its asking
-// and the watched controls to say the one they answer: the document gives
-// the envelope's version as `26`. A test
+// and the watched controls to say the one they answer, and on 2026-12-18 to
+// 27, when the own motion came to tell values of her
+// flight controls, which this client skips: the document gives the
+// envelope's version as `27`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x26;
+constexpr std::uint8_t kVersion = 0x27;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -666,6 +668,10 @@ std::optional<StateUpdate> read_state(std::span<const std::uint8_t> pt) {
         // flags, the climb it holds back to and its throttle integral.
         if (r.u8() > 0x03) r.fail();
         for (int j = 0; j < 2; ++j) static_cast<void>(r.f32());
+        // And, added on 2026-12-17 (version 26), the values of her flight
+        // controls her catalogue tells: a count, and six slots.
+        if (r.u8() > 0x06) r.fail();
+        for (int j = 0; j < 6; ++j) static_cast<void>(r.f32());
     }
     // Added when TRANSPORT.md added it (2026-09-25): the controls of the
     // aircraft this client watches, after a flag. It watches none.

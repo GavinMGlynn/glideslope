@@ -3637,7 +3637,8 @@ public:
         const glideslope::sim::Prediction::Correction c = prediction_->reconcile_placed(
             m, state.last_input_applied, settled->at_step,
             glideslope::net::stovl_height_asked(*state.yours),
-            glideslope::frontend::carried_told(*state.yours));
+            glideslope::frontend::carried_told(*state.yours), std::nullopt,
+            glideslope::frontend::told_heard(*state.yours));
         if (prediction_->lost()) {
             joined_let_go_ += joined_put_right ? 1 : 0;
             let_go(prediction_->newest());
@@ -4892,7 +4893,8 @@ private:
                     static_cast<double>(glideslope::sim::steps_per_second))),
                 glideslope::net::stovl_height_asked(law->motion),
                 glideslope::frontend::carried_told(law->motion),
-                glideslope::frontend::law_heard(*law));
+                glideslope::frontend::law_heard(*law),
+                glideslope::frontend::told_heard(law->motion));
         }
         // From where the server said it was to where it is now: every step
         // flown since - from as far into the input it had applied as it had
