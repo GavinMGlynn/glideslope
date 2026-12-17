@@ -704,8 +704,9 @@ are the risks the phase order is built around:
   thrust is all aft, and converted back she is held at her height and 200
   KCAS until her pilot moves the stick, the pedals, the trim or the lever
   (2026-12-16). Wing-borne a person's stick asks a load factor, as a
-  fly-by-wire law's does, and centred she holds her flight path within 2
-  degrees of level for a minute, trimmed or not; the law's state, and
+  fly-by-wire law's does, and centred she holds her flight path for a
+  minute within 1 degree of level trimmed, 2 untrimmed and 3.5 converted
+  back and let go; the law's state, and
   whether the server arms it, ride in every state update (protocol 38)
   (2026-12-17). Her AI and autopilots still fly her stabilator directly;
   with no trim her path settles about 1.6 degrees down, nothing holds her

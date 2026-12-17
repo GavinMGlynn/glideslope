@@ -3639,6 +3639,14 @@ public:
             glideslope::net::stovl_height_asked(*state.yours),
             glideslope::frontend::carried_told(*state.yours), std::nullopt,
             glideslope::frontend::told_heard(*state.yours));
+        // **Her pitch law as the server's word left it** (sim::Aircraft::told):
+        // armed or not, and its weight, for a test to hold against the
+        // server's.
+        if (aircraft_->has_property("fcs/pitch-law-armed")) {
+            ++law_words_;
+            law_words_armed_ += aircraft_->property("fcs/pitch-law-armed") >= 0.5 ? 1U : 0U;
+            law_weight_ = aircraft_->property("fcs/pitch-law-weight");
+        }
         if (prediction_->lost()) {
             joined_let_go_ += joined_put_right ? 1 : 0;
             let_go(prediction_->newest());
@@ -4228,6 +4236,13 @@ public:
         // and percentiles below are of all of them.
         for (const std::string& said : stalls_.said()) {
             lines.push_back(said);
+        }
+        if (law_words_ > 0) {
+            std::snprintf(line, sizeof line,
+                          "pitch law: armed at %zu of %zu words put right from, its weight "
+                          "%.3f at the last",
+                          law_words_armed_, law_words_, law_weight_);
+            lines.emplace_back(line);
         }
         // **And the median**: what the error is in the run of updates, where
         // the worst is what one slow frame made it (server_weather.cmake).
@@ -5257,6 +5272,11 @@ private:
     std::optional<glideslope::frontend::HeardAir> air_;
     double session_now_s_ = 0.0;
     std::unique_ptr<glideslope::sim::Aircraft> aircraft_;
+    // Her pitch law at the words put right from: how many, how many armed,
+    // and its weight at the last.
+    std::size_t law_words_ = 0;
+    std::size_t law_words_armed_ = 0;
+    double law_weight_ = 0.0;
     std::string aircraft_model_;
     std::uint8_t yours_ = glideslope::net::no_aircraft;
     // **When each aircraft was built**, on this client's clock: said, so
@@ -5880,7 +5900,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 std::snprintf(line, sizeof line,
                               "stovl: left once her selector was %s and her brakes on, and the "
                               "server had that input, her law still flying her in stage %d; "
-                              "put on at %.3f KCAS",
+                              "put on at %.6f KCAS",
                               connect_stovl_selector_stays ? "on" : "off", *stage,
                               predicting->stovl_off_kcas());
                 say_heard(line);

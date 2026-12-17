@@ -1931,9 +1931,10 @@ is off from then on (until `20`, for as long as she flew).
 **The values of her flight controls are what a law in her flight model
 carries from step to step** and her motion does not say. An F-35B's
 wing-borne pitch law asks a load factor of her stick through an integrator
-(her catalogue names four values: its sum and its output, her flight path's
-angle at the step before, from which it takes the path's rate, and the
-law's weight as it fades in or out). Each end integrates its own stick; once
+(her catalogue names five values: whether the server arms it - a person's
+stick, which a client's prediction never decides for itself - its sum and
+its output, her flight path's angle at the step before, from which it takes
+the path's rate, and the law's weight as it fades in or out). Each end integrates its own stick; once
 the two sticks have differed - a client flying ahead of its inputs reaching
 the server - a prediction put back to the server's motion alone flew on from
 its own integrator, and stayed apart for good. So a client puts these on its

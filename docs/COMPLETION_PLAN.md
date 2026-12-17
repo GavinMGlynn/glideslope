@@ -1886,10 +1886,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       at 200 KCAS dives her as before. *Verification: wing-borne at 200
       KCAS, the stick centred and no trim, she holds her flight path within
       a stated band for a minute.* Done 2026-12-17: a person's stick asks a
-      load factor; within 2 degrees of level for a minute at every loading,
-      height and speed tried, trimmed or not; the law's state and arming ride
-      in every state update (protocol 38) (docs/status). Her AI and
-      autopilots still fly her stabilator.
+      load factor; for a minute within 1 degree of level trimmed and 2 with
+      no trim at every loading, height and speed tried, and 3.5 converted
+      back and let go; the law's state and arming ride in every state update
+      (protocol 38) (docs/status). Her AI and autopilots still fly her
+      stabilator.
 - [ ] **Wing-borne, an F-35B under her pitch law has no angle-of-attack
       limit**: full back stick took her to 23.6 degrees with a 20 degree
       try, which swung past its limit; the F-35A's 50 degrees (Edwards,
@@ -1902,10 +1903,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`
       the server's controller had a STOVL law at its first step (5.333 s),
       selector off, and the prediction made one only at selection (28.69
-      s). What that costs, now that her pitch law no longer depends on it,
-      is this item's to find. *Verification: logged by step on both ends,
-      the two hold a STOVL law on the same steps, or the difference is
-      shown to move nothing she flies.*
+      s). It now decides her pitch law's arming: the server arms her law
+      only while no STOVL law flies her, and tells the prediction, so a
+      server holding one early holds her law unarmed on both ends. A
+      selector-off F-35B given no controller is armed from her join
+      (tested). *Verification: logged by step on both ends, the two hold a
+      STOVL law on the same steps, or the difference is shown to move
+      nothing she flies.*
 - [ ] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,

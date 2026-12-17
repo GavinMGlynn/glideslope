@@ -900,6 +900,7 @@ set(GLIDESLOPE_UNIT_TESTS
     asked_back_to_wing_borne_flight_from_every_jet_borne_state_an_f35b_converts_back_within_120_s
     converted_back_with_her_pilots_hands_off_an_f35b_holds_her_height_for_a_minute_until_a_control_moves
     wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_her_flight_path_for_a_minute
+    an_f35b_started_again_begins_her_pitch_law_afresh
     the_f35b_converts_no_lower_than_100_ft_either_way_when_asked_at_50_ft
     the_f35b_moved_to_a_point_in_the_hover_keeps_within_her_speed_limits_ahead_aft_and_to_the_side
     an_ai_plan_flies_the_f35b_to_a_point_converts_hovers_and_lands_vertically_on_it
@@ -3211,6 +3212,18 @@ add_test(NAME a_players_f35b_and_c172p_left_untouched_for_thirty_seconds_hold_th
 set_tests_properties(a_players_f35b_and_c172p_left_untouched_for_thirty_seconds_hold_their_start_height_within_100_ft
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_untouched)
+# **A person's F-35B joined wing-borne through a server has her pitch law
+# armed on both ends**, the server's and her prediction's, told.
+# See cmake/server_pitch_law_armed.cmake.
+add_test(NAME a_persons_f35b_joined_wing_borne_through_a_server_has_her_pitch_law_armed_on_both_ends
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_pitch_law_armed -DPORT=24871
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_pitch_law_armed.cmake)
+set_tests_properties(a_persons_f35b_joined_wing_borne_through_a_server_has_her_pitch_law_armed_on_both_ends
+    PROPERTIES SKIP_RETURN_CODE 77)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_pitch_law_armed)
 # **And a player's first input keeps the trim the server held her on**: a
 # predicting F-35B and C172P, touched not at all and nudged, hold their height
 # and attitude, and the prediction agrees. See cmake/server_first_input.cmake.
