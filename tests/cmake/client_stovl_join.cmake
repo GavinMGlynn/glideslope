@@ -47,10 +47,10 @@
 # scenes of the same names build it, where her brakes and selector held
 # (`GIVEN_STATE`, since protocol 36) are what B must fly:
 #
-#   braked    A, once her law has slowed her jet-borne under 60 KCAS,
+#   braked    A, once her law has slowed her jet-borne under 55 KCAS,
 #              puts her selector off and her brakes on, the left at 0.8
 #              and the right at 0.6 (`--stovl-off-braked-at 0
-#              --stovl-off-braked-below 60`), and leaves without a word
+#              --stovl-off-braked-below 55`), and leaves without a word
 #              once the server has applied that input, her law still
 #              flying her (`--leave-once-braked`). The window's own brakes
 #              were off. **Under 60 KCAS, an event, not 2,100 inputs**:
@@ -123,7 +123,7 @@ if(SCENE STREQUAL "lost")
     set(_shot_at 3600)
 elseif(SCENE STREQUAL "braked")
     set(_shot_at 3600)
-    set(_a_does --stovl-off-braked-at 0 --stovl-off-braked-below 60 --leave-once-braked)
+    set(_a_does --stovl-off-braked-at 0 --stovl-off-braked-below 55 --leave-once-braked)
 elseif(SCENE STREQUAL "heavy")
     set(_shot_at 3600)
     set(_loading)
@@ -197,6 +197,8 @@ if(SCENE STREQUAL "braked" OR SCENE STREQUAL "heavy")
     if(NOT _a_said MATCHES "${_a_left}")
         message(FATAL_ERROR "A did not leave as the ${SCENE} scene needs:\n${_a_said}")
     endif()
+    # **Under 60 by construction**: braked at the first input under 55 KCAS
+    # (server_stovl_join.cmake says why).
     if(SCENE STREQUAL "braked" AND CMAKE_MATCH_1 GREATER_EQUAL 60)
         message(FATAL_ERROR "A put her brakes on at ${CMAKE_MATCH_1} KCAS, not under 60:\n${_a_said}")
     endif()

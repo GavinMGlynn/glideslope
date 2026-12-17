@@ -2267,15 +2267,10 @@ struct TransitionFlight {
 
 // Level at `height_ft` over flat ground at `kcas`, trimmed, the transition
 // law taking her as she is.
-TransitionFlight f35b_level_at(double height_ft, double kcas,
-                               const std::string& loading = "vertical_landing") {
-    using namespace glideslope::sim;
-    const PublishedFigures figures = read_published_figures(figures_file("f35b"));
-    TransitionFlight f;
-    f.height_ft = height_ft;
-    f.a = std::make_unique<Aircraft>(data_dir, "f35b");
-    f.a->load(figures.loadings.at(loading).loading);
-    InitialConditions ic;
+// Where f35b_level_at starts her: level and trimmed over flat ground at
+// `height_ft` and `kcas`, heading 070 off Sydney.
+glideslope::sim::InitialConditions f35b_level_start(double height_ft, double kcas) {
+    glideslope::sim::InitialConditions ic;
     ic.latitude_deg = -33.9461;
     ic.longitude_deg = 151.1772;
     ic.heading_deg = 70.0;
@@ -2284,7 +2279,18 @@ TransitionFlight f35b_level_at(double height_ft, double kcas,
     ic.airspeed_kts = kcas;
     ic.gear = 0.0;
     ic.trim = true;
-    f.a->initialize(ic);
+    return ic;
+}
+
+TransitionFlight f35b_level_at(double height_ft, double kcas,
+                               const std::string& loading = "vertical_landing") {
+    using namespace glideslope::sim;
+    const PublishedFigures figures = read_published_figures(figures_file("f35b"));
+    TransitionFlight f;
+    f.height_ft = height_ft;
+    f.a = std::make_unique<Aircraft>(data_dir, "f35b");
+    f.a->load(figures.loadings.at(loading).loading);
+    f.a->initialize(f35b_level_start(height_ft, kcas));
     f.a->freeze_fuel(true);
     Hover::Command flying;
     flying.controls = trimmed_controls(*f.a);
@@ -4336,16 +4342,7 @@ GLIDESLOPE_TEST(an_f35b_started_again_begins_her_pitch_law_afresh) {
     const std::vector<double> flown = f.a->told();
     check(flown.size() == 5 && flown[0] == 1.0 && flown[4] == 1.0 && std::abs(flown[1]) > 0.01,
           "flown armed, her law faded in and its integrator off nought");
-    InitialConditions ic; // f35b_level_at's
-    ic.latitude_deg = -33.9461;
-    ic.longitude_deg = 151.1772;
-    ic.heading_deg = 70.0;
-    ic.altitude_ft = 10000.0;
-    ic.terrain_elevation_ft = 0.0;
-    ic.airspeed_kts = 300.0;
-    ic.gear = 0.0;
-    ic.trim = true;
-    f.a->initialize(ic);
+    f.a->initialize(f35b_level_start(10000.0, 300.0)); // f35b_level_at's own start
     const std::vector<double> again = f.a->told();
     const std::vector<double> loaded = fresh.a->told();
     check(again.size() == loaded.size() && again.size() == 5, "five values told");

@@ -221,11 +221,17 @@ them moved. The path rate's sum is named among those that do not move by
 construction (a pid with a derivative alone; its last input carries it).
 Both pass in debug and release.
 
-**A braking speed printed to three places** (`a_client_joining_an_f35b_on_her_key_braked_with_her_selector_off…`,
-red once in release): A's client brakes below 60 KCAS and said "60.000",
-which the test's integer part refused. With her law now armed through a
-server before she selects STOVL, she reached that point by another flight.
-glideslope_cli now says it to six places. Passed again.
+**The braked scenes brake under 55 KCAS, held under 60** (`a_client_joining_an_f35b_on_her_key_braked_with_her_selector_off…`,
+red once in release; server_stovl_join.cmake and client_stovl_join.cmake).
+A's client braked at the first input her law flew her jet-borne under 60
+KCAS, and the check held her under 60: its own edge. She braked at
+59.9996, said "60.000", and the check's integer part refused it. With her
+law now armed through a server before she selects STOVL, she reached that
+point by another flight. The cause was the check at the trigger's own
+speed, not the flight. **Fixed by building it**: she now brakes under
+55, so the check under 60 holds her 5 kt inside it. Seen red with her
+braking under 65 instead. glideslope_cli also says the speed to six places
+now, so a figure at an edge reads as it is. That is not the fix.
 
 **Run here, after the review's round** (this machine's x86-64-v3 FMA builds).
 linux-release, 255 tests (`-R "f35b|stovl|hover|convert|vertical|wing_borne|told|pitch_law|a_state_packet|a_law_state|given_state|transport_document|gearstick|protocol_version"`):

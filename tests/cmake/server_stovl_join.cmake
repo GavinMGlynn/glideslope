@@ -25,8 +25,8 @@
 #              before the server lets A's session go, and is given her as
 #              she is - mid-bank, turning, jet-borne.
 #
-#   braked    A, once her law has slowed her jet-borne under 60 KCAS
-#              (`--stovl-off-braked-at 0 --stovl-off-braked-below 60`), an
+#   braked    A, once her law has slowed her jet-borne under 55 KCAS
+#              (`--stovl-off-braked-at 0 --stovl-off-braked-below 55`), an
 #              event, puts her selector off and her brakes on - the left
 #              at 0.8, the right at 0.6 - so that her law converts her back
 #              from jet-borne, gathering to 200 KCAS at 3 kt a second, and
@@ -198,7 +198,7 @@ if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost" OR SCENE STREQUAL "rejoin")
 elseif(SCENE STREQUAL "braked")
     set(_a 600 --after 1 --key "${_player}"
                --aircraft f35b --loading vertical_landing --predict --stovl-land --stovl-level
-               --stovl-off-braked-at 0 --stovl-off-braked-below 60 --leave-once-braked --no-goodbye
+               --stovl-off-braked-at 0 --stovl-off-braked-below 55 --leave-once-braked --no-goodbye
                --done "${_gone}" --heard "${_heard_a}")
     set(_b 600 --after-ready "${_gone}"
                --key "${_player}" --aircraft f35b --loading vertical_landing ${_b_flies})
@@ -315,6 +315,10 @@ if(SCENE STREQUAL "braked")
     if(NOT _a_said MATCHES "stovl: left once her selector was off and her brakes on, and the server had that input, her law still flying her in stage 2; put on at ([0-9]+)\\.[0-9]+ KCAS")
         message(FATAL_ERROR "A did not leave with her selector off and brakes on, jet-borne:\n${_a_said}")
     endif()
+    # **Under 60 by construction**: she brakes at the first input her law
+    # flies her jet-borne under 55 KCAS, so the check holds her 5 kt inside
+    # it, not at its edge. Braked "under 60", she braked at 59.9996 and was
+    # said at 60.000 (#560's draft run).
     if(CMAKE_MATCH_1 GREATER_EQUAL 60)
         message(FATAL_ERROR "A put her brakes on at ${CMAKE_MATCH_1} KCAS, not under 60:\n${_a_said}")
     endif()
