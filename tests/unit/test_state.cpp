@@ -2,6 +2,7 @@
 
 #include "frontend/law_told.hpp"
 
+#include "net/asking_read.hpp"
 #include "net/inputs.hpp"
 #include "net/inside.hpp"
 #include "net/protocol.hpp"
@@ -1525,6 +1526,79 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
     check(steps_owed_on_levers(10, 5, 0, most) == 0, "and a read before the asking flies none");
     check(steps_owed_on_levers(0, 24, -30, most) == 0,
           "nor one whose asking the server read further back than the trip");
+}
+
+// **What a server's word says of where it read her asking**
+// (net::AskingRead, net::Watched::asked_due_on, since protocol 40): the step
+// an input read with it was due at, less what was let slip since, less the
+// word's step - held to an `i16` - and **0 for an asking not stamped**: one
+// never read, or one read whose pass has not stamped it yet, never the step
+// of the asking before it against the new asking's number. The server's own
+// arithmetic, pinned: the scenes see it only through her placement.
+//
+// **Built**: an asking stamped before or none (`before`); this asking read
+// and stamped, or read and not yet (`stamped`); its due step (0, 504 and
+// 40,000, past an `i16`); the slips in all at its stamp (0, 2,865) and since
+// (0, 100, 200); the word's step (0, 452, 40,000); and a stamp called again
+// with no asking read (`again`), which changes nothing. 432 combinations and
+// 14 distinct outcomes, both ends of the `i16` among them, asserted.
+GLIDESLOPE_TEST(a_servers_word_says_where_it_read_her_asking_less_what_slipped_since_and_nothing_for_an_asking_not_stamped) {
+    using glideslope::net::AskingRead;
+    const auto held = [](long long v) { return std::clamp(v, -32768LL, 32767LL); };
+    std::size_t built = 0;
+    std::size_t right = 0;
+    std::size_t unstamped_zero = 0;
+    std::set<long long> outcomes;
+    for (const bool before : {false, true}) {
+     for (const bool stamped : {false, true}) {
+      for (const long long due : {0LL, 504LL, 40000LL}) {
+       for (const long long at : {0LL, 2865LL}) {
+        for (const long long since : {0LL, 100LL, 200LL}) {
+         for (const long long step : {0LL, 452LL, 40000LL}) {
+          for (const bool again : {false, true}) {
+           ++built;
+           AskingRead read;
+           if (before) {
+               read.read();
+               read.stamp(900, 0);
+           }
+           read.read();
+           if (stamped) {
+               read.stamp(due, at);
+               if (again) {
+                   read.stamp(due + 77, at + 5);
+               }
+           }
+           const long long said = read.said(step, at + since);
+           outcomes.insert(said);
+           const long long expected = stamped ? held(due - since - step) : 0;
+           if (said == expected) {
+               ++right;
+           }
+           if (!stamped && said == 0) {
+               ++unstamped_zero;
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+    const std::size_t space = 2 * 2 * 3 * 2 * 3 * 3 * 2;
+    check(built == space, "every combination built: " + std::to_string(built) + " of " +
+                              std::to_string(space));
+    check(right == space, "every word says the asking's step less what slipped since, less its "
+                          "own, or 0 unstamped: " +
+                              std::to_string(right) + " of " + std::to_string(space));
+    check(unstamped_zero == space / 2,
+          "an asking read and not yet stamped says 0, the one before it stamped or not: " +
+              std::to_string(unstamped_zero) + " of " + std::to_string(space / 2));
+    check(outcomes.size() == 14 && *outcomes.begin() == -32768 && *outcomes.rbegin() == 32767,
+          "14 distinct outcomes, held at both ends of an i16: " +
+              std::to_string(outcomes.size()));
+    AskingRead never;
+    check(never.said(452, 0) == 0, "an asking never read says 0");
 }
 
 // **A join's round trip is counted from the asking its answer answers, by
