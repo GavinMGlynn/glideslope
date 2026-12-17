@@ -2,7 +2,9 @@
 
 Phase 12a: "Wing-borne, an F-35B's stick is her stabilator's, untrimmed".
 Closed: wing-borne at 200 KCAS, a person's stick centred and no trim, she
-holds her flight path within 2 degrees of level for a minute (below).
+holds her flight path within 2 degrees of level for a minute (measured 1.63
+at worst over the 36 untrimmed flights; trimmed, 0.62 against a band of 1;
+converted back and let go, 2.91 against 3.5) (below).
 
 **What is still not true first.**
 - **Her AI and autopilots fly her stabilator, not through the law.** The
@@ -30,7 +32,13 @@ her path's angle a step before (its rate's last input), and the law's
 weight. **The arming is the server's alone**: sim::apply arms her from its
 controller on the server (sim::Arming::from_controller), and a client's
 prediction never arms her itself (Arming::as_told). Its first word arms
-it. Armed from each end's own controller, the two disagreed whenever their
+it. **A window, not agreement at every step**: the server's arming
+reaches the prediction with its next word, so from a change on the server
+(a take-over, a give-back, a STOVL law made or let go) the prediction flies
+the old arming until that word is put right from: a round trip plus up to
+one word's interval (40 ms at 25 a second; 200 ms in all through the
+multi-process tests' 100 ms relay), during which the law's weight, faded
+over 3 s, moves at most 0.07. Armed from each end's own controller, the two disagreed whenever their
 controllers did (a heavy F-35B's server held a STOVL law from her first
 step, her prediction from her selection). Her prediction puts the five on
 after what it keeps of the step, before it flies the steps since again
@@ -40,6 +48,31 @@ differed: `a_speed_capture_one_end_alone…` 0.163 degrees off (bound 0.05),
 `a_prediction_told_its_aircraft_is_a_wreck…` 0.022 m (bound 0.005, debug).
 Protocol 38 (`26`): docs/TRANSPORT.md, "State updates" (a count and six
 `f32` slots, nought past the count).
+
+**Armed through a server for a person's aircraft with no controller**
+(the review of #560). A person's F-35B that has never selected STOVL has no
+controller on the server (one is made at the selector), and her step put
+her held controls on without sim::apply, so nothing armed her: through a
+server neither end flew the law. The server now arms a person's aircraft
+with no controller (frontend/server/main.cpp), disarms an instructor's
+lesson flying her, and says each change ("aircraft N's pitch law armed at
+step S"). After a wreck, fly_again's start (Aircraft::initialize) resets
+her flight controls' declared values, the arming among them, and the next
+step arms her again for whoever flies her.
+- `a_persons_f35b_joined_wing_borne_through_a_server_has_her_pitch_law_armed_on_both_ends`
+  (multi-process, tests/cmake/server_pitch_law_armed.cmake): her model's
+  own loading, selector never touched, flown from held for 30 s. The server
+  armed her at step 27 and never disarmed her; her prediction was armed at
+  749 of 749 words, its weight 1.000 at the last. Seen red with the server's
+  arming of a person's aircraft without a controller taken out ("the server
+  never armed her pitch law").
+- `an_f35b_started_again_begins_her_pitch_law_afresh`: flown 10 s armed,
+  then started again, all five told values as a fresh one's. Seen red with
+  initialize's reset of her flight controls taken out (told value 0, the
+  arming, 1).
+- The minute's test, on this law, seen red with its integrator's gain at
+  nought in the built model: "combat at 1700 ft, 200 KCAS, trimmed: her
+  flight path 2.831047 degrees off level". Put back.
 
 **Tests and figures** (linux-release, this machine):
 - `an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers`:
@@ -177,7 +210,30 @@ the body's load factor (`accelerations/Nz` against cos(pitch)) in place of
 the path's, her deceleration read as a load factor and she drifted 6 degrees
 in a minute.
 
-**Run here** (this machine's x86-64-v3 FMA builds). linux-release: 246 tests
+**The pitch law's two pids in the replay's tests** (#560's draft CI, run
+50011820745, linux-debug and windows-debug):
+`every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was`
+and `an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_right_as_it_does_flown_once_in_every_aircraft`
+counted ten integrators; there are twelve, the F-35B's pitch law's
+integral and path rate. Both now arm her law as a person's stick arms it,
+so that the two are witnesses: twelve integrators, 76 values held, 46 of
+them moved. The path rate's sum is named among those that do not move by
+construction (a pid with a derivative alone; its last input carries it).
+Both pass in debug and release.
+
+**A braking speed printed to three places** (`a_client_joining_an_f35b_on_her_key_braked_with_her_selector_off…`,
+red once in release): A's client brakes below 60 KCAS and said "60.000",
+which the test's integer part refused. With her law now armed through a
+server before she selects STOVL, she reached that point by another flight.
+glideslope_cli now says it to six places. Passed again.
+
+**Run here, after the review's round** (this machine's x86-64-v3 FMA builds).
+linux-release, 255 tests (`-R "f35b|stovl|hover|convert|vertical|wing_borne|told|pitch_law|a_state_packet|a_law_state|given_state|transport_document|gearstick|protocol_version"`):
+254 passed (3 skipped, no copilot key), the braked join red once (above)
+and passed again. Then the five tests changed since, together: passed.
+`compiles_clean_under_clang`, and the linux-debug quick tests in pre-push.
+
+**Run here before the review's round**. linux-release: 246 tests
 (`-R "f35b|stovl|hover|convert|vertical|wing_borne|told|pitch_law|a_state_packet|transport_document|gearstick|protocol_version"`),
 the four multi-process F-35B prediction tests among them: 243 passed, 3
 skipped (no copilot key). `compiles_clean_under_clang`: passed. The

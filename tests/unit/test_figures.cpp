@@ -4312,3 +4312,49 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
                     band->said, band->gamma_deg, band->worst.c_str(), band->ft);
     }
 }
+
+// **An F-35B started again begins her pitch law afresh** (Aircraft::
+// initialize; the server's fly_again after a wreck): flown 10 s armed with
+// her stick a fifth back - her law faded in, its integrator wound off nought,
+// asserted - then started again where she began: unarmed, her law's weight,
+// its integrator's output and its sum nought, as a freshly loaded one's, and
+// her path's angle a step before level, until whoever flies her arms it
+// again. Every value her catalogue tells walked (5, asserted), a fresh
+// F-35B's at the same start alongside.
+GLIDESLOPE_TEST(an_f35b_started_again_begins_her_pitch_law_afresh) {
+    using namespace glideslope::sim;
+    TransitionFlight f = f35b_level_at(10000.0, 300.0, "combat");
+    TransitionFlight fresh = f35b_level_at(10000.0, 300.0, "combat");
+    Controls c = trimmed_controls(*f.a);
+    Controller controller(*f.a, c);
+    c.elevator = 0.2;
+    for (int i = 0; i < 10 * 120; ++i) {
+        controller.set_pilot(c);
+        apply(*f.a, controller);
+        f.a->step();
+    }
+    const std::vector<double> flown = f.a->told();
+    check(flown.size() == 5 && flown[0] == 1.0 && flown[4] == 1.0 && std::abs(flown[1]) > 0.01,
+          "flown armed, her law faded in and its integrator off nought");
+    InitialConditions ic; // f35b_level_at's
+    ic.latitude_deg = -33.9461;
+    ic.longitude_deg = 151.1772;
+    ic.heading_deg = 70.0;
+    ic.altitude_ft = 10000.0;
+    ic.terrain_elevation_ft = 0.0;
+    ic.airspeed_kts = 300.0;
+    ic.gear = 0.0;
+    ic.trim = true;
+    f.a->initialize(ic);
+    const std::vector<double> again = f.a->told();
+    const std::vector<double> loaded = fresh.a->told();
+    check(again.size() == loaded.size() && again.size() == 5, "five values told");
+    for (std::size_t k = 0; k < again.size(); ++k) {
+        // Her path's angle a step before (3) is her trim's, level to a
+        // trim's tolerance; the rest are nought.
+        check(k == 3 ? std::abs(again[k]) < 1e-4 && std::abs(loaded[k]) < 1e-4
+                     : again[k] == 0.0 && loaded[k] == 0.0,
+              "started again, told value " + std::to_string(k) + " is " +
+                  std::to_string(again[k]) + ", a fresh one's " + std::to_string(loaded[k]));
+    }
+}

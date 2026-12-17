@@ -1617,9 +1617,10 @@ constexpr std::array<const char*, 3> moved_by_levers = {
 // they wound flown once (2 rpm, 0.1 points of a spool, at the least),
 // each surface within a hundredth of its travel, and **each integrator of her
 // flight controls** where it is flown once, within a tenth of how far it
-// moved (0.001 at the least) - ten, counted: the S.23's four boost
-// controls, her flaps' motor and two sums of fuel, and the F-22A's roll, yaw
-// and pitch rates. With the F-22A's put
+// moved (0.001 at the least) - twelve, counted: the S.23's four boost
+// controls, her flaps' motor and two sums of fuel, the F-22A's roll, yaw
+// and pitch rates, and the F-35B's pitch law's integrator and its path's
+// rate (a pid with a derivative alone), her law armed on both. With the F-22A's put
 // back and her filters and actuators not, her roll rate's was 0.0083 apart,
 // over the 0.0069 that is a tenth. Not put back, with her manifold pressure put back, the
 // boost controls wound the S.23's stopped engine 70 rpm apart. Measured (linux-release):
@@ -1652,6 +1653,11 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
             }
             set_up(once, entry.start_airspeed_kts);
             set_up(predicted, entry.start_airspeed_kts);
+            // **An F-35B's pitch law armed on both**, as a person's stick
+            // arms it, so that its integrators are witnesses too: the
+            // prediction keeps the arming it is given (sim::Arming::as_told).
+            once.set_pitch_law_armed(true);
+            predicted.set_pitch_law_armed(true);
             once.fail_engine(engine, false);
             Prediction client(predicted);
             check(client.hear_engine_stopped(engine),
@@ -1757,7 +1763,7 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
     for (const std::string& name : integrators_held) {
         std::printf("  integrator: %s\n", name.c_str());
     }
-    check(integrators_held.size() == 10, "ten integrators were held, not " +
+    check(integrators_held.size() == 12, "twelve integrators were held, not " +
                                              std::to_string(integrators_held.size()));
     check(catalogue.size() == 16 && engines == 35 && flown == engines,
           "every engine of every aircraft was stopped: " + std::to_string(flown) + " of " +
@@ -1766,19 +1772,20 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
 }
 
 // **What every integrator, filter and actuator of the flight controls carries
-// from step to step is put back exactly**: in the catalogue, ten integrators
-// (the S.23's seven and the F-22A's three), eight filters (the F-22A's four,
+// from step to step is put back exactly**: in the catalogue, twelve
+// integrators (the S.23's seven, the F-22A's three, and the F-35B's pitch
+// law's two, armed as a person's stick arms it), eight filters (the F-22A's four,
 // and a washout each of the A380's, the B-2's, the F-35B's and the Learjet's)
 // and the F-22A's nine actuators; those outside `fcs/`, the S.23's battery's,
 // hull's and autopilots', are not kept. **Built**: the stick, pedals, throttle
 // and flap lever worked, her state taken three seconds in, and flown on a
 // second with them worked the other way; her state put back, and read.
 // **Every value is a witness**: before it is put back each is put an eighth
-// off where it was, and read there - flown alone, 29 of the 72 do not move
+// off where it was, and read there - flown alone, 30 of the 76 do not move
 // (the F-22A's ground modes move only with her weight on her wheels). And
 // **they are what she flies on**: every integrator's sum moved in that second
 // but the S.23's fuel drawn from her supply, nought while she flies on her
-// service tanks.
+// service tanks, and the F-35B's path rate, a pid with a derivative alone.
 GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was) {
     const std::map<std::string, std::string> kinds{{"sum", "integrator"},
                                                    {"last-output", "filter"},
@@ -1800,6 +1807,8 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
                 c.elevator = 0.1 * way;
                 c.flaps = 1.0;
                 aircraft.set_controls(c);
+                // An F-35B's pitch law armed, as a person's stick arms it.
+                aircraft.set_pitch_law_armed(true);
                 aircraft.step();
             }
         };
@@ -1828,8 +1837,14 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
             ++values;
             const std::string name = names[i].substr(0, slash);
             moved_values += moved.controls[i] != was.controls[i] ? 1U : 0U;
+            // **Named, the sums that do not move by construction**: the
+            // S.23's fuel drawn from her supply, nought on her service
+            // tanks; and the F-35B's path rate, a pid with a derivative
+            // alone (tools/make_f35b.py), whose sum is nought - its last
+            // input is what it carries, and it moves.
             check(what != "sum" || moved.controls[i] != was.controls[i] ||
-                      name == "fcs/fuel-system/debug/total-fuel-supply-consumed-lbs",
+                      name == "fcs/fuel-system/debug/total-fuel-supply-consumed-lbs" ||
+                      name == "fcs/pitch-law-path-rate",
                   entry.id + " " + name + ": its sum moved, so that putting it back shows");
             check(off.controls[i] != was.controls[i] && put_off.controls[i] == off.controls[i],
                   entry.id + " " + names[i] + ": put an eighth off where it was, and read there");
@@ -1858,11 +1873,11 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
     }
     std::printf("  %zu integrators, %zu filters, %zu actuators; %zu values, %zu of them moved\n",
                 held["integrator"], held["filter"], held["actuator"], values, moved_values);
-    check(held["integrator"] == 10 && held["filter"] == 8 && held["actuator"] == 9,
-          "ten integrators, eight filters and nine actuators were held, not " +
+    check(held["integrator"] == 12 && held["filter"] == 8 && held["actuator"] == 9,
+          "twelve integrators, eight filters and nine actuators were held, not " +
               std::to_string(held["integrator"]) + ", " + std::to_string(held["filter"]) +
               " and " + std::to_string(held["actuator"]));
-    check(values == 72, "72 values carried were held, not " + std::to_string(values));
+    check(values == 76, "76 values carried were held, not " + std::to_string(values));
 }
 
 // **The F-22A's pedal held until her yaw rate's integrator is past its stop,

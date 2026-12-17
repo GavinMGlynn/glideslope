@@ -4428,6 +4428,8 @@ public:
                 // step after the lesson ends.
                 const glideslope::sim::Controls flown = a.lesson_flown;
                 a.aircraft->set_controls(flown);
+                // The instructor's stick is her stabilator's, as her AI's.
+                a.aircraft->set_pitch_law_armed(false);
                 if (const glideslope::sim::LiftSystem* lift = a.controller->lift()) {
                     (void)glideslope::sim::put_lift_system(*a.aircraft, *lift);
                 }
@@ -4475,6 +4477,24 @@ public:
             } else {
                 a.aircraft->set_controls(a.held);
                 a.flown_on = a.held;
+                // **A person's aircraft with no controller is her person's**
+                // - no STOVL selector yet, nothing taken over - so her pitch
+                // law is armed, as sim::apply arms it for a controller
+                // flying her pilot (sim::Controller::pitch_law_armed). Left
+                // to apply alone, it was never armed through a server.
+                a.aircraft->set_pitch_law_armed(a.slot >= 0);
+            }
+            // **Her pitch law's arming said when it changes**, for a test to
+            // hold her client's prediction's against.
+            if (a.aircraft->has_property("fcs/pitch-law-armed")) {
+                const int armed = a.aircraft->property("fcs/pitch-law-armed") >= 0.5 ? 1 : 0;
+                if (armed != a.pitch_law_armed_said) {
+                    std::printf("aircraft %u's pitch law %s at step %lld\n",
+                                static_cast<unsigned>(a.index), armed ? "armed" : "disarmed",
+                                static_cast<long long>(steps_));
+                    std::fflush(stdout);
+                    a.pitch_law_armed_said = armed;
+                }
             }
             a.aircraft->step();
             if (a.lesson) {
@@ -4592,6 +4612,8 @@ public:
         std::optional<double> selector_while_ai = std::nullopt;
         // Given a player, and no input of hers applied since.
         bool given_unflown = false;
+        // Her pitch law's arming as last said (-1 none yet).
+        int pitch_law_armed_said = -1;
         // **Where it started, and what it crashes by**: flown again from
         // `start` after a wreck; judged against the ground by `judge`, and
         // against other aircraft by its wingspan.
