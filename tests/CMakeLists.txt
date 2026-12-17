@@ -3947,12 +3947,12 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_rejoin)
 # **The relay refuses to show a client from a new port without a forger's
 # hold to end**: alone, or with the hold that forges nothing, there is no
 # joining again for it to be seen in.
-add_test(NAME the_relay_refuses_a_new_port_when_joining_again_without_a_forged_refusal
+add_test(NAME the_relay_refuses_to_show_a_client_from_a_new_port_without_a_forged_refusal
     COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:glideslope_impair>
         "-DARGS=0 127.0.0.1:9 --delay 0 --new-port-when-joining-again"
         -DEXIT=2 "-DSTDERR_MATCHES=--new-port-when-joining-again wants --forge-refusal-after"
         -P ${GLIDESLOPE_EXPECT_RUN})
-add_test(NAME the_relay_refuses_a_new_port_when_joining_again_beside_a_hold_until_let_go
+add_test(NAME the_relay_refuses_to_show_a_client_from_a_new_port_beside_the_hold_that_forges_nothing
     COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:glideslope_impair>
         "-DARGS=0 127.0.0.1:9 --hold-until-let-go-after 50 --new-port-when-joining-again"
         -DEXIT=2 "-DSTDERR_MATCHES=--new-port-when-joining-again wants --forge-refusal-after"
