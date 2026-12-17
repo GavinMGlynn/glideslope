@@ -243,10 +243,29 @@ if(WINDOW)
     endif()
     message(STATUS "the client with the window: her clocks' difference, first known, "
                    "${_placed} steps from the word she began on (${_began_at} s)")
-    # **Said, not held to a bound**: quiet she is placed -2 to 3 steps from
-    # the word she began on (515 and 601 before 2026-12-17), but beside 40
-    # busy loops runs with the giving held were -7, 11 and 12, past the 6 the plan asks
-    # (docs/status/2026-12-17-the-windows-join-on-her-levers-counts-her-levers-round-trip.md).
+    # **The round trip flown on from the word that began her again**: begun
+    # again on her first word in the loop and flown no further (before
+    # 2026-12-17), her first words were a round trip behind, 25 and 28
+    # steps quiet. Her levers' round trip through this relay, 100 ms each
+    # way, is at least 24 steps less a step of rounding at each end: 22 or
+    # more flown, on every machine however loaded. **Where she was placed
+    # is said, and held to no bound**: quiet -2 to 3, but beside 40 busy
+    # loops the server lets steps slip or catches up after that word, by
+    # more than the round trip that tells the two starts apart - -25 with
+    # 2,358 let slip, 12 caught up (docs/status/
+    # 2026-12-17-the-windows-join-on-her-levers-counts-her-levers-round-trip.md).
+    if(NOT _said MATCHES "glideslope: joined: begun on the word at [0-9.]+ s, ([0-9]+) steps flown on from it on her held levers")
+        message(FATAL_ERROR "the client with the window did not say how it began her "
+                            "again:\n${_said}")
+    endif()
+    set(_flown "${CMAKE_MATCH_1}")
+    message(STATUS "the client with the window flew ${_flown} steps on from the word she began on")
+    math(EXPR _trip "2 * ${DELAY} * 120 / 1000 - 2")
+    if(_flown LESS _trip)
+        message(FATAL_ERROR "the client with the window flew ${_flown} steps on from the word "
+                            "she began on, fewer than the ${_trip} of her levers' round trip "
+                            "through the relay:\n${_said}")
+    endif()
     return()
 endif()
 if(NOT _said MATCHES "prediction error: ([0-9]+) updates compared")
