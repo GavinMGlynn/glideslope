@@ -2176,12 +2176,19 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       her first asking after a second, and she catches up the whole trip
       (144 steps), placed 1 step off; red counted from the newest (24
       caught up, 121 off).*
-- [x] **A command-line client that never asks for her levers** (plain
-      `--predict`) was not a round trip behind: its inputs since its stay
-      began are the round trip, and it flies them. Closed on figures.
-      *Verification: such a join, giving held 600 steps and none, placed
-      0 and -1 steps off, 24 and 25 caught up; the catch-up held, and red
-      with those inputs not flown (none caught up, 24 off).*
+- [ ] **A command-line client that never asks for her levers** (plain
+      `--predict`): quiet, its inputs since its stay began are the round
+      trip, placed 0 and -1 steps off. **Missing**: beside 40 busy loops it
+      was placed up to 307 steps off, begun late with hundreds of steps to
+      catch up, so the 6 is not held. *Verification: such a join, giving
+      held 600 steps and none, within 6 steps beside 40 busy loops in 6
+      runs.*
+- [ ] **The F-35B rejoin scene's worst prediction error beside load**: her
+      first words held within 12 steps in six loaded runs, but her worst
+      error passed the join scene's 5.6 m in two (20.1 and 9.0 m); and the
+      S.23's held giving was held two or three times under load, the client
+      let go and joining again. *Verification: both scenes green in six
+      runs beside 40 busy loops, or the bounds measured and stated.*
 
 ---
 

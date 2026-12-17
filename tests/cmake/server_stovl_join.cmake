@@ -90,6 +90,10 @@
 # heard first, not from the new stay's start, a round trip and more after
 # it (docs/status/
 # 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+# Beside 40 busy loops on 20 threads it was 2, 2, 1, 1, 0 and 0 steps in six
+# runs, so the bound is held; in two of them her worst prediction error went
+# past its 5.6 m (20.1 and 9.0 m), a bound of the join scene's this scene
+# shares and the plan's item names.
 #
 # **What must hold**: no wreck; the server said her law to B once
 # (`aircraft N's STOVL law told to its client`), B heard it and began its

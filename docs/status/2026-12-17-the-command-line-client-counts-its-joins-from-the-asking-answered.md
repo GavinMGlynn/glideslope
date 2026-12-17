@@ -4,7 +4,9 @@ Phase 12a, three items: "A rejoined F-35B's steps owed under her law count
 from the rejoin's initiation", "A levers request answered after it was sent
 again counts short" and "A command-line client that never asks for her
 levers (plain `--predict`) still counts her join from its stay". All three
-closed - the third on measured figures: it was not so. Protocol 38 (`26`).
+two closed; the third **not closed**: quiet it counts right as it was, but
+beside load its placement is not within the 6 its verification asks.
+Protocol 38 (`26`).
 
 **What is still not true first.**
 - **The window client** sends its `WATCH` unnumbered (0) and does not read
@@ -111,14 +113,14 @@ forged-refusal tests, the gearstick, protocol-version and transport
 document tests, the unit tests above - and the three
 `compiles_clean_under_clang` thirds; the port and timeout checks.
 
-**Not done: the scenes beside 40 busy loops.** The slow relay's and the
-plain joins' assertions are the client's own catch-up, which held beside
-load in the levers' runs of this day; the rejoin scene's 12 steps is the
-lost scene's bound, which holds there. Neither was run loaded here.
-
-**Cost.** Four scenes, estimated in the six tables (macOS debug awaits
-measurement): the lost join's figure and 45 s for the rejoin; the S.23
-join's figure and 10 s for the slow relay; the S.23's and the held
-giving's for the two plain joins. No new server `--timeout`; the timeout
-check's totals are unchanged. The selftest hash does not move: `selftest`
-does not connect.
+**Beside 40 busy loops on 20 threads, six runs each** (from the review):
+- The rejoin: **2, 2, 1, 1, 0 and 0 steps** from her law's - the 12 held.
+  In two runs her worst prediction error passed the scene's 5.6 m (20.1 and
+  9.0 m), a bound the join scene's; a new plan item.
+- Plain, no giving held: placed 19, -137, -1, -209, -1 and 64 steps off,
+  206 to 280 caught up; with the giving held: 4, 4, 51, -307, 2 and -247.
+  The prediction began 2 to 4 s in, not 0.5 s, with hundreds of steps to
+  catch up. So the 6 is not held: the scenes say the placement, and the
+  item stays open with that named. With the giving held, the server held
+  it two or three times in three runs - the client let go under load and
+  joining again - which the scene's once-only check refuses (the new item).
