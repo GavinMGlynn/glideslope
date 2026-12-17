@@ -1885,10 +1885,19 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       moves a control after converting back, a centred stick with no trim
       at 200 KCAS dives her as before. *Verification: wing-borne at 200
       KCAS, the stick centred and no trim, she holds her flight path within
-      a stated band for a minute.* In progress 2026-12-17: a person's stick
-      asks a load factor and the minute holds (docs/status); not ticked, as
-      a client's prediction of her through a server parts from it - four
-      multi-process tests red, her predicted pitch up to 1.9 degrees off.
+      a stated band for a minute.* In progress 2026-12-17: her stick
+      asks a load factor and the minute holds (docs/status); not ticked:
+      the law's integrator is not put right by the server's words, and her
+      AI's tightest glide stalls through it - three tests red.
+- [ ] **A heavy F-35B's server holds a STOVL law from her first step, her
+      client's prediction only from selection**: in
+      `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`
+      the server's controller had a STOVL law at its first step (5.333 s),
+      selector off, and the prediction made one only at selection (28.69
+      s). What that costs, now that her pitch law no longer depends on it,
+      is this item's to find. *Verification: logged by step on both ends,
+      the two hold a STOVL law on the same steps, or the difference is
+      shown to move nothing she flies.*
 - [ ] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,

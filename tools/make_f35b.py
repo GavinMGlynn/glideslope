@@ -66,19 +66,18 @@ centred, it asks none, and her flight path holds, trimmed or not. Her pitch
 trim and her damper are added after the law, as before. **The law is its
 integrator alone**, with no term in proportion to the load factor: JSBSim's
 trim runs her flight controls with time stopped, where her integrator holds
-still (held by its trigger held by its trigger, as JSBSim's own runs it by the step it
-was built with), so her trim is found on her pitch trim as before; a term in
-the load factor, which JSBSim works out a step late, kept it from settling. **Only a person's stick**: glideslope arms the law
-(fcs/pitch-law-armed, sim::Controller::pitch_law_armed) while her pilot flies
-her and no STOVL law does. Her AI, autopilots and STOVL law were made for,
-and fly, her stabilator; armed for them, her glide round her tightest orbit
-stalled and her conversion back rose past its bound. The real F-35's
-autopilot flies through its law; this one does not. **Only wing-borne and
+still (held by its trigger, as JSBSim runs a pid by the step it was built
+with), so her trim is found on her pitch trim as before; a term in
+the load factor, which JSBSim works out a step late, kept it from settling.
+**Armed on her own state alone**, which the server and a client's prediction
+hold alike, not on who flies her: whoever flies her stick - a person, her AI,
+her autopilots - flies it through the law. **Only wing-borne and
 off her wheels**: on her wheels her stick is her stabilator's, as a fly-by-wire
-fighter's ground mode is (tools/make_f22.py), the law fading in over
-PITCH_LAW_BLEND_S after she leaves them; and in STOVL mode it fades out as
-her doors open, her stick her stabilator's again, which her STOVL law flies;
-armed or disarmed, it fades in or out over the same time.
+fighter's ground mode is (tools/make_f22.py); and so it is from the moment
+her STOVL selector is on until her doors are shut again, her STOVL law flying
+it through every conversion as it was made to. Faded in over
+PITCH_LAW_BLEND_S once she is off her wheels with her selector off and her
+doors shut, and out over the same.
 **Not modelled**: an angle-of-attack limiter (she can be pulled to the
 stall, as before), and any g limit beyond the stick's reach; the gains,
 stick shape and negative limit are estimates, each named below; the real
@@ -667,9 +666,6 @@ def flight_control():
            # Her pitch law's integrator, which its own trigger reads before it
            # runs.
            "        <property value=\"0\">fcs/pitch-law-integral</property>\n"
-           # Armed by glideslope while a person's stick flies her
-           # (sim::Controller::pitch_law_armed).
-           "        <property value=\"0\">fcs/pitch-law-armed</property>\n"
            "        <channel name=\"Controls\">\n")
     out += ("            <pure_gain name=\"Pitch Damper\">\n"
             "                <input>velocities/q-aero-rad_sec</input>\n"
@@ -695,13 +691,13 @@ def flight_control():
 
 
 def pitch_law():
-    """Her pitch law wing-borne (the docstring), while glideslope arms it
-    (`fcs/pitch-law-armed`, a person's stick flying her). In stabilator travel,
+    """Her pitch law wing-borne (the docstring), armed on her own state
+    alone. In stabilator travel,
     positive nose down as JSBSim's elevator is: `fcs/pitch-law-stick`, her
     stick's share of it straight to her stabilator, and `fcs/pitch-law`, the
     law's. Her weight in the law, `fcs/pitch-law-weight`, is 1 wing-borne and
-    off her wheels PITCH_LAW_BLEND_S, and 0 on her wheels or in STOVL mode,
-    each faded."""
+    off her wheels with her selector off and her doors shut, and 0 otherwise,
+    faded over PITCH_LAW_BLEND_S."""
     i = "            "
 
     def fn(name, body):
@@ -709,13 +705,14 @@ def pitch_law():
                 f"{i}    </function>\n{i}</fcs_function>\n")
 
     p = lambda name: f"<property>{name}</property>"
-    out = fn("pitch-law-air-cmd", f"{i}        <product>{p('fcs/pitch-law-armed')}"
-              f"<difference><value>1</value>{p('gear/wow')}</difference></product>\n")
+    # Wing-borne: off her wheels, her selector off and her doors shut.
+    out = fn("pitch-law-air-cmd",
+             f"{i}        <product>\n{i}            <difference><value>1</value>{p('gear/wow')}</difference>\n"
+             f"{i}            <lt>{p('fcs/stovl-cmd-norm')}<value>0.5</value></lt>\n"
+             f"{i}            <le>{p('fcs/stovl-pos-norm')}<value>0</value></le>\n{i}        </product>\n")
     out += written.kinematic("Pitch Law Air", "fcs/pitch-law-air-cmd", [0, 1], [0, PITCH_LAW_BLEND_S],
                              "fcs/pitch-law-air", i)
-    out += fn("pitch-law-weight",
-              f"{i}        <product>{p('fcs/pitch-law-air')}<difference><value>1</value>"
-              f"{p('fcs/stovl-pos-norm')}</difference></product>\n")
+    out += fn("pitch-law-weight", f"{i}        {p('fcs/pitch-law-air')}\n")
     # The g her stick asks above her flight path's, back positive.
     out += fn("pitch-law-g-cmd",
               f"{i}        <table>\n{i}            <independentVar>fcs/elevator-cmd-norm</independentVar>\n"
