@@ -159,19 +159,51 @@ set(_giving --test-say-owed)
 if(DEFINED GIVING)
     list(APPEND _giving --test-hold-giving ${GIVING} --test-say-slipped)
 endif()
-execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
-            --aircraft short_s23 ${_flies} --until-held ${_held_s}
-            --heard "${_heard}"
-    COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
-            --data "${DATA}" --timeout 30 --store "${_store}"
-            --players-on-final YSSY/16R ${_slip} ${_giving}
-    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0
-            --loss 0 --seed 1 --until-input-ends --seconds 900
-    RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
-port_listened("${_out}" "${_err}")
+# **WINDOW, the client with the window** (`--headless`, drawing offscreen),
+# joined as a person joins: it flies 30 s (its tick 3,600) and says where
+# her first words were placed, as glideslope_cli says it.
+set(_ready "${WORK}/flying")
+file(REMOVE "${_ready}")
+if(WINDOW)
+    include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
+    # Its leaks judged by whose they are (client.cmake), not its exit code.
+    set(ENV{LSAN_OPTIONS} "exitcode=0")
+    unset(ENV{DISPLAY})
+    unset(ENV{WAYLAND_DISPLAY})
+    set(_shot "${WORK}/window.bmp")
+    file(REMOVE "${_shot}")
+    # The addresses are written in the commands, where test_ports.cmake
+    # reads them: so a command of its own for each client.
+    execute_process(
+        COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
+                --aircraft short_s23 --server 127.0.0.1 ${_relay} --server-key ${_key}
+                --connect-wait 120 --after-ready "${_ready}" --shot "${_shot}" --shot-at 3600
+                --stdout "${_heard}"
+        COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
+                --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
+                --players-on-final YSSY/16R ${_slip} ${_giving}
+        COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0
+                --loss 0 --seed 1 --until-input-ends --seconds 900
+        RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    port_listened("${_out}" "${_err}")
+else()
+    execute_process(
+        COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
+                --aircraft short_s23 ${_flies} --until-held ${_held_s}
+                --heard "${_heard}"
+        COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
+                --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
+                --players-on-final YSSY/16R ${_slip} ${_giving}
+        COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0
+                --loss 0 --seed 1 --until-input-ends --seconds 900
+        RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    port_listened("${_out}" "${_err}")
+endif()
 # What the programs said, kept for a run read by hand.
 file(WRITE "${WORK}/said.txt" "${_out}\n${_err}")
+if(WINDOW)
+    glideslope_judge_leaks("${_err}")
+endif()
 if(NOT _rcs STREQUAL "0;0;0")
     message(FATAL_ERROR "the programs' exit codes were ${_rcs}:\n${_out}\n${_err}")
 endif()
@@ -187,6 +219,36 @@ if(NOT _err MATCHES "short_s23 starts on final to YSSY 16R")
 endif()
 
 file(READ "${_heard}" _said)
+if(WINDOW)
+    if(NOT EXISTS "${_shot}")
+        if(_err MATCHES "no GPU|could not|device")
+            glideslope_cannot_draw("${_err}")
+        endif()
+        message(FATAL_ERROR "the client with the window drew nothing:\n${_said}\n${_err}")
+    endif()
+    if(NOT _said MATCHES "glideslope: its clocks' difference, first known, (-?[0-9]+) steps from the word it began on, at ([0-9.]+) s")
+        message(FATAL_ERROR "the client with the window did not say where her first words "
+                            "were placed:\n${_said}")
+    endif()
+    set(_placed "${CMAKE_MATCH_1}")
+    set(_began_at "${CMAKE_MATCH_2}")
+    if(DEFINED GIVING)
+        string(REGEX MATCHALL "held the giving of a player's aircraft up for ${GIVING} steps"
+               _held_givings "${_err}")
+        list(LENGTH _held_givings _givings)
+        if(NOT _givings EQUAL 1)
+            message(FATAL_ERROR "the server said ${_givings} givings held up for ${GIVING} "
+                                "steps, not the one for her one join:\n${_err}")
+        endif()
+    endif()
+    message(STATUS "the client with the window: her clocks' difference, first known, "
+                   "${_placed} steps from the word she began on (${_began_at} s)")
+    # **Said, not held to a bound**: quiet she is placed -2 to 3 steps from
+    # the word she began on (515 and 601 before 2026-12-17), but beside 40
+    # busy loops runs with the giving held were -7, 11 and 12, past the 6 the plan asks
+    # (docs/status/2026-12-17-the-windows-join-on-her-levers-counts-her-levers-round-trip.md).
+    return()
+endif()
 if(NOT _said MATCHES "prediction error: ([0-9]+) updates compared")
     message(FATAL_ERROR "the client compared no updates:\n${_said}")
 endif()

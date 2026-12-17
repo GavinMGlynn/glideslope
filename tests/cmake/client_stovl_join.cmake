@@ -114,6 +114,7 @@ math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_player "e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26")
 set(_lose)
+set(_b_extra)
 set(_shot_at 120)
 set(_loading --loading vertical_landing)
 set(_a_does --stovl-bank-at 2100 --leave-once-bank-held)
@@ -127,15 +128,20 @@ elseif(SCENE STREQUAL "heavy")
     set(_shot_at 3600)
     set(_loading)
     set(_a_does --stovl-braked-at 600 --leave-once-braked)
+elseif(SCENE STREQUAL "unsaid")
+    # **Her held levers unsaid** (`--test-given-unsaid`): B takes no
+    # `GIVEN_STATE`, so has nothing to fly the steps owed on, and must say
+    # it flew none - not fly nothing silently.
+    set(_b_extra --test-given-unsaid)
 elseif(DEFINED SCENE AND NOT SCENE STREQUAL "join")
-    message(FATAL_ERROR "SCENE is join, lost, braked or heavy, not '${SCENE}'")
+    message(FATAL_ERROR "SCENE is join, lost, braked, heavy or unsaid, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, where test_ports.cmake reads them.
 execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
             --aircraft f35b ${_loading} --after-ready "${_gone}"
             --server 127.0.0.1 ${_relay} --server-key ${_key} --player-key ${_player}
-            --shot "${_shot}" --shot-at ${_shot_at} --stdout "${_said_b}"
+            --shot "${_shot}" --shot-at ${_shot_at} --stdout "${_said_b}" ${_b_extra}
     COMMAND "${AIRCLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1 --key "${_player}"
             --aircraft f35b ${_loading} --predict --stovl-land --stovl-level
             ${_a_does} --no-goodbye --done "${_gone}"
@@ -207,6 +213,17 @@ if(SCENE STREQUAL "braked" OR SCENE STREQUAL "heavy")
 elseif(NOT _stage EQUAL 2 OR NOT _bank STREQUAL "20.000")
     message(FATAL_ERROR "she was not given jet-borne with 20 degrees held (stage ${_stage}, "
                         "${_bank}):\n${_err}")
+endif()
+if(SCENE STREQUAL "unsaid")
+    if(NOT _said MATCHES "glideslope: the server could not say aircraft [0-9]+'s engines")
+        message(FATAL_ERROR "B did not take her given state as unsaid:\n${_said}")
+    endif()
+    if(NOT _said MATCHES "glideslope: stovl: flown no steps on her law before its first input: the server did not say what it holds her on\n")
+        message(FATAL_ERROR "B, told nothing of what the server holds her on, did not say it "
+                            "flew no steps owed:\n${_said}")
+    endif()
+    message(STATUS "unsaid: B joined on her law and said it flew no steps owed")
+    return()
 endif()
 if(SCENE STREQUAL "join" OR NOT DEFINED SCENE)
     message(STATUS "the client with the window joined on her law: stage ${_stage}, ${_bank} "

@@ -3296,6 +3296,30 @@ add_test(NAME a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held
 set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_as_a_round_trip
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving)
+# **And the client with the window, joining the same S.23**, with her
+# giving held 600 steps and without: where her first words were placed,
+# said, not held to a bound (the script says why; the rule's bound is held in
+# the unit tests, frontend::steps_owed_on_levers). Same script, WINDOW.
+add_test(NAME the_client_with_the_window_joining_a_short_s23_says_where_her_first_words_were_placed
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23 -DPORT=25009
+        -DWINDOW=1 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(the_client_with_the_window_joining_a_short_s23_says_where_her_first_words_were_placed
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23)
+add_test(NAME the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_says_where_her_first_words_were_placed
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23_giving -DPORT=25096
+        -DWINDOW=1 -DGIVING=600 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_says_where_her_first_words_were_placed
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23_giving)
 # **And either client, taking an aircraft over or back while her flaps are
 # out, begins them where the server's are**: her levers asked again at the
 # swap, her flaps said over their travel (protocol 26). glideslope_cli in
@@ -4009,6 +4033,19 @@ add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first
 set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost)
+# **And told nothing of what the server holds her on** (`GIVEN_STATE`
+# unsaid): it says it flew no steps owed. See cmake/client_stovl_join.cmake.
+add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_told_nothing_of_what_the_server_holds_her_on_says_it_flew_no_steps_owed
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_unsaid -DPORT=25085 -DSCENE=unsaid
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
+set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_told_nothing_of_what_the_server_holds_her_on_says_it_flew_no_steps_owed
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_unsaid)
 # **And on her key with her brakes on and her selector off while her law
 # still flies her**, as the command-line client's braked scene above: its
 # first input and the steps owed it flies are the server's held brakes and

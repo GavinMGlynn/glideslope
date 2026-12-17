@@ -1670,6 +1670,10 @@ static int run_program(int argc, char** argv) {
                 // flying her (`GIVEN_STATE`): their step's, which the
                 // newest word's motion is a little after.
                 flight->adopt(joined->motion, joined->law, joined->given);
+                // **Where her first words are placed, measured** against
+                // the word begun on (Flight::PlacedAtJoin), as
+                // glideslope_cli says it.
+                flight->place_join_from(static_cast<std::int64_t>(joined->server_steps));
                 if (joined->given_unsaid) {
                     std::printf("glideslope: the server could not say aircraft %u's engines "
                                 "and flight controls; begun on this client's own\n",
@@ -2394,14 +2398,22 @@ static int run_program(int argc, char** argv) {
                 glideslope::frontend::levers_said(
                     f.aileron, f.elevator, f.rudder, f.pitch_trim, f.roll_trim, f.yaw_trim,
                     f.throttle, f.flaps, f.mixture, f.propeller,
-                    joined->levers->gear ? std::optional<double>(f.gear) : std::nullopt,
-                    joined->levers->speedbrake ? std::optional<double>(f.speedbrake)
-                                               : std::nullopt)
+                    joined->given->levers.gear ? std::optional<double>(f.gear) : std::nullopt,
+                    joined->given->levers.speedbrake ? std::optional<double>(f.speedbrake)
+                                                     : std::nullopt)
                     .c_str(),
                 glideslope::frontend::brakes_and_selector_said(f.left_brake, f.right_brake,
                                                                f.stovl)
                     .c_str(),
                 flying_took_s * 1000.0);
+            std::fflush(stdout);
+        } else if (online && joined && joined->law && flight && flight->predicting()) {
+            // **Not told what the server holds her on** (`GIVEN_STATE`
+            // unsaid, or her levers): nothing to fly the steps owed on, so
+            // none are flown, and said - her prediction begins on her law's
+            // step and is put right by the server's words.
+            std::printf("glideslope: stovl: flown no steps on her law before its first input: "
+                        "the server did not say what it holds her on\n");
             std::fflush(stdout);
         }
         glideslope::sim::FixedStep clock;
@@ -4415,6 +4427,14 @@ static int run_program(int argc, char** argv) {
                 // **Its prediction error**, as glideslope_cli measures and
                 // says it, so that the two clients are held to one bound.
                 {
+                    if (const auto& placed = flight->placed_at_join();
+                        placed && placed->clocks_off) {
+                        std::printf("glideslope: its clocks' difference, first known, %lld steps "
+                                    "from the word it began on, at %.3f s\n",
+                                    static_cast<long long>(*placed->clocks_off),
+                                    static_cast<double>(placed->began_steps) /
+                                        static_cast<double>(glideslope::sim::steps_per_second));
+                    }
                     if (const auto& pitch = flight->pitch_on_law()) {
                         std::printf("glideslope: stovl: its clocks' difference, first known, %lld "
                                     "steps from the law's\n",

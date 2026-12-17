@@ -168,6 +168,17 @@ struct PitchOnLaw {
     std::int64_t clocks_off = 0;
 };
 
+// **Where a join's first words were placed**: the server's step of the word
+// her prediction began on (`began_steps`) - its step nought - and how far
+// the clocks' difference, first known, was from it (`clocks_off`): nought
+// where an input sent now is flown on the server at the step it is here,
+// the steps owed at her join short by however many it is. As glideslope_cli
+// says it (`prediction begun: its clocks' difference, first known, ...`).
+struct PlacedAtJoin {
+    std::int64_t began_steps = 0;
+    std::optional<std::int64_t> clocks_off;
+};
+
 class Flight {
 public:
     // Loads the aircraft `start` names, from the catalogue in `data`, stands
@@ -241,6 +252,13 @@ public:
     // kept for `adopt_to_now`.
     void let_pass(const sim::Controls& controls) { note_gone_by(controls); }
     const std::optional<PitchOnLaw>& pitch_on_law() const { return pitch_on_law_; }
+    // **Her join's first words placed against the word begun on**, server
+    // step `began_steps` (PlacedAtJoin): measured from the first word
+    // compared, once the clocks' difference is known. Let go at a take-over.
+    void place_join_from(std::int64_t began_steps) {
+        placed_at_join_ = PlacedAtJoin{began_steps, std::nullopt};
+    }
+    const std::optional<PlacedAtJoin>& placed_at_join() const { return placed_at_join_; }
     // **Another aircraft taken over while this one was predicted**, as the
     // server had it at `server_steps`: flown on to now through the inputs
     // since, by the prediction's clocks' difference, which is kept
@@ -632,6 +650,7 @@ private:
     std::deque<GoneBy> gone_by_;
     void note_gone_by(const sim::Controls& controls);
     std::optional<PitchOnLaw> pitch_on_law_;
+    std::optional<PlacedAtJoin> placed_at_join_;
     std::vector<double> prediction_errors_m_;
     sim::Pacing pacing_;
     std::uint32_t sequence_ = 0;

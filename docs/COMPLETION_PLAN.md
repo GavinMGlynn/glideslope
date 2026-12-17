@@ -2148,10 +2148,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       in debug) count into her first steps, so every joining client starts
       a one-way trip behind. Count from where her client's clock begins.
       *Verification: a join whose giving takes seconds has her first words
-      placed within a few stated steps, red counted as now.* glideslope_cli
-      on her levers counts the round trip her asking for them took: -4 to
-      0 steps, held 600 steps or not (+24 before). Not done: the window,
-      its item below.
+      placed within a few stated steps, red counted as now.* Both clients
+      count the round trip her asking for her levers took: glideslope_cli
+      -4 to 0 steps (#557), the window -2 to 3 quiet (515 and 601
+      before). Not done: the window's placing beside a loaded machine, its
+      item below.
 - [ ] **Beside a loaded machine, a join's first words are placed past the
       bound**: with 40 busy loops on 20 threads, -8 to 382 steps. The
       server, behind real time, catches up after the word she began on;
@@ -2160,13 +2161,19 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       scene beside 40 busy loops, 11 runs within -12 to +7 steps, the bound
       asserted on every run; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
-      off with a giving held 600 steps**: flying the steps since it asked
-      for her levers before its loop left it at 478. Find what its clocks'
-      difference counts from. *Verification: the window's S.23 join, giving
+      off with a giving held 600 steps**: its first word in the loop began
+      her again, throwing away what was flown before it; the round trip is
+      now flown from that word. *Verification: the window's S.23 join, giving
       held 600 steps and none, first words within 6 steps; red as now.*
+      -2 to 3 quiet (515 and 601 before). Not done: beside 40 busy loops
+      runs with the giving held were 11, 12 and -7 off; the scenes say the
+      figure, unbounded.
 - [ ] **A join under her law overshoots when her giving slips**: both
       clients count her steps owed from her initiation, so steps the
-      server let slip are flown anyway (526 too many, measured on the S.23).
+      server let slip are flown anyway (-179 and -180, 180 let slip).
+      Counting her levers' round trip instead was exact quiet but 342 to
+      920 off beside 40 busy loops, the server catching up after the word;
+      telling the two apart needs the server to say what it let slip.
       *Verification: an F-35B join with the giving held 600 steps, her
       clocks' difference within 12 of her law's; red as now.*
 - [x] **A levers request answered after it was sent again counts short**:

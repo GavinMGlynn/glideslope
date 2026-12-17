@@ -456,6 +456,28 @@ void Online::hear(Flight& flight) {
             flight.begin_flaps_at(word.levers->flaps_at);
         }
         const std::size_t flown_on = flight.adopt_to_now(word.motion, word.law);
+        // **Joining on her levers, the round trip her asking for them took
+        // flown on from this word**, on what the server holds her on until
+        // her first input (frontend::steps_owed_on_levers, glideslope_cli's
+        // rule): this word is read now, after her flight was built. Begun on
+        // it and flown no further, her first words were placed some 500 steps
+        // off - every step flown before the loop thrown away by this
+        // beginning again, and its flight's building and a round trip
+        // uncounted (docs/status/
+        // 2026-12-17-the-windows-join-on-her-levers-counts-her-levers-round-trip.md).
+        if (join_round_trip_ && !word.law && !word.levers && joined_levers_) {
+            const long long owed = *join_round_trip_;
+            flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
+            flight.fly_held_on_law(static_cast<std::size_t>(owed),
+                                   frontend::held_as_told(*joined_levers_));
+            std::printf("glideslope: joined: begun on the word at %.3f s, %lld steps flown on "
+                        "from it on her held levers, her levers' round trip\n",
+                        static_cast<double>(word.server_steps) /
+                            static_cast<double>(sim::steps_per_second),
+                        owed);
+            std::fflush(stdout);
+        }
+        join_round_trip_.reset();
         if (word.law) {
             std::printf("glideslope: her prediction begun on the server's LAW_STATE at %.3f s: "
                         "stage %u, %zu steps flown on to now\n",
@@ -940,6 +962,7 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // is the motion), and not left to begin a later take-over of her.
             givens_used_ = session_.told().given_states_heard();
             word.motion = motion_of(*state.yours);
+            word.server_steps = frontend::server_steps_of(state.simulation_time_s);
             let_go_own_word();
             if (net::stovl_height_asked(*state.yours)) {
                 word.law = fresh_law(mine_);
@@ -1098,9 +1121,18 @@ void Online::send_watch(std::uint8_t number) {
     }
 }
 
-void Online::send_wire_watch(std::uint8_t number) {
+void Online::ask_own_levers_numbered(double local_s) {
+    watching_ = mine_;
+    watched_.clear();
+    join_asked_ = static_cast<std::uint16_t>(join_asked_ == 65535 ? 1 : join_asked_ + 1);
+    join_askings_[join_asked_] = local_s;
+    send_wire_watch(mine_, join_asked_);
+}
+
+void Online::send_wire_watch(std::uint8_t number, std::uint16_t asking) {
     net::Watch w;
     w.aircraft = number;
+    w.asking = asking;
     const std::vector<std::uint8_t> body = net::write(w);
     session_.send_message(std::span<const std::uint8_t>(body.data(), body.size()));
 }

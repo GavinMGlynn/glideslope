@@ -20,6 +20,9 @@
 # 2026-12-17: a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed estimated, not measured, until a green run measures it: the unslipped S.23 join's figure and the 5 s its giving is held up
 # 2026-12-17: estimated, not measured, until a green run measures them, at their local linux-debug shares of their twins: the F-35B joined again from a new port at the lost-datagram join scene's figure times 1.15 (135 s against 117), the S.23 through a 600 ms relay at her unslipped join's times 1.2 (32 s against 27); the S.23 joined asking no levers at her unslipped join's figure, and with her giving held at the held-giving scene's (27 and 32 s locally, as theirs)
 # 2026-12-17: four quick tests estimated at 1 s, not the 60 an unmeasured test counts: the two unit tests of a join's asking answered and a rejoin's copy heard (0.09 and 0.08 s locally), and the relay's two refusals (0.01 s)
+# 2026-12-17: estimated, not measured, until a green run measures them: the F-35B joined again from a new port at the lost-datagram join scene's figure and 45 s for its second join; the S.23 through a 600 ms relay at her unslipped join's figure and 10 s; the S.23 joined asking no levers at her unslipped join's figure, and with her giving held at the held-giving scene's
+# 2026-12-17: the window's two S.23 join scenes (a fifth more than the command-line client's, and 5 s more held) estimated, not measured, until a green run measures them
+# 2026-12-17: the window told nothing of what the server holds her on, joining an F-35B, estimated at its plain join scene's figure until a green run measures it
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 33 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -457,6 +460,7 @@
 1 a_j3cub_in_13_kt_across_is_refused_by_her_learnt_landings_gate_and_a_pa28_is_not
 315 a_j3cub_is_put_on_final_only_inside_her_measured_wind_limits_and_at_her_gate_thirty_seconds_on_inside_them
 2 a_join_that_comes_to_nothing_says_how
+1 a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
 1 a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
 1 a_json_value_is_written_as_rfc_8259_has_it_and_reads_back_the_same
 1 a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it
@@ -683,7 +687,6 @@
 8 a_predicting_client_ends_with_its_air_tile_fetcher_gone
 22 a_predicting_client_too_slow_to_replay_every_word_puts_itself_right_from_the_newest_and_keeps_up
 53 a_predicting_f35b_whose_client_stops_three_seconds_between_flying_and_sending_is_placed_within_four_steps_travel
-1 a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
 1 a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
 1 a_prediction_begun_part_way_through_an_input_is_not_put_off_by_it
 1 a_prediction_come_down_on_water_flies_again_when_the_server_does_and_never_goes_to_a_nan
@@ -1831,10 +1834,13 @@
 185 the_client_with_the_window_in_a_learjet_taking_over_an_ais_f35b_jet_borne_flies_her_law_on_to_now_and_predicts_her_pitch
 171 the_client_with_the_window_in_an_f35b_taking_over_an_ais_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
 30 the_client_with_the_window_joining_a_learjet_on_final_whose_levers_are_said_late_sends_them_and_nothing_before
+30 the_client_with_the_window_joining_a_short_s23_says_where_her_first_words_were_placed
+35 the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_says_where_her_first_words_were_placed
 55 the_client_with_the_window_joining_again_in_a_c172p_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
 43 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_flies_its_test_pilot_on_her_gear_lever_not_its_own
 45 the_client_with_the_window_joining_again_in_a_learjet_on_final_gear_down_sends_her_every_lever_first_not_its_own_sticks
 58 the_client_with_the_window_joining_again_in_a_short_s23_whose_flaps_its_own_had_moving_begins_her_prediction_with_them_where_the_servers_are
+113 the_client_with_the_window_joining_an_f35b_mid_bank_told_nothing_of_what_the_server_holds_her_on_says_it_flew_no_steps_owed
 150 the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
 196 the_client_with_the_window_joining_an_f35b_on_her_key_braked_with_her_selector_off_flies_the_brakes_and_selector_the_server_holds
 150 the_client_with_the_window_joining_an_f35b_on_her_key_too_heavy_to_hover_flies_the_selector_the_server_holds_not_her_laws
@@ -2315,6 +2321,7 @@
 1 the_server_refuses_a_hand_over_playback_with_no_hand_over_planner
 1 the_server_refuses_a_hand_over_recording_with_no_hand_over_planner
 1 the_server_refuses_a_heading_off_the_compass
+1 the_server_refuses_a_held_giving_as_long_as_its_timeout
 1 the_server_refuses_a_key_that_is_not_a_server_secret
 1 the_server_refuses_a_key_that_is_not_hexadecimal
 1 the_server_refuses_a_length_of_time_that_is_negative
@@ -2327,7 +2334,6 @@
 1 the_server_refuses_a_port_that_is_not_one
 1 the_server_refuses_a_session_of_five_players
 1 the_server_refuses_a_session_of_no_players
-1 the_server_refuses_a_held_giving_as_long_as_its_timeout
 1 the_server_refuses_a_slip_at_each_join_without_slips
 1 the_server_refuses_a_task_when_no_ai_aircraft_has_a_model
 1 the_server_refuses_a_timeout_that_is_not_a_length_of_time
