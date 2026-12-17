@@ -726,13 +726,23 @@ def pitch_law():
     # derivative, whose last input her prediction's replay keeps
     # (sim::ReplayState). Her load factor itself (accelerations/Nz) is worked
     # out from the step before's forces, which a replay does not put back.
-    out += (f"{i}<pid name=\"fcs/pitch-law-path-rate\">\n{i}    <input>flight-path/gamma-rad</input>\n"
+    # Her path's angle from her velocity as her state holds it (JSBSim's
+    # Propagate), not flight-path/gamma-rad, which JSBSim works out after her
+    # flight controls run: put back by a replay, her velocity is the step's,
+    # where that angle is still the step before's.
+    out += fn("pitch-law-path-rad",
+              f"{i}        <atan2>\n{i}            <product><value>-1</value>{p('velocities/v-down-fps')}</product>\n"
+              f"{i}            <sqrt><sum><pow>{p('velocities/v-north-fps')}<value>2</value></pow>"
+              f"<pow>{p('velocities/v-east-fps')}<value>2</value></pow></sum></sqrt>\n{i}        </atan2>\n")
+    out += (f"{i}<pid name=\"fcs/pitch-law-path-rate\">\n{i}    <input>fcs/pitch-law-path-rad</input>\n"
             f"{i}    <kd>1</kd>\n{i}</pid>\n")
     # Short of it: asked, less the load factor her path's rate makes - her
-    # speed over g, times that rate. Level in a turn, her path does not move.
+    # speed (her state's) over g, times that rate. Level in a turn, her path does not move.
     out += fn("pitch-law-g-error",
               f"{i}        <difference>\n{i}            {p('fcs/pitch-law-g-cmd')}\n"
-              f"{i}            <product><quotient>{p('velocities/vt-fps')}<value>32.174</value></quotient>"
+              f"{i}            <product><quotient><sqrt><sum><pow>{p('velocities/v-north-fps')}<value>2</value></pow>"
+              f"<pow>{p('velocities/v-east-fps')}<value>2</value></pow><pow>{p('velocities/v-down-fps')}"
+              f"<value>2</value></pow></sum></sqrt><value>32.174</value></quotient>"
               f"{p('fcs/pitch-law-path-rate')}</product>\n{i}        </difference>\n")
     out += fn("pitch-law-gain",
               f"{i}        <min><value>{PITCH_LAW_GAIN_MAX}</value><max><value>{PITCH_LAW_GAIN_MIN}</value>"

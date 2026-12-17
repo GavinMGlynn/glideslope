@@ -371,15 +371,23 @@
                     </table>
                 </function>
             </fcs_function>
+            <fcs_function name="fcs/pitch-law-path-rad">
+                <function>
+                    <atan2>
+                        <product><value>-1</value><property>velocities/v-down-fps</property></product>
+                        <sqrt><sum><pow><property>velocities/v-north-fps</property><value>2</value></pow><pow><property>velocities/v-east-fps</property><value>2</value></pow></sum></sqrt>
+                    </atan2>
+                </function>
+            </fcs_function>
             <pid name="fcs/pitch-law-path-rate">
-                <input>flight-path/gamma-rad</input>
+                <input>fcs/pitch-law-path-rad</input>
                 <kd>1</kd>
             </pid>
             <fcs_function name="fcs/pitch-law-g-error">
                 <function>
                     <difference>
                         <property>fcs/pitch-law-g-cmd</property>
-                        <product><quotient><property>velocities/vt-fps</property><value>32.174</value></quotient><property>fcs/pitch-law-path-rate</property></product>
+                        <product><quotient><sqrt><sum><pow><property>velocities/v-north-fps</property><value>2</value></pow><pow><property>velocities/v-east-fps</property><value>2</value></pow><pow><property>velocities/v-down-fps</property><value>2</value></pow></sum></sqrt><value>32.174</value></quotient><property>fcs/pitch-law-path-rate</property></product>
                     </difference>
                 </function>
             </fcs_function>

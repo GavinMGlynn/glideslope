@@ -16,6 +16,14 @@ prediction of her through a server parts from the server's (below).
   - `a_players_stovl_selector_through_a_server_that_slips_...` and
     `a_players_f35b_at_her_vertical_landing_loading_converts_hovers_and_lands_vertically_...`:
     the same kind, 1.9 degrees in the second.
+  - and in linux-debug's quick tests, which pre-push runs, so this branch
+    is not pushed:
+    `a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_server_does_and_never_goes_to_a_nan`,
+    0.009 m from the server in the last second (bound 0.005). Its "server"
+    is a bare Aircraft flown by set_controls, which never arms the law,
+    while its prediction flies through sim::apply, which does: the test's
+    two ends now fly different laws, which a real server's (apply too)
+    would not.
   Suspected, not shown: the law is armed from `Controller::pitch_law_armed`
   (her pilot flies her, no STOVL law does), and the two ends may not agree
   on that step for step where her STOVL law is made, or let go, at
@@ -77,8 +85,9 @@ handling".
 assets/jsbsim/aircraft/f35b/f35b.xml):
 - Wing-borne, her stick asks a load factor above what her flight path
   needs. Full back is +6 g of it (7 g), full forward -4 (-3 g).
-- Measured as her flight path's rate (a pid's derivative of
-  `flight-path/gamma-rad`, whose last input the replay keeps) times her
+- Measured as her flight path's rate (a pid's derivative of her path's
+  angle worked out from `velocities/v-*-fps`, her state's own, whose last
+  input the replay keeps) times her
   speed over g. Read from `accelerations/Nz`, which JSBSim works out from
   the step before's forces and a replay does not put back, her prediction
   was further off (0.108 m against 0.069).
