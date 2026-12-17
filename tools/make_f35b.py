@@ -45,6 +45,39 @@ nozzle and the fan, the total unchanged, which pitches her (SPLIT_SHARE); and
 her flaperons drooped as she converts (FLAPERON_DROOP_DEG). Her short
 take-off is flown (assets/figures/f35b.xml), inside her requirement's 600 ft.
 
+**Her pitch law wing-borne: a centred stick holds her flight path**
+(pitch_law, 2026-12-17). Her stick was her stabilator's, with a pitch damper,
+and her model, the F-4C's derivatives, needs 0.12 of nose-up trim at 200
+KCAS: a stick centred with no trim dived her into the ground from 1,700 ft
+in 17 s, and even trimmed her phugoid lost 750 ft in a minute
+(docs/status/2026-12-16). The F-35 flies by wire. Its control laws are
+dynamic inversion (Lockheed Martin's X-35 and F-35, in the NASA, Honeywell
+and Lockheed Martin work on it; David Nixon, Lockheed Martin, "F-35 flight
+control development", MathWorks 2004), and a Lockheed Martin engineer in
+Avionics Magazine ("Tailored to trap", December 2012) calls its flight
+control system "naturally a pitch-rate-command system". A g-command law of
+the kind - the stick asks pitch rate slow and g fast - leaves a released
+stick holding her flight path as her speed changes. Her law here is that
+kind, simpler than an inversion: wing-borne, her stick asks her normal load
+factor above what her flight path needs (cos(pitch) / cos(bank)), full back
+7.0 g and full forward -3.0 g, and the shortfall drives her stabilator
+through an integrator, its gains on the inverse of the dynamic pressure; so
+centred, it asks none, and her flight path holds, trimmed or not. Her pitch
+trim and her damper are added after the law, as before. **The law is its
+integrator alone**, with no term in proportion to the load factor: JSBSim's
+trim runs her flight controls with time stopped, where her integrator holds
+still (held by its trigger held by its trigger, as JSBSim's own runs it by the step it
+was built with), so her trim is found on her pitch trim as before; a term in
+the load factor, which JSBSim works out a step late, kept it from settling. **Only wing-borne and off her
+wheels**: on her wheels her stick is her stabilator's, as a fly-by-wire
+fighter's ground mode is (tools/make_f22.py), the law fading in over
+PITCH_LAW_BLEND_S after she leaves them; and in STOVL mode it fades out as
+her doors open, her stick her stabilator's again, which her STOVL law flies.
+**Not modelled**: an angle-of-attack limiter (she can be pulled to the
+stall, as before), and any g limit beyond the stick's reach; the gains,
+stick shape and negative limit are estimates, each named below; the real
+law's own numbers are not public.
+
 **Why the B and not the A.** FGAddon has no F-35A, so the A could have no
 visual model and nothing to rest on with its wheels up. It has an F-35B, under
 a verbatim GPL-3.0, whose model draws its undercarriage - which is what
@@ -359,6 +392,24 @@ CY_DR, CN_DR, CL_DR = 0.124, -0.072, -0.0009
 # pitch and yaw dampers - the fraction of full travel per radian a second.
 STABILATOR_DEG, FLAPERON_DEG, RUDDER_DEG = 25.0, 25.0, 30.0
 PITCH_DAMPER_GAIN, YAW_DAMPER_GAIN = 1.0, 1.0
+# **Her pitch law wing-borne** (the docstring): the stick commands her normal
+# load factor above her flight path's own, a centred stick none, through an
+# integrator. The stick's reach: full back her 7.0 g (the product card), full
+# forward -3.0 g (an ESTIMATE: no F-35 negative limit is published; the
+# F-16's and F/A-18's). Its gains, ESTIMATES, are of stabilator travel for
+# each g short at PITCH_LAW_QBAR_PSF, scheduled on the inverse of the
+# dynamic pressure between PITCH_LAW_GAIN_MIN and PITCH_LAW_GAIN_MAX of it:
+# her stabilator at 200 KCAS gives about 0.14 of its travel for each g.
+PITCH_LAW_G_PULL, PITCH_LAW_G_PUSH = 7.0 - 1.0, -3.0 - 1.0
+PITCH_LAW_KI, PITCH_LAW_KQ = 0.8, 0.8
+PITCH_LAW_QBAR_PSF = 135.0                 # 200 KCAS at sea level
+PITCH_LAW_GAIN_MIN, PITCH_LAW_GAIN_MAX = 0.15, 3.0
+# Her bank's share of the load factor her flight path needs is 1/cos(bank),
+# held at what 60 degrees asks (2 g) past it.
+PITCH_LAW_COS_BANK_MIN = 0.5
+# On her wheels the stick is her stabilator's; off them the law fades in
+# over this many seconds (NASA TM-112208 and the A320, tools/make_f22.py).
+PITCH_LAW_BLEND_S = 3.0
 
 
 # **Her LiftSystem** (the docstring). Rolls-Royce's thrusts, shared out of
@@ -609,13 +660,19 @@ def propulsion():
 
 def flight_control():
     rad = math.radians
-    out = "    <flight_control name=\"F-35B\">\n        <channel name=\"Controls\">\n"
+    out = ("    <flight_control name=\"F-35B\">\n"
+           # Her pitch law's integrator, which its own trigger reads before it
+           # runs.
+           "        <property value=\"0\">fcs/pitch-law-integral</property>\n"
+           "        <channel name=\"Controls\">\n")
     out += ("            <pure_gain name=\"Pitch Damper\">\n"
             "                <input>velocities/q-aero-rad_sec</input>\n"
             f"                <gain>{PITCH_DAMPER_GAIN}</gain>\n"
             "                <clipto><min>-0.3</min><max>0.3</max></clipto>\n"
             "            </pure_gain>\n")
-    out += written.surface("Elevator", ["fcs/elevator-cmd-norm", "fcs/pitch-trim-cmd-norm", "fcs/pitch-damper"],
+    out += pitch_law()
+    out += written.surface("Elevator", ["fcs/pitch-law-stick", "fcs/pitch-law", "fcs/pitch-trim-cmd-norm",
+                                        "fcs/pitch-damper"],
                            -rad(STABILATOR_DEG), rad(STABILATOR_DEG), "fcs/elevator-pos-rad")
     out += written.surface("Aileron", ["fcs/aileron-cmd-norm", "fcs/roll-trim-cmd-norm"], -rad(FLAPERON_DEG),
                            rad(FLAPERON_DEG), "fcs/left-aileron-pos-rad")
@@ -629,6 +686,76 @@ def flight_control():
                            -rad(RUDDER_DEG), rad(RUDDER_DEG), "fcs/rudder-pos-rad")
     out += written.kinematic("Gear", "gear/gear-cmd-norm", [0, 1], [0, 5], "gear/gear-pos-norm")
     return out + "        </channel>\n" + lift_system() + "    </flight_control>\n"
+
+
+def pitch_law():
+    """Her pitch law wing-borne (the docstring). In stabilator travel,
+    positive nose down as JSBSim's elevator is: `fcs/pitch-law-stick`, her
+    stick's share of it straight to her stabilator, and `fcs/pitch-law`, the
+    law's. Her weight in the law, `fcs/pitch-law-weight`, is 1 wing-borne and
+    off her wheels PITCH_LAW_BLEND_S, and 0 on her wheels or in STOVL mode,
+    each faded."""
+    i = "            "
+
+    def fn(name, body):
+        return (f"{i}<fcs_function name=\"fcs/{name}\">\n{i}    <function>\n{body}"
+                f"{i}    </function>\n{i}</fcs_function>\n")
+
+    p = lambda name: f"<property>{name}</property>"
+    out = fn("pitch-law-air-cmd", f"{i}        <difference><value>1</value>{p('gear/wow')}</difference>\n")
+    out += written.kinematic("Pitch Law Air", "fcs/pitch-law-air-cmd", [0, 1], [0, PITCH_LAW_BLEND_S],
+                             "fcs/pitch-law-air", i)
+    out += fn("pitch-law-weight",
+              f"{i}        <product>{p('fcs/pitch-law-air')}<difference><value>1</value>"
+              f"{p('fcs/stovl-pos-norm')}</difference></product>\n")
+    # The g her stick asks above her flight path's, back positive.
+    out += fn("pitch-law-g-cmd",
+              f"{i}        <table>\n{i}            <independentVar>fcs/elevator-cmd-norm</independentVar>\n"
+              f"{i}            <tableData>\n{i}                -1\t{PITCH_LAW_G_PULL:.1f}\n"
+              f"{i}                0\t0\n{i}                1\t{PITCH_LAW_G_PUSH:.1f}\n"
+              f"{i}            </tableData>\n{i}        </table>\n")
+    # Short of it: asked, less her load factor square to her flight path
+    # above what her flight path needs - cos(its angle) over cos(bank).
+    out += fn("pitch-law-g-error",
+              f"{i}        <difference>\n{i}            <sum>\n{i}                {p('fcs/pitch-law-g-cmd')}\n"
+              f"{i}                <quotient><cos>{p('flight-path/gamma-rad')}</cos>"
+              f"<max><value>{PITCH_LAW_COS_BANK_MIN}</value><cos>{p('attitude/phi-rad')}</cos></max>"
+              f"</quotient>\n{i}            </sum>\n"
+              f"{i}            <sum><product>{p('accelerations/Nz')}<cos>{p('aero/alpha-rad')}</cos></product>"
+              f"<product>{p('accelerations/Nx')}<sin>{p('aero/alpha-rad')}</sin></product></sum>\n"
+              f"{i}        </difference>\n")
+    out += fn("pitch-law-gain",
+              f"{i}        <min><value>{PITCH_LAW_GAIN_MAX}</value><max><value>{PITCH_LAW_GAIN_MIN}</value>"
+              f"<quotient><value>{PITCH_LAW_QBAR_PSF:.1f}</value><max><value>1</value>{p('aero/qbar-psf')}"
+              f"</max></quotient></max></min>\n")
+    out += fn("pitch-law-integrand",
+              f"{i}        <product>{p('fcs/pitch-law-g-error')}{p('fcs/pitch-law-gain')}"
+              f"{p('fcs/pitch-law-weight')}</product>\n")
+    # Reset off the law; held while JSBSim trims her, its time stopped (a pid
+    # integrates by the step it was built with, stopped or not), and at its
+    # stop while asked past it.
+    out += fn("pitch-law-trigger",
+              f"{i}        <ifthen>\n{i}            <lt>{p('fcs/pitch-law-weight')}<value>0.001</value></lt>\n"
+              f"{i}            <value>-1</value>\n{i}            <ifthen>\n{i}                <or>\n"
+              f"{i}                    <lt>{p('simulation/dt')}<value>1e-9</value></lt>\n"
+              f"{i}                    <and><ge>{p('fcs/pitch-law-integral')}<value>1</value></ge>"
+              f"<gt>{p('fcs/pitch-law-integrand')}<value>0</value></gt></and>\n"
+              f"{i}                    <and><le>{p('fcs/pitch-law-integral')}<value>-1</value></le>"
+              f"<lt>{p('fcs/pitch-law-integrand')}<value>0</value></lt></and>\n"
+              f"{i}                </or>\n{i}                <value>1</value>\n{i}                <value>0</value>\n"
+              f"{i}            </ifthen>\n{i}        </ifthen>\n")
+    out += (f"{i}<pid name=\"fcs/pitch-law-integral\">\n{i}    <input>fcs/pitch-law-integrand</input>\n"
+            f"{i}    <ki type=\"rect\">{PITCH_LAW_KI}</ki>\n{i}    <trigger>fcs/pitch-law-trigger</trigger>\n"
+            f"{i}    <clipto><min>-1</min><max>1</max></clipto>\n{i}</pid>\n")
+    out += fn("pitch-law",
+              f"{i}        <product>\n{i}            <value>-1</value>\n{i}            {p('fcs/pitch-law-weight')}\n"
+              f"{i}            <difference>{p('fcs/pitch-law-integral')}<product><value>{PITCH_LAW_KQ}</value>"
+              f"{p('fcs/pitch-law-gain')}{p('velocities/q-aero-rad_sec')}</product></difference>\n"
+              f"{i}        </product>\n")
+    out += fn("pitch-law-stick",
+              f"{i}        <product><difference><value>1</value>{p('fcs/pitch-law-weight')}</difference>"
+              f"{p('fcs/elevator-cmd-norm')}</product>\n")
+    return out
 
 
 def cg_x():

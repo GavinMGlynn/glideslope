@@ -327,14 +327,110 @@
         </tank>
     </propulsion>
     <flight_control name="F-35B">
+        <property value="0">fcs/pitch-law-integral</property>
         <channel name="Controls">
             <pure_gain name="Pitch Damper">
                 <input>velocities/q-aero-rad_sec</input>
                 <gain>1.0</gain>
                 <clipto><min>-0.3</min><max>0.3</max></clipto>
             </pure_gain>
+            <fcs_function name="fcs/pitch-law-air-cmd">
+                <function>
+                    <difference><value>1</value><property>gear/wow</property></difference>
+                </function>
+            </fcs_function>
+            <kinematic name="Pitch Law Air">
+                <input>fcs/pitch-law-air-cmd</input>
+                <traverse>
+                    <setting>
+                        <position> 0 </position>
+                        <time> 0 </time>
+                    </setting>
+                    <setting>
+                        <position> 1 </position>
+                        <time> 3.0 </time>
+                    </setting>
+                </traverse>
+                <output>fcs/pitch-law-air</output>
+            </kinematic>
+            <fcs_function name="fcs/pitch-law-weight">
+                <function>
+                    <product><property>fcs/pitch-law-air</property><difference><value>1</value><property>fcs/stovl-pos-norm</property></difference></product>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-g-cmd">
+                <function>
+                    <table>
+                        <independentVar>fcs/elevator-cmd-norm</independentVar>
+                        <tableData>
+                            -1	6.0
+                            0	0
+                            1	-4.0
+                        </tableData>
+                    </table>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-g-error">
+                <function>
+                    <difference>
+                        <sum>
+                            <property>fcs/pitch-law-g-cmd</property>
+                            <quotient><cos><property>flight-path/gamma-rad</property></cos><max><value>0.5</value><cos><property>attitude/phi-rad</property></cos></max></quotient>
+                        </sum>
+                        <sum><product><property>accelerations/Nz</property><cos><property>aero/alpha-rad</property></cos></product><product><property>accelerations/Nx</property><sin><property>aero/alpha-rad</property></sin></product></sum>
+                    </difference>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-gain">
+                <function>
+                    <min><value>3.0</value><max><value>0.15</value><quotient><value>135.0</value><max><value>1</value><property>aero/qbar-psf</property></max></quotient></max></min>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-integrand">
+                <function>
+                    <product><property>fcs/pitch-law-g-error</property><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-weight</property></product>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-trigger">
+                <function>
+                    <ifthen>
+                        <lt><property>fcs/pitch-law-weight</property><value>0.001</value></lt>
+                        <value>-1</value>
+                        <ifthen>
+                            <or>
+                                <lt><property>simulation/dt</property><value>1e-9</value></lt>
+                                <and><ge><property>fcs/pitch-law-integral</property><value>1</value></ge><gt><property>fcs/pitch-law-integrand</property><value>0</value></gt></and>
+                                <and><le><property>fcs/pitch-law-integral</property><value>-1</value></le><lt><property>fcs/pitch-law-integrand</property><value>0</value></lt></and>
+                            </or>
+                            <value>1</value>
+                            <value>0</value>
+                        </ifthen>
+                    </ifthen>
+                </function>
+            </fcs_function>
+            <pid name="fcs/pitch-law-integral">
+                <input>fcs/pitch-law-integrand</input>
+                <ki type="rect">0.8</ki>
+                <trigger>fcs/pitch-law-trigger</trigger>
+                <clipto><min>-1</min><max>1</max></clipto>
+            </pid>
+            <fcs_function name="fcs/pitch-law">
+                <function>
+                    <product>
+                        <value>-1</value>
+                        <property>fcs/pitch-law-weight</property>
+                        <difference><property>fcs/pitch-law-integral</property><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>velocities/q-aero-rad_sec</property></product></difference>
+                    </product>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-stick">
+                <function>
+                    <product><difference><value>1</value><property>fcs/pitch-law-weight</property></difference><property>fcs/elevator-cmd-norm</property></product>
+                </function>
+            </fcs_function>
             <summer name="Elevator Sum">
-                <input>fcs/elevator-cmd-norm</input>
+                <input>fcs/pitch-law-stick</input>
+                <input>fcs/pitch-law</input>
                 <input>fcs/pitch-trim-cmd-norm</input>
                 <input>fcs/pitch-damper</input>
                 <clipto><min>-1</min><max>1</max></clipto>
