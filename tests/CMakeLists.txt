@@ -3276,24 +3276,24 @@ set_tests_properties(a_client_joining_a_short_s23_through_a_relay_slower_than_a_
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_slow_relay)
 # **And a client that asks for no levers** (plain `--predict`): the steps
-# owed at her join counted from its own round trip, a ping of its own.
+# owed at her join are its inputs since its stay began, a round trip.
 # Same script, PLAIN; and with the giving held 600 steps.
-add_test(NAME a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_from_its_own_round_trip
+add_test(NAME a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_as_a_round_trip
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain -DPORT=25062
         -DPLAIN=1 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_from_its_own_round_trip
+set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_as_a_round_trip
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain)
-add_test(NAME a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_from_its_own_round_trip
+add_test(NAME a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_as_a_round_trip
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving -DPORT=25064
         -DPLAIN=1 -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_from_its_own_round_trip
+set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_as_a_round_trip
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving)
 # **And either client, taking an aircraft over or back while her flaps are

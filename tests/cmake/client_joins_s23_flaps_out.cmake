@@ -60,11 +60,13 @@
 # 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
 #
 # **With PLAIN, a client that asks for no levers** (plain `--predict`, not
-# `--from-held`): it measures its round trip with a `PING` of its own, by
-# its own token, and counts the steps owed at her join from the word she
-# begins on as that trip, as her levers' trip is counted. The scene asserts
-# a ping answered and her catch-up at least the relay's trip less six
-# steps, 18; counted from its stay, as before, she caught up none. Asking
+# `--from-held`): it sends inputs from its stay's start, and the word it
+# begins on, the first with her, comes a round trip after; so the steps it
+# flies from that word - its inputs since - are the round trip, giving held
+# or not. The scene says where her first words were placed and asserts her
+# catch-up at least the relay's trip less six steps, 18 (24 measured, as
+# before this was looked at: the plan's "a round trip behind" did not hold
+# here). Seen red with none of those inputs flown: none caught up. Asking
 # for no levers, she begins her flaps where her model has them, so the
 # flaps are not held here: that is the levers' scenes' to hold.
 #
@@ -298,20 +300,13 @@ if(DELAY GREATER_EQUAL 500)
                             "the newest asking, not the one answered:\n${_said}")
     endif()
 endif()
-# **A client asking no levers counts her join from its own round trip**
-# (PLAIN, above): a ping of its own answered, and her catch-up.
+# **A client asking no levers counts her join as a round trip** (PLAIN,
+# above): her catch-up, the client's own count.
 if(PLAIN)
-    if(NOT _said MATCHES "round trip: ([0-9]+) pings of its own sent, ping ([0-9]+) answered")
-        message(FATAL_ERROR "the client did not say its own round trip:\n${_said}")
-    endif()
-    if(CMAKE_MATCH_2 EQUAL 0)
-        message(FATAL_ERROR "none of its own pings was answered:\n${_said}")
-    endif()
     math(EXPR _need "${DELAY} * 2 * 120 / 1000 - 6")
     if(_caught_up LESS _need)
         message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
-                            "${_need} its round trip less six makes: counted from its stay, "
-                            "not its trip:\n${_said}")
+                            "${_need} its round trip less six makes:\n${_said}")
     endif()
     # Her flaps are the levers' scenes' to hold (above).
     return()

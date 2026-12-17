@@ -1388,10 +1388,9 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
 
 // **A join's round trip is counted from the asking its answer answers, by
 // that asking's number, and not from the newest asking sent**
-// (frontend::asked_step_answered): glideslope_cli asks again once a second
-// while unanswered - her levers (`WATCH`, numbered since protocol 38), or,
-// asking no levers, its own round trip (a `PING`, numbered by its token) -
-// and an older asking answered more than a second late, counted from the
+// (frontend::asked_step_answered): glideslope_cli asks for her levers again
+// once a second while unanswered (`WATCH`, numbered since protocol 38), and
+// an older asking answered more than a second late, counted from the
 // newest, was up to 120 steps short (docs/status/
 // 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
 //
@@ -1400,13 +1399,12 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
 // above's; they move every count alike). She asks at 0 and again every 120
 // steps until the answer is read; the server ignores the first `ignored`
 // (past its rate of requests, for a `WATCH`) and answers the next, read
-// `read` late: a `WATCH` at the next twenty-fifth (`wait`, 0 to 5), a `PING`
-// at once. The trips each way are 12, 60 or 90 steps, so a round trip may
+// `read` late, at the next twenty-fifth (`wait`, 0 to 5). The trips each way are 12, 60 or 90 steps, so a round trip may
 // pass a second (to 180 steps). The answer is read `levers_late` late; the
 // word she begins on is `later` on and read `word_late` late; the rounding
 // at each end of the count and in her clocks' difference, and the poll, as
-// above. **Every part of the bound is built at both its ends**: -12 to +7
-// for a `WATCH` and -7 to +7 for a `PING`, each placement in them reached.
+// above. **Every part of the bound is built at both its ends**: -12 to +7,
+// each placement in it reached.
 // Counted from the newest asking sent instead, every combination whose
 // answer came after an asking again is out of the bound, and those are
 // counted too: their space is stated, not believed.
@@ -1419,9 +1417,9 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
     std::size_t asked_again = 0;
     std::size_t newest_out = 0;
     std::size_t space = 0;
-    for (const bool ping : {false, true}) {
-        const long long waits = ping ? 1 : 6;
-        const long long least = ping ? -7 : -12;
+    {
+        constexpr long long waits = 6;
+        constexpr long long least = -12;
         std::set<long long> placements;
         std::size_t built_here = 0;
         for (const long long ignored : {0LL, 1LL}) {
@@ -1487,19 +1485,18 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
         }
         const std::size_t here = 2 * 3 * 3 * 2 * static_cast<std::size_t>(waits) * 2 * 2 * 2 *
                                  2 * 2 * 3 * 2;
-        check(built_here == here, std::string(ping ? "PING" : "WATCH") +
-                                      ": every combination built, " +
+        check(built_here == here, std::string("every combination built, ") +
                                       std::to_string(built_here) + " of " + std::to_string(here));
         space += here;
         const auto reached = static_cast<std::size_t>(7 - least + 1);
         check(placements.size() == reached && *placements.begin() == least &&
                   *placements.rbegin() == 7,
-              std::string(ping ? "PING" : "WATCH") + ": every placement from " +
+              std::string("every placement from ") +
                   std::to_string(least) + " to +7 reached: " + std::to_string(placements.size()) +
                   " distinct, from " + std::to_string(*placements.begin()) + " to " +
                   std::to_string(*placements.rbegin()));
     }
-    check(built == space, "both kinds' spaces built: " + std::to_string(built) + " of " +
+    check(built == space, "the space built: " + std::to_string(built) + " of " +
                               std::to_string(space));
     check(within == space, "counted from the asking answered, every one within its bound: " +
                                std::to_string(within) + " of " + std::to_string(space));
