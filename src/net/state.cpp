@@ -332,6 +332,7 @@ std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state) {
         w.u8(state.watched->aircraft);
         write_levers(w, *state.watched);
         w.u16(state.watched->asking);
+        w.u16(static_cast<std::uint16_t>(state.watched->asked_due_on));
     }
     return w.take();
 }
@@ -813,6 +814,7 @@ std::optional<StatePacket> read_state(std::span<const std::uint8_t> body) {
             return std::nullopt;
         }
         c.asking = r.u16();
+        c.asked_due_on = static_cast<std::int16_t>(r.u16());
         if (!r.ok()) {
             return std::nullopt;
         }

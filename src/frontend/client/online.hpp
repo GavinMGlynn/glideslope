@@ -913,8 +913,12 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                                 at_s * static_cast<double>(sim::steps_per_second)));
                         };
                         join_levers_read_s_ = joined->levers_read_s;
+                        // Where the server read the asking is not counted:
+                        // she is begun again on a later word (`hear`), which
+                        // says no levers, this client having stopped
+                        // watching; the loaded-server plan item names it.
                         join_round_trip_ = frontend::steps_owed_on_levers(
-                            step_of(joined->levers_asked_s), step_of(joined->levers_read_s),
+                            step_of(joined->levers_asked_s), step_of(joined->levers_read_s), 0,
                             static_cast<long long>(sim::most_owed_at_a_join));
                     }
                     send_watch(net::no_aircraft);

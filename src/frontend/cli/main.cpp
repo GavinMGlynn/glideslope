@@ -2571,6 +2571,17 @@ public:
     bool levers_known() const {
         return levers_.has_value();
     }
+    // **Whether its levers are still watched**: until her prediction has
+    // begun, so that the word she begins on says where the server read her
+    // asking (net::Watched::asked_due_on, since protocol 40). Watched no
+    // longer once her levers were said, a client building her for 2.5 s
+    // beside 40 busy loops began on a word saying none, and counted where
+    // an older word said it was read, the server 190 steps of catching up on
+    // since: placed -96 steps off (docs/status/
+    // 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+    bool levers_still_watched() const {
+        return levers_.has_value() && prediction_ == nullptr;
+    }
     // **Her levers asked again as her prediction begins again** - a
     // take-over, a take-back, a prediction let go of: what the server holds
     // now, and where her flaps are now (since protocol 19), not where they
@@ -2579,6 +2590,7 @@ public:
     void ask_levers_again() {
         if (wants_levers()) {
             levers_.reset();
+            levers_asked_step_.reset();
         }
     }
     // What the server holds her on before her first input, where it has
@@ -3049,11 +3061,22 @@ public:
                 // 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
                 if (const auto asked = glideslope::frontend::asked_step_answered(
                         levers_asked_steps_, state.watched->asking)) {
-                    levers_round_trip_ = glideslope::frontend::steps_owed_on_levers(
-                        *asked, clock_step_now(),
-                        static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+                    levers_asked_step_ = *asked;
                     levers_answered_ = state.watched->asking;
                 }
+            }
+            // **Counted again from each word read until she is begun**, with
+            // where that word says the asking was read (since protocol 40):
+            // one begun on a later word than her levers' is a round trip on
+            // from the asking all the same, the server's catching up and
+            // letting slip between the two words said in the later one.
+            if (levers_asked_step_ && !prediction_ && state.watched &&
+                state.watched->aircraft == state.your_aircraft &&
+                state.watched->asking == levers_answered_) {
+                levers_round_trip_ = glideslope::frontend::steps_owed_on_levers(
+                    *levers_asked_step_, clock_step_now(), state.watched->asked_due_on,
+                    static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+                levers_asked_due_on_ = state.watched->asked_due_on;
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
@@ -5046,13 +5069,23 @@ private:
             stepped_ = std::max(stepped_, now_step);
         }
         const double ended_s = since_began();
-        char line[200];
+        char line[240];
         std::snprintf(line, sizeof line,
                       "at %.3f s, %zu steps caught up: %.0f ms, %.0f ms of its thread's CPU "
                       "time",
                       began_at_s, caught_up, (ended_s - began_at_s) * 1000.0,
                       (glideslope::platform::thread_cpu_s() - began_cpu_s) * 1000.0);
-        begins_.emplace_back(line);
+        std::string begun = line;
+        // **Where the server said it read her asking**, from the word she
+        // began on (net::Watched::asked_due_on): what it owed then and let
+        // slip since, counted in her catch-up.
+        if (on_levers_joining) {
+            std::snprintf(line, sizeof line,
+                          "; her asking read %lld steps on from the word she began on",
+                          levers_asked_due_on_);
+            begun += line;
+        }
+        begins_.emplace_back(begun);
     }
 
     // Earth-centred to north-east-down about the first aircraft seen: a
@@ -5321,6 +5354,10 @@ private:
     std::uint16_t levers_askings_ = 0;
     std::uint16_t levers_answered_ = 0;
     std::optional<long long> levers_round_trip_;
+    // The step the asking her levers answer was sent at, and where the
+    // newest word read says the server read it (net::Watched::asked_due_on).
+    std::optional<long long> levers_asked_step_;
+    long long levers_asked_due_on_ = 0;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;
@@ -6490,7 +6527,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     // riding in nothing once more once they are said.
                     rides_in_nothing = false;
                 } else if (asked_own_levers && !rides_in_nothing &&
-                           predicting->levers_known()) {
+                           predicting->levers_known() && !predicting->levers_still_watched()) {
                     watch_for = glideslope::net::no_aircraft;
                     rides_in_nothing = true;
                 }

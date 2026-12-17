@@ -559,6 +559,7 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_controls_of_the_aircraft_its_client_w
     w.propeller = 0.0;
     w.flaps_at = 0.6125;
     w.asking = 40961;
+    w.asked_due_on = -382;
     s.watched = w;
     const auto with = write_state(s);
     check(with.has_value() && with->size() == glideslope::net::state_bytes(3, false, true),
@@ -571,6 +572,9 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_controls_of_the_aircraft_its_client_w
     // after her levers: a number past 32,767, so that it is read unsigned.
     check(back.has_value() && back->watched && back->watched->asking == 40961,
           "and the number of the asking they answer");
+    // **And where the server read it** (since protocol 40), signed.
+    check(back.has_value() && back->watched && back->watched->asked_due_on == -382,
+          "and where the server read that asking, from the word's step, signed");
     const auto near = [](double a, double b) { return std::abs(a - b) <= 1.0 / 32767.0; };
     const glideslope::net::Watched& got = *back->watched;
     check(near(got.aileron, 0.25) && near(got.elevator, -0.5) && near(got.rudder, 1.0) &&
@@ -625,8 +629,9 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_controls_of_the_aircraft_its_client_w
     // speedbrake lever or the held trim: the five before them, the three
     // trims after, the mixture and propeller levers after the held trim
     // (which may be none), and where her flaps are, last.
-    // Her levers' 28 bytes come before the asking's number, last.
-    const std::size_t first = glideslope::net::state_bytes(3, false, true) - 28 - 2;
+    // Her levers' 28 bytes come before the asking's number and where it was
+    // read (since protocol 40), last.
+    const std::size_t first = glideslope::net::state_bytes(3, false, true) - 28 - 2 - 2;
     std::size_t controls = 0;
     for (const std::size_t i : {std::size_t{0}, std::size_t{1}, std::size_t{2}, std::size_t{3},
                                 std::size_t{4}, std::size_t{7}, std::size_t{8}, std::size_t{9},
@@ -1330,37 +1335,49 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
 }
 
 // **A join's first words are placed within -12 to +7 steps when her client
-// counts the round trip her asking for her levers took** (frontend::
-// steps_owed_on_levers), however long the server's giving of her aircraft
-// took and whether it caught that time up or let it slip - and not when she
-// counts from her stay, begun after the giving, nor, the giving let slip,
-// from her initiation (docs/status/
-// 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
+// counts the round trip her asking for her levers took, from the word she
+// begins on, with where that word says the server read the asking**
+// (frontend::steps_owed_on_levers, net::Watched::asked_due_on, since protocol
+// 40) - however long the server's giving of her aircraft took and whether it
+// caught that time up or let it slip, and however far behind real time the
+// server was as it sent the word, and however much it let slip between the
+// asking and the word. And not when she counts from her stay, begun after the
+// giving, nor, the giving let slip, from her initiation, nor, the server
+// behind as it sent the word, from the word's step alone (docs/status/
+// 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md and
+// 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
 //
 // **Built on a stated clock**, in steps of the wall's. The client sends its
 // initiation at 0; it reaches the server `out` later, and the server gives
 // her the aircraft for `giving` steps, catching that time up or letting it
 // slip, then answers, `in` back. Her stay begins `prep` after the answer, and
 // she asks for her levers `pass` into it. The asking takes `out`; the server
-// reads it up to `read` late, its clock gains `gain` on the wall's (catching
-// up) before it says her levers on the next twenty-fifth, `wait` on (0 to 5).
-// That word takes `in`, and she reads it `levers_late` late (0 to 4). The word
-// she begins on is `later` steps after it, read `word_late` late (0 to 4). Her
-// round trip is counted on a clock that rounds each end down (`round_asked`,
-// `round_read`, 0 or 1), and the clocks' difference she is placed by is a
-// whole step either way (`round_placed`, -1 to 1). Her input takes `out` and
-// is applied up to `poll` late. **Every part of the bound is built at both its
-// ends**: the answer's -6 to 0, the levers' word read late -4, the word begun
-// on read late +4, the rounding -2 to +2, the poll 0 to +1 - and the trips
-// unequal each way, and a catch-up during the trip. Every combination is
+// reads it up to `read` late, and it is due at the step due then - the
+// server's clock, the wall's less what it let slip (net::HeldInputs). Just
+// after, it lets `slip_after` more slip (0 or 100). It says her levers on the
+// next twenty-fifth, `wait` on (0 to 5). That word takes `in`, and she reads
+// it `levers_late` late (0 to 4). The word she begins on is `later` steps
+// after it, sent `owed` short of the server's clock (0, 120 or 382: a server
+// behind real time, catching them up after it), and read `word_late` late
+// (0 to 4). Her round trip is counted on a clock that rounds each end down
+// (`round_asked`, `round_read`, 0 or 1), and the clocks' difference she is
+// placed by is a whole step either way (`round_placed`, -1 to 1). Her input
+// takes `out` and is due up to `poll` late. **Every part of the bound is
+// built at both its ends**: the server's read of the asking 0 to -1, the
+// rounding -2 to +2, the poll 0 to +1 - and the waits, the late reads, the
+// trips unequal each way, the giving, the owed and the slip, which cancel,
+// so that every placement is the identity `poll - read + round_read -
+// round_asked + round_placed`, asserted for every one. Every combination is
 // built and counted, and so are the distinct placements.
 //
-// **Not built, and why the bound does not claim them**: a server catching up
-// or letting slip after the word she begins on, which no count at her join
-// can see (the plan's item on a loaded server); a path whose way out changes
-// between her asking and her input, which moves her placement by as much
-// (the network's, not the count's); and an asking answered after it was
-// sent again (its own plan item).
+// **Not built, and why the bound does not claim them**: a server letting
+// slip after the word she begins on, before her input is read, which no
+// count at her join can see; a server reading her input or her asking later
+// than a pass, which moves her placement by the difference (a busy
+// machine's, measured in the scenes); a path whose way out changes between
+// her asking and her input, which moves her placement by as much (the
+// network's, not the count's); and an asking answered after it was sent
+// again (the test below).
 GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation) {
     using glideslope::frontend::steps_owed_on_levers;
     constexpr long long most = 1920;
@@ -1369,6 +1386,9 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
     std::size_t stay_out = 0;
     std::size_t initiation_out = 0;
     std::size_t initiation_out_expected = 0;
+    std::size_t word_out = 0;
+    std::size_t word_out_expected = 0;
+    std::size_t not_the_identity = 0;
     std::set<long long> placements;
     for (const long long giving : {0LL, 312LL, 600LL}) {
      for (const bool slip : {false, true}) {
@@ -1377,7 +1397,8 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
         for (const long long prep : {0LL, 480LL}) {
          for (const long long pass : {0LL, 4LL}) {
           for (const long long read : {0LL, 1LL}) {
-           for (const long long gain : {0LL, 120LL}) {
+           for (const long long owed : {0LL, 120LL, 382LL}) {
+           for (const long long slip_after : {0LL, 100LL}) {
             for (const long long wait : {0LL, 1LL, 2LL, 3LL, 4LL, 5LL}) {
              for (const long long levers_late : {0LL, 4LL}) {
               for (const long long later : {0LL, 120LL}) {
@@ -1392,30 +1413,55 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
                     const long long asked = given + in + prep + pass;
                     const long long asking_read = asked + out + read;
                     const long long said = asking_read + wait;
-                    // The server's step at wall time t: the wall's since it
-                    // heard her, less the giving let slip, and the catch-up
-                    // it made once it had read her asking.
-                    const auto server = [&](long long t) {
-                        return t - heard - (slip ? giving : 0) + (t >= asking_read ? gain : 0);
-                    };
                     const long long levers_read = said + in + levers_late;
                     const long long begun_said = said + later;
+                    // **Let slip between the asking and the word**: only
+                    // where the word is sent in a later pass than the one
+                    // that read the asking. A slip after the word is not
+                    // built (above).
+                    const long long slipped = begun_said > asking_read ? slip_after : 0;
+                    // The step due at wall time t, on the server's clock:
+                    // the wall's since it heard her, less the giving let
+                    // slip, less what it let slip after reading her asking.
+                    const auto due = [&](long long t) {
+                        return t - heard - (slip ? giving : 0) - (t > asking_read ? slipped : 0);
+                    };
                     const long long now = begun_said + in + word_late;
-                    const long long word = server(begun_said);
-                    const long long applied = server(now + out) + poll;
-                    const auto placed = [&](long long owed) {
-                        return applied - owed - word + round_placed;
+                    // The word's step: `owed` short of the step due.
+                    const long long word = due(begun_said) - owed;
+                    // What that word says (net::Watched::asked_due_on): the
+                    // asking's step, less what slipped since, less its own.
+                    const long long asked_due_on = due(asking_read) - slipped - word;
+                    // Her input is flown from the step due when it is read.
+                    const long long applied = due(now + out + poll);
+                    const auto placed = [&](long long flown) {
+                        return applied - flown - word + round_placed;
                     };
                     const long long by_levers = placed(steps_owed_on_levers(
-                        asked - round_asked, levers_read - round_read, most));
+                        asked - round_asked, now - round_read, asked_due_on, most));
                     placements.insert(by_levers);
                     if (by_levers >= -12 && by_levers <= 7) {
                         ++levers_within;
                     }
+                    if (by_levers != poll - read + round_read - round_asked + round_placed) {
+                        ++not_the_identity;
+                    }
+                    // **Counted from the word's step alone** (as before
+                    // protocol 40): her levers' round trip, nothing said of
+                    // where the asking was read. Out of the bound wherever
+                    // the server sent the word short.
+                    const long long by_word = placed(steps_owed_on_levers(
+                        asked - round_asked, levers_read - round_read, 0, most));
+                    if (owed > 0) {
+                        ++word_out_expected;
+                        if (by_word < -12 || by_word > 7) {
+                            ++word_out;
+                        }
+                    }
                     // Steps flown since hearing her (`steps_into_input`):
                     // the server's step, from nought as it heard her - less
                     // the giving where it let that slip.
-                    const long long into = server(begun_said);
+                    const long long into = word;
                     const long long stay = given + in + prep;
                     const long long by_stay =
                         placed(std::clamp(now - stay - into, 0LL, most));
@@ -1439,6 +1485,7 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
              }
             }
            }
+           }
           }
          }
         }
@@ -1446,17 +1493,23 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
       }
      }
     }
-    const std::size_t space = 3 * 2 * 2 * 2 * 2 * 2 * 2 * 2 * 6 * 2 * 2 * 2 * 2 * 2 * 3 * 2;
+    const std::size_t space = 3 * 2 * 2 * 2 * 2 * 2 * 2 * 3 * 2 * 6 * 2 * 2 * 2 * 2 * 2 * 3 * 2;
     check(built == space, "every combination built: " + std::to_string(built) + " of " +
                               std::to_string(space));
     check(levers_within == space,
           "counted from her levers asked, every one within -12 to +7: " +
               std::to_string(levers_within) + " of " + std::to_string(space));
-    check(placements.size() == 20 && *placements.begin() == -12 && *placements.rbegin() == 7,
-          "every placement from -12 to +7 reached, the bound's both ends: " +
+    check(not_the_identity == 0,
+          "every placement the identity of the server's read, the poll and the roundings: " +
+              std::to_string(not_the_identity) + " not");
+    check(placements.size() == 7 && *placements.begin() == -3 && *placements.rbegin() == 3,
+          "every placement from -3 to +3 reached, within -12 to +7: " +
               std::to_string(placements.size()) + " distinct, from " +
               std::to_string(*placements.begin()) + " to " +
               std::to_string(*placements.rbegin()));
+    check(word_out == word_out_expected && word_out_expected == space * 2 / 3,
+          "counted from the word's step alone, every word sent short out of it: " +
+              std::to_string(word_out) + " of " + std::to_string(word_out_expected));
     check(stay_out == space, "counted from her stay, every one out of it: " +
                                  std::to_string(stay_out) + " of " + std::to_string(space));
     check(initiation_out == initiation_out_expected && initiation_out_expected == space / 3,
@@ -1465,9 +1518,13 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
     // **And the clamp reached**: a round trip past sim::most_owed_at_a_join
     // (16 s) is flown only to it, and her first words are placed the rest
     // behind - the cap the windowed law path has too, out of the bound.
-    check(steps_owed_on_levers(0, most + 80, most) == most,
+    check(steps_owed_on_levers(0, most + 80, 0, most) == most,
           "a round trip past the most is flown only to the most");
-    check(steps_owed_on_levers(10, 5, most) == 0, "and a read before the asking flies none");
+    check(steps_owed_on_levers(0, most - 80, 100, most) == most,
+          "and one the asking's step puts past it");
+    check(steps_owed_on_levers(10, 5, 0, most) == 0, "and a read before the asking flies none");
+    check(steps_owed_on_levers(0, 24, -30, most) == 0,
+          "nor one whose asking the server read further back than the trip");
 }
 
 // **A join's round trip is counted from the asking its answer answers, by
@@ -1495,11 +1552,11 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
 //
 // **What is built and what is argued.** Counted from the asking answered,
 // the asking ignored, the trips and the word begun on later cancel: her
-// placement is word_late + poll - read - wait - levers_late + round_read -
-// round_asked + round_placed, an identity of the roundings and lates built,
-// asserted for every combination - so the bound is that sum's range, and
-// the 41,472 combinations hold 1,152 distinct terms of it and 20 outcomes,
-// both asserted. What the space builds beyond the identity is the other
+// placement is poll - read + round_read - round_asked + round_placed (the
+// answer's wait and the late reads cancel too, since protocol 40's
+// `asked_due_on`), an identity of the roundings and lates built, asserted
+// for every combination - so the bound is that sum's range, and the 41,472
+// combinations hold 1,152 distinct terms and 7 outcomes, both asserted. What the space builds beyond the identity is the other
 // half: which asking is answered, and the newest-sent count it is set
 // against, which those cancelling terms move by 120 steps an asking.
 GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent) {
@@ -1552,11 +1609,13 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
                     };
                     const auto from = asked_step_answered(asked, static_cast<std::uint16_t>(answered));
                     check(from.has_value(), "the asking answered was sent");
+                    // Where the word begun on says the asking was read
+                    // (since protocol 40): the server's clock the wall's.
+                    const long long asked_due_on = asked_at(answered) + out + read - begun_said;
                     const long long by_answer = placed(steps_owed_on_levers(
-                        from.value_or(0), levers_read - round_read, most));
+                        from.value_or(0), now - round_read, asked_due_on, most));
                     placements.insert(by_answer);
-                    if (by_answer != word_late + poll - read - wait - levers_late + round_read -
-                                         round_asked + round_placed) {
+                    if (by_answer != poll - read + round_read - round_asked + round_placed) {
                         ++not_the_identity;
                     }
                     terms.insert({read, wait, levers_late, word_late, round_asked, round_read,
@@ -1567,8 +1626,8 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
                     if (newest > answered) {
                         ++asked_again;
                         const long long by_newest = placed(steps_owed_on_levers(
-                            asked[static_cast<std::uint16_t>(newest)], levers_read - round_read,
-                            most));
+                            asked[static_cast<std::uint16_t>(newest)], now - round_read,
+                            asked_due_on, most));
                         if (by_newest < least || by_newest > 7) {
                             ++newest_out;
                         }
@@ -1590,11 +1649,10 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
         check(built_here == here, std::string("every combination built, ") +
                                       std::to_string(built_here) + " of " + std::to_string(here));
         space += here;
-        const auto reached = static_cast<std::size_t>(7 - least + 1);
-        check(placements.size() == reached && *placements.begin() == least &&
-                  *placements.rbegin() == 7,
-              std::string("every placement from ") +
-                  std::to_string(least) + " to +7 reached: " + std::to_string(placements.size()) +
+        // Within -12 to +7, and the identity's whole range, -3 to +3, reached.
+        check(placements.size() == 7 && *placements.begin() == -3 && *placements.rbegin() == 3,
+              std::string("every placement from -3 to +3 reached: ") +
+                  std::to_string(placements.size()) +
                   " distinct, from " + std::to_string(*placements.begin()) + " to " +
                   std::to_string(*placements.rbegin()));
     }

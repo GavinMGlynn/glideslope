@@ -154,7 +154,12 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // integrator - so that a prediction whose stick once differed from the
 // server's is put back to the server's law, not left on its own
 // (2026-12-17).
-inline constexpr std::uint8_t protocol_version = 39;
+// Version 40 (`28`): the same ground, and the watched controls in a state
+// update saying where the asking they answer was read on the server's
+// clock, from that word, so that a client joining on her levers beside a
+// server behind real time counts what it catches up and lets slip
+// (2026-12-18).
+inline constexpr std::uint8_t protocol_version = 40;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

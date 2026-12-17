@@ -191,13 +191,23 @@ inline std::optional<long long> steps_owed_on_law(long long now_step, long long 
 
 // **The steps a prediction begun on her levers flies at a join** (glideslope_cli's
 // `start`): the round trip her asking for them (`WATCH`) took, from
-// `asked_step` to `read_step` when the word saying them was read - after
+// `asked_step` to `read_step` when the word she begins on was read - after
 // the server's giving of her aircraft, however long that took and whether it
-// caught it up or let it slip - flown on from the word she begins on, read
-// now: it left the server a one-way trip ago, and an input sent now arrives
-// a one-way trip on. Never fewer than none nor more than `most`.
-inline long long steps_owed_on_levers(long long asked_step, long long read_step, long long most) {
-    return std::clamp(read_step - asked_step, 0LL, most);
+// caught it up or let it slip - and `asked_due_on`, where that word says the
+// asking was read on the server's clock (net::Watched::asked_due_on, since
+// protocol 40): the step an input read with it was due at, less what the
+// server let slip since, less the word's own step. An input sent now is
+// read a round trip after the asking was, so it is due that round trip on
+// from the asking's step, whatever the word's step is: a server behind real
+// time sends a word that many steps short of what it owes and catches them
+// up after, and one that let steps slip after reading the asking flies none
+// of them. Counted from the word's step alone, beside 40 busy loops, her
+// first words were placed -8 to 382 steps off (docs/status/
+// 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md). A client
+// told no `asked_due_on` passes 0. Never fewer than none nor more than `most`.
+inline long long steps_owed_on_levers(long long asked_step, long long read_step,
+                                      long long asked_due_on, long long most) {
+    return std::clamp(read_step - asked_step + asked_due_on, 0LL, most);
 }
 
 // **The step an answer's asking was sent at**, by the number the answer
