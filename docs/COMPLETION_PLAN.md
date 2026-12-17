@@ -1844,12 +1844,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       wrong step; both now as the window's.
       *Verification: its lost join scene with its first initiation dropped,
       within 12 steps of her law's (1), and red without the fix (26).*
-- [ ] **A rejoined F-35B's steps owed under her law count from the
-      rejoin's initiation**: a command-line client that joins again
-      (net::Rejoin) keeps no time for that initiation, so a stay after it
-      counts them from its own start, a round trip and more short.
-      *Verification: a rejoin scene's clocks' difference, first known, within
-      12 steps of her law's, and red as it is now.*
+- [x] **A rejoined F-35B's steps owed under her law count from the
+      rejoin's initiation**: a session joined again now keeps when the copy
+      of its initiation the server heard first was sent, and the
+      command-line client counts the stay after it from there.
+      *Verification: an F-35B joined again from a new port, her law flying
+      her, its clocks' difference, first known, within 12 steps of her
+      law's (1 and 0), and red without it (26).*
 - [x] **The windowed braked join scene keeps her off the ground**: her
       brakes went on at 199.4 KCAS, a knot under her conversion speed, and on
       CI's release builds she converted back, went wing-borne to the
@@ -2168,15 +2169,19 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       server let slip are flown anyway (526 too many, measured on the S.23).
       *Verification: an F-35B join with the giving held 600 steps, her
       clocks' difference within 12 of her law's; red as now.*
-- [ ] **A levers request answered after it was sent again counts short**:
-      glideslope_cli counts from its newest `WATCH`, sent again each second,
-      so an older one answered more than a second late undercounts by up to
-      120 steps. *Verification: a first `WATCH` held past a second and
-      answered, her first words within the bound; red as now.*
-- [ ] **A command-line client that never asks for her levers** (plain
-      `--predict`) still counts her join from its stay, a round trip
-      behind. *Verification: such a join, giving held 600 steps and none,
-      within 6 steps; red as now.*
+- [x] **A levers request answered after it was sent again counts short**:
+      each `WATCH` is numbered and her levers say which they answer
+      (protocol 38); glideslope_cli counts from that one.
+      *Verification: through a relay of 600 ms each way, her levers answer
+      her first asking after a second, and she catches up the whole trip
+      (144 steps), placed 1 step off; red counted from the newest (24
+      caught up, 121 off).*
+- [x] **A command-line client that never asks for her levers** (plain
+      `--predict`) was not a round trip behind: its inputs since its stay
+      began are the round trip, and it flies them. Closed on figures.
+      *Verification: such a join, giving held 600 steps and none, placed
+      0 and -1 steps off, 24 and 25 caught up; the catch-up held, and red
+      with those inputs not flown (none caught up, 24 off).*
 
 ---
 

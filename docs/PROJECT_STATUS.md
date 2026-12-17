@@ -179,7 +179,9 @@ counted from where the server counts them, her clocks' difference first
 known within 12 steps of her law's (2026-12-15; the command-line
 client's since 2026-12-17, counted from its stay's start before), from the
 copy of her initiation the server heard first, the first lost (protocol 37,
-2026-12-16) - in every
+2026-12-16), and joined again, from that session's own (2026-12-17); and
+the command-line client's join on her levers counted from the asking they
+answer, by its number (protocol 38, 2026-12-17) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

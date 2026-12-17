@@ -4,7 +4,7 @@ Phase 12a, three items: "A rejoined F-35B's steps owed under her law count
 from the rejoin's initiation", "A levers request answered after it was sent
 again counts short" and "A command-line client that never asks for her
 levers (plain `--predict`) still counts her join from its stay". All three
-closed. Protocol 38 (`26`).
+closed - the third on measured figures: it was not so. Protocol 38 (`26`).
 
 **What is still not true first.**
 - **The window client** sends its `WATCH` unnumbered (0) and does not read
@@ -43,12 +43,16 @@ closed. Protocol 38 (`26`).
    each asking's step by its number and counts from the one answered
    (frontend::asked_step_answered). docs/TRANSPORT.md says it byte for byte;
    the full state update is 1,132 bytes, 1,162 sealed.
-3. **A client asking no levers** (plain `--predict`) had no measure of its
-   round trip after the giving. It now sends a `PING` of its own, by a token
-   of its own (from 2^41 + 2^40), once a second until one is answered; the
-   server answers a `PING` as it reads it. Its prediction waits for the
-   answer, and, no input of its applied yet, flies that trip from the word
-   it begins on, as her levers' trip is flown.
+3. **A client asking no levers** (plain `--predict`) was not a round trip
+   behind. It sends inputs from its stay's start, and the word it begins on
+   - the first with her, no input of its applied - comes a round trip after
+   that start, so the steps it flies from that word, its inputs since, are
+   the round trip, the giving held or not (it comes before the answer the
+   stay begins on). Measured: placed 0 and -1 steps, 24 and 25 caught up,
+   giving held 600 steps and none, as it was. **Tried, and dropped**: a
+   `PING` of its own to measure the trip, which flew the same 24 steps and
+   delayed every plain prediction's start by a round trip. The scenes now
+   hold the catch-up, seen red with those inputs not flown.
 
 **Tools.** glideslope_impair's `--new-port-when-joining-again`, with
 `--forge-refusal-after`: the initiation that ends the hold, and all that
@@ -59,11 +63,10 @@ and counted. Refused without `--forge-refusal-after`.
 - `a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent`
   (test_state.cpp): askings every 120 steps until answered, the first
   ignored or not, trips of 12, 60 or 90 steps each way, the server's read,
-  its twenty-fifth (a `WATCH`; a `PING` at once), the reads late, the word
-  begun on later, the rounding and the poll - 41,472 `WATCH` and 6,912
-  `PING` combinations, built and counted. Counted from the asking answered
-  every one is within -12..+7 (`WATCH`) or -7..+7 (`PING`), every placement
-  reached; counted from the newest sent, every one answered after an asking
+  its twenty-fifth, the reads late, the word
+  begun on later, the rounding and the poll - 41,472 combinations, built
+  and counted. Counted from the asking answered every one is within
+  -12..+7, every placement reached; counted from the newest sent, every one answered after an asking
   again (asserted more than a quarter of the space) is out. Red with the
   answered asking taken as the newest: placements to +127.
 - `a_session_joined_again_keeps_when_the_copy_the_server_heard_first_was_sent`
@@ -78,18 +81,34 @@ and counted. Refused without `--forge-refusal-after`.
   is forged a refusal once 400 datagrams have come to it, believes it,
   joins again from a new port, and the server takes the new session over
   on her key, her law still flying her. Its clocks' difference, first known,
-  from her law's step in the new session: FIGURES_REJOIN.
+  from her law's step in the new session: 1 and 0 steps in two runs.
 - `a_client_joining_a_short_s23_through_a_relay_slower_than_a_seconds_round_trip_counts_the_trip_of_the_asking_her_levers_answer`
   (600 ms each way): asked twice, begun on the first's answer; caught up
-  FIGURES_SLOW; asserted at least 132.
-- `a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_from_its_own_round_trip`
-  and its twin with the giving held 600 steps: FIGURES_PLAIN; asserted
-  a ping answered and at least 18 caught up.
+  145 and 144, placed 0 and 1 steps off; asserted at least 132.
+- `a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_as_a_round_trip`
+  and its twin with the giving held 600 steps: placed 0 and -1 steps off, 24 and 25 caught up (with the ping
+  tried, 0 and 0, 24 and 24); asserted at
+  least 18 caught up, placement said.
 
 **Seen red** (each change reverted in turn, the scenes run):
-FIGURES_RED
+- The rejoin's initiation not handed to the stay after it (as before):
+  **26 steps** from her law's, 17 caught up.
+- Her levers counted from the newest asking (as before): **24 caught up**,
+  placed **121 steps** off.
+- A plain join flying none of its inputs since its stay began: 0 caught up,
+  placed **24 and 23 steps** off.
+- Each reverted; the unit tests' reds are above.
 
-**Still green**: FIGURES_NEIGHBOURS
+**Still green** (linux-debug, no display): 33 tests - every command-line
+S.23 and F-35B join scene, the session's joining-again, going-back and
+forged-refusal tests, the gearstick, protocol-version and transport
+document tests, the unit tests above - and the three
+`compiles_clean_under_clang` thirds; the port and timeout checks.
+
+**Not done: the scenes beside 40 busy loops.** The slow relay's and the
+plain joins' assertions are the client's own catch-up, which held beside
+load in the levers' runs of this day; the rejoin scene's 12 steps is the
+lost scene's bound, which holds there. Neither was run loaded here.
 
 **Cost.** Four scenes, estimated in the six tables (macOS debug awaits
 measurement): the lost join's figure and 45 s for the rejoin; the S.23
