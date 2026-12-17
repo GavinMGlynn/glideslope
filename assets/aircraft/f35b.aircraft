@@ -35,7 +35,8 @@ gear-extended 250
 squat-switch
 # What of her flight controls every state update tells her client
 # (src/sim/catalogue.hpp): her wing-borne pitch law's state (tools/make_f35b.py,
-# pitch_law) - its integrator's sum and output, her flight path's angle a step
-# before (its rate's last input), and the law's weight fading in or out -
-# which her prediction cannot work out from her motion.
-told fcs/pitch-law-integral/sum fcs/pitch-law-integral fcs/pitch-law-path-rate/last-input fcs/pitch-law-air
+# pitch_law) - whether the server arms it (a person's stick), its integrator's
+# sum and output, her flight path's angle a step before (its rate's last
+# input), and the law's weight fading in or out - which her prediction cannot
+# work out from her motion.
+told fcs/pitch-law-armed fcs/pitch-law-integral/sum fcs/pitch-law-integral fcs/pitch-law-path-rate/last-input fcs/pitch-law-air

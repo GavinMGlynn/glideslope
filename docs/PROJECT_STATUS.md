@@ -703,11 +703,13 @@ are the risks the phase order is built around:
   jet-borne state at 1,700 ft within 120 s, her attitude lowered once her
   thrust is all aft, and converted back she is held at her height and 200
   KCAS until her pilot moves the stick, the pedals, the trim or the lever
-  (2026-12-16). Wing-borne her stick (a person's or her AI's) asks a load factor, as a
+  (2026-12-16). Wing-borne a person's stick asks a load factor, as a
   fly-by-wire law's does, and centred she holds her flight path within 2
-  degrees of level for a minute, trimmed or not (2026-12-17); with no trim
-  her path settles about 1.6 degrees down, nothing holds her speed, and the
-  law's integrator is not put right by the server's words.
+  degrees of level for a minute, trimmed or not; the law's state, and
+  whether the server arms it, ride in every state update (protocol 38)
+  (2026-12-17). Her AI and autopilots still fly her stabilator directly;
+  with no trim her path settles about 1.6 degrees down, nothing holds her
+  speed, and the law has no angle-of-attack limit.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
   client draws the nine whole-degree cells around its start; fly out of them
   and there is sky below.

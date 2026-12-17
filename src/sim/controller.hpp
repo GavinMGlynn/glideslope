@@ -623,6 +623,12 @@ public:
     const Transition* transition() const {
         return stovl_ ? &*stovl_ : nullptr;
     }
+    // **Whether her model's pitch law flies her stick** (Aircraft::
+    // set_pitch_law_armed, tools/make_f35b.py): while her pilot flies her
+    // and no STOVL law does - a person's stick, and nothing else's. Her AI,
+    // her autopilots and her transition law fly her stabilator, as they were
+    // made to.
+    bool pitch_law_armed() const { return flying_ == Flying::pilot && !stovl_; }
     // In STOVL mode, the height asked of the transition law above the
     // ground beneath her, ft.
     double stovl_height_asked_ft() const {
@@ -854,6 +860,14 @@ double lever_travel(double lever, double detent);
 // here throws for her envelope). What each caller does once a step, so that
 // the server's, the client's prediction and the tools' are the same.
 // Returns the controls put on her.
-Controls apply(Aircraft& aircraft, Controller& controller);
+//
+// **And her pitch law armed from `controller`** (Aircraft::set_pitch_law_armed)
+// where `arming` says: by the server and anything else that flies her for
+// itself. A client's prediction keeps the arming the server told it
+// (Aircraft::told), whatever its own controller would say: armed from each
+// end's own, the two disagreed whenever their controllers did.
+enum class Arming { from_controller, as_told };
+Controls apply(Aircraft& aircraft, Controller& controller,
+               Arming arming = Arming::from_controller);
 
 } // namespace glideslope::sim

@@ -141,7 +141,9 @@ void Prediction::held_by_server(const Controls& held, std::optional<double> held
 void Prediction::put(const Controls& controls) {
     if (laws_) {
         laws_->set_pilot(controls);
-        commanded_ = apply(aircraft_, *laws_);
+        // Armed as the server told it (Aircraft::told), not by this
+        // client's own controller.
+        commanded_ = apply(aircraft_, *laws_, Arming::as_told);
     } else {
         aircraft_.set_controls(controls);
         commanded_ = controls;

@@ -1880,22 +1880,23 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       2026-12-16: her untrimmed model, let go to; her law now holds her
       until a control moves, within 13.4 ft of 1,700 (bound 20) for a
       minute (docs/status).
-- [ ] **Wing-borne, an F-35B's stick is her stabilator's, untrimmed**: her
+- [x] **Wing-borne, an F-35B's stick is her stabilator's, untrimmed**: her
       model has dampers but no fly-by-wire pitch law, so once her pilot
       moves a control after converting back, a centred stick with no trim
       at 200 KCAS dives her as before. *Verification: wing-borne at 200
       KCAS, the stick centred and no trim, she holds her flight path within
-      a stated band for a minute.* In progress 2026-12-17: her stick
-      asks a load factor and the minute holds, and the server's words now
-      carry her law's state (protocol 38) (docs/status); not ticked: her
-      angle-of-attack limiter swings past its band, and her AI's tightest
-      glide at 188 kt no longer stalls but does not go round.
-- [ ] **An F-35B's autopilot flies her stick as a stabilator through her
-      pitch law**: its elevator trim integral runs in series with the law's,
-      and at 188 kt round her tightest orbit she slows to 132 kt where
-      main's held 174. *Verification: her glides of 188 to 204 kt go round
-      her tightest orbit unstalled, at angles of attack within 2 degrees of
-      main's.*
+      a stated band for a minute.* Done 2026-12-17: a person's stick asks a
+      load factor; within 2 degrees of level for a minute at every loading,
+      height and speed tried, trimmed or not; the law's state and arming ride
+      in every state update (protocol 38) (docs/status). Her AI and
+      autopilots still fly her stabilator.
+- [ ] **Wing-borne, an F-35B under her pitch law has no angle-of-attack
+      limit**: full back stick took her to 23.6 degrees with a 20 degree
+      try, which swung past its limit; the F-35A's 50 degrees (Edwards,
+      2012) is the only figure found, past this model's 31.5 degree lift
+      peak. *Verification: pulled full back at every loading, height and
+      speed, her angle of attack stays within a stated band of a stated,
+      sourced limit, and her stall figure is still measured.*
 - [ ] **A heavy F-35B's server holds a STOVL law from her first step, her
       client's prediction only from selection**: in
       `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`

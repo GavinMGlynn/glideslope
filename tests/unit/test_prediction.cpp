@@ -5630,7 +5630,7 @@ GLIDESLOPE_TEST(a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_
 // replay keeps, and only the F-35B tells any** (sim::Aircraft::told): every
 // aircraft in the catalogue loaded, and each told name found among the
 // values her replay keeps - or her loading would throw. The F-35B tells her
-// pitch law's four; the others none. Coverage asserted: every entry.
+// pitch law's five; the others none. Coverage asserted: every entry.
 GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps) {
     const auto catalogue = glideslope::sim::read_catalogue(data());
     std::size_t walked = 0;
@@ -5646,12 +5646,13 @@ GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps
         }
         check(told.size() == e.told.size(), e.model + " tells what her catalogue names");
         if (e.model == "f35b") {
-            check(e.told == std::vector<std::string>{"fcs/pitch-law-integral/sum",
+            check(e.told == std::vector<std::string>{"fcs/pitch-law-armed",
+                                                     "fcs/pitch-law-integral/sum",
                                                      "fcs/pitch-law-integral",
                                                      "fcs/pitch-law-path-rate/last-input",
                                                      "fcs/pitch-law-air"},
-                  "the F-35B tells her pitch law's integrator, its output, her path a step "
-                  "before, and the law's weight");
+                  "the F-35B tells her pitch law's arming, its integrator, its output, her "
+                  "path a step before, and the law's weight");
         } else {
             check(e.told.empty(), e.model + " tells nothing: no law in her model needs it");
         }
@@ -5669,11 +5670,15 @@ GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps
 // prediction, and her prediction then flies the server's law** (the review
 // of the item "Wing-borne, an F-35B's stick is her stabilator's"). Built: a
 // server and a prediction, the same F-35B at 3,000 ft and 300 KCAS, trimmed,
-// flown on the same inputs one a step until her law has faded in (4 s);
+// her law armed on the server as a person's stick arms it, and the
+// prediction never arming it itself (sim::Arming::as_told): unarmed before
+// the server's first word, after a step, and armed by it - asserted, in both
+// flights. Then flown on the same inputs one a step until her law has faded
+// in (4 s);
 // then for a second the prediction's stick a fifth back and the server's
 // centred - the two integrators apart, asserted - and centred on both from
 // there. A word of the server's motion at that step, placed at it so that
-// nothing is flown again: told her law, each of the four values is the
+// nothing is flown again: told her law, each of the five values is the
 // server's to a float's rounding; told nothing, her integrator is as far
 // off as before. Then both fly 5 s more on the same inputs, a word every
 // fifth step, her pitch held against the server's before each word from a
@@ -5702,6 +5707,8 @@ GLIDESLOPE_TEST(an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_predic
         std::vector<double> before; // the prediction's told values before the word
         std::vector<double> told;   // after it
         std::vector<double> server;
+        double armed_before = -1.0; // the prediction's arming before the first word
+        double armed_after = -1.0;  // and after it
         std::size_t replayed = 0;
         double worst_pitch_deg = 0.0;
         double worst_m = 0.0;
@@ -5718,21 +5725,27 @@ GLIDESLOPE_TEST(an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_predic
         const auto both = [&](const Controls& here, const Controls& there) {
             ++sequence;
             server.set_controls(there);
+            server.set_pitch_law_armed(true);
             server.step();
             p.step(sequence, here);
         };
-        Controls back = trimmed;
-        back.elevator = trimmed.elevator + 0.2;
-        for (int i = 0; i < faded; ++i) both(trimmed, trimmed);
-        for (int i = 0; i < nudged; ++i) both(back, trimmed);
-        Flown out;
-        out.server = server.told();
-        out.before = client.told();
         const auto as_sent = [](const std::vector<double>& v) {
             std::vector<double> w;
             for (const double x : v) w.push_back(static_cast<double>(static_cast<float>(x)));
             return w;
         };
+        Flown out;
+        both(trimmed, trimmed);
+        out.armed_before = client.property("fcs/pitch-law-armed");
+        (void)p.reconcile_placed(server.motion(), sequence, p.steps(), std::nullopt, {},
+                                 std::nullopt, as_sent(server.told()));
+        out.armed_after = client.property("fcs/pitch-law-armed");
+        Controls back = trimmed;
+        back.elevator = trimmed.elevator + 0.2;
+        for (int i = 1; i < faded; ++i) both(trimmed, trimmed);
+        for (int i = 0; i < nudged; ++i) both(back, trimmed);
+        out.server = server.told();
+        out.before = client.told();
         const Prediction::Correction c =
             p.reconcile_placed(server.motion(), sequence, p.steps(), std::nullopt, {},
                                std::nullopt, tell ? as_sent(server.told()) : std::vector<double>{});
@@ -5757,23 +5770,26 @@ GLIDESLOPE_TEST(an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_predic
     };
     const Flown told = fly(true);
     const Flown not_told = fly(false);
-    check(told.server.size() == 4 && told.before.size() == 4 && told.told.size() == 4,
-          "four values told");
+    check(told.server.size() == 5 && told.before.size() == 5 && told.told.size() == 5,
+          "five values told");
+    check(told.armed_before == 0.0 && told.armed_after == 1.0 && not_told.armed_before == 0.0 &&
+              not_told.armed_after == 1.0,
+          "the prediction unarmed until the server's word arms it");
     std::printf("  her integral: the server's %.6f, the prediction's %.6f before the word, %.6f "
                 "told and %.6f not; over %d words at most %.5f degrees and %.5f m off told, "
                 "%.5f and %.5f not\n",
-                told.server[0], told.before[0], told.told[0], not_told.told[0], told.words,
+                told.server[1], told.before[1], told.told[1], not_told.told[1], told.words,
                 told.worst_pitch_deg, told.worst_m, not_told.worst_pitch_deg, not_told.worst_m);
-    check(std::abs(told.before[0] - told.server[0]) > 0.01,
+    check(std::abs(told.before[1] - told.server[1]) > 0.01,
           "the two integrators were apart before the word: " +
-              std::to_string(std::abs(told.before[0] - told.server[0])));
+              std::to_string(std::abs(told.before[1] - told.server[1])));
     check(told.replayed == 0 && not_told.replayed == 0, "nothing was flown again at the word");
-    for (std::size_t k = 0; k < 4; ++k) {
+    for (std::size_t k = 0; k < 5; ++k) {
         check(std::abs(told.told[k] - told.server[k]) <= 1e-6 * std::max(1.0, std::abs(told.server[k])),
               "told, value " + std::to_string(k) + " is the server's: " +
                   std::to_string(told.told[k]) + " against " + std::to_string(told.server[k]));
     }
-    check(std::abs(not_told.told[0] - not_told.server[0]) > 0.01,
+    check(std::abs(not_told.told[1] - not_told.server[1]) > 0.01,
           "told nothing, her integrator stays apart");
     check(told.words == after / 5 && not_told.words == after / 5,
           std::to_string(told.words) + " words, not " + std::to_string(after / 5));
