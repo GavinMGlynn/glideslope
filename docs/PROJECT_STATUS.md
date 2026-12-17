@@ -703,8 +703,10 @@ are the risks the phase order is built around:
   jet-borne state at 1,700 ft within 120 s, her attitude lowered once her
   thrust is all aft, and converted back she is held at her height and 200
   KCAS until her pilot moves the stick, the pedals, the trim or the lever
-  (2026-12-16). Wing-borne her model still has no fly-by-wire pitch law:
-  once that control moves, a centred stick with no trim still dives her.
+  (2026-12-16). Wing-borne her stick asks a load factor, as a
+  fly-by-wire law's does, and centred she holds her flight path within 2
+  degrees of level for a minute, trimmed or not (2026-12-17); with no trim
+  her path settles about 1.6 degrees down, and nothing holds her speed.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
   client draws the nine whole-degree cells around its start; fly out of them
   and there is sky below.

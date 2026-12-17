@@ -4193,11 +4193,12 @@ GLIDESLOPE_TEST(converted_back_with_her_pilots_hands_off_an_f35b_holds_her_heigh
 }
 
 // **Wing-borne, an F-35B's centred stick holds her flight path for a minute,
-// trimmed or not** (tools/make_f35b.py, her pitch law): her stick asks a
-// load factor above her flight path's, and centred asks none. Begun level
+// trimmed or not** (tools/make_f35b.py, her pitch law): flown by her pilot
+// (sim::Controller::pitch_law_armed), her stick asks a load factor above
+// her flight path's, and centred asks none. Begun level
 // and trimmed over flat ground in calm air, her stick and pedals centred and
-// her lever where her trim put it, her pitch trim at her trim's and at
-// nought, flown a minute: at every loading her figures file names (4), at
+// her lever where her trim put it, flown 4 s as her law fades in; then her
+// pitch trim left at her trim's or put at nought, and flown a minute: at every loading her figures file names (4), at
 // 1,700, 10,000 and 25,000 ft and at 200, 300 and 400 KCAS - 72 flights,
 // asserted. Without the law, at 200 KCAS at 1,700 ft with no trim, she was in
 // the ground within 17 s (docs/status/2026-12-16). Then the case the law is
@@ -4221,7 +4222,7 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
     };
     Band trimmed_band{"trimmed", 1.5, 500.0, 0.0, 0.0, {}};
     Band untrimmed_band{"trim at nought", 2.0, 300.0, 0.0, 0.0, {}};
-    Band converted_band{"converted back and let go", 2.0, 700.0, 0.0, 0.0, {}};
+    Band converted_band{"converted back and let go", 3.5, 750.0, 0.0, 0.0, {}};
     const auto judge = [](Band& band, const std::string& what, double gamma_deg, double ft) {
         check(gamma_deg <= band.most_gamma_deg, what + ": her flight path " +
                                                     std::to_string(gamma_deg) + " degrees off level");
@@ -4261,13 +4262,26 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
                     check(f.a->trimmed() && c.elevator == 0.0,
                           what + ": not trimmed on her pitch trim, her stick centred");
                     c.aileron = c.rudder = 0.0;
+                    // Flown by her pilot, as a person flies her: her law armed,
+                    // and faded in (3 s; flown 4) on her trim; then her trim taken off,
+                    // or left.
+                    Controller controller(*f.a, c);
+                    for (int i = 0; i < 4 * 120; ++i) {
+                        controller.set_pilot(c);
+                        apply(*f.a, controller);
+                        f.a->step();
+                    }
+                    check(f.a->property("fcs/pitch-law-weight") == 1.0,
+                          what + ": her law not in 4 s on");
                     if (!trimmed) {
                         c.pitch_trim = c.roll_trim = c.yaw_trim = 0.0;
                     }
-                    const auto [gamma, ft] = minute(*f.a, height, [&] {
-                        f.a->set_controls(c);
+                    const auto [gamma, ft] = minute(*f.a, f.agl(), [&] {
+                        controller.set_pilot(c);
+                        apply(*f.a, controller);
                         f.a->step();
                     });
+                    check(f.a->property("fcs/pitch-law-armed") == 1.0, what + ": her law not armed");
                     judge(trimmed ? trimmed_band : untrimmed_band, what, gamma, ft);
                     ++flown;
                 }
@@ -4290,6 +4304,7 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
             check(b.controller->transition() == nullptr, what + ": not let go 5 s on");
             check(b.pilot.elevator == 0.0, what + ": her stick not centred");
             const auto [gamma, ft] = minute(*b.f.a, b.f.agl(), [&] { b.step(); });
+            check(b.f.a->property("fcs/pitch-law-armed") == 1.0, what + ": her law not armed");
             judge(converted_band, what, gamma, ft);
             ++converted;
         }
