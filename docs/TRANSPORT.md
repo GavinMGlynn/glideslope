@@ -1052,7 +1052,7 @@ any aircraft, its own and other players' among them.
 | --- | --- |
 | `u8` | `08`, the kind |
 | `u8` | the aircraft's number, as a state update gives it, or `FF` for none |
-| `u16` | the asking's number (since `26`), any the client chooses |
+| `u16` | the asking's number (since `26`): 0 for an asking not numbered, any other the client chooses |
 
 **Each asking numbered** (since `26`): a request past the server's rate is
 acknowledged and ignored, so a client asks again while unanswered, and the
@@ -1060,7 +1060,10 @@ watched controls a state update then carries say the number of the newest
 `WATCH` the server took from that client (below). A client counting the
 round trip of its asking counts it from the one answered: counted from the
 newest it sent, an older asking answered more than a second after it went
-was counted up to a second short.
+was counted up to a second short. **0 is not numbered**: a client that
+does not count a round trip by it sends 0 (the windowed client,
+glideslope_cli riding along in another aircraft or flooding), and is told 0
+back; the server echoes whatever number it took, and does not read it.
 
 ### `COPILOT_ROUTE`
 

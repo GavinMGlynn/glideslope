@@ -12,6 +12,7 @@
 #include "platform/socket.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1408,6 +1409,16 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
 // Counted from the newest asking sent instead, every combination whose
 // answer came after an asking again is out of the bound, and those are
 // counted too: their space is stated, not believed.
+//
+// **What is built and what is argued.** Counted from the asking answered,
+// the asking ignored, the trips and the word begun on later cancel: her
+// placement is word_late + poll - read - wait - levers_late + round_read -
+// round_asked + round_placed, an identity of the roundings and lates built,
+// asserted for every combination - so the bound is that sum's range, and
+// the 41,472 combinations hold 1,152 distinct terms of it and 20 outcomes,
+// both asserted. What the space builds beyond the identity is the other
+// half: which asking is answered, and the newest-sent count it is set
+// against, which those cancelling terms move by 120 steps an asking.
 GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent) {
     using glideslope::frontend::asked_step_answered;
     using glideslope::frontend::steps_owed_on_levers;
@@ -1417,6 +1428,8 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
     std::size_t asked_again = 0;
     std::size_t newest_out = 0;
     std::size_t space = 0;
+    std::size_t not_the_identity = 0;
+    std::set<std::array<long long, 8>> terms;
     {
         constexpr long long waits = 6;
         constexpr long long least = -12;
@@ -1459,6 +1472,12 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
                     const long long by_answer = placed(steps_owed_on_levers(
                         from.value_or(0), levers_read - round_read, most));
                     placements.insert(by_answer);
+                    if (by_answer != word_late + poll - read - wait - levers_late + round_read -
+                                         round_asked + round_placed) {
+                        ++not_the_identity;
+                    }
+                    terms.insert({read, wait, levers_late, word_late, round_asked, round_read,
+                                  round_placed, poll});
                     if (by_answer >= least && by_answer <= 7) {
                         ++within;
                     }
@@ -1496,6 +1515,10 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
                   " distinct, from " + std::to_string(*placements.begin()) + " to " +
                   std::to_string(*placements.rbegin()));
     }
+    check(not_the_identity == 0 && terms.size() == 2 * 6 * 2 * 2 * 2 * 2 * 3 * 2,
+          "every placement the identity of its roundings and lates, over 1,152 distinct terms: " +
+              std::to_string(not_the_identity) + " not, " + std::to_string(terms.size()) +
+              " distinct");
     check(built == space, "the space built: " + std::to_string(built) + " of " +
                               std::to_string(space));
     check(within == space, "counted from the asking answered, every one within its bound: " +
@@ -1509,10 +1532,17 @@ GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers
           "counted from the newest asking, every answer after an asking again out of the "
           "bound: " +
               std::to_string(newest_out) + " of " + std::to_string(asked_again));
-    // **A number never sent counts nothing**: no round trip is made up.
-    check(!asked_step_answered({{1, 0}, {2, 120}}, 3).has_value() &&
-              !asked_step_answered({}, 0).has_value(),
-          "an answer to an asking not sent counts nothing");
+    // **The lookup by number**: an asking sent is found by it, the first
+    // as the second; an answer carrying 0 (unnumbered) or a number not sent
+    // counts from the newest asking, as before protocol 38, not from none;
+    // and nothing asked counts nothing.
+    const std::map<std::uint16_t, long long> two{{1, 0}, {2, 120}};
+    check(asked_step_answered(two, 1) == 0 && asked_step_answered(two, 2) == 120,
+          "each asking found by its number");
+    check(asked_step_answered(two, 0) == 120 && asked_step_answered(two, 3) == 120,
+          "an unnumbered answer, or one to an asking not sent, counts from the newest");
+    check(!asked_step_answered({}, 0).has_value() && !asked_step_answered({}, 1).has_value(),
+          "nothing asked counts nothing");
 }
 
 namespace {

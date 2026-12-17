@@ -3944,6 +3944,19 @@ add_test(NAME a_client_joining_an_f35b_again_from_a_new_port_counts_the_steps_ow
 set_tests_properties(a_client_joining_an_f35b_again_from_a_new_port_counts_the_steps_owed_from_the_initiation_it_joined_again_by
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_rejoin)
+# **The relay refuses to show a client from a new port without a forger's
+# hold to end**: alone, or with the hold that forges nothing, there is no
+# joining again for it to be seen in.
+add_test(NAME the_relay_refuses_a_new_port_when_joining_again_without_a_forged_refusal
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:glideslope_impair>
+        "-DARGS=0 127.0.0.1:9 --delay 0 --new-port-when-joining-again"
+        -DEXIT=2 "-DSTDERR_MATCHES=--new-port-when-joining-again wants --forge-refusal-after"
+        -P ${GLIDESLOPE_EXPECT_RUN})
+add_test(NAME the_relay_refuses_a_new_port_when_joining_again_beside_a_hold_until_let_go
+    COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:glideslope_impair>
+        "-DARGS=0 127.0.0.1:9 --hold-until-let-go-after 50 --new-port-when-joining-again"
+        -DEXIT=2 "-DSTDERR_MATCHES=--new-port-when-joining-again wants --forge-refusal-after"
+        -P ${GLIDESLOPE_EXPECT_RUN})
 # **And on her key with her brakes on and her selector off while her law
 # still flies her**: B flies her first steps on the brakes and selector the
 # server holds her on, as `GIVEN_STATE` tells them (since protocol 36).

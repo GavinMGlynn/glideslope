@@ -308,6 +308,12 @@ if(PLAIN)
         message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
                             "${_need} its round trip less six makes:\n${_said}")
     endif()
+    # **Her first words within 6 steps of the word she began on**: the
+    # item's verification. LOADED_NOTE
+    if(_placed GREATER 6 OR _placed LESS -6)
+        message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
+                            "began on, more than 6:\n${_said}")
+    endif()
     # Her flaps are the levers' scenes' to hold (above).
     return()
 endif()
