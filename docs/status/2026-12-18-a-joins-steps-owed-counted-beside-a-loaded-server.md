@@ -1,0 +1,107 @@
+### A join's steps owed counted beside a loaded server, 2026-12-18
+
+Phase 12a, "Beside a loaded machine, a join's first words are placed past the
+bound". **Not closed**: beside 40 busy loops on 20 threads the command-line
+client's S.23 join with the giving held 600 steps is now placed **25, 2, 8,
+-1, 2 and 10** steps off (was -8 to 382). Three of six are past +7. Protocol
+40 (`28`).
+
+**What is still not true first.**
+- **The bound is not held under load.** In the run placed 25, the server let
+  nothing slip after the word she began on, and her count included the 290
+  steps the server owed. What is left is the machine. Her client stalled
+  700, 307 and 251 ms in the seconds after she began, and the server reads
+  her asking and her inputs a pass late, by however long the pass was. These
+  delays do not cancel: one is in the asking, the other in the input. The
+  scene says the figure and holds no bound on it.
+- **The window does not use the new field.** She stops watching once her
+  levers are said and is begun again on a later word, which says nothing
+  of where her asking was read. It passes 0 and counts as before. Its plan
+  item is unchanged.
+- **A join under her law** still counts from her initiation and flies a
+  giving the server let slip. Words that carry her watched controls now say
+  what was let slip since the asking, but the law path asks for no levers.
+  Its plan item is unchanged.
+- **Plain `--predict`** asks for no levers, so it does not get the field.
+- **The giving held twice.** In 3 of 12 loaded runs the server held the
+  giving twice, because her client was let go and joined again. The scene's
+  once-only check refuses that, as before; it is the F-35B/S.23 loaded plan
+  item's. Each of those runs still said its placement (2, 10, and a run of
+  the first round).
+
+**What was wrong.** The server flies an input from the step due when it
+reads that input: the steps it has flown, plus what it owes
+(net::HeldInputs). The client counted her levers' round trip on from the
+step of the word she began on. A server behind real time sends each word
+short of the step due by what it owes, and then catches that up at four
+steps a pass. Beside 40 busy loops it owed 230 to 354 steps as it sent the
+words she began on. The client could not see that, so it began hundreds of
+steps behind. The server's backlog alone did not account for it, because
+slips and the steps flown between the asking and the word also move it.
+
+**The change.**
+- **Protocol 40** (`28`; 39 is #560's). A state update's watched controls
+  end with an `i16`, `asked_due_on`: where the server read the asking they
+  answer. That is the step an input read with it was due at, less every step
+  let slip since, less the update's own step. The server stamps it in the
+  pass that reads the asking, where it stamps inputs. docs/TRANSPORT.md says
+  it byte for byte and says what it does not claim: slips after the update,
+  and the server's delay in reading. A full state update is 1,159 bytes,
+  1,189 sealed (from #560's 1,157 and 1,187). The seven files of a bump changed.
+- **glideslope_cli counts from it.** `frontend::steps_owed_on_levers(asked,
+  read, asked_due_on, most)` is the round trip from the asking to the word
+  she begins on, read now, plus that word's `asked_due_on`. An input sent
+  now is read a round trip after the asking was, so it is due a round trip
+  on from the asking's step, whatever the word's step is. The count is made
+  again at each word read until she begins, from that word's own field.
+- **She is watched until her prediction begins**
+  (`levers_still_watched`). Before, she stopped watching once her levers
+  were said. A client 2.5 s building her then began on a word that said no
+  field and counted from an older one, and was placed -96 and -86 steps off
+  (the first round of loaded runs, kept).
+- The server says the field with each word under `--test-say-owed`. The
+  client says it with each begun prediction. The S.23 scenes print it.
+- The window passes 0 (above).
+
+**Unit tests** (test_state.cpp), each built over a stated space:
+- `a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation`
+  now also builds the word begun on sent 0, 120 or 382 steps short (owed),
+  and 0 or 100 steps let slip between the asking and that word. That is
+  1,327,104 combinations, built and counted. Every one is placed at the
+  identity `poll - read + round_read - round_asked + round_placed`, asserted
+  for each, within -3 to +3, and all 7 values are reached. The answer's
+  wait, the late reads, the trips, the giving, what is owed and what is let
+  slip all cancel. **Counted from the word's step alone, as before**, every
+  word sent short is out of -12 to +7: 884,736 of 884,736. As before, the
+  stay and the initiation counts are out.
+- `a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent`
+  counts by the new rule. Its identity is the same sum, over 1,152 distinct
+  terms with 7 outcomes.
+- The watched controls' `asked_due_on` read back signed (-382).
+- **Seen red**: the rule with `asked_due_on` ignored (`steps_owed_on_levers`
+  adding nothing) fails the first test at 442,368 of 1,327,104 within, only
+  the words sent with nothing owed. Reverted. Building it, the model first
+  let the slip after the asking fall after a word sent in the same pass,
+  which no server does (a slip comes at a pass's start, before the asking's
+  stamp); the test now builds it only between the two.
+
+**Figures** (linux-debug, no display, a 100 ms relay; scratchpad/loaded-join/,
+each run's ctest log, server stderr and client output kept in its own file):
+
+| | placed (steps) | caught up |
+|---|---|---|
+| quiet, giving held 600 | 0 | 24 |
+| 40 busy loops, before (#557's table) | -8 to 382 | 26 to 35 |
+| 40 busy loops, the field read from an older word (`fix1-*`) | -96, 7, -86, -20, -16 | 361, 34, 371, 53, 435 |
+| 40 busy loops, watched until begun (`fix2-*`) | 25, 2, 8, -1, 2, 10 | 321, 32, 291, 49, ... |
+
+**How other netcode does it** (searched): Overwatch's model, as secondary
+sources describe the GDC 2017 talk, has the server tell each client how its
+inputs land against the server's tick, and the client adjusts its lead.
+This field is the same idea applied at the join: the server says where on
+its clock it read her asking.
+
+**Still green** (linux-debug, no display): the unit tests above, the
+gearstick, protocol-version, envelope and transport-document tests, and
+the S.23 join scenes, quiet. The selftest hash does not move, because
+`selftest` does not connect.

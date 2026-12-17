@@ -284,6 +284,19 @@ struct Watched {
     // newest asking the server took from this client (net::Watch::asking).
     // Not in a `GIVEN_STATE`'s levers, which no asking answers: 0 there.
     std::uint16_t asking = 0;
+    // **Where that asking was read, on the server's clock, from this word**
+    // (since 40, last): the step an input read with it was due at
+    // (net::HeldInputs), less every step the server has let slip since,
+    // less this word's step. An input sent a round trip after the asking
+    // lands that round trip on from that step, however much the server was
+    // behind real time when it sent this word, catching up after it, or
+    // letting slip before it: so a client joining on her levers places her
+    // first words from it, not from this word's step alone. Beside 40 busy
+    // loops the server was hundreds of steps behind as it answered, and her
+    // first words were placed up to 382 steps off (docs/status/
+    // 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+    // Not in a `GIVEN_STATE`'s levers: 0 there.
+    std::int16_t asked_due_on = 0;
 
     bool operator==(const Watched&) const = default;
 };
@@ -291,8 +304,9 @@ struct Watched {
 // Her levers alone: ten controls, the held trim, the mixture and propeller
 // levers, and where her flaps are.
 inline constexpr std::size_t watched_levers_bytes = 14 * 2;
-// The flag, the aircraft's number, her levers, and the asking answered.
-inline constexpr std::size_t watched_bytes = 1 + 1 + watched_levers_bytes + 2;
+// The flag, the aircraft's number, her levers, the asking answered, and
+// where it was read.
+inline constexpr std::size_t watched_bytes = 1 + 1 + watched_levers_bytes + 2 + 2;
 // What the gear is written as where it does not retract, and the speedbrake
 // lever where there are no speedbrakes, and the held trim where there is none.
 inline constexpr std::int16_t gear_fixed = -32768;

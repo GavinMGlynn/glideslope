@@ -183,7 +183,10 @@ copy of her initiation the server heard first, the first lost (protocol 37,
 the command-line client's join on her levers counted from the asking they
 answer, by its number (protocol 38, 2026-12-17), and the window's placed
 -2 to 3 steps off quiet where it was a round trip behind, 25 to 28,
--25 to 21 beside a loaded machine, past the plan's 6 (2026-12-17) - in every
+-25 to 21 beside a loaded machine, past the plan's 6 (2026-12-17); the
+command-line client's beside a loaded server counted from where the server
+says it read her asking (protocol 40, 2026-12-18), -1 to 25 steps off where
+it was -8 to 382, still past the plan's -12 to +7 in three of six runs - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

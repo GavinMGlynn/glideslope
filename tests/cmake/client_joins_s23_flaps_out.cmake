@@ -322,6 +322,14 @@ if(NOT _said MATCHES "flaps: the newest prediction begun from the word at ([0-9.
     message(FATAL_ERROR "the client did not say the word it began on:\n${_said}")
 endif()
 set(_began_at "${CMAKE_MATCH_1}")
+# **Where the word she began on said the server read her asking** (since
+# protocol 40, net::Watched::asked_due_on): counted in her catch-up, so that
+# what the server owed as it sent that word, and let slip since the asking,
+# is in her count.
+if(NOT _said MATCHES "her asking read (-?[0-9]+) steps on from the word she began on")
+    message(FATAL_ERROR "the client did not say where the server read her asking:\n${_said}")
+endif()
+message(STATUS "the word she began on said her asking was read ${CMAKE_MATCH_1} steps on from it")
 # **Less what the server's clock gained on the wall's between the word she
 # began on and the word that made her clocks' difference known**
 # (`--test-say-owed`): its catching up, past real time, or its letting slip,

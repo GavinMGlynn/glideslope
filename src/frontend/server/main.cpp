@@ -1388,6 +1388,13 @@ struct Connection {
     // And the number of the asking that said it (net::Watch::asking), which
     // the watched controls carry back (since protocol 38).
     std::uint16_t watching_asked = 0;
+    // **Where that asking was read, on the server's clock** (since protocol
+    // 40): the step an input read with it was due at (net::HeldInputs), and
+    // how many steps the server had let slip in all by then. An asking not
+    // yet stamped is `asked_unstamped`.
+    bool asked_unstamped = false;
+    std::int64_t asked_due = 0;
+    std::int64_t asked_slipped = 0;
     // **Whether anything sealed under this session has opened yet.** Until
     // it has, the session proves nothing about who made it: anybody can
     // replay a captured initiation from any address, and the server answers
@@ -7096,6 +7103,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                 if (glideslope::net::read(request, watch)) {
                     c.watching = watch.aircraft;
                     c.watching_asked = watch.asking;
+                    c.asked_unstamped = true;
                     if (c.slip_at_join && watch.aircraft == c.aircraft) {
                         c.slip_at_join = false;
                         c.slip_now = true;
@@ -7965,6 +7973,13 @@ int run(const Options& o) {
             // older of them as far before it as their client sent them.
             for (auto& connection : connections) {
                 connection.second.inputs_heard.stamp(stepped, owed.owed());
+                // An asking read in this pass is due where an input read
+                // with it is.
+                if (connection.second.asked_unstamped) {
+                    connection.second.asked_unstamped = false;
+                    connection.second.asked_due = stepped + owed.owed();
+                    connection.second.asked_slipped = owed.slipped();
+                }
             }
             for (std::int64_t i = 0; i < n; ++i) {
                 // **Counted in steps the AI has a player's aircraft**, not
@@ -8422,6 +8437,24 @@ int run(const Options& o) {
                                      : std::nullopt;
                 if (packet.watched) {
                     packet.watched->asking = c.watching_asked;
+                    // **Where her asking was read, from this word** (since
+                    // protocol 40): due there, less what has slipped since.
+                    const std::int64_t on =
+                        c.asked_due - (owed.slipped() - c.asked_slipped) - stepped;
+                    packet.watched->asked_due_on = static_cast<std::int16_t>(
+                        std::clamp<std::int64_t>(on, std::numeric_limits<std::int16_t>::min(),
+                                                 std::numeric_limits<std::int16_t>::max()));
+                    if (o.test_say_owed) {
+                        std::fprintf(stderr,
+                                     "a word for %.3f s says asking %u read %lld steps on from "
+                                     "it: due at %lld, %lld let slip since\n",
+                                     static_cast<double>(stepped) /
+                                         static_cast<double>(glideslope::sim::steps_per_second),
+                                     static_cast<unsigned>(c.watching_asked),
+                                     static_cast<long long>(on),
+                                     static_cast<long long>(c.asked_due),
+                                     static_cast<long long>(owed.slipped() - c.asked_slipped));
+                    }
                 }
                 auto said = glideslope::net::write_state(packet);
                 // **A watched lever that is not a number** is refused by the
