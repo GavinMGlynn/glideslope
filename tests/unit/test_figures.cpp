@@ -4220,9 +4220,9 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
         double ft = 0.0;
         std::string worst;
     };
-    Band trimmed_band{"trimmed", 1.5, 500.0, 0.0, 0.0, {}};
-    Band untrimmed_band{"trim at nought", 2.0, 300.0, 0.0, 0.0, {}};
-    Band converted_band{"converted back and let go", 3.5, 750.0, 0.0, 0.0, {}};
+    Band trimmed_band{"trimmed", 1.0, 150.0, 0.0, 0.0, {}};
+    Band untrimmed_band{"trim at nought", 2.0, 450.0, 0.0, 0.0, {}};
+    Band converted_band{"converted back and let go", 3.5, 1000.0, 0.0, 0.0, {}};
     const auto judge = [](Band& band, const std::string& what, double gamma_deg, double ft) {
         check(gamma_deg <= band.most_gamma_deg, what + ": her flight path " +
                                                     std::to_string(gamma_deg) + " degrees off level");

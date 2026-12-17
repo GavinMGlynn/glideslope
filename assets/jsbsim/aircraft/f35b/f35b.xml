@@ -371,14 +371,15 @@
                     </table>
                 </function>
             </fcs_function>
+            <pid name="fcs/pitch-law-path-rate">
+                <input>flight-path/gamma-rad</input>
+                <kd>1</kd>
+            </pid>
             <fcs_function name="fcs/pitch-law-g-error">
                 <function>
                     <difference>
-                        <sum>
-                            <property>fcs/pitch-law-g-cmd</property>
-                            <quotient><cos><property>flight-path/gamma-rad</property></cos><max><value>0.5</value><cos><property>attitude/phi-rad</property></cos></max></quotient>
-                        </sum>
-                        <sum><product><property>accelerations/Nz</property><cos><property>aero/alpha-rad</property></cos></product><product><property>accelerations/Nx</property><sin><property>aero/alpha-rad</property></sin></product></sum>
+                        <property>fcs/pitch-law-g-cmd</property>
+                        <product><quotient><property>velocities/vt-fps</property><value>32.174</value></quotient><property>fcs/pitch-law-path-rate</property></product>
                     </difference>
                 </function>
             </fcs_function>

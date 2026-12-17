@@ -58,9 +58,9 @@ Avionics Magazine ("Tailored to trap", December 2012) calls its flight
 control system "naturally a pitch-rate-command system". A g-command law of
 the kind - the stick asks pitch rate slow and g fast - leaves a released
 stick holding her flight path as her speed changes. Her law here is that
-kind, simpler than an inversion: wing-borne, her stick asks her normal load
-factor above what her flight path needs (cos(pitch) / cos(bank)), full back
-7.0 g and full forward -3.0 g, and the shortfall drives her stabilator
+kind, simpler than an inversion: wing-borne, her stick asks a load factor
+above what her flight path needs - measured as her flight path's rate times
+her speed over g - full back 7.0 g and full forward -3.0 g, and the shortfall drives her stabilator
 through an integrator, its gains on the inverse of the dynamic pressure; so
 centred, it asks none, and her flight path holds, trimmed or not. Her pitch
 trim and her damper are added after the law, as before. **The law is its
@@ -410,9 +410,6 @@ PITCH_LAW_G_PULL, PITCH_LAW_G_PUSH = 7.0 - 1.0, -3.0 - 1.0
 PITCH_LAW_KI, PITCH_LAW_KQ = 0.8, 0.8
 PITCH_LAW_QBAR_PSF = 135.0                 # 200 KCAS at sea level
 PITCH_LAW_GAIN_MIN, PITCH_LAW_GAIN_MAX = 0.15, 3.0
-# Her bank's share of the load factor her flight path needs is 1/cos(bank),
-# held at what 60 degrees asks (2 g) past it.
-PITCH_LAW_COS_BANK_MIN = 0.5
 # On her wheels the stick is her stabilator's; off them the law fades in
 # over this many seconds (NASA TM-112208 and the A320, tools/make_f22.py).
 PITCH_LAW_BLEND_S = 3.0
@@ -725,16 +722,18 @@ def pitch_law():
               f"{i}            <tableData>\n{i}                -1\t{PITCH_LAW_G_PULL:.1f}\n"
               f"{i}                0\t0\n{i}                1\t{PITCH_LAW_G_PUSH:.1f}\n"
               f"{i}            </tableData>\n{i}        </table>\n")
-    # Short of it: asked, less her load factor square to her flight path
-    # above what her flight path needs - cos(its angle) over cos(bank).
+    # Her flight path's rate: its angle's change over the step, a pid's
+    # derivative, whose last input her prediction's replay keeps
+    # (sim::ReplayState). Her load factor itself (accelerations/Nz) is worked
+    # out from the step before's forces, which a replay does not put back.
+    out += (f"{i}<pid name=\"fcs/pitch-law-path-rate\">\n{i}    <input>flight-path/gamma-rad</input>\n"
+            f"{i}    <kd>1</kd>\n{i}</pid>\n")
+    # Short of it: asked, less the load factor her path's rate makes - her
+    # speed over g, times that rate. Level in a turn, her path does not move.
     out += fn("pitch-law-g-error",
-              f"{i}        <difference>\n{i}            <sum>\n{i}                {p('fcs/pitch-law-g-cmd')}\n"
-              f"{i}                <quotient><cos>{p('flight-path/gamma-rad')}</cos>"
-              f"<max><value>{PITCH_LAW_COS_BANK_MIN}</value><cos>{p('attitude/phi-rad')}</cos></max>"
-              f"</quotient>\n{i}            </sum>\n"
-              f"{i}            <sum><product>{p('accelerations/Nz')}<cos>{p('aero/alpha-rad')}</cos></product>"
-              f"<product>{p('accelerations/Nx')}<sin>{p('aero/alpha-rad')}</sin></product></sum>\n"
-              f"{i}        </difference>\n")
+              f"{i}        <difference>\n{i}            {p('fcs/pitch-law-g-cmd')}\n"
+              f"{i}            <product><quotient>{p('velocities/vt-fps')}<value>32.174</value></quotient>"
+              f"{p('fcs/pitch-law-path-rate')}</product>\n{i}        </difference>\n")
     out += fn("pitch-law-gain",
               f"{i}        <min><value>{PITCH_LAW_GAIN_MAX}</value><max><value>{PITCH_LAW_GAIN_MIN}</value>"
               f"<quotient><value>{PITCH_LAW_QBAR_PSF:.1f}</value><max><value>1</value>{p('aero/qbar-psf')}"
