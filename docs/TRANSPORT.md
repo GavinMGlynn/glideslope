@@ -1973,7 +1973,7 @@ sends the update without them.
 | `i16` | the first engine's propeller lever, highest rpm or fine pitch at 1, 0 to 1 (since `0F`) |
 | `i16` | where her flaps are, up at 0 and fully down at 1 over their travel - 0 where her model has none (since `19`; over their travel as below since `1A`) |
 | `u16` | the number of the `WATCH` these answer: the newest the server took from this client (since `26`) |
-| `i16` | where the server read that asking, in steps on from this update's step: the step an input read with it was due at, less the steps the server has let slip since, less this update's step - 0 for an asking never read (since `28`) |
+| `i16` | where the server read that asking, in steps on from this update's step: the step an input read with it was due at, less the steps the server has let slip since, less this update's step - 0 for an asking never read, or read and not yet stamped by the pass that read it (since `28`) |
 
 A flag other than `00` or `01`, or `-32768` in any control but the gear, the
 speedbrake lever and the held trim - the mixture and propeller levers and

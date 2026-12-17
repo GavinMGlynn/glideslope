@@ -2591,6 +2591,7 @@ public:
         if (wants_levers()) {
             levers_.reset();
             levers_asked_step_.reset();
+            levers_asked_due_on_ = 0;
         }
     }
     // What the server holds her on before her first input, where it has

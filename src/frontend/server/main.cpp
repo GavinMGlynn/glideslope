@@ -21,6 +21,7 @@
 #include "frontend/same_air.hpp"
 #include "frontend/server/dashboard.hpp"
 #include "frontend/server/window.hpp"
+#include "net/asking_read.hpp"
 #include "net/budget.hpp"
 #include "net/handshake.hpp"
 #include "platform/end_process.hpp"
@@ -1389,12 +1390,8 @@ struct Connection {
     // the watched controls carry back (since protocol 38).
     std::uint16_t watching_asked = 0;
     // **Where that asking was read, on the server's clock** (since protocol
-    // 40): the step an input read with it was due at (net::HeldInputs), and
-    // how many steps the server had let slip in all by then. An asking not
-    // yet stamped is `asked_unstamped`.
-    bool asked_unstamped = false;
-    std::int64_t asked_due = 0;
-    std::int64_t asked_slipped = 0;
+    // 40, net::AskingRead): said with the watched controls.
+    glideslope::net::AskingRead asking_read;
     // **Whether anything sealed under this session has opened yet.** Until
     // it has, the session proves nothing about who made it: anybody can
     // replay a captured initiation from any address, and the server answers
@@ -7103,7 +7100,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                 if (glideslope::net::read(request, watch)) {
                     c.watching = watch.aircraft;
                     c.watching_asked = watch.asking;
-                    c.asked_unstamped = true;
+                    c.asking_read.read();
                     if (c.slip_at_join && watch.aircraft == c.aircraft) {
                         c.slip_at_join = false;
                         c.slip_now = true;
@@ -7826,26 +7823,20 @@ int run(const Options& o) {
         // the slip. Her client counts from its asking for her levers now,
         // after the giving, however the server took it (docs/status/
         // 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md).
+        //
+        // **Held after this pass has stamped her asking** (net::AskingRead),
+        // and let slip before it sends a word (below): so the slip falls
+        // between where the server read her asking and every word that says
+        // her levers, which say it as let slip since. Held before the stamp,
+        // as it was until 2026-12-18, the hold was counted as owed at her
+        // asking and the slip before it, and a client that began on the word
+        // saying her levers was a hold behind (docs/status/
+        // 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+        bool join_slips = false;
         if (fleet) {
-            bool joined = false;
             for (auto& connection : connections) {
-                joined = joined || connection.second.slip_now;
+                join_slips = join_slips || connection.second.slip_now;
                 connection.second.slip_now = false;
-            }
-            if (joined) {
-                const std::int64_t steps =
-                    std::max<std::int64_t>(1, o.test_slip_steps * (slip_times % 4 + 1) / 4);
-                slip_due += steps;
-                std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
-                    1000.0 * static_cast<double>(steps) /
-                    static_cast<double>(glideslope::sim::steps_per_second)));
-                ++slip_times;
-                std::fprintf(stderr,
-                             "held up to slip %lld steps at a player's join at %.2f s, %d "
-                             "times in all\n",
-                             static_cast<long long>(steps), fleet->now_s(), slip_times);
-                now = std::chrono::steady_clock::now();
-                up_s = std::chrono::duration<double>(now - began).count();
             }
         }
 
@@ -7975,11 +7966,40 @@ int run(const Options& o) {
                 connection.second.inputs_heard.stamp(stepped, owed.owed());
                 // An asking read in this pass is due where an input read
                 // with it is.
-                if (connection.second.asked_unstamped) {
-                    connection.second.asked_unstamped = false;
-                    connection.second.asked_due = stepped + owed.owed();
-                    connection.second.asked_slipped = owed.slipped();
+                connection.second.asking_read.stamp(stepped + owed.owed(), owed.slipped());
+            }
+            // `--test-slip-at-join`'s hold (above), its time owed and let slip.
+            if (join_slips) {
+                const std::int64_t steps =
+                    std::max<std::int64_t>(1, o.test_slip_steps * (slip_times % 4 + 1) / 4);
+                const auto held_from = std::chrono::steady_clock::now();
+                std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
+                    1000.0 * static_cast<double>(steps) /
+                    static_cast<double>(glideslope::sim::steps_per_second)));
+                ++slip_times;
+                std::fprintf(stderr,
+                             "held up to slip %lld steps at a player's join at %.2f s, %d "
+                             "times in all\n",
+                             static_cast<long long>(steps), fleet->now_s(), slip_times);
+                now = std::chrono::steady_clock::now();
+                up_s = std::chrono::duration<double>(now - began).count();
+                const auto held = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    (now - held_from) * pace);
+                std::int64_t let = owed.came_due(
+                    clock.advance(held), std::chrono::duration<double>(held).count(), 0,
+                    static_cast<double>(glideslope::sim::steps_per_second));
+                const std::int64_t held_let = owed.let_slip(steps);
+                let += held_let;
+                slip_let += held_let;
+                std::fprintf(stderr, "let %lld held-up steps slip at %.4f s, %lld in all\n",
+                             static_cast<long long>(held_let), fleet->now_s(),
+                             static_cast<long long>(slip_let));
+                if (let > 0 && o.test_say_slipped) {
+                    std::fprintf(stderr, "let %lld step%s slip at %.4f s, %lld in all\n",
+                                 static_cast<long long>(let), let == 1 ? "" : "s",
+                                 fleet->now_s(), static_cast<long long>(owed.slipped()));
                 }
+                n = std::min(owed.owed(), most_steps_between_looks);
             }
             for (std::int64_t i = 0; i < n; ++i) {
                 // **Counted in steps the AI has a player's aircraft**, not
@@ -8439,21 +8459,18 @@ int run(const Options& o) {
                     packet.watched->asking = c.watching_asked;
                     // **Where her asking was read, from this word** (since
                     // protocol 40): due there, less what has slipped since.
-                    const std::int64_t on =
-                        c.asked_due - (owed.slipped() - c.asked_slipped) - stepped;
-                    packet.watched->asked_due_on = static_cast<std::int16_t>(
-                        std::clamp<std::int64_t>(on, std::numeric_limits<std::int16_t>::min(),
-                                                 std::numeric_limits<std::int16_t>::max()));
+                    packet.watched->asked_due_on = c.asking_read.said(stepped, owed.slipped());
                     if (o.test_say_owed) {
                         std::fprintf(stderr,
-                                     "a word for %.3f s says asking %u read %lld steps on from "
+                                     "a word for %.3f s says asking %u read %d steps on from "
                                      "it: due at %lld, %lld let slip since\n",
                                      static_cast<double>(stepped) /
                                          static_cast<double>(glideslope::sim::steps_per_second),
                                      static_cast<unsigned>(c.watching_asked),
-                                     static_cast<long long>(on),
-                                     static_cast<long long>(c.asked_due),
-                                     static_cast<long long>(owed.slipped() - c.asked_slipped));
+                                     static_cast<int>(packet.watched->asked_due_on),
+                                     static_cast<long long>(c.asking_read.due().value_or(-1)),
+                                     static_cast<long long>(
+                                         c.asking_read.slipped_since(owed.slipped())));
                     }
                 }
                 auto said = glideslope::net::write_state(packet);

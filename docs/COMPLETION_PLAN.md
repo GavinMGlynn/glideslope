@@ -2185,15 +2185,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       to 28, before). Not done: the window's placing beside a loaded machine, its
       item below.
 - [ ] **Beside a loaded machine, a join's first words are placed past the
-      bound**: with 40 busy loops on 20 threads they were -8 to 382 steps
-      off, because the server sent the word she began on hundreds of steps
-      short of what it owed. Since protocol 40 the word says where the
-      server read her asking, and glideslope_cli counts from that: 25, 2, 8,
-      -1, 2 and 10. **Missing**: what is left is the machine itself (her
-      client stalling, the server reading late), which nothing at her join
-      yet counts, and the window does not use the field. *Verification: the
-      S.23 giving scene beside 40 busy loops, 11 runs within -12 to +7
-      steps, the bound asserted on every run; red as now.*
+      bound**: since protocol 40 glideslope_cli counts from where the server
+      read her asking, -1 to 25 steps off (was -8 to 382). **Missing**: three
+      of six past +7. *Verification: the S.23 giving scene beside 40 busy
+      loops, 11 runs within -12 to +7, asserted on every run; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: its first word in the loop began
       her again, throwing away what was flown before it; the round trip is

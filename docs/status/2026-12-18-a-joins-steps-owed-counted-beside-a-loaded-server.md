@@ -59,6 +59,31 @@ slips and the steps flown between the asking and the word also move it.
   were said. A client 2.5 s building her then began on a word that said no
   field and counted from an older one, and was placed -96 and -86 steps off
   (the first round of loaded runs, kept).
+- **The server's arithmetic is net::AskingRead**, pinned by its own unit
+  test (below). A `WATCH` read lets go of the previous asking's step, so a
+  word sent between the read and its pass's stamp says 0, as
+  TRANSPORT.md says, never the old step against the new number.
+- **`--test-slip-at-join`'s hold moved after the asking's stamp.** It is now
+  held and let slip after the pass stamps her asking and before the pass
+  sends the word saying her levers. That word, and every later one, says it
+  as let slip since. Before, the hold came before the stamp, so it was
+  counted as owed at her asking. The SLIPPING scene's catch-up is now her
+  round trip less two (22), not the slip plus twelve: the slip is not flown
+  now, as no slip should be. Quiet it caught up 147, placed -161. The
+  session's own slips every half second still move that figure, so it is
+  said and not bounded.
+- **The giving scene asserts her first words within -50 to +50** of the
+  word she began on (glideslope_cli on her levers). Loaded runs placed her
+  -1 to 25, half the bound or less, and with it asserted 1 to 13 in six
+  green runs (`bound2-*`). A word with its own step left in puts
+  her hundreds of steps off. The plan's -12 to +7 stays open. **Tried, and
+  dropped: a slip built at her join** (100 steps, `--test-slip 1000 400
+  --test-slip-at-join`), so that a word leaving the slip out would also
+  cross a bound. Quiet she was placed 1, and -98 with the slip left out. But
+  beside 40 busy loops the six runs were 32, -222, 51, 88, 69 and 128
+  (scratchpad/loaded-join/bound-*). After the hold, the server let up to
+  296 more steps slip after the word she began on. So the slip term is held
+  by the unit test alone.
 - The server says the field with each word under `--test-say-owed`. The
   client says it with each begun prediction. The S.23 scenes print it.
 - The window passes 0 (above).
@@ -78,6 +103,20 @@ slips and the steps flown between the asking and the word also move it.
   counts by the new rule. Its identity is the same sum, over 1,152 distinct
   terms with 7 outcomes.
 - The watched controls' `asked_due_on` read back signed (-382).
+- `a_servers_word_says_where_it_read_her_asking_less_what_slipped_since_and_nothing_for_an_asking_not_stamped`:
+  an asking stamped before or none, this one stamped or not yet, three due
+  steps, two slips at the stamp and three since, three word steps, and a
+  stamp called again with no asking read. That is 432 combinations and 14
+  distinct outcomes, both ends of the `i16` among them, asserted.
+- **Each server bug seen red, then reverted**
+  (scratchpad/loaded-join/bug-*):
+  - The word's step left in: the unit test fails, and the giving scene is
+    placed **-568**, past -50 (-571 with the join slip built).
+  - The slip since left out: the unit test fails. With the join slip built
+    (dropped, above) the scene was placed **-98**; without it there is no
+    slip to leave out.
+  - The asking before's step kept at a read: the unit test fails. The scene
+    passes, because no second asking is sent.
 - **Seen red**: the rule with `asked_due_on` ignored (`steps_owed_on_levers`
   adding nothing) fails the first test at 442,368 of 1,327,104 within, only
   the words sent with nothing owed. Reverted. Building it, the model first
@@ -93,7 +132,8 @@ each run's ctest log, server stderr and client output kept in its own file):
 | quiet, giving held 600 | 0 | 24 |
 | 40 busy loops, before (#557's table) | -8 to 382 | 26 to 35 |
 | 40 busy loops, the field read from an older word (`fix1-*`) | -96, 7, -86, -20, -16 | 361, 34, 371, 53, 435 |
-| 40 busy loops, watched until begun (`fix2-*`) | 25, 2, 8, -1, 2, 10 | 321, 32, 291, 49, ... |
+| 40 busy loops, watched until begun (`fix2-*`) | 25, 2, 8, -1, 2, 10 | 321, 32, 291, 49, 0, 336 (runs 5 and 6 let go and joined again: the giving held twice) |
+| 40 busy loops, the ±50 bound asserted (`bound2-*`), all six green | 4, 13, 1, 5, 1, 12 | 34, 358, 27, 258, 195, 299 |
 
 **How other netcode does it** (searched): Overwatch's model, as secondary
 sources describe the GDC 2017 talk, has the server tell each client how its

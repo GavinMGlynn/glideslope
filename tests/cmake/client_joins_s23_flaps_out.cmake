@@ -159,6 +159,12 @@ set(_giving --test-say-owed)
 if(DEFINED GIVING)
     list(APPEND _giving --test-hold-giving ${GIVING} --test-say-slipped)
 endif()
+# **Her levers' giving, her first words bounded** (glideslope_cli on her
+# levers, GIVING): below.
+set(_bounded FALSE)
+if(DEFINED GIVING AND NOT PLAIN AND NOT WINDOW)
+    set(_bounded TRUE)
+endif()
 # **WINDOW, the client with the window** (`--headless`, drawing offscreen),
 # joined as a person joins: it flies 30 s (its tick 3,600) and says where
 # her first words were placed, as glideslope_cli says it.
@@ -357,17 +363,40 @@ endif()
 # client's rule is held to the bound in the unit test
 # a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation,
 # on a stated clock; a loaded server's part is the plan's item.
-# **The slip at her join seen**: her client counts from its asking for her
-# levers, and the slip is held between that and the word that says them, so
-# her catch-up is the slip and the round trip (24 steps through the relay) -
-# twelve or more past the slip the server said it held. Twelve past nothing
-# was passed by the round trip alone, the slip or not.
+# **The slip at her join, not flown**: the server holds it after reading
+# her asking and lets it slip before the word that says her levers, which
+# says it as let slip since (since protocol 40); her client flies her round
+# trip from that word, less the slip, so her catch-up is the round trip
+# through the relay (24 steps) less a step of rounding at each end: 22 or
+# more, flown on her held levers - more than the twelve her motor needs to
+# wind her flaps in past the thousandth this allows. Until 2026-12-18 she
+# flew the slip too (the hold's time in her round trip), and this held her
+# catch-up to the slip and twelve; the session's own slips, every half
+# second, still move where her first words are placed, which is said.
 if(SLIPPING)
-    math(EXPR _need "${_join_slip} + 12")
+    math(EXPR _need "${DELAY} * 2 * 120 / 1000 - 2")
     if(_caught_up LESS _need)
         message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
-                            "${_need} the server's slip of ${_join_slip} at her join and twelve "
-                            "make:\n${_said}")
+                            "${_need} of her round trip through the relay:\n${_said}")
+    endif()
+endif()
+# **Her first words placed within 50 steps of the word she began on**
+# (GIVING, glideslope_cli on her levers): a loose bound, which a server
+# whose word says where it read her asking wrongly crosses. Counted from her
+# round trip and that word's `asked_due_on` (since protocol 40), she was
+# placed -1 to 25 steps off beside 40 busy loops, and -8 to 382 counted
+# from the word's step alone, before. The word's own step left in puts her
+# hundreds of steps on (-571, seen). 50 is twice the worst seen loaded. **A
+# slip since her asking left out is not bounded here**: a slip held at her
+# join, built for it, moved the loaded runs to -222 to 128 (the server
+# letting more slip after the word, and late reads), so that bug is the
+# unit test's (a_servers_word_says_where_it_read_her_asking_...). The plan's
+# -12 to +7 is its loaded-server item's, open (docs/status/
+# 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+if(_bounded)
+    if(_placed LESS -50 OR _placed GREATER 50)
+        message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
+                            "began on, past 50 either way:\n${_said}")
     endif()
 endif()
 # **Her levers answered after she asked again, counted from the asking
