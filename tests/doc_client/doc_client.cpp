@@ -106,10 +106,12 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // 24, when `GIVEN_STATE` came to say her brakes and selector held, a kind
 // this client ignores, and on 2026-12-16 to 25, when each copy of the
 // initiation came to be numbered and the answer to say which was heard
-// first: the document gives the envelope's version as `25`. A test
+// first, and on 2026-12-17 to 26, when `WATCH` came to number its asking
+// and the watched controls to say the one they answer: the document gives
+// the envelope's version as `26`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x25;
+constexpr std::uint8_t kVersion = 0x26;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -676,6 +678,8 @@ std::optional<StateUpdate> read_state(std::span<const std::uint8_t> pt) {
         // mixture and propeller levers last; fourteen since 19 (2026-11-30),
         // where her flaps are last. It watches none, so none is read.
         for (int j = 0; j < 14; ++j) static_cast<void>(r.u16());  // fourteen fields
+        // And since 26 (2026-12-17), the number of the asking they answer.
+        static_cast<void>(r.u16());
     }
     if (!r.complete()) return std::nullopt;
     return u;

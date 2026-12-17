@@ -3040,17 +3040,25 @@ public:
                 levers_ = state.watched;
                 levers_told_s_ = state.simulation_time_s;
                 // **The round trip they took**: from the asking they answer -
+                // by its number, which they carry (since protocol 38), not
                 // the newest sent before they came - to now, on the clock
-                // `stepped_` counts by.
-                if (levers_asked_step_) {
+                // `stepped_` counts by. Asked again each second while
+                // unanswered, an older asking answered more than a second
+                // late was counted from the newest, up to 120 steps short
+                // (docs/status/
+                // 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+                if (const auto asked = glideslope::frontend::asked_step_answered(
+                        levers_asked_steps_, state.watched->asking)) {
                     levers_round_trip_ = glideslope::frontend::steps_owed_on_levers(
-                        *levers_asked_step_, clock_step_now(),
+                        *asked, clock_step_now(),
                         static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+                    levers_answered_ = state.watched->asking;
                 }
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
-                if (model != models_.end() && (!wants_levers() || levers_)) {
+                if (model != models_.end() && (!wants_levers() || levers_) &&
+                    (!wants_trip() || trip_measured_)) {
                     // **A law flying her already**: not predicted until the
                     // server's `LAW_STATE` says the whole of it, and begun
                     // from that (law_told); drawn from the updates meanwhile.
@@ -3972,11 +3980,58 @@ public:
         return static_cast<long long>((paced_ ? pacing_.would_be_at(at_s) : at_s) *
                                       static_cast<double>(glideslope::sim::steps_per_second));
     }
-    void levers_asked_at(double up_s) {
+    // Each asking numbered from 1 (net::Watch::asking), and its step kept
+    // by its number: the number of the asking to send.
+    std::uint16_t levers_asked_at(double up_s) {
         const double flown_s = paced_ ? pacing_.would_be_at(up_s) : up_s;
-        levers_asked_step_ = static_cast<long long>(
+        levers_askings_ = static_cast<std::uint16_t>(levers_askings_ == 65535 ? 1
+                                                                               : levers_askings_ + 1);
+        levers_asked_steps_[levers_askings_] = static_cast<long long>(
             flown_s * static_cast<double>(glideslope::sim::steps_per_second));
+        return levers_askings_;
     }
+    // **Its round trip, for a join on neither her levers nor her law**
+    // (plain `--predict`): a `PING` of its own, by a token of its own
+    // (`trip_tokens_from` on), once a second until one is answered - the
+    // token due now, if one is, its step kept by it; and the answer heard,
+    // by its token, the trip it took counted as her levers' is
+    // (frontend::steps_owed_on_levers): it comes after the giving, however
+    // long that took. Counted from its stay instead, she began a round trip
+    // behind (docs/status/
+    // 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+    static constexpr std::uint64_t trip_tokens_from = 3ULL << 40;
+    bool wants_trip() const { return !wants_levers() && !stovl_level_; }
+    std::optional<std::uint64_t> trip_due(double up_s) {
+        if (!wants_trip() || trip_measured_ ||
+            (trip_asked_at_s_ && up_s - *trip_asked_at_s_ < 1.0)) {
+            return std::nullopt;
+        }
+        trip_asked_at_s_ = up_s;
+        const std::uint64_t token = trip_tokens_from + trip_asked_steps_.size();
+        const double flown_s = paced_ ? pacing_.would_be_at(up_s) : up_s;
+        trip_asked_steps_[static_cast<std::uint16_t>(trip_asked_steps_.size() + 1)] =
+            static_cast<long long>(flown_s *
+                                   static_cast<double>(glideslope::sim::steps_per_second));
+        return token;
+    }
+    void trip_answered(std::uint64_t token) {
+        if (trip_measured_ || token < trip_tokens_from ||
+            token >= trip_tokens_from + trip_asked_steps_.size()) {
+            return;
+        }
+        const auto number = static_cast<std::uint16_t>(token - trip_tokens_from + 1);
+        if (const auto asked = glideslope::frontend::asked_step_answered(trip_asked_steps_, number)) {
+            trip_round_trip_ = glideslope::frontend::steps_owed_on_levers(
+                *asked, clock_step_now(),
+                static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+            trip_measured_ = true;
+            trip_answered_ = number;
+        }
+    }
+    // How many times it has asked for its levers, and the number of the
+    // asking the levers it began on answered (0 for none).
+    std::uint16_t levers_askings() const { return levers_askings_; }
+    std::uint16_t levers_answered() const { return levers_answered_; }
     void initiation_heard_before(double before_s) {
         initiation_step_ = stepped_ - static_cast<long long>(std::llround(
                                           before_s * static_cast<double>(
@@ -4437,6 +4492,23 @@ public:
                           "prediction begun: its clocks' difference, first known, %lld steps "
                           "from the word it began on, known at the word for %.3f s",
                           static_cast<long long>(*begun_off_), begun_off_at_s_);
+            lines.emplace_back(line);
+        }
+        // **Which asking the levers it began on answered**, by its number
+        // (net::Watched::asking), of how many sent; and its own round trip's
+        // pings (trip_due): a test builds an answer that comes after an
+        // asking again, and holds that it was counted from its own.
+        if (levers_askings_ > 0) {
+            std::snprintf(line, sizeof line,
+                          "levers: asked %u times, the levers it began on answering asking %u",
+                          static_cast<unsigned>(levers_askings_),
+                          static_cast<unsigned>(levers_answered_));
+            lines.emplace_back(line);
+        }
+        if (!trip_asked_steps_.empty()) {
+            std::snprintf(line, sizeof line,
+                          "round trip: %zu pings of its own sent, ping %u answered",
+                          trip_asked_steps_.size(), static_cast<unsigned>(trip_answered_));
             lines.emplace_back(line);
         }
         std::snprintf(line, sizeof line, "its files' writes: the longest %.0f ms, %d failed",
@@ -4951,9 +5023,18 @@ private:
             law == nullptr && last_applied == 0 && levers_ && levers_round_trip_;
         const long long round_trip = on_levers_joining ? *levers_round_trip_ : 0;
         levers_round_trip_.reset();
+        // **Joining on neither, no input of its applied yet** (plain
+        // `--predict`): the round trip its own `PING` took, counted as her
+        // levers' is (trip_due).
+        const bool on_trip_joining =
+            law == nullptr && last_applied == 0 && !levers_ && trip_round_trip_;
+        const long long trip = on_trip_joining ? *trip_round_trip_ : 0;
+        trip_round_trip_.reset();
         std::optional<long long> owing;
         if (on_levers_joining) {
             owing = round_trip;
+        } else if (on_trip_joining) {
+            owing = trip;
         } else if (on_law_joining) {
             owing = glideslope::frontend::steps_owed_on_law(
                 stepped_, initiated,
@@ -5271,8 +5352,18 @@ private:
     // The step of this stay's clock it last asked for its own levers at
     // (levers_asked_at), and the asking the levers it has answer, until a
     // prediction is begun from it.
-    std::optional<long long> levers_asked_step_;
+    std::map<std::uint16_t, long long> levers_asked_steps_;
+    std::uint16_t levers_askings_ = 0;
+    std::uint16_t levers_answered_ = 0;
     std::optional<long long> levers_round_trip_;
+    // Its own round trip's pings (trip_due), each's step by its number from
+    // 1; when it last sent one; and the trip of the one answered, until a
+    // prediction is begun from it, and that one's number.
+    std::map<std::uint16_t, long long> trip_asked_steps_;
+    std::optional<double> trip_asked_at_s_;
+    bool trip_measured_ = false;
+    std::optional<long long> trip_round_trip_;
+    std::uint16_t trip_answered_ = 0;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;
@@ -5760,8 +5851,8 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
     const auto began = std::chrono::steady_clock::now();
     if (predicting) {
         predicting->began_at(began);
-        // At its first stay, the session's own initiation: a session joined
-        // again (net::Rejoin) does not keep its own.
+        // At its first stay, the session's own initiation; at a stay in a
+        // session joined again (net::Rejoin), that one's.
         if (initiation_heard) {
             predicting->initiation_heard_before(
                 std::chrono::duration<double>(began - *initiation_heard).count());
@@ -6254,6 +6345,16 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                          ConnectFlood::requests);
             std::fflush(stderr);
         }
+        // **Its own round trip, measured** (Predicting::trip_due).
+        if (predicting) {
+            if (const auto token = predicting->trip_due(up_s)) {
+                const std::vector<std::uint8_t> ping =
+                    glideslope::net::knock(glideslope::net::Inside::ping, *token);
+                const std::vector<std::uint8_t> out =
+                    session.sealed(std::span<const std::uint8_t>(ping.data(), ping.size()));
+                session.send_from_here(std::span<const std::uint8_t>(out.data(), out.size()));
+            }
+        }
         // Acknowledgements of what must arrive, when any are owed, and the
         // knocks of a session gone quiet - a `PING` of its own, once a
         // second, so that a server that has it answers, and one that has let
@@ -6417,6 +6518,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
             // nothing again once said - as the windowed client joins.
             if (predicting) {
                 std::optional<std::uint8_t> watch_for;
+                std::uint16_t asking = 0;
                 // Asked again once a second until they are said: a request
                 // past the server's rate is acknowledged and ignored
                 // (net/budget.hpp), so its arriving is not its answer.
@@ -6436,7 +6538,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     watch_for = *wanted;
                     asked_own_levers = true;
                     asked_own_levers_at_s = up_s;
-                    predicting->levers_asked_at(up_s);
+                    asking = predicting->levers_asked_at(up_s);
                     // Asked again as a prediction begins again (`ask_levers_again`):
                     // riding in nothing once more once they are said.
                     rides_in_nothing = false;
@@ -6448,6 +6550,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 if (watch_for) {
                     glideslope::net::Watch watch;
                     watch.aircraft = *watch_for;
+                    watch.asking = asking;
                     const std::vector<std::uint8_t> body = glideslope::net::write(watch);
                     (void)session.send_message(std::span<const std::uint8_t>(body.data(), body.size()));
                 }
@@ -6984,6 +7087,10 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 }
             }
             continue;
+        }
+        // Its own round trip's answer (Predicting::trip_due).
+        if (predicting) {
+            predicting->trip_answered(arrived.token);
         }
         // The server's answers to the flood's knocks (`--flood`); the
         // server's own knocks the session has answered.
@@ -7628,6 +7735,11 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
             say_outcome(heard_file, "let go, and could not join again");
             return 1;
         }
+        // **A session joined again counts the steps owed at its join from
+        // its own initiation** - the copy of it the server heard first -
+        // as the first stay counts from the first session's; gone back to
+        // the old session, there was no join.
+        std::optional<std::chrono::steady_clock::time_point> rejoin_heard;
         if (session.went_back() > went_back) {
             std::printf("the old session answered; staying in it, its inputs numbered on "
                         "from %u\n",
@@ -7635,13 +7747,17 @@ int connect_to(const std::string& where, const std::string& key_hex, double stay
         } else {
             std::printf("joined again: session with %s\n", session.theirs().text().c_str());
             streams = SessionStreams{};
+            rejoin_heard = session.joined_again_initiated_at();
+            std::fprintf(stderr,
+                         "glideslope_cli: copy %zu of its initiation joining again heard first\n",
+                         session.joined_again_copy_heard());
         }
         std::fflush(stdout);
         rc = stay(session, session_now, left_s, until_exists, false, fly,
                   mine.publik.text().substr(0, 8), heard_file, until_flying_again, predict,
                   track_file, -1.0, -1.0, dive_after_s, watch_ai, -1.0, -1, false,
                   long_frame_after_switch, late_update_after_take_over, goodbye, false,
-                  stall_once_rolled, streams, ended, leave_once_back);
+                  stall_once_rolled, streams, ended, leave_once_back, rejoin_heard);
     }
     return rc;
 }

@@ -4,7 +4,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
 #         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DGIVING=<steps>]
-#         [-DAFTER=<s>]
+#         [-DAFTER=<s>] [-DDELAY=<ms>] [-DPLAIN=1]
 #         -P client_joins_s23_flaps_out.cmake
 #
 # **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
@@ -47,6 +47,27 @@
 # (the relay's round trip), giving held or not; counted from her initiation,
 # 526 steps too far on, the server having let the held giving slip.
 
+# **With DELAY, a relay slower than a second's round trip** (`--delay` each
+# way, 100 ms unless given): at 600 ms her first asking for her levers is
+# answered 1.2 s after it went, after she has asked again (once a second),
+# and the levers carry the number of the asking they answer (net::Watch::
+# asking, since protocol 38). Counted from the newest asking sent, as
+# before, she flew 0.2 s of a 1.2 s trip, 120 steps short; counted from the
+# one answered, the whole trip. The scene asserts the situation - asked at
+# least twice, begun on the first's answer - and her catch-up at least the
+# trip less twelve steps, 132: the client's own count, which beside 40 busy
+# loops stayed about a round trip (docs/status/
+# 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+#
+# **With PLAIN, a client that asks for no levers** (plain `--predict`, not
+# `--from-held`): it measures its round trip with a `PING` of its own, by
+# its own token, and counts the steps owed at her join from the word she
+# begins on as that trip, as her levers' trip is counted. The scene asserts
+# a ping answered and her catch-up at least the relay's trip less six
+# steps, 18; counted from its stay, as before, she caught up none. Asking
+# for no levers, she begins her flaps where her model has them, so the
+# flaps are not held here: that is the levers' scenes' to hold.
+#
 # **Built, not hoped for.** The server starts its player on final to
 # Sydney's 16R (`--players-on-final YSSY/16R`), her landing flap out: the
 # S.23's flaps are wound by a motor, a minute end to end, so a prediction
@@ -111,6 +132,13 @@ glideslope_warmed_up("${_rc}" "${_err}")
 if(NOT DEFINED AFTER)
     set(AFTER 1)
 endif()
+if(NOT DEFINED DELAY)
+    set(DELAY 100)
+endif()
+set(_asks --from-held)
+if(PLAIN)
+    set(_asks)
+endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_heard "${WORK}/heard.txt")
@@ -129,12 +157,12 @@ if(DEFINED GIVING)
 endif()
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
-            --aircraft short_s23 --predict --from-held --until-held ${_held_s}
+            --aircraft short_s23 --predict ${_asks} --until-held ${_held_s}
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}"
             --players-on-final YSSY/16R ${_slip} ${_giving}
-    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
+    COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
@@ -240,6 +268,43 @@ if(SLIPPING)
                             "${_need} the server's slip of ${_join_slip} at her join and twelve "
                             "make:\n${_said}")
     endif()
+endif()
+# **Her levers answered after she asked again, counted from the asking
+# answered** (DELAY, above): the situation asserted, then her catch-up.
+if(DELAY GREATER_EQUAL 500)
+    if(NOT _said MATCHES "levers: asked ([0-9]+) times, the levers it began on answering asking ([0-9]+)")
+        message(FATAL_ERROR "the client did not say which asking its levers answered:\n${_said}")
+    endif()
+    if(CMAKE_MATCH_1 LESS 2 OR NOT CMAKE_MATCH_2 EQUAL 1)
+        message(FATAL_ERROR "the levers were not the first asking's answer after she asked "
+                            "again: asked ${CMAKE_MATCH_1} times, began on asking "
+                            "${CMAKE_MATCH_2}:\n${_said}")
+    endif()
+    # The trip each way twice, in steps, less twelve.
+    math(EXPR _need "${DELAY} * 2 * 120 / 1000 - 12")
+    if(_caught_up LESS _need)
+        message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
+                            "${_need} her levers' round trip less twelve makes: counted from "
+                            "the newest asking, not the one answered:\n${_said}")
+    endif()
+endif()
+# **A client asking no levers counts her join from its own round trip**
+# (PLAIN, above): a ping of its own answered, and her catch-up.
+if(PLAIN)
+    if(NOT _said MATCHES "round trip: ([0-9]+) pings of its own sent, ping ([0-9]+) answered")
+        message(FATAL_ERROR "the client did not say its own round trip:\n${_said}")
+    endif()
+    if(CMAKE_MATCH_2 EQUAL 0)
+        message(FATAL_ERROR "none of its own pings was answered:\n${_said}")
+    endif()
+    math(EXPR _need "${DELAY} * 2 * 120 / 1000 - 6")
+    if(_caught_up LESS _need)
+        message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
+                            "${_need} its round trip less six makes: counted from its stay, "
+                            "not its trip:\n${_said}")
+    endif()
+    # Her flaps are the levers' scenes' to hold (above).
+    return()
 endif()
 if(NOT _said MATCHES "flaps: the prediction's begun at ([0-9])\\.([0-9][0-9][0-9][0-9]), told ([0-9])\\.([0-9][0-9][0-9][0-9]) where they are and ([0-9.]+) the lever; flown and put right, ([0-9])\\.([0-9][0-9][0-9][0-9]) to ([0-9.]+)")
     message(FATAL_ERROR "the client did not say where its prediction's flaps were:\n${_said}")

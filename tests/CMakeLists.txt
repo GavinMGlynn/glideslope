@@ -486,6 +486,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_state_packet_written_and_read_back_is_the_same_packet
     a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
     a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
+    a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
     a_state_packet_filled_to_its_limits_fits_in_one_datagram
     every_truncation_of_a_state_packet_is_refused
     every_single_byte_change_to_a_state_packet_is_read_or_refused
@@ -546,6 +547,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_join_that_comes_to_nothing_says_how
     the_aeroplane_asked_for_reads_back_and_a_malformed_ask_reads_as_none
     joining_again_goes_back_only_on_the_old_sessions_answer_to_its_own_knock
+    a_session_joined_again_keeps_when_the_copy_the_server_heard_first_was_sent
     a_refusal_lets_a_session_go_only_from_the_server_for_no_session_after_three_quiet_seconds
     slots_are_the_same_whatever_order_the_players_connect_in
     a_players_slot_is_their_keys_rank_among_those_in_the_session
@@ -3260,6 +3262,40 @@ add_test(NAME a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_beg
 set_tests_properties(a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)
+# **And through a relay slower than a second's round trip** (600 ms each
+# way): her levers answer her first asking after she has asked again, and
+# she counts the trip of the one answered, by its number (protocol 38).
+# Same script, DELAY.
+add_test(NAME a_client_joining_a_short_s23_through_a_relay_slower_than_a_seconds_round_trip_counts_the_trip_of_the_asking_her_levers_answer
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_slow_relay -DPORT=24905
+        -DDELAY=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(a_client_joining_a_short_s23_through_a_relay_slower_than_a_seconds_round_trip_counts_the_trip_of_the_asking_her_levers_answer
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_slow_relay)
+# **And a client that asks for no levers** (plain `--predict`): the steps
+# owed at her join counted from its own round trip, a ping of its own.
+# Same script, PLAIN; and with the giving held 600 steps.
+add_test(NAME a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_from_its_own_round_trip
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain -DPORT=25062
+        -DPLAIN=1 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_counts_the_steps_owed_from_its_own_round_trip
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain)
+add_test(NAME a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_from_its_own_round_trip
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving -DPORT=25064
+        -DPLAIN=1 -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_from_its_own_round_trip
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving)
 # **And either client, taking an aircraft over or back while her flaps are
 # out, begins them where the server's are**: her levers asked again at the
 # swap, her flaps said over their travel (protocol 26). glideslope_cli in
@@ -3896,6 +3932,18 @@ add_test(NAME a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_st
 set_tests_properties(a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_lost)
+# **And joining again, seen from a new port**: a forged refusal believed,
+# her client joins a new session on her key while her law flies her, and
+# counts the steps owed there from that join's initiation.
+add_test(NAME a_client_joining_an_f35b_again_from_a_new_port_counts_the_steps_owed_from_the_initiation_it_joined_again_by
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_rejoin -DPORT=24895 -DSCENE=rejoin
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_join.cmake)
+set_tests_properties(a_client_joining_an_f35b_again_from_a_new_port_counts_the_steps_owed_from_the_initiation_it_joined_again_by
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_rejoin)
 # **And on her key with her brakes on and her selector off while her law
 # still flies her**: B flies her first steps on the brakes and selector the
 # server holds her on, as `GIVEN_STATE` tells them (since protocol 36).

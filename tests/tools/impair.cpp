@@ -59,6 +59,16 @@
 // past that are dropped, counted and said, so that a hold nobody ends cannot
 // grow without bound.
 //
+// With `--new-port-when-joining-again` as well, **the client is seen from a
+// new port as it joins again**, as a NAT that has rebound it sees it: the
+// initiation that ends the hold, and everything that client sends after it,
+// go to the server from a socket of their own, a new address; what was held,
+// and anything more the server sends to the old one, is dropped. The server,
+// whose session from the old address is still live, admits the new one on
+// the same key - sharing her aircraft, and taking over once it proves -
+// rather than dropping it as another initiation from an address that has a
+// session. It says on standard error that it did, and how many it dropped.
+//
 // With `--hold-until-let-go-after N`, the same hold begins after N datagrams
 // from the server, and nothing is forged: **the server lets the session go
 // for real, with its last updates held on the way.** While the hold lasts
@@ -126,7 +136,8 @@ int main(int argc, char** argv) {
                              "--jitter MS --loss PERCENT --seed N [--until-input-ends] "
                              "[--seconds S] [--gap MS --every S] [--drop-first-sealed N] "
                              "[--drop-first-initiations N] [--drop-first-responses N] "
-                             "[--forge-refusal-after N | --hold-until-let-go-after N]\n");
+                             "[--forge-refusal-after N [--new-port-when-joining-again] | "
+                             "--hold-until-let-go-after N]\n");
         return 2;
     }
     const auto listen_port = static_cast<std::uint16_t>(std::atoi(argv[1]));
@@ -149,12 +160,20 @@ int main(int argc, char** argv) {
     std::uint64_t forge_after = 0;
     // `--hold-until-let-go-after`: the same hold, forging nothing (above).
     bool until_let_go = false;
+    // `--new-port-when-joining-again`: the forger's hold ended, its client
+    // seen from a new port (above).
+    bool new_port = false;
     unsigned seed = 1;
     bool until_input_ends = false;
     for (int i = 3; i < argc; i += 2) {
         const std::string flag = argv[i];
         if (flag == "--until-input-ends") {
             until_input_ends = true;
+            --i;
+            continue;
+        }
+        if (flag == "--new-port-when-joining-again") {
+            new_port = true;
             --i;
             continue;
         }
@@ -184,6 +203,10 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "impair: no option %s\n", flag.c_str());
             return 2;
         }
+    }
+    if (new_port && (forge_after == 0 || until_let_go)) {
+        std::fprintf(stderr, "impair: --new-port-when-joining-again wants --forge-refusal-after\n");
+        return 2;
     }
     auto front = glideslope::platform::UdpSocket::bound(listen_port);
     if (!front) {
@@ -272,6 +295,11 @@ int main(int argc, char** argv) {
     std::string probe_client;
     auto probed_at = std::chrono::steady_clock::now();
     std::uint64_t probes = 0, dropped_holding = 0, released = 0;
+    // A client seen from a new port (`--new-port-when-joining-again`): who,
+    // and what of the old address's was dropped.
+    std::string rebound;
+    std::uint64_t dropped_rebound = 0;
+    std::vector<std::unique_ptr<glideslope::platform::UdpSocket>> old_ports;
     bool let_go_seen = false;
     const auto gaps_from = std::chrono::steady_clock::now();
     const auto hold = [&](bool to_server, const glideslope::platform::Address& to,
@@ -392,11 +420,28 @@ int main(int argc, char** argv) {
                     hold_lasted_s = std::chrono::duration<double>(
                                         std::chrono::steady_clock::now() - hold_began)
                                         .count();
-                    for (Held& h : held_back) {
-                        h.due = std::chrono::steady_clock::now();
-                        held.push_back(std::move(h));
+                    if (new_port) {
+                        // **Seen from a new port**: the old one kept open,
+                        // and whatever reaches it dropped, read below.
+                        auto socket = glideslope::platform::UdpSocket::bound(0);
+                        if (!socket) {
+                            std::fprintf(stderr, "impair: no new socket towards the server for "
+                                                 "%s\n",
+                                         client.c_str());
+                            return 1;
+                        }
+                        old_ports.push_back(std::move(upstream[client]));
+                        upstream[client] =
+                            std::make_unique<glideslope::platform::UdpSocket>(std::move(*socket));
+                        rebound = client;
+                        dropped_rebound += held_back.size();
+                    } else {
+                        for (Held& h : held_back) {
+                            h.due = std::chrono::steady_clock::now();
+                            held.push_back(std::move(h));
+                        }
+                        released = held_back.size();
                     }
-                    released = held_back.size();
                     held_back.clear();
                 } else if (until_let_go) {
                     // Until the server has let the session go, it hears
@@ -440,6 +485,14 @@ int main(int argc, char** argv) {
                     hold_began = std::chrono::steady_clock::now();
                 }
                 hold(false, client_of[client], client, buffer.data(), got);
+            }
+        }
+        // What reaches a client's old port, once it is seen from a new one,
+        // is the old session's: dropped.
+        for (auto& old : old_ports) {
+            for (std::size_t got; (got = old->receive(buffer, from)) > 0;) {
+                busy = true;
+                ++dropped_rebound;
             }
         }
         // What is due, delivered. Each datagram is due by its own delay, so one
@@ -519,6 +572,16 @@ int main(int argc, char** argv) {
                      static_cast<unsigned long long>(past_the_cap));
         std::fflush(stderr);
     } else if (forge_after > 0) {
+        if (new_port) {
+            std::fprintf(stderr,
+                         "impair: %s\n",
+                         rebound.empty()
+                             ? "no client was seen from a new port"
+                             : ("its client seen from a new port as it joined again; " +
+                                std::to_string(dropped_rebound) +
+                                " from the server to its old port dropped")
+                                   .c_str());
+        }
         if (forging == Forging::over) {
             std::fprintf(stderr,
                          "impair: forged %llu refusals while holding the server's datagrams; "

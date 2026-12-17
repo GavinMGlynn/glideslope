@@ -265,8 +265,14 @@ struct ControllerSwap {
 
 // **Which aircraft a client is watching**, by the server's number for it, or
 // `no_aircraft` for none: riding along in it, and told its controls.
+// **Each asking numbered** (since protocol 38): a client asks again while
+// unanswered - a request past the server's rate is acknowledged and ignored -
+// and the controls the server then says carry the number of the asking they
+// answer (net::Watched::asking), so that a client counts the round trip of
+// that one and not of the newest it sent.
 struct Watch {
     std::uint8_t aircraft = 0;
+    std::uint16_t asking = 0;
 };
 
 // **A take-over refused** (protocol version 7), sent by the server to the

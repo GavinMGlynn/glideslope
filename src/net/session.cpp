@@ -378,6 +378,8 @@ void ClientSession::keep_joining_again(double now_s) {
             sealing_ = std::make_unique<Sealer>(rejoin_->keys().sending);
             opening_ = std::make_unique<Unsealer>(rejoin_->keys().receiving);
             initiation_ = rejoin_->initiation();
+            joined_again_initiated_ = rejoin_->initiated_at();
+            joined_again_copy_heard_ = rejoin_->copy_heard();
             rejoin_.reset();
             old_sealing_.reset();
             old_opening_.reset();

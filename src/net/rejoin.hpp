@@ -34,6 +34,7 @@
 #include "net/sealing.hpp"
 #include "platform/socket.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -92,6 +93,13 @@ public:
     // answer: held from before, or sent before the knock arrived.
     int stale() const { return stale_; }
     std::uint64_t token() const { return token_; }
+    // **When the copy the server heard first was sent**, joined, on this
+    // machine's steady clock: its answer says which (net::read_copy_heard),
+    // as a first session's does (net::ClientSession::initiated_at), and the
+    // server counts the steps it holds her on from hearing it. One past any
+    // sent is taken as the newest.
+    std::chrono::steady_clock::time_point initiated_at() const { return initiated_; }
+    std::size_t copy_heard() const { return copy_heard_; }
 
 private:
     Initiator initiator_;
@@ -103,6 +111,10 @@ private:
     std::optional<double> sent_s_;
     std::optional<SessionKeys> keys_;
     int stale_ = 0;
+    // When each copy went, by its number; and the one heard first, joined.
+    std::vector<std::chrono::steady_clock::time_point> copies_sent_;
+    std::chrono::steady_clock::time_point initiated_{};
+    std::size_t copy_heard_ = 0;
 };
 
 } // namespace glideslope::net

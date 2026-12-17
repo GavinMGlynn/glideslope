@@ -9,6 +9,8 @@
 #include "platform/socket.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <thread>
 #include <optional>
 #include <span>
 #include <string>
@@ -124,6 +126,71 @@ GLIDESLOPE_TEST(joining_again_goes_back_only_on_the_old_sessions_answer_to_its_o
           "the answer to the initiation is a new session");
     check(again.keys().receiving == answer->session.sending,
           "the new session's keys are the server's");
+}
+
+// **A session joined again keeps when the copy of its initiation the server
+// heard first was sent** (net::Rejoin::initiated_at), by the number the
+// server's answer says, as a first session does: the server counts the
+// steps it holds her on from hearing it, and a client that counted a
+// rejoined F-35B's from its new stay's start began a round trip and more
+// behind (docs/status/
+// 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+// The space: three copies sent, each heard first - and a number past any
+// sent, taken as the newest's. Each copy's sending is bracketed by the clock
+// read either side of it, the brackets apart.
+GLIDESLOPE_TEST(a_session_joined_again_keeps_when_the_copy_the_server_heard_first_was_sent) {
+    using clock = std::chrono::steady_clock;
+    const glideslope::net::KeyPair server_key = glideslope::net::mint_key_pair();
+    const glideslope::net::KeyPair client_key = glideslope::net::mint_key_pair();
+    glideslope::net::TrafficKey down, up;
+    down.bytes.fill(7);
+    up.bytes.fill(9);
+    glideslope::net::Sealer old_sealing(up);
+    glideslope::net::Unsealer old_opening(down);
+    const auto server = glideslope::platform::address_of("192.0.2.1:9");
+    check(server.has_value(), "an address for the server");
+    const std::vector<std::uint16_t> heards{0, 1, 2, 7};
+    std::size_t walked = 0;
+    for (const std::uint16_t heard : heards) {
+        Rejoin rejoin(client_key, server_key.publik, old_sealing, old_opening);
+        std::vector<std::pair<clock::time_point, clock::time_point>> sent_within;
+        std::vector<std::vector<std::uint8_t>> copies;
+        for (int copy = 0; copy < 3; ++copy) {
+            const clock::time_point before = clock::now();
+            const auto due = rejoin.due(0.25 * copy);
+            const clock::time_point after = clock::now();
+            check(due.size() == 2, "a copy and a knock each quarter of a second");
+            copies.push_back(due[0]);
+            sent_within.emplace_back(before, after);
+            std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        }
+        const std::size_t expected = std::min<std::size_t>(heard, 2);
+        glideslope::net::Responder responder(server_key);
+        const auto read = glideslope::net::read_initiation_copy(
+            all_of(copies[expected]).subspan(glideslope::net::envelope_size));
+        check(read.has_value() && read->copy == expected, "each copy numbered as sent");
+        const auto answer = responder.answer(read->noise, all_of(glideslope::net::write_copy_heard(heard)));
+        check(answer.has_value(), "the server answers");
+        glideslope::net::Writer w = glideslope::net::begin(glideslope::net::Type::handshake_response);
+        w.bytes(answer->message);
+        check(rejoin.hear(*server, *server, all_of(w.take())) == Rejoin::Heard::joined,
+              "the answer is a new session");
+        check(rejoin.copy_heard() == expected,
+              "copy " + std::to_string(expected) + " taken as heard for " + std::to_string(heard) +
+                  ", not " + std::to_string(rejoin.copy_heard()));
+        for (std::size_t c = 0; c < sent_within.size(); ++c) {
+            const bool within = rejoin.initiated_at() >= sent_within[c].first &&
+                                rejoin.initiated_at() <= sent_within[c].second;
+            check(within == (c == expected),
+                  "heard " + std::to_string(heard) + ": the time kept is copy " +
+                      std::to_string(expected) + "'s sending, and not copy " + std::to_string(c) +
+                      "'s");
+        }
+        ++walked;
+    }
+    check(walked == heards.size(), "every copy heard, and one past them: " +
+                                       std::to_string(walked) + " of " +
+                                       std::to_string(heards.size()));
 }
 
 // **A refusal is believed only of a session gone quiet, only from the server,

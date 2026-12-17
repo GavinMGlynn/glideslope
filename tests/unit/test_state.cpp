@@ -22,6 +22,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -550,6 +551,7 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_controls_of_the_aircraft_its_client_w
     w.mixture = 0.7123;
     w.propeller = 0.0;
     w.flaps_at = 0.6125;
+    w.asking = 40961;
     s.watched = w;
     const auto with = write_state(s);
     check(with.has_value() && with->size() == glideslope::net::state_bytes(3, false, true),
@@ -558,6 +560,10 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_controls_of_the_aircraft_its_client_w
     const auto back = read_state(all_of(*with));
     check(back.has_value() && back->watched && back->watched->aircraft == 5,
           "and is read back, the aircraft with it");
+    // **And the number of the asking they answer** (since protocol 38),
+    // after her levers: a number past 32,767, so that it is read unsigned.
+    check(back.has_value() && back->watched && back->watched->asking == 40961,
+          "and the number of the asking they answer");
     const auto near = [](double a, double b) { return std::abs(a - b) <= 1.0 / 32767.0; };
     const glideslope::net::Watched& got = *back->watched;
     check(near(got.aileron, 0.25) && near(got.elevator, -0.5) && near(got.rudder, 1.0) &&
@@ -612,7 +618,8 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_controls_of_the_aircraft_its_client_w
     // speedbrake lever or the held trim: the five before them, the three
     // trims after, the mixture and propeller levers after the held trim
     // (which may be none), and where her flaps are, last.
-    const std::size_t first = glideslope::net::state_bytes(3, false, true) - 28;
+    // Her levers' 28 bytes come before the asking's number, last.
+    const std::size_t first = glideslope::net::state_bytes(3, false, true) - 28 - 2;
     std::size_t controls = 0;
     for (const std::size_t i : {std::size_t{0}, std::size_t{1}, std::size_t{2}, std::size_t{3},
                                 std::size_t{4}, std::size_t{7}, std::size_t{8}, std::size_t{9},
@@ -1377,6 +1384,138 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
     check(steps_owed_on_levers(0, most + 80, most) == most,
           "a round trip past the most is flown only to the most");
     check(steps_owed_on_levers(10, 5, most) == 0, "and a read before the asking flies none");
+}
+
+// **A join's round trip is counted from the asking its answer answers, by
+// that asking's number, and not from the newest asking sent**
+// (frontend::asked_step_answered): glideslope_cli asks again once a second
+// while unanswered - her levers (`WATCH`, numbered since protocol 38), or,
+// asking no levers, its own round trip (a `PING`, numbered by its token) -
+// and an older asking answered more than a second late, counted from the
+// newest, was up to 120 steps short (docs/status/
+// 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+//
+// **Built on a stated clock**, in steps, as the test above builds hers, the
+// server's clock the wall's (its giving and catching up are the test
+// above's; they move every count alike). She asks at 0 and again every 120
+// steps until the answer is read; the server ignores the first `ignored`
+// (past its rate of requests, for a `WATCH`) and answers the next, read
+// `read` late: a `WATCH` at the next twenty-fifth (`wait`, 0 to 5), a `PING`
+// at once. The trips each way are 12, 60 or 90 steps, so a round trip may
+// pass a second (to 180 steps). The answer is read `levers_late` late; the
+// word she begins on is `later` on and read `word_late` late; the rounding
+// at each end of the count and in her clocks' difference, and the poll, as
+// above. **Every part of the bound is built at both its ends**: -12 to +7
+// for a `WATCH` and -7 to +7 for a `PING`, each placement in them reached.
+// Counted from the newest asking sent instead, every combination whose
+// answer came after an asking again is out of the bound, and those are
+// counted too: their space is stated, not believed.
+GLIDESLOPE_TEST(a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent) {
+    using glideslope::frontend::asked_step_answered;
+    using glideslope::frontend::steps_owed_on_levers;
+    constexpr long long most = 1920;
+    std::size_t built = 0;
+    std::size_t within = 0;
+    std::size_t asked_again = 0;
+    std::size_t newest_out = 0;
+    std::size_t space = 0;
+    for (const bool ping : {false, true}) {
+        const long long waits = ping ? 1 : 6;
+        const long long least = ping ? -7 : -12;
+        std::set<long long> placements;
+        std::size_t built_here = 0;
+        for (const long long ignored : {0LL, 1LL}) {
+         for (const long long out : {12LL, 60LL, 90LL}) {
+          for (const long long in : {12LL, 60LL, 90LL}) {
+           for (const long long read : {0LL, 1LL}) {
+            for (long long wait = 0; wait < waits; ++wait) {
+             for (const long long levers_late : {0LL, 4LL}) {
+              for (const long long later : {0LL, 120LL}) {
+               for (const long long word_late : {0LL, 4LL}) {
+                for (const long long round_asked : {0LL, 1LL}) {
+                 for (const long long round_read : {0LL, 1LL}) {
+                  for (const long long round_placed : {-1LL, 0LL, 1LL}) {
+                   for (const long long poll : {0LL, 1LL}) {
+                    ++built;
+                    ++built_here;
+                    const auto asked_at = [](long long number) { return 120 * (number - 1); };
+                    const long long answered = ignored + 1;
+                    const long long said = asked_at(answered) + out + read + wait;
+                    const long long levers_read = said + in + levers_late;
+                    // Every asking sent before the answer was read, each
+                    // by its number, on the clock that rounds it down.
+                    std::map<std::uint16_t, long long> asked;
+                    long long newest = 0;
+                    for (long long n = 1; asked_at(n) < levers_read; ++n) {
+                        asked[static_cast<std::uint16_t>(n)] = asked_at(n) - round_asked;
+                        newest = n;
+                    }
+                    const long long begun_said = said + later;
+                    const long long now = begun_said + in + word_late;
+                    const long long applied = now + out + poll;
+                    const auto placed = [&](long long owed) {
+                        return applied - owed - begun_said + round_placed;
+                    };
+                    const auto from = asked_step_answered(asked, static_cast<std::uint16_t>(answered));
+                    check(from.has_value(), "the asking answered was sent");
+                    const long long by_answer = placed(steps_owed_on_levers(
+                        from.value_or(0), levers_read - round_read, most));
+                    placements.insert(by_answer);
+                    if (by_answer >= least && by_answer <= 7) {
+                        ++within;
+                    }
+                    if (newest > answered) {
+                        ++asked_again;
+                        const long long by_newest = placed(steps_owed_on_levers(
+                            asked[static_cast<std::uint16_t>(newest)], levers_read - round_read,
+                            most));
+                        if (by_newest < least || by_newest > 7) {
+                            ++newest_out;
+                        }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+        const std::size_t here = 2 * 3 * 3 * 2 * static_cast<std::size_t>(waits) * 2 * 2 * 2 *
+                                 2 * 2 * 3 * 2;
+        check(built_here == here, std::string(ping ? "PING" : "WATCH") +
+                                      ": every combination built, " +
+                                      std::to_string(built_here) + " of " + std::to_string(here));
+        space += here;
+        const auto reached = static_cast<std::size_t>(7 - least + 1);
+        check(placements.size() == reached && *placements.begin() == least &&
+                  *placements.rbegin() == 7,
+              std::string(ping ? "PING" : "WATCH") + ": every placement from " +
+                  std::to_string(least) + " to +7 reached: " + std::to_string(placements.size()) +
+                  " distinct, from " + std::to_string(*placements.begin()) + " to " +
+                  std::to_string(*placements.rbegin()));
+    }
+    check(built == space, "both kinds' spaces built: " + std::to_string(built) + " of " +
+                              std::to_string(space));
+    check(within == space, "counted from the asking answered, every one within its bound: " +
+                               std::to_string(within) + " of " + std::to_string(space));
+    // An answer after an asking again is built in a good share of the space,
+    // not by chance - every trip past 120 steps - and answers before one too.
+    check(asked_again > space / 4 && asked_again < space,
+          "answers after an asking again built, and answers before one: " +
+              std::to_string(asked_again) + " of " + std::to_string(space));
+    check(newest_out == asked_again,
+          "counted from the newest asking, every answer after an asking again out of the "
+          "bound: " +
+              std::to_string(newest_out) + " of " + std::to_string(asked_again));
+    // **A number never sent counts nothing**: no round trip is made up.
+    check(!asked_step_answered({{1, 0}, {2, 120}}, 3).has_value() &&
+              !asked_step_answered({}, 0).has_value(),
+          "an answer to an asking not sent counts nothing");
 }
 
 namespace {
