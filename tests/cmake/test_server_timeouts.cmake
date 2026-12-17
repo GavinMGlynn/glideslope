@@ -66,9 +66,11 @@ endforeach()
 # one; 91 and 79 since 2026-12-08 too: client_take_back_converting.cmake's
 # server, a long one; 92 and 80 since 2026-12-09:
 # client_take_over_converting.cmake's server, a long one; 93 and 81 since
-# 2026-12-16: server_answer_lost.cmake's server, a long one).
-set(_expect_uses 93)
-set(_expect_long 81)
+# 2026-12-16: server_answer_lost.cmake's server, a long one; 94 and 82 since
+# 2026-12-17: client_joins_s23_flaps_out.cmake's server for the client with
+# the window, a long one).
+set(_expect_uses 94)
+set(_expect_long 82)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 

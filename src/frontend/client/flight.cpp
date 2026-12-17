@@ -446,6 +446,7 @@ std::size_t Flight::adopt(const sim::Motion& motion, std::uint64_t server_steps,
     // Where the aircraft left behind was flown is not this one's error.
     predicted_at_.clear();
     pitch_on_law_.reset();
+    placed_at_join_.reset();
     (void)let_go_if_lost(motion);
     return flown;
 }
@@ -545,6 +546,11 @@ frontend::Held Flight::compare(const sim::Motion& motion, std::uint64_t at_step,
     }
     if (p->counted) {
         prediction_errors_m_.push_back(frontend::apart_m(p->where, motion));
+        if (placed_at_join_ && !placed_at_join_->clocks_off) {
+            if (const auto difference = prediction_->clocks_difference()) {
+                placed_at_join_->clocks_off = *difference - placed_at_join_->began_steps;
+            }
+        }
         if (pitch_on_law_) {
             if (const auto difference = prediction_->clocks_difference();
                 difference && pitch_on_law_->compared == 0) {

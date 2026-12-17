@@ -15,6 +15,7 @@
 // what they look like is the caller's.
 
 #include "flight.hpp"
+#include "frontend/law_told.hpp"
 #include "frontend/machine_stalls.hpp"
 #include "frontend/own_words.hpp"
 #include "net/budget.hpp"
@@ -29,6 +30,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <functional>
 #include <cstdio>
@@ -80,6 +82,15 @@ struct Joined {
     // server has said it could not say them (`given_unsaid`).
     std::optional<net::GivenState> given;
     bool given_unsaid = false;
+    // **The round trip her asking for her levers took**, on this client's
+    // clock: the newest `WATCH` sent before the word that said them
+    // (`levers_asked_s`) - the one they answer, by its number (protocol 38) -
+    // and when that word was read (`levers_read_s`). After the server's
+    // giving of her aircraft, however long that took and whether it caught it
+    // up or let it slip, so that the steps owed at her join on her levers are
+    // counted from them (frontend::steps_owed_on_levers).
+    double levers_asked_s = 0.0;
+    double levers_read_s = 0.0;
 };
 
 // Another aircraft, where it is to be drawn now.
@@ -523,6 +534,14 @@ private:
     // speedbrake they say, for the first input after joining to be said as
     // the server says what it holds her on.
     std::optional<net::Watched> joined_levers_;
+    // **The round trip her asking for her levers took at joining**, in
+    // steps (frontend::steps_owed_on_levers), until her prediction is begun
+    // on the first word heard since (`hear`): flown on from it, on her held
+    // levers, as glideslope_cli flies it - that word read now, it left the
+    // server a one-way trip ago, and an input sent now arrives a one-way trip
+    // on. Under her law, none: her law's step is begun on before the loop
+    // (client main), and the first word does not begin her again.
+    std::optional<long long> join_round_trip_;
     // And its first correction since, as said, or none.
     const char* say_first_correction_ = nullptr;
     // Whether the next input sent is the first since joining again, taken
@@ -593,7 +612,15 @@ private:
     bool levers_given(Joined& joined);
     // Takes in a prediction let go of since last seen (`let_go_seen_`).
     void notice_let_go(const Flight& flight);
-    void send_wire_watch(std::uint8_t number);
+    void send_wire_watch(std::uint8_t number, std::uint16_t asking = 0);
+    // **Her levers asked at joining, each asking numbered** (net::Watch::
+    // asking, protocol 38) and when it was sent, so that her round trip is
+    // counted from the asking her levers answer (frontend::asked_step_answered),
+    // as glideslope_cli counts it: an older asking answered after one sent
+    // again was counted from the newer, up to a second short.
+    void ask_own_levers_numbered(double local_s);
+    std::map<std::uint16_t, double> join_askings_;
+    std::uint16_t join_asked_ = 0;
     // Whether this update says its own aircraft's levers.
     bool says_own_levers(const net::StatePacket& state) const {
         return !levers_unsaid_ && levers_asks_ >= levers_unsaid_asks_ && state.watched &&
@@ -778,7 +805,8 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                             send_watch(net::no_aircraft);
                         }
                     }
-                    send_watch(mine_);
+                    join_askings_.clear();
+                    ask_own_levers_numbered(local_s());
                     newest.reset();
                     // **Asked again once a second until they are said, for
                     // as long as the server is heard**, as glideslope_cli
@@ -807,6 +835,14 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                             if (state.watched && state.watched->aircraft == mine_ &&
                                 asks >= levers_unsaid_asks_) {
                                 joined->levers = state.watched;
+                                // From the asking answered, by its number;
+                                // the newest sent where none is known.
+                                const auto answered =
+                                    join_askings_.find(state.watched->asking);
+                                joined->levers_asked_s = answered != join_askings_.end()
+                                                             ? answered->second
+                                                             : asked_s;
+                                joined->levers_read_s = local_s();
                             }
                             // Where it is, from the newest word, not the
                             // first: the flight starts there.
@@ -820,7 +856,7 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                             }
                         }
                         if (!joined->levers && local_s() - asked_s >= 1.0) {
-                            send_watch(mine_);
+                            ask_own_levers_numbered(local_s());
                             asked_s = local_s();
                             ++asks;
                         }
@@ -864,6 +900,16 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                         std::fflush(stdout);
                     }
                     joined_levers_ = joined->levers;
+                    join_round_trip_.reset();
+                    if (!joined->law) {
+                        const auto step_of = [](double at_s) {
+                            return static_cast<long long>(std::llround(
+                                at_s * static_cast<double>(sim::steps_per_second)));
+                        };
+                        join_round_trip_ = frontend::steps_owed_on_levers(
+                            step_of(joined->levers_asked_s), step_of(joined->levers_read_s),
+                            static_cast<long long>(sim::most_owed_at_a_join));
+                    }
                     send_watch(net::no_aircraft);
                     givens_used_ = session_.told().given_states_heard();
                     return joined;
