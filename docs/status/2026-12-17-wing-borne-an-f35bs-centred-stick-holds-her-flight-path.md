@@ -1,70 +1,68 @@
 ### Wing-borne, an F-35B's centred stick holds her flight path, 2026-12-17
 
 Phase 12a: "Wing-borne, an F-35B's stick is her stabilator's, untrimmed".
-**Not closed**: the law flies, and the minute holds, but tests are red
-(below).
+Closed: wing-borne at 200 KCAS, a person's stick centred and no trim, she
+holds her flight path within 2 degrees of level for a minute (below).
 
 **What is still not true first.**
-- **Her AI's glide round her tightest orbit does not go round at 188 kt**
-  (`the_f35b_glides_round_its_tightest_orbit_from_188_to_204_kt_without_stalling`):
-  no longer stalled (her angle of attack held at 22.5 degrees, was 83), but
-  she slows to 132 kt and reaches 1,000 ft 0.83 of the way round. On main
-  (a build of 2026-12-09) the same glide held 174 to 195 kt at 13.7
-  degrees. Her autopilot flies her stick as a stabilator: an elevator trim
-  integral (sim/autopilot.cpp, `elevator_per_degree` 0.05) in series with
-  the law's own integrator. At 193 kt and up she goes round, but at 16.4
-  degrees where main's flew 12.3. Not a limiter matter: the autopilot's
-  stick through the law (plan item).
-- **Her angle-of-attack limiter swings**
-  (`wing_borne_with_her_stick_full_back_an_f35bs_angle_of_attack_is_held_at_her_laws_limit`,
-  red): pulled full back at 1,700 ft and 200 KCAS she reaches 23.5 degrees
-  against her 20 degree limit and 3 degree band. Her law's integrator swings
-  from stop to stop round the limit, a period of about 3.5 s, its gain
-  growing as the dynamic pressure falls. Tried, each with a lead on her
-  pitch rate of 0.1 to 0.3 s: the limit taken off as a load factor of 3, 6
-  and 12 g a degree (23.5, 23.2 degrees); a proportional stabilator term
-  (0.05 to 0.15 a degree, 23.3); and the limit as a cap on the g error
-  (1 and 3 g a degree, 23.5 and 29.8).
-- **Her stall figure no longer holds**
-  (`the_f35b_stalls_where_its_own_model_said_it_would`): decelerated as the
-  published stall speeds are measured, her limiter holds her at 20 degrees
-  and she "stalls" at 121 KCAS against her model's 97.4. It needs to be
-  either measured with her law off or re-measured as the limiter's.
-- **Run here, release, with the limiter**: 160 F-35B tests (`-R f35b`),
-  four multi-process prediction tests among them: 156 passed, 1 skipped (no
-  key), 3 failed: the three above. Not run: linux-debug's quick tests,
-  `compiles_clean_under_clang`.
-- **Fixed here: her law's state is put right by the server's words.** Every
-  state update's own motion now carries what of her flight controls her
-  catalogue tells (`told` in assets/aircraft/f35b.aircraft, sim::Aircraft::told):
-  her pitch law's integrator sum and output, her path's angle a step before
-  (its rate's last input) and the law's weight. Her prediction puts them on
-  after what it keeps of the step, before it flies the steps since again
-  (sim::Prediction::reconcile_placed). Protocol 38 (`26`): docs/TRANSPORT.md,
-  "State updates". Figures:
-  - `a_speed_capture_one_end_alone…`: told, her pitch 0.008 and 0.011
-    degrees off (bound 0.05; was 0.163);
-  - `a_prediction_told_its_aircraft_is_a_wreck…` (release): 0.000343 m in
-    the last second (bound 0.005; was 0.022 in debug);
-  - `an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers`:
-    her integral 0.333 off before the word, the server's to a float after;
-    over 5 s her pitch 0.00000 degrees off told, 0.053 not.
-  Seen red: with `put_told` taken out of the reconcile, all three failed
-  (0.333 against 0.0014; 0.0223 m; 0.163 degrees). Then put back.
-  `a_state_packets_told_values_ride_with_a_count_and_are_read_exactly_or_refused`:
-  7 kept, 296 refused, asserted; seen red with the reader's check of the
-  slots past the count taken out. `every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps`:
-  16 aircraft, the F-35B alone telling.
-- **The limiter's angle of attack is worked out from her state**
-  (velocity, attitude and wind), not `aero/alpha-deg`, which JSBSim works out
-  after her flight controls, so a replay reads the step's own. **Sources**:
-  the F-35A's high angle-of-attack tests took her to her "50 degree limit"
-  in 2012 (Edwards AFB, "F-35 pushes the envelope"); the B's own limit is
-  not published. Her model's lift (the F-4C's) peaks at 31.5 degrees, so
-  her limit is 20, an estimate. Searched: "F-35B angle of attack limit
-  degrees up-and-away flight control law", "F-35 high angle of attack
+- **Her AI and autopilots fly her stabilator, not through the law.** The
+  law is armed for a person's stick alone (`fcs/pitch-law-armed`,
+  sim::Controller::pitch_law_armed: her pilot flying her, no STOVL law).
+  Armed for every stick, her AI's glide round her tightest orbit departed
+  at 188 kt (83 degrees of angle of attack); an angle-of-attack limiter at
+  20 degrees kept her unstalled but slowed her to 132 kt and not round,
+  broke her stall figure (121 KCAS against 97.4), and itself swung 3.6
+  degrees past its limit. Both were taken out.
+- **No angle-of-attack limit** (plan item). Full back stick took her to
+  23.6 degrees with the 20 degree try. **Sources**: the F-35A's high
+  angle-of-attack tests took her to her "50 degree limit" in 2012 (Edwards
+  AFB, "F-35 pushes the envelope"); the B's own is not published, and 50 is
+  past her model's 31.5 degree lift peak. Searched: "F-35B angle of attack
+  limit degrees up-and-away flight control law", "F-35 high angle of attack
   testing 50 degrees F-35B limited AOA flight sciences", "DOT&E F-35B high
   angle of attack testing completed limit degrees".
+
+**The server's words carry her law's state, and its arming.** Every state
+update's own motion carries what of her flight controls her catalogue
+tells (`told` in assets/aircraft/f35b.aircraft, sim::Aircraft::told), at
+most six. Hers are five: the arming, her law's integrator sum and output,
+her path's angle a step before (its rate's last input), and the law's
+weight. **The arming is the server's alone**: sim::apply arms her from its
+controller on the server (sim::Arming::from_controller), and a client's
+prediction never arms her itself (Arming::as_told). Its first word arms
+it. Armed from each end's own controller, the two disagreed whenever their
+controllers did (a heavy F-35B's server held a STOVL law from her first
+step, her prediction from her selection). Her prediction puts the five on
+after what it keeps of the step, before it flies the steps since again
+(sim::Prediction::reconcile_placed). Before, her integrator flew on from
+the prediction's own, and the two ends stayed apart once their sticks had
+differed: `a_speed_capture_one_end_alone…` 0.163 degrees off (bound 0.05),
+`a_prediction_told_its_aircraft_is_a_wreck…` 0.022 m (bound 0.005, debug).
+Protocol 38 (`26`): docs/TRANSPORT.md, "State updates" (a count and six
+`f32` slots, nought past the count).
+
+**Tests and figures** (linux-release, this machine):
+- `an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers`:
+  the prediction unarmed until the server's first word arms it; her
+  integral 0.333 against the server's 0.0014 before the word, the server's
+  to a float's rounding after; over the next 5 s her pitch 0.00000 degrees
+  off told, 0.053 not.
+- `a_speed_capture_one_end_alone…`: told, 0.009 and 0.008 degrees.
+- `a_prediction_told_its_aircraft_is_a_wreck…`: 0.000166 m in the last
+  second.
+- `a_state_packets_told_values_ride_with_a_count_and_are_read_exactly_or_refused`:
+  7 kept and 296 refused, asserted.
+- `every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps`: 16
+  aircraft, the F-35B alone telling (five).
+- **Seen red**: `put_told` taken out of the reconcile, the first three
+  failed (0.333 against 0.0014; 0.0223 m; 0.163 degrees). The prediction
+  arming from its own controller: the first failed ("unarmed until the
+  server's word"). The arming left out of her catalogue: it failed. The
+  packet reader's check of the slots past the count taken out: the packet
+  test failed. Each was put back.
+- `the_f35b_glides_round_its_tightest_orbit…` and
+  `the_f35b_stalls_where_its_own_model_said_it_would` pass again.
+
 - **Her law holds her flight path, not the path she had.** Its integrator
   takes up whatever trim her model needs. With her trim at nought, or let go
   by her STOVL law after converting back, her path settles off level by
@@ -128,13 +126,11 @@ assets/jsbsim/aircraft/f35b/f35b.xml):
   from settling: every start went untrimmed. So her trim is found on her
   pitch trim as before, and her starts are as before.
 - Her pitch trim and damper are added after the law, as before.
-- **Armed on her own state alone**: off her wheels, her STOVL selector off
-  (`fcs/stovl-cmd-norm`) and her doors shut (`fcs/stovl-pos-norm`), faded in
-  and out over 3 s. Whoever flies her stick flies it through the law. Armed
-  on who flies her (a person, no STOVL law), the server and the prediction
-  disagreed (above); armed as soon as her doors began to close, her STOVL
-  law, converting back, rose 25 ft past its bound and closed her doors at
-  96 ft.
+- **Armed by the server for a person's stick** (above), and wing-borne:
+  off her wheels, her STOVL selector off (`fcs/stovl-cmd-norm`) and her
+  doors shut (`fcs/stovl-pos-norm`), faded in and out over 3 s. Armed as
+  soon as her doors began to close, her STOVL law, converting back, rose
+  25 ft past its bound and closed her doors at 96 ft.
 - On her wheels and in STOVL mode her stick is her stabilator's, which her
   STOVL law and her take-off fly. The integrator is reset at weight nought,
   and held at its stops.
@@ -181,8 +177,9 @@ the body's load factor (`accelerations/Nz` against cos(pitch)) in place of
 the path's, her deceleration read as a load factor and she drifted 6 degrees
 in a minute.
 
-**Run here.** The new test, and the 209 F-35B tests above (with the law on
-`accelerations/Nz`: 205 passed); the four failures again with the law on
-her path's rate (still failing, figures above). Not run here: the rest of
-the suite, linux-debug's tests, `compiles_clean_under_clang`. The selftest
-(the C172P) flies no pitch law; its hash does not move.
+**Run here** (this machine's x86-64-v3 FMA builds). linux-release: 246 tests
+(`-R "f35b|stovl|hover|convert|vertical|wing_borne|told|pitch_law|a_state_packet|transport_document|gearstick|protocol_version"`),
+the four multi-process F-35B prediction tests among them: 243 passed, 3
+skipped (no copilot key). `compiles_clean_under_clang`: passed. The
+linux-debug quick tests: run by the pre-push hook. The selftest (the C172P) flies no pitch law;
+its hash does not move.

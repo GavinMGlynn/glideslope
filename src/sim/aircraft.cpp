@@ -1746,6 +1746,12 @@ void Aircraft::set_held_trim(double v) {
     }
 }
 
+void Aircraft::set_pitch_law_armed(bool armed) {
+    if (SGPropertyNode* n = node("fcs/pitch-law-armed")) {
+        n->setDoubleValue(armed ? 1.0 : 0.0);
+    }
+}
+
 namespace {
 
 // **A wheel is a leg of the undercarriage**: one that retracts, steers or

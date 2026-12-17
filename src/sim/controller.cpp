@@ -1508,9 +1508,12 @@ bool put_lift_system(Aircraft& aircraft, const LiftSystem& lift) {
     return true;
 }
 
-Controls apply(Aircraft& aircraft, Controller& controller) {
+Controls apply(Aircraft& aircraft, Controller& controller, Arming arming) {
     const Controls flown = controller.fly();
     aircraft.set_controls(flown);
+    if (arming == Arming::from_controller) {
+        aircraft.set_pitch_law_armed(controller.pitch_law_armed());
+    }
     if (const LiftSystem* lift = controller.lift()) {
         put_lift_system(aircraft, *lift);
     }

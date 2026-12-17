@@ -328,6 +328,7 @@
     </propulsion>
     <flight_control name="F-35B">
         <property value="0">fcs/pitch-law-integral</property>
+        <property value="0">fcs/pitch-law-armed</property>
         <channel name="Controls">
             <pure_gain name="Pitch Damper">
                 <input>velocities/q-aero-rad_sec</input>
@@ -337,6 +338,7 @@
             <fcs_function name="fcs/pitch-law-air-cmd">
                 <function>
                     <product>
+                        <property>fcs/pitch-law-armed</property>
                         <difference><value>1</value><property>gear/wow</property></difference>
                         <lt><property>fcs/stovl-cmd-norm</property><value>0.5</value></lt>
                         <le><property>fcs/stovl-pos-norm</property><value>0</value></le>
@@ -394,19 +396,6 @@
                     </difference>
                 </function>
             </fcs_function>
-            <fcs_function name="fcs/pitch-law-alpha-deg">
-                <function>
-                    <product><value>57.29577951308232</value><atan2>
-                        <difference><property>velocities/w-fps</property><sum><product><property>atmosphere/total-wind-north-fps</property><sum><product><cos><property>attitude/phi-rad</property></cos><sin><property>attitude/theta-rad</property></sin><cos><property>attitude/psi-rad</property></cos></product><product><sin><property>attitude/phi-rad</property></sin><sin><property>attitude/psi-rad</property></sin></product></sum></product><product><property>atmosphere/total-wind-east-fps</property><difference><product><cos><property>attitude/phi-rad</property></cos><sin><property>attitude/theta-rad</property></sin><sin><property>attitude/psi-rad</property></sin></product><product><sin><property>attitude/phi-rad</property></sin><cos><property>attitude/psi-rad</property></cos></product></difference></product><product><property>atmosphere/total-wind-down-fps</property><cos><property>attitude/phi-rad</property></cos><cos><property>attitude/theta-rad</property></cos></product></sum></difference>
-                        <difference><property>velocities/u-fps</property><sum><product><property>atmosphere/total-wind-north-fps</property><cos><property>attitude/theta-rad</property></cos><cos><property>attitude/psi-rad</property></cos></product><product><property>atmosphere/total-wind-east-fps</property><cos><property>attitude/theta-rad</property></cos><sin><property>attitude/psi-rad</property></sin></product><product><value>-1</value><property>atmosphere/total-wind-down-fps</property><sin><property>attitude/theta-rad</property></sin></product></sum></difference>
-                    </atan2></product>
-                </function>
-            </fcs_function>
-            <fcs_function name="fcs/pitch-law-alpha-over-deg">
-                <function>
-                    <difference><sum><property>fcs/pitch-law-alpha-deg</property><product><value>5.729577951308233</value><property>velocities/q-rad_sec</property></product></sum><value>20.0</value></difference>
-                </function>
-            </fcs_function>
             <fcs_function name="fcs/pitch-law-gain">
                 <function>
                     <min><value>3.0</value><max><value>0.15</value><quotient><value>135.0</value><max><value>1</value><property>aero/qbar-psf</property></max></quotient></max></min>
@@ -414,7 +403,7 @@
             </fcs_function>
             <fcs_function name="fcs/pitch-law-integrand">
                 <function>
-                    <product><min><property>fcs/pitch-law-g-error</property><product><value>-1.0</value><property>fcs/pitch-law-alpha-over-deg</property></product></min><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-weight</property></product>
+                    <product><property>fcs/pitch-law-g-error</property><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-weight</property></product>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-trigger">
@@ -445,7 +434,7 @@
                     <product>
                         <value>-1</value>
                         <property>fcs/pitch-law-weight</property>
-                        <difference><property>fcs/pitch-law-integral</property><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>velocities/q-aero-rad_sec</property></product><product><value>0.05</value><property>fcs/pitch-law-gain</property><max><value>0</value><property>fcs/pitch-law-alpha-over-deg</property></max></product></difference>
+                        <difference><property>fcs/pitch-law-integral</property><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>velocities/q-aero-rad_sec</property></product></difference>
                     </product>
                 </function>
             </fcs_function>
