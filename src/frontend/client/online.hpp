@@ -542,6 +542,10 @@ private:
     // on. Under her law, none: her law's step is begun on before the loop
     // (client main), and the first word does not begin her again.
     std::optional<long long> join_round_trip_;
+    // When, on this client's clock, the word that said her levers at joining
+    // was read: the span from there to the word her prediction is begun again
+    // on is her flight's building, said with it for a test to hold.
+    double join_levers_read_s_ = 0.0;
     // And its first correction since, as said, or none.
     const char* say_first_correction_ = nullptr;
     // Whether the next input sent is the first since joining again, taken
@@ -906,6 +910,7 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                             return static_cast<long long>(std::llround(
                                 at_s * static_cast<double>(sim::steps_per_second)));
                         };
+                        join_levers_read_s_ = joined->levers_read_s;
                         join_round_trip_ = frontend::steps_owed_on_levers(
                             step_of(joined->levers_asked_s), step_of(joined->levers_read_s),
                             static_cast<long long>(sim::most_owed_at_a_join));

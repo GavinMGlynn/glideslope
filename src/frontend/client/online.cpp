@@ -465,16 +465,28 @@ void Online::hear(Flight& flight) {
         // beginning again, and its flight's building and a round trip
         // uncounted (docs/status/
         // 2026-12-17-the-windows-join-on-her-levers-counts-her-levers-round-trip.md).
-        if (join_round_trip_ && !word.law && !word.levers && joined_levers_) {
-            const long long owed = *join_round_trip_;
+        // **Placed from the word that began her again**, whatever is flown
+        // on from it: the first figure is about this prediction's step
+        // nought, not the word she joined on.
+        if (join_round_trip_ && !word.law && !word.levers) {
             flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
-            flight.fly_held_on_law(static_cast<std::size_t>(owed),
-                                   frontend::held_as_told(*joined_levers_));
+            long long owed = 0;
+            if (joined_levers_) {
+                owed = *join_round_trip_;
+                flight.fly_held_on_law(static_cast<std::size_t>(owed),
+                                       frontend::held_as_told(*joined_levers_));
+            }
+            // And how long after her levers were read this word was, in
+            // steps: her flight's building, which begun again on this word
+            // and flown no further she would have been placed behind by.
+            const auto built = static_cast<long long>(std::llround(
+                (arrived_s_ - join_levers_read_s_) * static_cast<double>(sim::steps_per_second)));
             std::printf("glideslope: joined: begun on the word at %.3f s, %lld steps flown on "
-                        "from it on her held levers, her levers' round trip\n",
+                        "from it on her held levers, her levers' round trip; read %lld steps "
+                        "after her levers were\n",
                         static_cast<double>(word.server_steps) /
                             static_cast<double>(sim::steps_per_second),
-                        owed);
+                        owed, built);
             std::fflush(stdout);
         }
         join_round_trip_.reset();

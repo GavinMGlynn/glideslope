@@ -2150,8 +2150,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: a join whose giving takes seconds has her first words
       placed within a few stated steps, red counted as now.* Both clients
       count the round trip her asking for her levers took: glideslope_cli
-      -4 to 0 steps (#557), the window -2 to 3 quiet (515 and 601
-      before). Not done: the window's placing beside a loaded machine, its
+      -4 to 0 steps (#557), the window -2 to 3 quiet (a round trip, 25
+      to 28, before). Not done: the window's placing beside a loaded machine, its
       item below.
 - [ ] **Beside a loaded machine, a join's first words are placed past the
       bound**: with 40 busy loops on 20 threads, -8 to 382 steps. The
@@ -2165,9 +2165,17 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       her again, throwing away what was flown before it; the round trip is
       now flown from that word. *Verification: the window's S.23 join, giving
       held 600 steps and none, first words within 6 steps; red as now.*
-      -2 to 3 quiet (515 and 601 before). Not done: beside 40 busy loops
-      runs with the giving held were 11, 12 and -7 off; the scenes say the
-      figure, unbounded.
+      The 449 was measured against the word she joined on; against the
+      word that began her again she was a round trip behind (25 and 28),
+      now -2 to 3 quiet. Not done: beside 40 busy loops runs with the giving
+      held were -25 to 21 off, the server letting slip or catching up after
+      the word; the scenes hold the round trip flown and say the figure.
+- [ ] **The window, begun again on her first word in the loop, keeps the
+      engines and flight controls of the word she joined on**: a join that
+      is given them (`GIVEN_STATE`) has them put on at that word's step,
+      and the start again on a later word flies on from them, not the
+      server's at that word. *Verification: a join given her engines, her
+      first correction as small as a take-over's; red as now.*
 - [ ] **A join under her law overshoots when her giving slips**: both
       clients count her steps owed from her initiation, so steps the
       server let slip are flown anyway (-179 and -180, 180 let slip).

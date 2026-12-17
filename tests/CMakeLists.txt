@@ -3297,27 +3297,28 @@ set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_whose_giving_
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving)
 # **And the client with the window, joining the same S.23**, with her
-# giving held 600 steps and without: where her first words were placed,
-# said, not held to a bound (the script says why; the rule's bound is held in
+# giving held 600 steps and without: her levers' round trip flown on from the
+# word that began her prediction again, and where her first words were placed
+# said, held to no bound (the script says why; the rule's bound is held in
 # the unit tests, frontend::steps_owed_on_levers). Same script, WINDOW.
-add_test(NAME the_client_with_the_window_joining_a_short_s23_says_where_her_first_words_were_placed
+add_test(NAME the_client_with_the_window_joining_a_short_s23_flies_her_levers_round_trip_on_from_the_word_she_began_on
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23 -DPORT=25009
         -DWINDOW=1 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(the_client_with_the_window_joining_a_short_s23_says_where_her_first_words_were_placed
+set_tests_properties(the_client_with_the_window_joining_a_short_s23_flies_her_levers_round_trip_on_from_the_word_she_began_on
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23)
-add_test(NAME the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_says_where_her_first_words_were_placed
+add_test(NAME the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_flies_her_levers_round_trip_on_from_the_word_she_began_on
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23_giving -DPORT=25096
         -DWINDOW=1 -DGIVING=600 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
-set_tests_properties(the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_says_where_her_first_words_were_placed
+set_tests_properties(the_client_with_the_window_joining_a_short_s23_whose_giving_is_held_five_seconds_flies_her_levers_round_trip_on_from_the_word_she_began_on
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_window_joins_s23_giving)
 # **And either client, taking an aircraft over or back while her flaps are

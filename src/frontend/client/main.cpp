@@ -2409,9 +2409,9 @@ static int run_program(int argc, char** argv) {
             std::fflush(stdout);
         } else if (online && joined && joined->law && flight && flight->predicting()) {
             // **Not told what the server holds her on** (`GIVEN_STATE`
-            // unsaid, or her levers): nothing to fly the steps owed on, so
-            // none are flown, and said - her prediction begins on her law's
-            // step and is put right by the server's words.
+            // unsaid): nothing to fly the steps owed on, so none are flown,
+            // and said - her prediction begins on her law's step and is put
+            // right by the server's words.
             std::printf("glideslope: stovl: flown no steps on her law before its first input: "
                         "the server did not say what it holds her on\n");
             std::fflush(stdout);
