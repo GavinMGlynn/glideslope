@@ -18,7 +18,8 @@
 # 2026-12-14: the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch estimated, not measured: the command-line client's lost scene's 125 s and a fifth more, for the window drawing beside it
 # 2026-12-15: the_client_with_the_window_joining_an_f35b_on_her_key braked and too-heavy-to-hover scenes estimated, not measured: the command-line client's scenes' 125 s and a fifth more, for the window drawing beside it; the braked scene raised to the 191 s it took on Linux debug here, the others in proportion
 # 2026-12-17: a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed estimated, not measured, until a green run measures it: the unslipped S.23 join's figure and the 5 s its giving is held up
-# 2026-12-17: estimated, not measured, until a green run measures them: the F-35B joined again from a new port at the lost-datagram join scene's figure and 45 s for its second join; the S.23 through a 600 ms relay at her unslipped join's figure and 10 s; the S.23 joined asking no levers at her unslipped join's figure, and with her giving held at the held-giving scene's
+# 2026-12-17: estimated, not measured, until a green run measures them, at their local linux-debug shares of their twins: the F-35B joined again from a new port at the lost-datagram join scene's figure times 1.15 (135 s against 117), the S.23 through a 600 ms relay at her unslipped join's times 1.2 (32 s against 27); the S.23 joined asking no levers at her unslipped join's figure, and with her giving held at the held-giving scene's (27 and 32 s locally, as theirs)
+# 2026-12-17: four quick tests estimated at 1 s, not the 60 an unmeasured test counts: the two unit tests of a join's asking answered and a rejoin's copy heard (0.09 and 0.08 s locally), and the relay's two refusals (0.01 s)
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 33 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -267,12 +268,12 @@
 1 a_client_flying_again_from_before_a_blends_end_flies_the_servers_air
 8 a_client_hears_where_every_aircraft_is
 1 a_client_joining_32_stations_each_mid_blend_over_several_reports_flies_the_servers_air
-35 a_client_joining_a_short_s23_through_a_relay_slower_than_a_seconds_round_trip_counts_the_trip_of_the_asking_her_levers_answer
+30 a_client_joining_a_short_s23_through_a_relay_slower_than_a_seconds_round_trip_counts_the_trip_of_the_asking_her_levers_answer
 30 a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
 25 a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out
 129 a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out
 1 a_client_joining_after_the_rain_flies_the_wet_runway_the_server_does
-170 a_client_joining_an_f35b_again_from_a_new_port_counts_the_steps_owed_from_the_initiation_it_joined_again_by
+144 a_client_joining_an_f35b_again_from_a_new_port_counts_the_steps_owed_from_the_initiation_it_joined_again_by
 3 a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_the_servers_law_state
 125 a_client_joining_an_f35b_mid_bank_predicts_her_from_the_servers_law_state
 125 a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state
@@ -456,6 +457,7 @@
 1 a_j3cub_in_13_kt_across_is_refused_by_her_learnt_landings_gate_and_a_pa28_is_not
 315 a_j3cub_is_put_on_final_only_inside_her_measured_wind_limits_and_at_her_gate_thirty_seconds_on_inside_them
 2 a_join_that_comes_to_nothing_says_how
+1 a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
 1 a_json_value_is_written_as_rfc_8259_has_it_and_reads_back_the_same
 1 a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it
 1 a_key_written_down_and_read_back_is_the_same_key
@@ -766,6 +768,7 @@
 1 a_session_is_held_to_its_stated_rates_on_a_clock_the_test_sets
 1 a_session_is_never_fewer_than_one_player_or_more_than_four
 1 a_session_joined_again_hands_up_nothing_of_the_one_let_go
+1 a_session_joined_again_keeps_when_the_copy_the_server_heard_first_was_sent
 1 a_session_whose_metar_reports_a_runway_icy_refuses_a_landing_on_it_long_enough_wet
 1 a_session_whose_metar_reports_rain_refuses_a_runway_long_enough_dry_but_short_wet
 1 a_shader_that_keeps_sdl_gpus_layout_compiles
@@ -2282,6 +2285,8 @@
 1 the_protocol_version_moves_with_the_collision_ground
 2 the_relay_fails_when_it_gives_up_with_its_input_still_open
 16 the_relay_passes_on_what_its_server_sent_before_it_went
+1 the_relay_refuses_to_show_a_client_from_a_new_port_beside_the_hold_that_forges_nothing
+1 the_relay_refuses_to_show_a_client_from_a_new_port_without_a_forged_refusal
 1 the_rotation_loops_stick_per_degree_a_second_is_read_and_refused_outside_0_to_1
 1 the_rotation_rate_a_take_off_is_held_to_is_read_and_refused_outside_0_to_10
 1 the_runways_a_plan_may_land_on_are_the_nearest_airports_whole_and_no_more_than_the_caps
