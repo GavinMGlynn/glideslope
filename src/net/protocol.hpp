@@ -149,7 +149,12 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // and the watched aircraft's controls in a state update saying the number of
 // the asking they answer, so that a client that asked again counts the round
 // trip of the one answered (2026-12-17).
-inline constexpr std::uint8_t protocol_version = 38;
+// Version 39 (`27`): the same ground, and what of her flight controls her
+// catalogue tells in every own motion - an F-35B's wing-borne pitch law's
+// integrator - so that a prediction whose stick once differed from the
+// server's is put back to the server's law, not left on its own
+// (2026-12-17).
+inline constexpr std::uint8_t protocol_version = 39;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

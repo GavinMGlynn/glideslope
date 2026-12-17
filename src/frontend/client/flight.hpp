@@ -370,7 +370,8 @@ public:
     // where the server holds it and not flown (sim::Prediction::hear_wrecked);
     // `stovl_height_asked_ft`, the height the server's STOVL law was asked to
     // hold, and `stovl_carried`, its autopilot's pitch integral and speed
-    // held, put on this client's where one flies her (sim::Prediction).
+    // held, put on this client's where one flies her (sim::Prediction); and
+    // `told`, what of her flight controls the server tells (Aircraft::told).
     // **A prediction gone to a number not finite is let go of**
     // (sim::Prediction::lost): said once for each thing it went to, and the
     // server's motion taken back as on a fresh start (adopt). Whether it was.
@@ -403,7 +404,8 @@ public:
                                           std::optional<int> engine_stopped = std::nullopt,
                                           bool wrecked = false,
                                           std::optional<double> stovl_height_asked_ft = std::nullopt,
-                                          const sim::Transition::Carried& stovl_carried = {});
+                                          const sim::Transition::Carried& stovl_carried = {},
+                                          const std::vector<double>& told = {});
     // **The prediction error**, as glideslope_cli measures it: where the
     // server says the aircraft was at a step against where this client had
     // flown it to by then, for each word heard once the clocks' difference

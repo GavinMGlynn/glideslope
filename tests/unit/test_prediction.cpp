@@ -3838,6 +3838,7 @@ GLIDESLOPE_TEST(a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_se
         std::size_t into = 0;
         std::uint64_t steps = 0;
         bool wrecked = false;
+        std::vector<double> told; // what of her flight controls it tells
     };
     constexpr std::size_t delay_inputs = 3;
     constexpr std::size_t most_replayed = (delay_inputs + 1) * 4;
@@ -3904,12 +3905,14 @@ GLIDESLOPE_TEST(a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_se
             }
         }
         // Four steps into the input it applied: the clocks' difference nothing.
-        on_the_way.push_back({server.motion(), sequence, 4, steps, wrecked_at && !again_at});
+        on_the_way.push_back(
+            {server.motion(), sequence, 4, steps, wrecked_at && !again_at, server.told()});
         if (on_the_way.size() > delay_inputs) {
             const Word w = on_the_way.front();
             on_the_way.pop_front();
             p.hear_wrecked(w.wrecked);
-            const Prediction::Correction c = p.reconcile(w.motion, w.applied, w.into, w.steps);
+            const Prediction::Correction c = p.reconcile(w.motion, w.applied, w.into, w.steps,
+                                                         std::nullopt, {}, std::nullopt, w.told);
             longest_replay = std::max(longest_replay, c.replayed);
             if (w.wrecked) {
                 furthest_held_m = std::max(furthest_held_m, glideslope::sim::how_far_apart_m(
@@ -5623,6 +5626,165 @@ GLIDESLOPE_TEST(a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_
     check(cases == 2, "mid-bank and hovering, told: " + std::to_string(cases));
 }
 
+// **What of her flight controls an aircraft's catalogue tells is what her
+// replay keeps, and only the F-35B tells any** (sim::Aircraft::told): every
+// aircraft in the catalogue loaded, and each told name found among the
+// values her replay keeps - or her loading would throw. The F-35B tells her
+// pitch law's four; the others none. Coverage asserted: every entry.
+GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps) {
+    const auto catalogue = glideslope::sim::read_catalogue(data());
+    std::size_t walked = 0;
+    std::size_t telling = 0;
+    for (const glideslope::sim::CatalogueEntry& e : catalogue) {
+        check(e.told.size() <= glideslope::sim::most_told, e.model + " tells too many");
+        Aircraft a(data() / "jsbsim", e.model);
+        std::vector<double> told;
+        try {
+            told = a.told();
+        } catch (const std::exception& x) {
+            check(false, e.model + ": " + x.what());
+        }
+        check(told.size() == e.told.size(), e.model + " tells what her catalogue names");
+        if (e.model == "f35b") {
+            check(e.told == std::vector<std::string>{"fcs/pitch-law-integral/sum",
+                                                     "fcs/pitch-law-integral",
+                                                     "fcs/pitch-law-path-rate/last-input",
+                                                     "fcs/pitch-law-air"},
+                  "the F-35B tells her pitch law's integrator, its output, her path a step "
+                  "before, and the law's weight");
+        } else {
+            check(e.told.empty(), e.model + " tells nothing: no law in her model needs it");
+        }
+        telling += e.told.empty() ? 0U : 1U;
+        ++walked;
+    }
+    std::printf("  %zu aircraft in the catalogue, %zu telling values of her flight controls\n",
+                walked, telling);
+    check(walked == catalogue.size() && walked >= 15 && telling == 1,
+          std::to_string(walked) + " walked of " + std::to_string(catalogue.size()) + ", " +
+              std::to_string(telling) + " telling");
+}
+
+// **An F-35B's pitch law told by the server's word is put on her
+// prediction, and her prediction then flies the server's law** (the review
+// of the item "Wing-borne, an F-35B's stick is her stabilator's"). Built: a
+// server and a prediction, the same F-35B at 3,000 ft and 300 KCAS, trimmed,
+// flown on the same inputs one a step until her law has faded in (4 s);
+// then for a second the prediction's stick a fifth back and the server's
+// centred - the two integrators apart, asserted - and centred on both from
+// there. A word of the server's motion at that step, placed at it so that
+// nothing is flown again: told her law, each of the four values is the
+// server's to a float's rounding; told nothing, her integrator is as far
+// off as before. Then both fly 5 s more on the same inputs, a word every
+// fifth step, her pitch held against the server's before each word from a
+// second on (her surfaces' actuators, which no word tells, settled): told,
+// within 0.001 degree at every word (measured: nought to five places);
+// told nothing, more than 0.02 off at some word (measured 0.053), the
+// situation built, asserted.
+GLIDESLOPE_TEST(an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers) {
+    const auto start = [](Aircraft& a) {
+        a.set_terrain(flat_ground());
+        InitialConditions ic;
+        ic.latitude_deg = -33.98;
+        ic.longitude_deg = 151.1772;
+        ic.heading_deg = 0.0;
+        ic.altitude_ft = 3000.0;
+        ic.terrain_elevation_ft = 0.0;
+        ic.airspeed_kts = 300.0;
+        ic.gear = 0.0;
+        ic.trim = true;
+        a.initialize(ic);
+    };
+    constexpr int faded = 4 * 120;
+    constexpr int nudged = 120;
+    constexpr int after = 5 * 120;
+    struct Flown {
+        std::vector<double> before; // the prediction's told values before the word
+        std::vector<double> told;   // after it
+        std::vector<double> server;
+        std::size_t replayed = 0;
+        double worst_pitch_deg = 0.0;
+        double worst_m = 0.0;
+        int words = 0;
+    };
+    const auto fly = [&](bool tell) {
+        Aircraft server(data() / "jsbsim", "f35b");
+        Aircraft client(data() / "jsbsim", "f35b");
+        start(server);
+        start(client);
+        const Controls trimmed = glideslope::sim::trimmed_controls(server);
+        Prediction p(client);
+        std::uint32_t sequence = 0;
+        const auto both = [&](const Controls& here, const Controls& there) {
+            ++sequence;
+            server.set_controls(there);
+            server.step();
+            p.step(sequence, here);
+        };
+        Controls back = trimmed;
+        back.elevator = trimmed.elevator + 0.2;
+        for (int i = 0; i < faded; ++i) both(trimmed, trimmed);
+        for (int i = 0; i < nudged; ++i) both(back, trimmed);
+        Flown out;
+        out.server = server.told();
+        out.before = client.told();
+        const auto as_sent = [](const std::vector<double>& v) {
+            std::vector<double> w;
+            for (const double x : v) w.push_back(static_cast<double>(static_cast<float>(x)));
+            return w;
+        };
+        const Prediction::Correction c =
+            p.reconcile_placed(server.motion(), sequence, p.steps(), std::nullopt, {},
+                               std::nullopt, tell ? as_sent(server.told()) : std::vector<double>{});
+        out.replayed = c.replayed;
+        out.told = client.told();
+        for (int i = 0; i < after; ++i) {
+            both(trimmed, trimmed);
+            if (i % 5 != 4) continue;
+            // Where she had flown herself since the word before, held against
+            // the server, from a second on - her surfaces' actuators, which
+            // no word tells, settled on the same stick; then put right.
+            if (i >= 120) out.worst_pitch_deg = std::max(
+                out.worst_pitch_deg, std::abs(client.state().pitch_deg - server.state().pitch_deg));
+            if (i >= 120) out.worst_m = std::max(out.worst_m,
+                                   glideslope::sim::how_far_apart_m(server.state(), client.state()));
+            (void)p.reconcile_placed(server.motion(), sequence, p.steps(), std::nullopt, {},
+                                     std::nullopt,
+                                     tell ? as_sent(server.told()) : std::vector<double>{});
+            ++out.words;
+        }
+        return out;
+    };
+    const Flown told = fly(true);
+    const Flown not_told = fly(false);
+    check(told.server.size() == 4 && told.before.size() == 4 && told.told.size() == 4,
+          "four values told");
+    std::printf("  her integral: the server's %.6f, the prediction's %.6f before the word, %.6f "
+                "told and %.6f not; over %d words at most %.5f degrees and %.5f m off told, "
+                "%.5f and %.5f not\n",
+                told.server[0], told.before[0], told.told[0], not_told.told[0], told.words,
+                told.worst_pitch_deg, told.worst_m, not_told.worst_pitch_deg, not_told.worst_m);
+    check(std::abs(told.before[0] - told.server[0]) > 0.01,
+          "the two integrators were apart before the word: " +
+              std::to_string(std::abs(told.before[0] - told.server[0])));
+    check(told.replayed == 0 && not_told.replayed == 0, "nothing was flown again at the word");
+    for (std::size_t k = 0; k < 4; ++k) {
+        check(std::abs(told.told[k] - told.server[k]) <= 1e-6 * std::max(1.0, std::abs(told.server[k])),
+              "told, value " + std::to_string(k) + " is the server's: " +
+                  std::to_string(told.told[k]) + " against " + std::to_string(told.server[k]));
+    }
+    check(std::abs(not_told.told[0] - not_told.server[0]) > 0.01,
+          "told nothing, her integrator stays apart");
+    check(told.words == after / 5 && not_told.words == after / 5,
+          std::to_string(told.words) + " words, not " + std::to_string(after / 5));
+    check(told.worst_pitch_deg <= 0.001 && told.worst_m <= 0.0001,
+          "told, her pitch " + std::to_string(told.worst_pitch_deg) + " degrees off and she " +
+              std::to_string(told.worst_m) + " m");
+    check(not_told.worst_pitch_deg > 0.02,
+          "told nothing, her pitch only " + std::to_string(not_told.worst_pitch_deg) +
+              " degrees off: the situation was not built");
+}
+
 // **A speed capture one end alone took up is put right by the next word**
 // (docs/status, 2026-12-09-stovl-capture-told). Her law's wing-borne autopilot,
 // slowing towards the speed asked, takes up its capture as her speed's trend
@@ -5684,6 +5846,7 @@ GLIDESLOPE_TEST(a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_
         std::optional<double> height_ft;
         Transition::Carried carried;
         std::optional<Controller::LawState> law;
+        std::vector<double> told; // as the wire carries it (Aircraft::told)
         double pitch_deg = 0.0;
         bool holding = false;
     };
@@ -5703,6 +5866,9 @@ GLIDESLOPE_TEST(a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_
         At now;
         now.motion = server_aircraft.motion();
         now.pitch_deg = server_aircraft.state().pitch_deg;
+        for (const double v : server_aircraft.told()) {
+            now.told.push_back(static_cast<double>(static_cast<float>(v)));
+        }
         if (const Transition* t = server.transition()) {
             now.height_ft =
                 static_cast<double>(static_cast<float>(server.stovl_height_asked_ft()));
@@ -5741,7 +5907,7 @@ GLIDESLOPE_TEST(a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_
         check(law && law->law.autopilot_carries, "a wing-borne autopilot flies her when told");
         law->law.autopilot_carries->numbers[trend] += nudge;
         (void)client.reconcile(begun.motion, 0, 0, static_cast<std::uint64_t>(from + 1),
-                               begun.height_ft, begun.carried, law);
+                               begun.height_ft, begun.carried, law, begun.told);
         Flight out;
         std::vector<std::pair<std::array<double, 3>, double>> here;
         std::vector<double> errors_m;
@@ -5762,7 +5928,8 @@ GLIDESLOPE_TEST(a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_
                 carried.speed_held.reset();
             }
             (void)client.reconcile(said.motion, static_cast<std::uint32_t>(word + 1), 1,
-                                   static_cast<std::uint64_t>(word + 1), said.height_ft, carried);
+                                   static_cast<std::uint64_t>(word + 1), said.height_ft, carried,
+                                   std::nullopt, said.told);
             if (word < settled) {
                 continue;
             }

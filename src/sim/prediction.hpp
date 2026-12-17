@@ -31,6 +31,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace glideslope::sim {
 
@@ -184,11 +185,21 @@ public:
     // just loaded, the fan's doors shut, the prediction's own law was made
     // wing-borne whatever the server's was, and level where the server's
     // held her pilot's bank.
+    //
+    // **And what of her flight controls the server tells** (`told`,
+    // Aircraft::told): the state of a law in her model - an F-35B's pitch
+    // law's integrator - put on her after what was held is put back, before
+    // the steps are flown again. Her own, flown on, stayed wherever her
+    // stick had once taken it: the server's and hers apart for good once
+    // the two ends' sticks had differed (docs/status, 2026-12-17). Empty
+    // tells nothing; the wrong number of them, or one not a number, loses
+    // the prediction.
     Correction reconcile(const Motion& server, std::uint32_t last_applied,
                          std::size_t steps_into, std::uint64_t server_steps,
                          std::optional<double> stovl_height_asked_ft = std::nullopt,
                          const Transition::Carried& stovl_carried = {},
-                         const std::optional<Controller::LawState>& stovl_law = std::nullopt);
+                         const std::optional<Controller::LawState>& stovl_law = std::nullopt,
+                         const std::vector<double>& told = {});
     // **The same, from a word already placed** - by `hear_clock` as it was
     // read, `placed_at` being what that returned - so that its clocks'
     // difference is not taken twice. A client holds a word placed past the
@@ -200,7 +211,8 @@ public:
                                 std::optional<std::uint64_t> placed_at,
                                 std::optional<double> stovl_height_asked_ft = std::nullopt,
                                 const Transition::Carried& stovl_carried = {},
-                                const std::optional<Controller::LawState>& stovl_law = std::nullopt);
+                                const std::optional<Controller::LawState>& stovl_law = std::nullopt,
+                                const std::vector<double>& told = {});
     // **What a word says of the clocks' difference, and nothing else**: the
     // sample `reconcile` above takes from it, for a word that is not the
     // newest of those heard together. Put right from each of them in turn,

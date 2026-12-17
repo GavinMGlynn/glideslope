@@ -5019,6 +5019,11 @@ public:
                     std::max(0.0, a.controller->stovl_height_asked_ft()));
                 glideslope::frontend::say_carried(a.controller->transition()->carried(), out);
             }
+            // **And what of her flight controls her catalogue tells**
+            // (sim::Aircraft::told): an F-35B's pitch law's integrator,
+            // which her prediction flew on from its own (docs/status,
+            // 2026-12-17).
+            out.told = glideslope::frontend::told_said(a.aircraft->told());
             return out;
         }
         return std::nullopt;

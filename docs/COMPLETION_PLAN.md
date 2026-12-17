@@ -1886,9 +1886,16 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       at 200 KCAS dives her as before. *Verification: wing-borne at 200
       KCAS, the stick centred and no trim, she holds her flight path within
       a stated band for a minute.* In progress 2026-12-17: her stick
-      asks a load factor and the minute holds (docs/status); not ticked:
-      the law's integrator is not put right by the server's words, and her
-      AI's tightest glide stalls through it - three tests red.
+      asks a load factor and the minute holds, and the server's words now
+      carry her law's state (protocol 38) (docs/status); not ticked: her
+      angle-of-attack limiter swings past its band, and her AI's tightest
+      glide at 188 kt no longer stalls but does not go round.
+- [ ] **An F-35B's autopilot flies her stick as a stabilator through her
+      pitch law**: its elevator trim integral runs in series with the law's,
+      and at 188 kt round her tightest orbit she slows to 132 kt where
+      main's held 174. *Verification: her glides of 188 to 204 kt go round
+      her tightest orbit unstalled, at angles of attack within 2 degrees of
+      main's.*
 - [ ] **A heavy F-35B's server holds a STOVL law from her first step, her
       client's prediction only from selection**: in
       `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`

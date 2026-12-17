@@ -644,6 +644,8 @@ private:
         // And its autopilot's pitch integral and speed held
         // (sim::Transition::Carried).
         sim::Transition::Carried stovl_carried;
+        // And what of her flight controls it tells (sim::Aircraft::told).
+        std::vector<double> told;
         // The server's word that one of its engines has stopped, and which.
         std::optional<int> engine_stopped;
         // And that it is a wreck (sim::Prediction::hear_wrecked).

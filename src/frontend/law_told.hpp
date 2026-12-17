@@ -8,6 +8,7 @@
 // that the three cannot carry it differently.
 
 #include "net/state.hpp"
+#include "sim/catalogue.hpp"
 #include "sim/controller.hpp"
 #include "sim/transition.hpp"
 
@@ -16,8 +17,11 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <vector>
 
 namespace glideslope::frontend {
+
+static_assert(net::most_told == sim::most_told, "the wire tells what a catalogue may name");
 
 // The controls the law last gave her that the wire carries, in its order.
 inline std::array<double*, 9> told_controls(sim::Controls& c) {
@@ -48,6 +52,18 @@ inline sim::Transition::Carried carried_told(const net::OwnMotion& m) {
                           static_cast<double>(held.throttle_integral)};
     }
     return out;
+}
+
+// **What of her flight controls every word tells** (sim::Aircraft::told),
+// as the wire carries it and as a prediction takes it.
+inline std::vector<float> told_said(const std::vector<double>& told) {
+    std::vector<float> out;
+    out.reserve(told.size());
+    for (const double v : told) out.push_back(static_cast<float>(v));
+    return out;
+}
+inline std::vector<double> told_heard(const net::OwnMotion& m) {
+    return {m.told.begin(), m.told.end()};
 }
 
 inline net::LawState law_said(const sim::Controller::LawState& s, std::uint8_t aircraft,

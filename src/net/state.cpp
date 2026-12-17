@@ -56,8 +56,9 @@ bool own_motion_is_one(const OwnMotion& m) {
     for (const float v : m.attitude) numbers = numbers && a_number(v);
     for (const float v : m.uvw_mps) numbers = numbers && a_number(v);
     for (const float v : m.pqr_radps) numbers = numbers && a_number(v);
-    return numbers && a_height_asked(m.stovl_height_asked_ft) && a_pitch_integral(m) &&
-           a_speed_held(m);
+    for (const float v : m.told) numbers = numbers && a_number(v);
+    return numbers && m.told.size() <= most_told && a_height_asked(m.stovl_height_asked_ft) &&
+           a_pitch_integral(m) && a_speed_held(m);
 }
 
 // A client's own motion as a state update carries it (and `LAW_STATE`).
@@ -84,6 +85,12 @@ void write_own_motion(Writer& w, const OwnMotion& m) {
     w.u8(static_cast<std::uint8_t>((held.holding ? 1 : 0) | (held.early ? 2 : 0)));
     w.f32(held.climb_limit_fpm);
     w.f32(held.throttle_integral);
+    // The told values' count, and every slot - nought past the count, so
+    // that what is read writes back to the same bytes.
+    w.u8(static_cast<std::uint8_t>(m.told.size()));
+    for (std::size_t i = 0; i < most_told; ++i) {
+        w.f32(i < m.told.size() ? m.told[i] : 0.0F);
+    }
 }
 
 bool read_own_motion(Reader& r, OwnMotion& m) {
@@ -106,9 +113,21 @@ bool read_own_motion(Reader& r, OwnMotion& m) {
     const std::uint8_t held = r.u8();
     m.stovl_speed_held.climb_limit_fpm = r.f32();
     m.stovl_speed_held.throttle_integral = r.f32();
-    if (!r.ok() || has_integral > 1 || held > 3) {
+    const std::uint8_t told = r.u8();
+    std::array<float, most_told> slots{};
+    for (float& v : slots) {
+        v = r.f32();
+    }
+    if (!r.ok() || has_integral > 1 || held > 3 || told > most_told) {
         return false;
     }
+    // None past the count is written as nought, every bit of it.
+    for (std::size_t i = told; i < most_told; ++i) {
+        if (!every_bit_nought(slots[i])) {
+            return false;
+        }
+    }
+    m.told.assign(slots.begin(), slots.begin() + told);
     m.stovl_speed_held.holding = (held & 1U) != 0;
     m.stovl_speed_held.early = (held & 2U) != 0;
     if (has_integral == 1) {

@@ -341,6 +341,7 @@ CatalogueFacts from_catalogue(const std::filesystem::path& data, const std::stri
         found.yaw_damper_per_degps = e.yaw_damper_per_degps;
         found.brakes = e.brakes;
         found.squat_switch = e.squat_switch;
+        found.told = e.told;
         found.rudder_integral_rate = e.rudder_integral_rate;
         const std::filesystem::path figures = data / "figures" / (model + ".xml");
         if (std::filesystem::is_regular_file(figures)) {
@@ -707,6 +708,7 @@ Aircraft::Aircraft(const std::filesystem::path& jsbsim_root, const std::string& 
       model_(model),
       exec_(quiet_exec()) {
     nodes_ = PropertyNodes(exec_->GetPropertyManager()->GetNode());
+    told_names_ = catalogue.told;
     const std::u8string utf8 = jsbsim_root.u8string();
     const SGPath root = SGPath::fromUtf8(std::string(utf8.begin(), utf8.end()));
     exec_->SetRootDir(root);
@@ -2792,6 +2794,65 @@ void Aircraft::find_replay_nodes() {
     // After the nodes' own.
     for (const auto& [name, value] : replay_histories_) {
         replay_names_.push_back(name);
+    }
+    // **Her catalogue's names are a property's own**, where a replay name
+    // may carry the walk's indices (`fcs[0]/pitch-law-air[0]`).
+    const auto plain = [](std::string name) {
+        for (std::size_t at = name.find("[0]"); at != std::string::npos; at = name.find("[0]")) {
+            name.erase(at, 3);
+        }
+        return name;
+    };
+    for (const std::string& name : told_names_) {
+        std::size_t at = replay_names_.size(); // none
+        for (std::size_t i = 0; i < replay_names_.size(); ++i) {
+            if (plain(replay_names_[i]) == name) {
+                at = i;
+                break;
+            }
+        }
+        told_at_.push_back(at);
+    }
+}
+
+// Each told value's place in ReplayState::controls, or the first her
+// catalogue names that she has not.
+void Aircraft::find_told() const {
+    const_cast<Aircraft*>(this)->find_replay_nodes();
+    for (std::size_t k = 0; k < told_at_.size(); ++k) {
+        if (told_at_[k] >= replay_names_.size()) {
+            throw std::runtime_error(model_ + "'s catalogue tells " + told_names_[k] +
+                                     ", which is none of the values her replay keeps");
+        }
+    }
+}
+
+std::vector<double> Aircraft::told() const {
+    find_told();
+    std::vector<double> out;
+    out.reserve(told_at_.size());
+    for (const std::size_t i : told_at_) {
+        out.push_back(i < replay_nodes_.size()
+                          ? replay_nodes_[i]->getDoubleValue()
+                          : *replay_histories_[i - replay_nodes_.size()].second);
+    }
+    return out;
+}
+
+void Aircraft::put_told(const std::vector<double>& values) {
+    find_told();
+    if (values.size() != told_at_.size()) {
+        throw std::invalid_argument("told " + std::to_string(values.size()) + " values of " +
+                                    model_ + "'s flight controls, not her " +
+                                    std::to_string(told_at_.size()));
+    }
+    for (std::size_t k = 0; k < values.size(); ++k) {
+        const std::size_t i = told_at_[k];
+        if (i < replay_nodes_.size()) {
+            replay_nodes_[i]->setDoubleValue(values[k]);
+        } else {
+            *replay_histories_[i - replay_nodes_.size()].second = values[k];
+        }
     }
 }
 

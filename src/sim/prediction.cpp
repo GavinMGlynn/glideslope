@@ -299,10 +299,11 @@ Prediction::Correction Prediction::reconcile(const Motion& server,
                                              std::uint64_t server_steps,
                                              std::optional<double> stovl_height_asked_ft,
                                              const Transition::Carried& stovl_carried,
-                                             const std::optional<Controller::LawState>& stovl_law) {
+                                             const std::optional<Controller::LawState>& stovl_law,
+                                             const std::vector<double>& told) {
     return reconcile_placed(server, last_applied,
                             hear_clock(last_applied, steps_into, server_steps),
-                            stovl_height_asked_ft, stovl_carried, stovl_law);
+                            stovl_height_asked_ft, stovl_carried, stovl_law, told);
 }
 
 Prediction::Correction Prediction::reconcile_placed(const Motion& server,
@@ -310,7 +311,8 @@ Prediction::Correction Prediction::reconcile_placed(const Motion& server,
                                                     std::optional<std::uint64_t> placed_at,
                                                     std::optional<double> stovl_height_asked_ft,
                                                     const Transition::Carried& stovl_carried,
-                                                    const std::optional<Controller::LawState>& stovl_law) {
+                                                    const std::optional<Controller::LawState>& stovl_law,
+                                                    const std::vector<double>& told) {
     const AircraftState was = aircraft_.state();
     Correction out;
     out.at_step = placed_at;
@@ -353,6 +355,12 @@ Prediction::Correction Prediction::reconcile_placed(const Motion& server,
         } else if (stovl_carried.speed_held &&
                    !std::isfinite(stovl_carried.speed_held->throttle_integral)) {
             lost_ = Lost{"the server's word's stovl throttle_integral", flying_step_};
+        } else if (const auto odd = std::find_if(told.begin(), told.end(),
+                                                 [](double v) { return !std::isfinite(v); });
+                   odd != told.end()) {
+            lost_ = Lost{"the server's word's told value " +
+                             std::to_string(odd - told.begin()),
+                         flying_step_};
         }
     }
     if (lost_) {
@@ -360,12 +368,21 @@ Prediction::Correction Prediction::reconcile_placed(const Motion& server,
     }
     aircraft_.set_motion(server);
     as_at_first_held();
+    // What of her flight controls the server tells, on what was held.
+    if (!told.empty()) {
+        try {
+            aircraft_.put_told(told);
+        } catch (const std::invalid_argument& e) {
+            lost_ = Lost{std::string("the server's word: ") + e.what(), flying_step_};
+            return out;
+        }
+    }
     // The server's height asked, where a law flies her here too.
     if (laws_ && laws_->transition() && stovl_height_asked_ft) {
-        Controller::PilotsLaws told = laws_->pilots_laws();
-        told.stovl_height_ft = *stovl_height_asked_ft;
-        told.stovl->carry(stovl_carried);
-        laws_->restore(told);
+        Controller::PilotsLaws said = laws_->pilots_laws();
+        said.stovl_height_ft = *stovl_height_asked_ft;
+        said.stovl->carry(stovl_carried);
+        laws_->restore(said);
     }
     if (laws_ && stovl_law && aircraft_.has_lift_system()) {
         laws_->take_law(*stovl_law);

@@ -418,6 +418,8 @@ struct CatalogueFacts {
     std::optional<WheelBrakes> brakes;
     // Her gear held down while any wheel bears weight (`squat-switch`).
     bool squat_switch = false;
+    // What of her flight controls every state update tells (`told`).
+    std::vector<std::string> told;
 };
 
 // One aircraft: a JSBSim instance loaded from model files.
@@ -774,6 +776,17 @@ public:
     // a state of another model (a different number of engines or values).
     ReplayState replay_state() const;
     void set_replay_state(const ReplayState& state);
+    // **What of her flight controls every state update tells her client**
+    // (her catalogue's `told`, by replay name): the state of a law in her
+    // model that a prediction cannot work out from her motion - an F-35B's
+    // pitch law's integrator, its path's angle a step before, and its weight
+    // fading in - which a prediction otherwise flew on from its own, so
+    // that once the two ends' sticks differed the two stayed apart. Empty
+    // for a model with none. `put_told` sets them, nothing else touched; it
+    // throws std::invalid_argument for the wrong number of values. Both
+    // throw std::runtime_error if her catalogue names a value she has not.
+    std::vector<double> told() const;
+    void put_told(const std::vector<double>& values);
     // **Her accelerations made her motion's own**: JSBSim reads her rate of
     // change of angle of attack and sideslip (`aero/alphadot-rad_sec`) from
     // the accelerations of the run before, so a motion set (`set_motion`)
@@ -866,6 +879,10 @@ private:
     // step to step, by name: JSBSim's own members, which live as long as
     // `exec_`.
     std::vector<std::pair<std::string, double*>> replay_histories_;
+    // Her catalogue's `told`, and each one's place in ReplayState::controls.
+    std::vector<std::string> told_names_;
+    std::vector<std::size_t> told_at_;
+    void find_told() const;
     // number_names' nodes and names, found on first asking.
     mutable std::vector<SGPropertyNode*> number_nodes_;
     mutable std::vector<std::string> number_names_;

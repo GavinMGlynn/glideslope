@@ -54,6 +54,13 @@
 //                                the load holds. Every aircraft whose model's
 //                                gear retracts must say it, a test says; her
 //                                file says where it is from
+//   told NAME...                 values of her flight controls that every
+//                                state update carries to her client, as
+//                                Aircraft::replay_properties names them (an
+//                                integrator's `NAME/sum`): the state of a
+//                                law in her model that her prediction cannot
+//                                work out from her motion (Aircraft::told).
+//                                At most `most_told` of them, on one line
 //   flap-limit DEG KCAS          her flap limit speed, VFE, for her flap at
 //                                DEG degrees: the fastest she may fly with
 //                                it out that far. One line for each setting
@@ -64,6 +71,7 @@
 // with `#` beginning a comment. Its published figures, if it has them, are
 // data/figures/MODEL.xml, and its selftest's log data/selftest/MODEL.log.
 
+#include <cstddef>
 #include <filesystem>
 #include <stdexcept>
 #include <optional>
@@ -75,6 +83,10 @@
 #include "sim/runway_condition.hpp"
 
 namespace glideslope::sim {
+
+// The most values of her flight controls a state update tells (`told`):
+// what the wire has room for (net::OwnMotion::told).
+inline constexpr std::size_t most_told = 6;
 
 struct CatalogueError : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -124,6 +136,9 @@ struct CatalogueEntry {
     // the lever may be moved up on the ground, and nothing happens until
     // she is off it. Her file's `squat-switch`, with its source beside it.
     bool squat_switch = false;
+    // **What of her flight controls every state update tells her client**
+    // (her file's `told`): replay names, in its order; empty for most.
+    std::vector<std::string> told;
     // Her flap limit speeds, VFE: each setting's flap, degrees, and the
     // fastest she may fly with it, knots, least flap first; empty where her
     // file gives none.

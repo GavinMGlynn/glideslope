@@ -351,7 +351,7 @@ void Flight::adopt(const sim::Motion& motion, const std::optional<net::LawState>
                 law->simulation_time_s * static_cast<double>(sim::steps_per_second))),
             net::stovl_height_asked(law->motion),
             frontend::carried_told(law->motion),
-            frontend::law_heard(*law));
+            frontend::law_heard(*law), frontend::told_heard(law->motion));
         // **Her pitch held against the server's from here**: begun on her
         // law at joining as at a take-over (adopt_to_now), so that the
         // window's join on a law is measured as glideslope_cli's is.
@@ -486,7 +486,8 @@ sim::Prediction::Correction Flight::reconcile(const sim::Motion& motion,
                                               std::optional<int> engine_stopped,
                                               bool wrecked,
                                               std::optional<double> stovl_height_asked_ft,
-                                              const sim::Transition::Carried& stovl_carried) {
+                                              const sim::Transition::Carried& stovl_carried,
+                                              const std::vector<double>& told) {
     if (!prediction_) {
         return {};
     }
@@ -497,7 +498,7 @@ sim::Prediction::Correction Flight::reconcile(const sim::Motion& motion,
     (void)prediction_->hear_engine_stopped(engine_stopped);
     prediction_->hear_wrecked(wrecked);
     const sim::Prediction::Correction c = prediction_->reconcile_placed(
-        heard, last_applied, placed_at, stovl_height_asked_ft, stovl_carried);
+        heard, last_applied, placed_at, stovl_height_asked_ft, stovl_carried, std::nullopt, told);
     if (let_go_if_lost(heard)) {
         return {};
     }
