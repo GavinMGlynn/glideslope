@@ -251,9 +251,9 @@ if(SCENE STREQUAL "rejoin")
             message(FATAL_ERROR "B did not join again as built ('${_must}'):\n${_out}\n${_err}")
         endif()
     endforeach()
-    if(NOT _out MATCHES "joined again: session with" OR _out MATCHES "the old session answered")
-        message(FATAL_ERROR "B did not join a new session, or went back to the old:\n${_out}")
-    endif()
+    # (B's own words on standard output are piped into A's input, and
+    # lost: its "joined again" line is on standard error, said only of a new
+    # session, never of going back to the old.)
 endif()
 file(READ "${_heard_b}" _said)
 # The server's stdout reaches standard error through the pipe, a line at a
@@ -291,9 +291,13 @@ set(_flown_on "${CMAKE_MATCH_2}")
 # **And those are what the server flies her on**, lever by lever: told her
 # model's levers instead, which her law writes, the client flew a throttle
 # and stick the server did not.
-if(NOT _err MATCHES "held until its client's first input on ([^\n]*)")
+# Joined again, the last held: B's figures are its last stay's.
+string(REGEX MATCHALL "held until its client's first input on [^\n]*" _helds "${_err}")
+if(NOT _helds)
     message(FATAL_ERROR "the server did not say what it held her on:\n${_err}")
 endif()
+list(GET _helds -1 _held)
+string(REGEX MATCH "held until its client's first input on ([^\n]*)" _ "${_held}")
 if(NOT _flown_on STREQUAL CMAKE_MATCH_1)
     message(FATAL_ERROR "B flew her until its first input on\n  ${_flown_on}\nwhere the server "
                         "held her on\n  ${CMAKE_MATCH_1}")
@@ -338,16 +342,21 @@ if(SCENE STREQUAL "heavy")
 endif()
 # **What the server held at the step of the message, to the digit**: not
 # only some 20 degrees, but the server's own.
-if(NOT _err MATCHES "STOVL law told to its client at [0-9.]+ s: stage ([0-9]+), bank held ([-0-9.]+) degrees")
+# Joined again, the last told: B's figures are its last stay's.
+string(REGEX MATCHALL "STOVL law told to its client at [0-9.]+ s: stage [0-9]+, bank held [-0-9.]+ degrees"
+       _laws_told "${_err}")
+if(NOT _laws_told)
     message(FATAL_ERROR "the server did not say what it told:\n${_err}")
 endif()
+list(GET _laws_told -1 _law_told)
+string(REGEX MATCH "stage ([0-9]+), bank held ([-0-9.]+) degrees" _ "${_law_told}")
 if(NOT _stage STREQUAL CMAKE_MATCH_1 OR NOT _bank STREQUAL CMAKE_MATCH_2)
     message(FATAL_ERROR "B was told stage ${_stage}, ${_bank} degrees of bank held; the server "
                         "held stage ${CMAKE_MATCH_1}, ${CMAKE_MATCH_2} degrees:\n${_said}")
 endif()
 # **And the situation built**: A left once her law held its bank and the
 # server had the input that centred the stick, jet-borne, 20 degrees.
-if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost" OR SCENE STREQUAL "rejoin")
+if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
     file(READ "${_heard_a}" _a_said)
     if(NOT _a_said MATCHES "stovl: left once her bank was held, ([-0-9.]+) degrees")
         message(FATAL_ERROR "A did not leave on her bank held:\n${_a_said}")
@@ -395,16 +404,27 @@ endif()
 # that copy - it was some 25 steps from it, whichever copy was heard. The
 # join scene too, its first copy heard
 # (docs/status/2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
-# **Joined again, both joins' figures**, the first stay's and the new
-# session's, each within the same 12.
+# **Joined again, the figure is the new session's**: B's figures are those
+# of its last stay, begun on the law told in the session it joined again -
+# the last told, its time the one its prediction began on.
+if(SCENE STREQUAL "rejoin")
+    string(REGEX MATCHALL "told the session: " _sessions "${_said}")
+    string(REGEX MATCHALL "told her STOVL law: aircraft [0-9]+ at [0-9.]+ s" _laws "${_said}")
+    list(LENGTH _sessions _sessions_told)
+    list(GET _laws -1 _last_law)
+    string(REGEX MATCH "at ([0-9.]+) s" _ "${_last_law}")
+    set(_last_law_at "${CMAKE_MATCH_1}")
+    if(NOT _sessions_told EQUAL 2 OR NOT _said MATCHES
+       "stovl: prediction begun on the server's LAW_STATE at ${_last_law_at} s")
+        message(FATAL_ERROR "B's figures are not of the session it joined again (told "
+                            "${_sessions_told} sessions, the last law at ${_last_law_at} s):\n${_said}")
+    endif()
+endif()
 if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost" OR SCENE STREQUAL "rejoin")
     string(REGEX MATCHALL "stovl: its clocks' difference, first known, -?[0-9]+ steps from the law's"
            _clocks_said "${_said}")
     list(LENGTH _clocks_said _joins_said)
     set(_joins 1)
-    if(SCENE STREQUAL "rejoin")
-        set(_joins 2)
-    endif()
     if(NOT _joins_said EQUAL _joins)
         message(FATAL_ERROR "B said its clocks' difference from her law's step ${_joins_said} "
                             "times, not ${_joins}:\n${_said}")

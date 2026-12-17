@@ -137,7 +137,9 @@ if(NOT DEFINED DELAY)
 endif()
 set(_asks --from-held)
 if(PLAIN)
-    set(_asks)
+    # Her test pilot flies her (frontend::test_pilot), which states her
+    # gear as every client flying her must: down, on final.
+    set(_asks --gear down)
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
@@ -226,6 +228,13 @@ if(NOT _said MATCHES "prediction begun: its clocks' difference, first known, (-?
 endif()
 set(_placed "${CMAKE_MATCH_1}")
 set(_known_at "${CMAKE_MATCH_2}")
+# **What the server's clock gained between the two words**, where her
+# levers were asked: a client asking none says no word it began on, and
+# its placement is said alone.
+if(PLAIN)
+    message(STATUS "her clocks' difference, first known, ${_placed} steps from the word she "
+                   "began on, ${_caught_up} steps caught up")
+else()
 if(NOT _said MATCHES "flaps: the newest prediction begun from the word at ([0-9.]+) s")
     message(FATAL_ERROR "the client did not say the word it began on:\n${_said}")
 endif()
@@ -250,6 +259,7 @@ message(STATUS "her clocks' difference, first known, ${_placed} steps from the w
                "began on (${_began_at} s), ${_caught_up} steps caught up; the server's clock "
                "gained ${_gained} on the wall's by ${_known_at} s, so her own count was "
                "${_counted} off")
+endif()
 # **Said, not held to a bound**: beside 40 busy loops this was out of
 # -12..+7 in 6 of 11 runs even less what the server's clock gained (docs/status/
 # 2026-12-17-a-joins-steps-owed-count-from-her-levers-asked.md). Her
