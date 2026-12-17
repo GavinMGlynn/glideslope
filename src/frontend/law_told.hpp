@@ -189,12 +189,18 @@ inline long long steps_owed_on_levers(long long asked_step, long long read_step,
 // asking's step by its number: not the newest asking sent. A client asks
 // again each second while unanswered, and an older asking answered more
 // than a second late, counted from the newest, was up to 120 steps short.
-// Nothing for a number it did not send.
+// **An answer carrying 0 - unnumbered, as a client of its own that rode
+// along unnumbered left it - or a number not sent counts from the newest
+// asking sent**, the count before protocol 38, rather than none: nothing at
+// all, the round trip went uncounted. Nothing only when nothing was asked.
 inline std::optional<long long> asked_step_answered(const std::map<std::uint16_t, long long>& asked,
                                                     std::uint16_t answered) {
-    const auto found = asked.find(answered);
-    if (found == asked.end()) {
+    if (asked.empty()) {
         return std::nullopt;
+    }
+    const auto found = answered == 0 ? asked.end() : asked.find(answered);
+    if (found == asked.end()) {
+        return asked.rbegin()->second;
     }
     return found->second;
 }

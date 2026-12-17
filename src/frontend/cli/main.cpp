@@ -3989,10 +3989,7 @@ public:
             flown_s * static_cast<double>(glideslope::sim::steps_per_second));
         return levers_askings_;
     }
-    // How many times it has asked for its levers, and the number of the
-    // asking the levers it began on answered (0 for none).
-    std::uint16_t levers_askings() const { return levers_askings_; }
-    std::uint16_t levers_answered() const { return levers_answered_; }
+
     void initiation_heard_before(double before_s) {
         initiation_step_ = stepped_ - static_cast<long long>(std::llround(
                                           before_s * static_cast<double>(

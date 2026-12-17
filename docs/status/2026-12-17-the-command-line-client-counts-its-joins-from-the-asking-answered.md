@@ -41,7 +41,13 @@ closed - the third on measured figures: it was not so. Protocol 38 (`26`).
    aircraft) and the watched controls in a state update carry the number of
    the newest asking the server took (a `u16`, last); glideslope_cli keeps
    each asking's step by its number and counts from the one answered
-   (frontend::asked_step_answered). docs/TRANSPORT.md says it byte for byte;
+   (frontend::asked_step_answered). An answer carrying 0 (unnumbered) or a
+   number it did not send counts from the newest asking, the count before,
+   rather than none (from the review). **And a lost answer still counts
+   short**: the server echoes the newest asking it took, so where the first
+   update with her levers is lost and the next is sent after a second
+   asking arrived, she counts from that second, as before - the shorter
+   count. docs/TRANSPORT.md says it byte for byte;
    the full state update is 1,132 bytes, 1,162 sealed.
 3. **A client asking no levers** (plain `--predict`) was not a round trip
    behind. It sends inputs from its stay's start, and the word it begins on
