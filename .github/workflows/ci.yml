@@ -139,6 +139,9 @@ env:
 #     7 on 2026-12-01: #470's flap swaps - every aircraft with flaps taken
 #     over and back by glideslope_cli, and the window client's C172P - put
 #     each of 6 at 34.0 of 33.75 on a night's way (run 46579242142).
+#     And to 8 on 2026-12-18: #558's three window scenes, estimated at
+#     their twins' figures (161 s on windows-release), put each of 7 at 33.9
+#     of 33.75 on a gust sweep night (run 50113456139); about 29.7 at 8.
 #     macOS release went past the account's 5 anyway, the extra shards
 #     waiting for a runner: to 6 when the window tests' 300 s skips were
 #     counted (36.6 of 33.75 at 5, run 43845148929), and to 7 on 2026-12-01
@@ -1312,13 +1315,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: windows-release, shard: 1, of: 7 }
-          - { preset: windows-release, shard: 2, of: 7 }
-          - { preset: windows-release, shard: 3, of: 7 }
-          - { preset: windows-release, shard: 4, of: 7 }
-          - { preset: windows-release, shard: 5, of: 7 }
-          - { preset: windows-release, shard: 6, of: 7 }
-          - { preset: windows-release, shard: 7, of: 7 }
+          - { preset: windows-release, shard: 1, of: 8 }
+          - { preset: windows-release, shard: 2, of: 8 }
+          - { preset: windows-release, shard: 3, of: 8 }
+          - { preset: windows-release, shard: 4, of: 8 }
+          - { preset: windows-release, shard: 5, of: 8 }
+          - { preset: windows-release, shard: 6, of: 8 }
+          - { preset: windows-release, shard: 7, of: 8 }
+          - { preset: windows-release, shard: 8, of: 8 }
           - { preset: windows-clang, shard: 1, of: 7 }
           - { preset: windows-clang, shard: 2, of: 7 }
           - { preset: windows-clang, shard: 3, of: 7 }
