@@ -700,12 +700,6 @@ public:
     std::optional<double> held_trim() const;
     // Put her held trim at `v`, where her model has one; nothing where not.
     void set_held_trim(double v);
-    // **Her pitch law armed or not, where her model has one**
-    // (`fcs/pitch-law-armed`, tools/make_f35b.py): armed, her stick asks a
-    // load factor wing-borne; not, it is her stabilator's. Put by
-    // sim::apply every step from who flies her; nothing where her model has
-    // none.
-    void set_pitch_law_armed(bool armed);
 
     // The controls take effect from the next step.
     void set_controls(const Controls& controls);

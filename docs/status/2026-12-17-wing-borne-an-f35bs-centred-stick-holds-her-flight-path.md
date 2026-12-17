@@ -1,35 +1,33 @@
 ### Wing-borne, an F-35B's centred stick holds her flight path, 2026-12-17
 
 Phase 12a: "Wing-borne, an F-35B's stick is her stabilator's, untrimmed".
-**Not closed**: the law flies, and the minute holds, but a client's
-prediction of her through a server parts from the server's (below).
+**Not closed**: the law flies, and the minute holds, but tests are red
+(below).
 
 **What is still not true first.**
-- **Her prediction parts from the server's.** Run here in linux-release,
-  205 of the 209 tests matching her lift system, transition, take-overs,
-  selector, hover and vertical landings pass. Four multi-process tests fail:
-  - `a_players_f35b_and_c172p_flown_from_their_held_trim_against_a_server_held_up_every_second_...`:
-    nudged, an update 0.069 m off the path her prediction flew (bound
-    0.060; 0.108 when the law read `accelerations/Nz`);
-  - `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`:
-    her predicted pitch 1.6 degrees off the server's (bound 0.5);
-  - `a_players_stovl_selector_through_a_server_that_slips_...` and
-    `a_players_f35b_at_her_vertical_landing_loading_converts_hovers_and_lands_vertically_...`:
-    the same kind, 1.9 degrees in the second.
-  - and in linux-debug's quick tests, which pre-push runs, so this branch
-    is not pushed:
-    `a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_server_does_and_never_goes_to_a_nan`,
-    0.009 m from the server in the last second (bound 0.005). Its "server"
-    is a bare Aircraft flown by set_controls, which never arms the law,
-    while its prediction flies through sim::apply, which does: the test's
-    two ends now fly different laws, which a real server's (apply too)
-    would not.
-  Suspected, not shown: the law is armed from `Controller::pitch_law_armed`
-  (her pilot flies her, no STOVL law does), and the two ends may not agree
-  on that step for step where her STOVL law is made, or let go, at
-  different moments; and JSBSim runs her flight controls before it works
-  out her angles and rates, so a replay's first step reads the step
-  before's.
+- **Her law's integrator is not put right by the server's words.** It is
+  in her flight controls, which a client is given whole only when she is
+  given to it (`GIVEN_STATE`); a state update puts back her motion and her
+  STOVL law's state, not this. Once the two ends' sticks differ for a while
+  the integrators stay apart. Red here for that:
+  - `a_speed_capture_one_end_alone_took_up_converting_an_f35b_is_put_right_by_the_servers_words`
+    (release): told, her pitch 0.163 degrees off (bound 0.05);
+  - `a_prediction_told_its_aircraft_is_a_wreck_holds_her_where_the_server_does_and_never_goes_to_a_nan`
+    (debug, a pre-push quick test, so the branch is not pushed): flying
+    again after the wreck, 0.022 m off in the last second (bound 0.005).
+    Its stand-in server starts her afresh as the real one does; the
+    prediction carries its integrator through the wreck.
+- **Her AI's glide round her tightest orbit stalls at 188 kt**
+  (`the_f35b_glides_round_its_tightest_orbit_from_188_to_204_kt_without_stalling`):
+  her autopilots fly her stick through the law now, and the law has no
+  angle-of-attack limiter.
+- **Not yet rerun with the arming below**: the four multi-process prediction
+  tests and the rest of the 209 F-35B tests. With arming on who flies her
+  the four failed. Where the two ends differed was found by logging both by
+  step: in the heavy-F-35B selector test the server's controller held a
+  STOVL law from its first step (5.333 s), selector off, and the client's
+  prediction only from selection (28.69 s); arming no longer reads it
+  (plan item).
 - **Her law holds her flight path, not the path she had.** Its integrator
   takes up whatever trim her model needs. With her trim at nought, or let go
   by her STOVL law after converting back, her path settles off level by
@@ -37,14 +35,6 @@ prediction of her through a server parts from the server's (below).
   of descent. It then holds the new path. A law that went back to the path
   held when the stick was let go would need a sample of it; that is a tail
   (COMPLETION_PLAN, Phase 12a).
-- **Only a person's stick flies through the law.** Her AI, her autopilots
-  and her STOVL law still fly her stabilator directly, as they were made to:
-  armed for them, her glide round her tightest orbit stalled at 188 kt, and
-  accelerating out of her hover at her combat weight she rose 25 ft past
-  its bound. The real F-35's autopilot flies through its law.
-- **Let go after converting back, the law fades in over 3 s** while the
-  stick comes back to her pilot's at a hand's pace: her path dips to 2.9
-  degrees before it holds.
 - **Her speed is not held.** Nothing moves her lever. Trimmed at 200 KCAS
   at 1,700 ft her speed falls to about 150 KCAS in a minute while her path
   stays within 0.2 degree of level.
@@ -102,16 +92,16 @@ assets/jsbsim/aircraft/f35b/f35b.xml):
   from settling: every start went untrimmed. So her trim is found on her
   pitch trim as before, and her starts are as before.
 - Her pitch trim and damper are added after the law, as before.
-- **Armed for a person's stick alone.** `sim::apply` puts
-  `fcs/pitch-law-armed` every step from `Controller::pitch_law_armed`:
-  her pilot flies her and no STOVL law does. It is the same call on the
-  server, in a client's prediction and in the tools, so both ends arm it on
-  the same step. The model fades the law in and out over 3 s either way.
-- **Off her wheels and wing-borne only.** Her law's weight is 1 off her
-  wheels (faded in over 3 s after `gear/wow` goes) and fades out as her STOVL
-  doors open (`fcs/stovl-pos-norm`). On her wheels and in STOVL mode her stick
-  is her stabilator's again, which her STOVL law and her take-off fly. The
-  integrator is reset at weight nought, and held at its stops.
+- **Armed on her own state alone**: off her wheels, her STOVL selector off
+  (`fcs/stovl-cmd-norm`) and her doors shut (`fcs/stovl-pos-norm`), faded in
+  and out over 3 s. Whoever flies her stick flies it through the law. Armed
+  on who flies her (a person, no STOVL law), the server and the prediction
+  disagreed (above); armed as soon as her doors began to close, her STOVL
+  law, converting back, rose 25 ft past its bound and closed her doors at
+  96 ft.
+- On her wheels and in STOVL mode her stick is her stabilator's, which her
+  STOVL law and her take-off fly. The integrator is reset at weight nought,
+  and held at its stops.
 - No protocol change: the integrator is a pid in her flight controls, which
   `GIVEN_STATE` and her prediction's replay already carry (every pid's sum
   and last input, sim::ReplayState).

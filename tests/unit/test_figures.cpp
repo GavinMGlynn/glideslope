@@ -4193,9 +4193,8 @@ GLIDESLOPE_TEST(converted_back_with_her_pilots_hands_off_an_f35b_holds_her_heigh
 }
 
 // **Wing-borne, an F-35B's centred stick holds her flight path for a minute,
-// trimmed or not** (tools/make_f35b.py, her pitch law): flown by her pilot
-// (sim::Controller::pitch_law_armed), her stick asks a load factor above
-// her flight path's, and centred asks none. Begun level
+// trimmed or not** (tools/make_f35b.py, her pitch law): wing-borne, her
+// stick asks a load factor above her flight path's, and centred asks none. Begun level
 // and trimmed over flat ground in calm air, her stick and pedals centred and
 // her lever where her trim put it, flown 4 s as her law fades in; then her
 // pitch trim left at her trim's or put at nought, and flown a minute: at every loading her figures file names (4), at
@@ -4262,8 +4261,8 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
                     check(f.a->trimmed() && c.elevator == 0.0,
                           what + ": not trimmed on her pitch trim, her stick centred");
                     c.aileron = c.rudder = 0.0;
-                    // Flown by her pilot, as a person flies her: her law armed,
-                    // and faded in (3 s; flown 4) on her trim; then her trim taken off,
+                    // Flown by her pilot, as a person flies her: her law faded
+                    // in (3 s; flown 4) on her trim; then her trim taken off,
                     // or left.
                     Controller controller(*f.a, c);
                     for (int i = 0; i < 4 * 120; ++i) {
@@ -4281,7 +4280,6 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
                         apply(*f.a, controller);
                         f.a->step();
                     });
-                    check(f.a->property("fcs/pitch-law-armed") == 1.0, what + ": her law not armed");
                     judge(trimmed ? trimmed_band : untrimmed_band, what, gamma, ft);
                     ++flown;
                 }
@@ -4304,7 +4302,6 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
             check(b.controller->transition() == nullptr, what + ": not let go 5 s on");
             check(b.pilot.elevator == 0.0, what + ": her stick not centred");
             const auto [gamma, ft] = minute(*b.f.a, b.f.agl(), [&] { b.step(); });
-            check(b.f.a->property("fcs/pitch-law-armed") == 1.0, what + ": her law not armed");
             judge(converted_band, what, gamma, ft);
             ++converted;
         }

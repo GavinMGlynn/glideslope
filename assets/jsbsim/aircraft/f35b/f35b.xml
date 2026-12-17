@@ -328,7 +328,6 @@
     </propulsion>
     <flight_control name="F-35B">
         <property value="0">fcs/pitch-law-integral</property>
-        <property value="0">fcs/pitch-law-armed</property>
         <channel name="Controls">
             <pure_gain name="Pitch Damper">
                 <input>velocities/q-aero-rad_sec</input>
@@ -337,7 +336,11 @@
             </pure_gain>
             <fcs_function name="fcs/pitch-law-air-cmd">
                 <function>
-                    <product><property>fcs/pitch-law-armed</property><difference><value>1</value><property>gear/wow</property></difference></product>
+                    <product>
+                        <difference><value>1</value><property>gear/wow</property></difference>
+                        <lt><property>fcs/stovl-cmd-norm</property><value>0.5</value></lt>
+                        <le><property>fcs/stovl-pos-norm</property><value>0</value></le>
+                    </product>
                 </function>
             </fcs_function>
             <kinematic name="Pitch Law Air">
@@ -356,7 +359,7 @@
             </kinematic>
             <fcs_function name="fcs/pitch-law-weight">
                 <function>
-                    <product><property>fcs/pitch-law-air</property><difference><value>1</value><property>fcs/stovl-pos-norm</property></difference></product>
+                    <property>fcs/pitch-law-air</property>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-g-cmd">
