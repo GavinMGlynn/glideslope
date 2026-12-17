@@ -137,11 +137,11 @@ endif()
 if(NOT DEFINED DELAY)
     set(DELAY 100)
 endif()
-set(_asks --from-held)
+set(_flies --predict --from-held)
 if(PLAIN)
     # Her test pilot flies her (frontend::test_pilot), which states her
     # gear as every client flying her must: down, on final.
-    set(_asks --gear down)
+    set(_flies --predict --gear down)
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
@@ -161,7 +161,7 @@ if(DEFINED GIVING)
 endif()
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
-            --aircraft short_s23 --predict ${_asks} --until-held ${_held_s}
+            --aircraft short_s23 ${_flies} --until-held ${_held_s}
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}"

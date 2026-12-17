@@ -47,7 +47,11 @@ import re
 import sys
 
 # The tests that mean a client's gear down: file -> why.
-MEANT_DOWN = {}
+MEANT_DOWN = {
+    'tests/cmake/client_joins_s23_flaps_out.cmake':
+        "PLAIN's client asks no levers, so its test pilot states her gear: the "
+        "S.23's does not retract, and she starts on final",
+}
 
 # Statements holding a flying flag that start no client that flies: (file,
 # a word the statement holds) -> why.
