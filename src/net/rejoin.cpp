@@ -55,6 +55,9 @@ std::vector<std::vector<std::uint8_t>> Rejoin::due(double now_s) {
     sent_s_ = now_s;
     std::vector<std::uint8_t> copy = initiation_;
     number_copy(copy, copies_);
+    if (copies_sent_.size() == copies_) {
+        copies_sent_.push_back(std::chrono::steady_clock::now());
+    }
     copies_ = static_cast<std::uint16_t>(std::min<int>(copies_ + 1, 65535));
     const std::vector<std::uint8_t> ping = knock(Inside::ping, token_);
     Writer w = begin(Type::sealed);
@@ -97,7 +100,19 @@ Rejoin::Heard Rejoin::hear(const platform::Address& server, const platform::Addr
         return Heard::nothing;
     }
     if (envelope.type == Type::handshake_response) {
-        if (auto session = initiator_.finish(body)) {
+        std::vector<std::uint8_t> said;
+        if (auto session = initiator_.finish(body, &said)) {
+            // **The copy heard first**, by the number its answer says: the
+            // server counts the steps it holds her on from hearing it.
+            // An answer not saying it - none since protocol 37 - is taken
+            // as the newest's, as one past any sent is.
+            const auto heard =
+                read_copy_heard(std::span<const std::uint8_t>(said.data(), said.size()));
+            if (!copies_sent_.empty()) {
+                copy_heard_ = std::min<std::size_t>(heard.value_or(copies_sent_.size() - 1),
+                                                    copies_sent_.size() - 1);
+                initiated_ = copies_sent_[copy_heard_];
+            }
             keys_ = std::move(session);
             return Heard::joined;
         }

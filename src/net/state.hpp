@@ -265,13 +265,19 @@ struct Watched {
     // her begins its prediction with her flaps here, then runs them to the
     // lever as the server does.
     double flaps_at = 0.0;
+    // **The number of the `WATCH` these answer** (since 38, last): the
+    // newest asking the server took from this client (net::Watch::asking).
+    // Not in a `GIVEN_STATE`'s levers, which no asking answers: 0 there.
+    std::uint16_t asking = 0;
 
     bool operator==(const Watched&) const = default;
 };
 
-// The flag, the aircraft's number, ten controls, the held trim, the
-// mixture and propeller levers, and where her flaps are.
-inline constexpr std::size_t watched_bytes = 1 + 1 + 14 * 2;
+// Her levers alone: ten controls, the held trim, the mixture and propeller
+// levers, and where her flaps are.
+inline constexpr std::size_t watched_levers_bytes = 14 * 2;
+// The flag, the aircraft's number, her levers, and the asking answered.
+inline constexpr std::size_t watched_bytes = 1 + 1 + watched_levers_bytes + 2;
 // What the gear is written as where it does not retract, and the speedbrake
 // lever where there are no speedbrakes, and the held trim where there is none.
 inline constexpr std::int16_t gear_fixed = -32768;

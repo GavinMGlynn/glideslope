@@ -1385,6 +1385,9 @@ struct Connection {
     // **The aircraft this client is watching** (`WATCH`), whose controls go
     // in its own state updates, or `no_aircraft`.
     std::uint8_t watching = glideslope::net::no_aircraft;
+    // And the number of the asking that said it (net::Watch::asking), which
+    // the watched controls carry back (since protocol 38).
+    std::uint16_t watching_asked = 0;
     // **Whether anything sealed under this session has opened yet.** Until
     // it has, the session proves nothing about who made it: anybody can
     // replay a captured initiation from any address, and the server answers
@@ -7065,6 +7068,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                 glideslope::net::Watch watch;
                 if (glideslope::net::read(request, watch)) {
                     c.watching = watch.aircraft;
+                    c.watching_asked = watch.asking;
                     if (c.slip_at_join && watch.aircraft == c.aircraft) {
                         c.slip_at_join = false;
                         c.slip_now = true;
@@ -8389,6 +8393,9 @@ int run(const Options& o) {
                 packet.watched = c.watching != glideslope::net::no_aircraft
                                      ? fleet->controls_of(c.watching)
                                      : std::nullopt;
+                if (packet.watched) {
+                    packet.watched->asking = c.watching_asked;
+                }
                 auto said = glideslope::net::write_state(packet);
                 // **A watched lever that is not a number** is refused by the
                 // writer; the update goes without the watched controls

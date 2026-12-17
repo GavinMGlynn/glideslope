@@ -76,6 +76,21 @@
 # client_stovl_join.cmake's lost scene holds the window
 # (docs/status/2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
 #
+# **And joining again** (`-DSCENE=rejoin`): B, joined as in the join scene,
+# is made to join again once 400 datagrams have come to it from the server
+# (impair's `--forge-refusal-after 400`): the server's words are held and
+# every datagram B sends is answered with a forged refusal, which B
+# believes after three seconds of quiet. Its new initiation is seen from a
+# new port (`--new-port-when-joining-again`), as a NAT that rebound it would
+# show it, so the server, its session from the old port still live, admits
+# it on the same key - her aircraft, her law still flying her - and B's
+# prediction in its new session begins on her law again (net::Rejoin). Its
+# clocks' difference, first known, there is within 12 steps of her law's
+# step too: counted from the copy of the rejoin's initiation the server
+# heard first, not from the new stay's start, a round trip and more after
+# it (docs/status/
+# 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+#
 # **What must hold**: no wreck; the server said her law to B once
 # (`aircraft N's STOVL law told to its client`), B heard it and began its
 # prediction on it - jet-borne with the 20 degrees of bank held - and from
@@ -166,7 +181,10 @@ if(SCENE STREQUAL "lost")
     # reliable layer; B joins all the same.
     set(_lose --drop-first-sealed 6 --drop-first-initiations 1)
 endif()
-if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
+if(SCENE STREQUAL "rejoin")
+    set(_lose --forge-refusal-after 400 --new-port-when-joining-again)
+endif()
+if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost" OR SCENE STREQUAL "rejoin")
     set(_a 600 --after 1 --key "${_player}"
                --aircraft f35b --loading vertical_landing --predict --stovl-land --stovl-level
                --stovl-bank-at 2100 --leave-once-bank-held --no-goodbye --done "${_gone}"
@@ -188,7 +206,7 @@ elseif(SCENE STREQUAL "heavy")
     set(_b 600 --after-ready "${_gone}"
                --key "${_player}" --aircraft f35b ${_b_flies})
 else()
-    message(FATAL_ERROR "SCENE is join, lost, braked or heavy, not '${SCENE}'")
+    message(FATAL_ERROR "SCENE is join, lost, rejoin, braked or heavy, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, not in set(): test_ports.cmake
 # reads every port a script derives, and a set() naming one it cannot.
@@ -219,13 +237,35 @@ endif()
 if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "glideslope_cli: copy 1 of its initiation heard first, [0-9]+ ms after the first\n")
     message(FATAL_ERROR "B's session was not made on its second copy:\n${_out}\n${_err}")
 endif()
+# **B joined again, the situation built**: the forger's hold ended on B's
+# initiation, seen from a new port; B joined a new session, on the copy the
+# server heard first, and did not go back to the old; the server took the
+# new session over from the old on her key.
+if(SCENE STREQUAL "rejoin")
+    foreach(_must IN ITEMS
+            "impair: its client seen from a new port as it joined again"
+            "impair: forged [0-9]+ refusals while holding the server's datagrams; the hold ended on a client's initiation"
+            "glideslope_cli: copy [0-9]+ of its initiation joining again heard first\n"
+            "took over from [0-9.:]+: a new session for")
+        if(NOT "${_out}${_err}" MATCHES "${_must}")
+            message(FATAL_ERROR "B did not join again as built ('${_must}'):\n${_out}\n${_err}")
+        endif()
+    endforeach()
+    if(NOT _out MATCHES "joined again: session with" OR _out MATCHES "the old session answered")
+        message(FATAL_ERROR "B did not join a new session, or went back to the old:\n${_out}")
+    endif()
+endif()
 file(READ "${_heard_b}" _said)
 # The server's stdout reaches standard error through the pipe, a line at a
-# time.
+# time. Joined again, B is told her law again.
 string(REGEX MATCHALL "aircraft [0-9]+'s STOVL law told to its client" _told "${_err}")
 list(LENGTH _told _times)
-if(NOT _times EQUAL 1)
-    message(FATAL_ERROR "the server told her law ${_times} times, not once:\n${_err}")
+set(_times_told 1)
+if(SCENE STREQUAL "rejoin")
+    set(_times_told 2)
+endif()
+if(NOT _times EQUAL _times_told)
+    message(FATAL_ERROR "the server told her law ${_times} times, not ${_times_told}:\n${_err}")
 endif()
 if(NOT _said MATCHES "stovl: prediction begun on the server's LAW_STATE at [0-9.]+ s: stage ([0-9]), bank held ([-0-9.]+) degrees")
     message(FATAL_ERROR "B never began its prediction on the server's law:\n${_said}")
@@ -307,7 +347,7 @@ if(NOT _stage STREQUAL CMAKE_MATCH_1 OR NOT _bank STREQUAL CMAKE_MATCH_2)
 endif()
 # **And the situation built**: A left once her law held its bank and the
 # server had the input that centred the stick, jet-borne, 20 degrees.
-if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
+if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost" OR SCENE STREQUAL "rejoin")
     file(READ "${_heard_a}" _a_said)
     if(NOT _a_said MATCHES "stovl: left once her bank was held, ([-0-9.]+) degrees")
         message(FATAL_ERROR "A did not leave on her bank held:\n${_a_said}")
@@ -355,17 +395,33 @@ endif()
 # that copy - it was some 25 steps from it, whichever copy was heard. The
 # join scene too, its first copy heard
 # (docs/status/2026-12-17-the-command-line-client-counts-the-steps-owed-at-a-join-from-its-initiation.md).
-if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost")
-    if(NOT _said MATCHES "stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's")
-        message(FATAL_ERROR "B did not say its clocks' difference from her law's step:\n${_said}")
+# **Joined again, both joins' figures**, the first stay's and the new
+# session's, each within the same 12.
+if(SCENE STREQUAL "join" OR SCENE STREQUAL "lost" OR SCENE STREQUAL "rejoin")
+    string(REGEX MATCHALL "stovl: its clocks' difference, first known, -?[0-9]+ steps from the law's"
+           _clocks_said "${_said}")
+    list(LENGTH _clocks_said _joins_said)
+    set(_joins 1)
+    if(SCENE STREQUAL "rejoin")
+        set(_joins 2)
     endif()
-    set(_clocks_off "${CMAKE_MATCH_1}")
+    if(NOT _joins_said EQUAL _joins)
+        message(FATAL_ERROR "B said its clocks' difference from her law's step ${_joins_said} "
+                            "times, not ${_joins}:\n${_said}")
+    endif()
     set(_clocks_within 12)
-    if(_clocks_off GREATER _clocks_within OR _clocks_off LESS -${_clocks_within})
-        message(FATAL_ERROR "B's clocks' difference, first known, was ${_clocks_off} steps from "
-                            "her law's, more than ${_clocks_within}: the steps owed at its join "
-                            "were not counted from where the server counts them:\n${_said}")
-    endif()
+    foreach(_line IN LISTS _clocks_said)
+        string(REGEX MATCH "(-?[0-9]+) steps" _ "${_line}")
+        set(_clocks_off "${CMAKE_MATCH_1}")
+        message(STATUS "${SCENE}: B's clocks' difference, first known, ${_clocks_off} steps "
+                       "from her law's")
+        if(_clocks_off GREATER _clocks_within OR _clocks_off LESS -${_clocks_within})
+            message(FATAL_ERROR "B's clocks' difference, first known, was ${_clocks_off} steps "
+                                "from her law's, more than ${_clocks_within}: the steps owed at "
+                                "its join were not counted from where the server counts "
+                                "them:\n${_said}")
+        endif()
+    endforeach()
 endif()
 if(_compared LESS 750)
     message(FATAL_ERROR "only ${_compared} updates were compared:\n${_said}")

@@ -184,6 +184,11 @@ Said first, because a transport's limits matter more than its features.
   whose `HANDSHAKE_RESPONSE`'s payload says the number of the copy heard
   first (below), so that a client whose first copy was lost counts the
   steps owed at its join from the copy the server counts from.
+  Version `26` is on the same ground, and is the first whose `WATCH`
+  numbers its asking, and whose state update's watched controls say the
+  number of the asking they answer (below), so that a client that asked
+  again while unanswered counts the round trip of the asking answered and
+  not of the newest it sent.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -194,7 +199,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `25` |
+| 4 | 1 | version | `26` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -241,7 +246,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `25`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `26`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1047,6 +1052,15 @@ any aircraft, its own and other players' among them.
 | --- | --- |
 | `u8` | `08`, the kind |
 | `u8` | the aircraft's number, as a state update gives it, or `FF` for none |
+| `u16` | the asking's number (since `26`), any the client chooses |
+
+**Each asking numbered** (since `26`): a request past the server's rate is
+acknowledged and ignored, so a client asks again while unanswered, and the
+watched controls a state update then carries say the number of the newest
+`WATCH` the server took from that client (below). A client counting the
+round trip of its asking counts it from the one answered: counted from the
+newest it sent, an older asking answered more than a second after it went
+was counted up to a second short.
 
 ### `COPILOT_ROUTE`
 
@@ -1926,6 +1940,7 @@ sends the update without them.
 | `i16` | the first engine's mixture lever, full rich at 1, 0 to 1 (since `0F`) |
 | `i16` | the first engine's propeller lever, highest rpm or fine pitch at 1, 0 to 1 (since `0F`) |
 | `i16` | where her flaps are, up at 0 and fully down at 1 over their travel - 0 where her model has none (since `19`; over their travel as below since `1A`) |
+| `u16` | the number of the `WATCH` these answer: the newest the server took from this client (since `26`) |
 
 A flag other than `00` or `01`, or `-32768` in any control but the gear, the
 speedbrake lever and the held trim - the mixture and propeller levers and
@@ -1978,10 +1993,10 @@ the server's to hand out.
 **20 aircraft is the most one can hold**, which is the four players
 `--players` allows and the sixteen AI aircraft `--ai` allows. A packet that
 full, with the client's own motion and a watched aircraft's controls, is
-1,130 bytes, and 1,160 with the
+1,132 bytes, and 1,162 with the
 envelope and the sealing in front of it, inside the 1,232 a datagram holds; a test fills one to its limits and
 holds it to that. Each aircraft's four surfaces would not have fitted
-twenty times beside its velocity's three `f32`s: 1,271 bytes sealed.
+twenty times beside its velocity's three `f32`s: 1,273 bytes sealed.
 
 **A server with nothing to fly sends no state updates at all.** Until the
 server is flying aircraft - AI aircraft, or a flight plan the players' aircraft

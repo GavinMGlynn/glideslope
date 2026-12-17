@@ -145,7 +145,11 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // numbered after its Noise message, and the number of the copy heard first
 // in the answer's payload, so that a client whose first copy was lost counts
 // the steps owed at its join from the one heard (2026-12-16).
-inline constexpr std::uint8_t protocol_version = 37;
+// Version 38 (`26`): the same ground, and a `WATCH` that numbers its asking,
+// and the watched aircraft's controls in a state update saying the number of
+// the asking they answer, so that a client that asked again counts the round
+// trip of the one answered (2026-12-17).
+inline constexpr std::uint8_t protocol_version = 38;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

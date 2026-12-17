@@ -312,6 +312,7 @@ std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state) {
     if (state.watched) {
         w.u8(state.watched->aircraft);
         write_levers(w, *state.watched);
+        w.u16(state.watched->asking);
     }
     return w.take();
 }
@@ -495,7 +496,7 @@ constexpr std::uint8_t engine_flags_known = 0x0F;
 constexpr std::size_t given_header_bytes = 1 + 1 + 8 + 1 + 1 + 2 + 2 + 2;
 // Her levers, as `WATCH` says them but for its flag and the aircraft's
 // number, which the header says (since protocol 29).
-constexpr std::size_t given_levers_bytes = watched_bytes - 2;
+constexpr std::size_t given_levers_bytes = watched_levers_bytes;
 // Her left and right brakes and her STOVL selector, as the server holds her
 // on them, each a 16-bit fraction (since protocol 36).
 constexpr std::size_t given_held_bytes = 3 * 2;
@@ -790,6 +791,10 @@ std::optional<StatePacket> read_state(std::span<const std::uint8_t> body) {
         Watched c;
         c.aircraft = r.u8();
         if (!read_levers(r, c)) {
+            return std::nullopt;
+        }
+        c.asking = r.u16();
+        if (!r.ok()) {
             return std::nullopt;
         }
         out.watched = c;

@@ -41,6 +41,7 @@ public:
     explicit MessageReader(std::span<const std::uint8_t> in) : r_(in) {}
 
     std::uint8_t u8() { return r_.u8(); }
+    std::uint16_t u16() { return r_.u16(); }
     std::uint64_t u64() { return r_.u64(); }
 
     double f64() {
@@ -563,6 +564,7 @@ bool read(std::span<const std::uint8_t> body, TerrainDataset& out) {
 std::vector<std::uint8_t> write(const Watch& m) {
     Writer w = begin_message(Message::watch);
     w.u8(m.aircraft);
+    w.u16(m.asking);
     return w.take();
 }
 
@@ -574,6 +576,7 @@ bool read(std::span<const std::uint8_t> body, Watch& out) {
     }
     Watch got;
     got.aircraft = r.u8();
+    got.asking = r.u16();
     if (!r.done()) {
         return false;
     }

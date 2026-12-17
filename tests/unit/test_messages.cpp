@@ -424,10 +424,12 @@ std::vector<Kind> every_kind() {
 
     glideslope::net::Watch watch;
     watch.aircraft = 6;
+    watch.asking = 51234; // its asking's number (since 38), past 32,767
     out.push_back({Message::watch, "watch", glideslope::net::write(watch),
                    [watch](std::span<const std::uint8_t> b) {
                        glideslope::net::Watch got;
-                       return glideslope::net::read(b, got) && got.aircraft == watch.aircraft;
+                       return glideslope::net::read(b, got) && got.aircraft == watch.aircraft &&
+                              got.asking == watch.asking;
                    },
                    [](std::span<const std::uint8_t> b) {
                        glideslope::net::Watch got;

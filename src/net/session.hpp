@@ -356,6 +356,17 @@ public:
         return first_initiated_;
     }
     std::size_t copy_heard() const { return copy_heard_; }
+    // **And when the copy of the newest session joined again's initiation
+    // the server heard first was sent** (net::Rejoin::initiated_at), and
+    // its number: nothing until one is. A client counts the steps owed at
+    // that join from here, as at its first from `initiated_at()`; counted
+    // from its stay's start, a rejoined F-35B's prediction began a round
+    // trip and more behind (docs/status/
+    // 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
+    std::optional<std::chrono::steady_clock::time_point> joined_again_initiated_at() const {
+        return joined_again_initiated_;
+    }
+    std::size_t joined_again_copy_heard() const { return joined_again_copy_heard_; }
     std::span<const std::uint8_t> first_answer() const {
         return std::span<const std::uint8_t>(answer_.data(), answer_.size());
     }
@@ -398,6 +409,8 @@ private:
     std::chrono::steady_clock::time_point initiated_{};
     std::chrono::steady_clock::time_point first_initiated_{};
     std::size_t copy_heard_ = 0;
+    std::optional<std::chrono::steady_clock::time_point> joined_again_initiated_;
+    std::size_t joined_again_copy_heard_ = 0;
     std::vector<std::uint8_t> answer_;
     std::size_t proof_size_ = 0;
     bool in_order_ = false;
