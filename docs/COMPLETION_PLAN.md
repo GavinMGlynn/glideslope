@@ -1889,7 +1889,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       load factor; for a minute within 1 degree of level trimmed and 2 with
       no trim at every loading, height and speed tried, and 3.5 converted
       back and let go; the law's state and arming ride in every state update
-      (protocol 38) (docs/status). Her AI and autopilots still fly her
+      (protocol 39) (docs/status). Her AI and autopilots still fly her
       stabilator.
 - [ ] **Wing-borne, an F-35B under her pitch law has no angle-of-attack
       limit**: full back stick took her to 23.6 degrees with a 20 degree

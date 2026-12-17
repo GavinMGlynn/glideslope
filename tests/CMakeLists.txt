@@ -3219,7 +3219,7 @@ add_test(NAME a_persons_f35b_joined_wing_borne_through_a_server_has_her_pitch_la
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
         -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_pitch_law_armed -DPORT=25064
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_pitch_law_armed -DPORT=24779
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_pitch_law_armed.cmake)
 set_tests_properties(a_persons_f35b_joined_wing_borne_through_a_server_has_her_pitch_law_armed_on_both_ends
     PROPERTIES SKIP_RETURN_CODE 77)

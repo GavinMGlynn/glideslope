@@ -46,7 +46,7 @@ after what it keeps of the step, before it flies the steps since again
 the prediction's own, and the two ends stayed apart once their sticks had
 differed: `a_speed_capture_one_end_alone…` 0.163 degrees off (bound 0.05),
 `a_prediction_told_its_aircraft_is_a_wreck…` 0.022 m (bound 0.005, debug).
-Protocol 38 (`26`): docs/TRANSPORT.md, "State updates" (a count and six
+Protocol 39 (`27`): docs/TRANSPORT.md, "State updates" (a count and six
 `f32` slots, nought past the count).
 
 **Armed through a server for a person's aircraft with no controller**

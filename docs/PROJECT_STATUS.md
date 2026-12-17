@@ -707,7 +707,7 @@ are the risks the phase order is built around:
   fly-by-wire law's does, and centred she holds her flight path for a
   minute within 1 degree of level trimmed, 2 untrimmed and 3.5 converted
   back and let go; the law's state, and
-  whether the server arms it, ride in every state update (protocol 38)
+  whether the server arms it, ride in every state update (protocol 39)
   (2026-12-17). Her AI and autopilots still fly her stabilator directly;
   with no trim her path settles about 1.6 degrees down, nothing holds her
   speed, and the law has no angle-of-attack limit.
