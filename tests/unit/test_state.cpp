@@ -859,7 +859,7 @@ glideslope::net::LawState law_converting() {
 
 // **A `LAW_STATE` is read exactly as written, or refused** (docs/TRANSPORT.md,
 // `LAW_STATE`): jet-borne, hovering and converting on a wing-borne autopilot,
-// each read back equal, at 380, 436 and 630 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
+// each read back equal, at 405, 461 and 655 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
 // `03`; `80` without `40` (every bit of the flags is a flag); `04`
 // without `02`; `20` without `10`; a hover law where she is jet-borne and
 // none where she hovers; a value after an unset lever or selector flag
@@ -868,7 +868,8 @@ glideslope::net::LawState law_converting() {
 // nought; and a
 // NaN and an infinity in every one of its 73
 // `f64` numbers past the clock (35 of the law, 7 of the hover law, 31 of the
-// autopilot) and the clock itself, and in each of the own motion's 14 floats - counted, every
+// autopilot) and the clock itself, and in each of the own motion's 20 floats
+// (since version 38 its six told values with them) - counted, every
 // one refused, and the space walked stated.
 GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     using glideslope::net::LawState;
@@ -883,7 +884,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         LawState got;
         check(glideslope::net::read(b, got) && got == m,
               std::string(hovering ? "hovering" : "jet-borne") + " reads back as written");
-        check(b.size() == (hovering ? 436u : 380u),
+        check(b.size() == (hovering ? 461u : 405u),
               "its size is " + std::to_string(b.size()));
     }
     const LawState converting = law_converting();
@@ -892,7 +893,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         LawState got;
         check(glideslope::net::read(conv, got) && got == converting,
               "converting reads back as written, its autopilot with it");
-        check(conv.size() == 630u, "its size converting is " + std::to_string(conv.size()));
+        check(conv.size() == 655u, "its size converting is " + std::to_string(conv.size()));
         // Each flag alone, so that none is read as another.
         for (std::size_t i = 0; i < LawState::autopilot_flags; ++i) {
             LawState one = converting;
@@ -908,9 +909,9 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     }
     const std::vector<std::uint8_t> jet = bytes(law_example(false));
     const std::vector<std::uint8_t> hover = bytes(law_example(true));
-    constexpr std::size_t stage_at = 98;
-    constexpr std::size_t flags_at = 99;
-    constexpr std::size_t numbers_at = 100;
+    constexpr std::size_t stage_at = 123;
+    constexpr std::size_t flags_at = 124;
+    constexpr std::size_t numbers_at = 125;
     std::size_t cases = 0;
     const auto refuse = [&](std::vector<std::uint8_t> b, const std::string& what) {
         check(refused(std::move(b)), what + " is refused");
@@ -1043,10 +1044,11 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         ++numbers;
     }
     // Every float of the own motion: ten, the height asked, the pitch
-    // integral (written with its flag set, so that it is read) and the speed
-    // held's two.
+    // integral (written with its flag set, so that it is read), the speed
+    // held's two, and six told values (all six slots counted, so read).
     LawState with_integral = law_example(true);
     with_integral.motion.stovl_pitch_integral_deg = 2.0F;
+    with_integral.motion.told = {0.5F, -0.25F, 1.0F, 0.125F, -1.0F, 2.0F};
     const std::vector<std::uint8_t> withi = bytes(with_integral);
     std::vector<std::size_t> f32_at;
     for (std::size_t i = 0; i < 10; ++i) f32_at.push_back(38 + 4 * i);
@@ -1054,6 +1056,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     f32_at.push_back(85);
     f32_at.push_back(90);
     f32_at.push_back(94);
+    for (std::size_t i = 0; i < glideslope::net::most_told; ++i) f32_at.push_back(99 + 4 * i);
     for (const std::size_t at : f32_at) {
         for (const std::uint32_t bits : {0x7FC00000u, 0x7F800000u}) {
             auto b = withi;
@@ -1062,9 +1065,9 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         }
         ++numbers;
     }
-    std::printf("  %zu refusals built, over %zu numbers (74 f64, 14 f32)\n", cases, numbers);
-    check(numbers == 88, "every number walked: " + std::to_string(numbers));
-    check(cases == 6 + 4 + 1 + 5 + 4 + 88 * 2, "every refusal built: " + std::to_string(cases));
+    std::printf("  %zu refusals built, over %zu numbers (74 f64, 20 f32)\n", cases, numbers);
+    check(numbers == 94, "every number walked: " + std::to_string(numbers));
+    check(cases == 6 + 4 + 1 + 5 + 4 + 94 * 2, "every refusal built: " + std::to_string(cases));
 }
 
 // **What her autopilot's speed capture holds rides with its pitch integral,
