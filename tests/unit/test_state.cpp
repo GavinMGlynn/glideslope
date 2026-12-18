@@ -1601,65 +1601,80 @@ GLIDESLOPE_TEST(a_servers_word_says_where_it_read_her_asking_less_what_slipped_s
     check(never.said(452, 0) == 0, "an asking never read says 0");
 }
 
-// **The window's join counts her levers' round trip only from an answer to
-// an asking it sent** (frontend::asking_sent_answered, Online::join): an
-// answer numbered 0, or with a number this join never sent - one of a join
-// before - is not taken as the round trip, and the window waits for a
-// numbered one. Counted from the newest asking sent, such an answer read
-// just after an asking was a round trip of 1 step instead of about 24.
+// **The window's join takes her levers only from an answer to an asking it
+// sent** (frontend::join_levers_asked_s, the whole of Online::join's take
+// or skip on each word): her own watched controls answering an asking this
+// join sent are taken, from that asking's sending; an answer numbered 0,
+// or with a number this join never sent - one of a join before - is not
+// taken as her levers nor as the round trip, and the window waits for a
+// numbered one. Taken and counted from the newest asking sent, such an
+// answer read just after an asking was a round trip of 1 step instead of
+// about 24.
 //
 // **Built**: a join before sent askings 1 to 6; this join sent 7, 8 and 9,
-// at 10, 11 and 12 s. Every number an answer can carry, all 65,536 of a
-// u16, is asked: the three sent count from their own sending, and the
-// other 65,533 - 0 and the earlier join's among them - count nothing. The
-// case the item names is built by name: an answer numbered 6, read a step
-// after asking 9, is not a 1-step round trip. And a join that has sent
-// nothing takes no answer at all.
-GLIDESLOPE_TEST(the_windows_join_counts_her_round_trip_only_from_an_answer_to_an_asking_it_sent) {
-    using glideslope::frontend::asking_sent_answered;
+// at 10, 11 and 12 s, for her aircraft, number 3. Every number a word's
+// watched controls can carry, all 65,536 of a u16, is built twice - the
+// controls hers and another aircraft's (4) - and a word with no watched
+// controls once: 131,073 words. Taken are exactly hers answering 7, 8 and
+// 9, each from its own sending; the other 131,070 are not. A join that has
+// sent nothing takes no word at all, every number hers asked again.
+GLIDESLOPE_TEST(the_windows_join_takes_her_levers_only_from_an_answer_to_an_asking_it_sent) {
+    using glideslope::frontend::join_levers_asked_s;
+    constexpr std::uint8_t mine = 3;
+    constexpr std::uint8_t other = 4;
     const std::map<std::uint16_t, double> asked{{7, 10.0}, {8, 11.0}, {9, 12.0}};
-    constexpr std::size_t space = 65536;
+    constexpr std::size_t numbers = 65536;
+    constexpr std::size_t space = numbers * 2 + 1;
     std::size_t built = 0;
-    std::size_t counted = 0;
-    std::size_t counted_own = 0;
-    std::size_t unsent = 0;
-    std::size_t unsent_none = 0;
-    for (std::size_t n = 0; n < space; ++n) {
-        ++built;
+    std::size_t sent = 0;
+    std::size_t sent_taken_own = 0;
+    std::size_t not_sent = 0;
+    std::size_t not_sent_skipped = 0;
+    std::size_t nothing_asked_skipped = 0;
+    const auto word = [](std::uint8_t aircraft, std::uint16_t asking) {
+        glideslope::net::Watched w;
+        w.aircraft = aircraft;
+        w.asking = asking;
+        return std::optional<glideslope::net::Watched>(w);
+    };
+    for (std::size_t n = 0; n < numbers; ++n) {
         const auto number = static_cast<std::uint16_t>(n);
-        const auto from = asking_sent_answered(asked, number);
-        const auto sent = asked.find(number);
-        if (sent != asked.end()) {
-            ++counted;
-            if (from && *from == sent->second) {
-                ++counted_own;
-            }
-        } else {
-            ++unsent;
-            if (!from) {
-                ++unsent_none;
+        for (const std::uint8_t aircraft : {mine, other}) {
+            ++built;
+            const auto taken = join_levers_asked_s(word(aircraft, number), mine, asked);
+            const auto asking = asked.find(number);
+            if (aircraft == mine && asking != asked.end()) {
+                ++sent;
+                if (taken && *taken == asking->second) {
+                    ++sent_taken_own;
+                }
+            } else {
+                ++not_sent;
+                if (!taken) {
+                    ++not_sent_skipped;
+                }
             }
         }
+        if (!join_levers_asked_s(word(mine, number), mine, {})) {
+            ++nothing_asked_skipped;
+        }
     }
-    check(built == space, "every number an answer can carry asked: " + std::to_string(built) +
-                              " of " + std::to_string(space));
-    check(counted == 3 && counted_own == 3,
-          "each asking sent counted from its own sending: " + std::to_string(counted_own) +
-              " of " + std::to_string(counted));
-    check(unsent == space - 3 && unsent_none == unsent,
-          "and no number not sent taken as a round trip: " + std::to_string(unsent_none) +
-              " of " + std::to_string(unsent));
-    // The item's case: answered with a join before's number a step after
-    // asking 9. Counted from the newest sent, 1 step.
-    constexpr double read_s = 12.0 + 1.0 / 120.0;
-    check(!asking_sent_answered(asked, 6).has_value(),
-          "an answer numbered 6, read at " + std::to_string(read_s) +
-              " s, is not a round trip from asking 9");
-    check(!asking_sent_answered(asked, 0).has_value(), "nor one numbered 0");
-    for (const std::uint16_t number : {std::uint16_t{0}, std::uint16_t{1}, std::uint16_t{65535}}) {
-        check(!asking_sent_answered({}, number).has_value(),
-              "nothing sent, answer " + std::to_string(number) + " not taken");
+    ++built;
+    ++not_sent;
+    if (!join_levers_asked_s(std::nullopt, mine, asked)) {
+        ++not_sent_skipped;
     }
+    check(built == space,
+          "every word built: " + std::to_string(built) + " of " + std::to_string(space));
+    check(sent == 3 && sent_taken_own == 3,
+          "her answers to askings sent taken, each from its own sending: " +
+              std::to_string(sent_taken_own) + " of " + std::to_string(sent));
+    check(not_sent == space - 3 && not_sent_skipped == not_sent,
+          "and no other word taken as her levers: " + std::to_string(not_sent_skipped) + " of " +
+              std::to_string(not_sent));
+    check(nothing_asked_skipped == numbers,
+          "nothing sent, no word taken: " + std::to_string(nothing_asked_skipped) + " of " +
+              std::to_string(numbers));
 }
 
 // **A join's count on her levers is made again from every word read, each

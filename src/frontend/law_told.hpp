@@ -231,22 +231,25 @@ inline std::optional<long long> asked_step_answered(const std::map<std::uint16_t
     return found->second;
 }
 
-// **When the window's asking an answer answers was sent**, by the number
-// the answer carries, from `asked` - each asking of this join's by its
-// number, and when it was sent: **only an asking it sent**. An answer
-// carrying 0 or a number this join did not send (one of a join before, or
-// from before the server took this join's first) is nothing, and the window
-// waits for a numbered one - it asks again each second until one comes.
-// Counted from the newest asking sent, such an answer, read just after an
-// asking, was a round trip of 1 step instead of about 24. glideslope_cli
-// keeps the newest-asking count for those (asked_step_answered), its own
-// rule; this is the window's.
-inline std::optional<double> asking_sent_answered(const std::map<std::uint16_t, double>& asked,
-                                                  std::uint16_t answered) {
-    if (answered == 0) {
+// **The window's join on a word: whether it says her levers, and when the
+// asking it answers was sent** (Online::join), `watched` the word's watched
+// controls, `mine` her number, `asked` each asking of this join's by its
+// number and when it was sent. Her levers only from her own watched
+// controls answering **an asking this join sent**: an answer carrying 0 or
+// a number this join did not send (one of a join before, or from before
+// the server took this join's first) is nothing, and the window waits for
+// a numbered one - it asks again each second until one comes. Counted from
+// the newest asking sent, such an answer, read just after an asking, was a
+// round trip of 1 step instead of about 24. glideslope_cli keeps the
+// newest-asking count for those (asked_step_answered), its own rule; this
+// is the window's.
+inline std::optional<double> join_levers_asked_s(const std::optional<net::Watched>& watched,
+                                                 std::uint8_t mine,
+                                                 const std::map<std::uint16_t, double>& asked) {
+    if (!watched || watched->aircraft != mine || watched->asking == 0) {
         return std::nullopt;
     }
-    const auto found = asked.find(answered);
+    const auto found = asked.find(watched->asking);
     if (found == asked.end()) {
         return std::nullopt;
     }
