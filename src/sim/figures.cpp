@@ -2171,28 +2171,32 @@ std::uint64_t figures_files_parsed_on_this_thread() {
 }
 
 PublishedFigures read_published_figures(const std::filesystem::path& file) {
+    // Kept by its contents, byte for byte: a file written again with other
+    // figures of the same size within the clock's resolution - as a test
+    // rewrites one - is read again, which its size and time written did
+    // not see (Windows CI, review of #565). The read is cheap; the parse
+    // is what is kept.
     struct Kept {
-        std::filesystem::file_time_type written;
-        std::uintmax_t size = 0;
+        std::string bytes;
         PublishedFigures figures;
     };
     static std::mutex lock;
     static std::map<std::string, Kept> kept;
-    const std::lock_guard<std::mutex> held(lock);
-    std::error_code e1;
-    std::error_code e2;
-    const auto written = std::filesystem::last_write_time(file, e1);
-    const auto size = std::filesystem::file_size(file, e2);
-    if (e1 || e2) {
-        return read_figures_file(file); // and so throws as it cannot be read
+    std::string bytes;
+    {
+        std::ifstream in(file, std::ios::binary);
+        if (!in) {
+            return read_figures_file(file); // and so throws as it cannot be read
+        }
+        bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
+    const std::lock_guard<std::mutex> held(lock);
     const std::string key = file.string();
-    if (const auto it = kept.find(key);
-        it != kept.end() && it->second.written == written && it->second.size == size) {
+    if (const auto it = kept.find(key); it != kept.end() && it->second.bytes == bytes) {
         return it->second.figures;
     }
     PublishedFigures figures = read_figures_file(file);
-    kept[key] = Kept{written, size, figures};
+    kept[key] = Kept{std::move(bytes), figures};
     return figures;
 }
 
