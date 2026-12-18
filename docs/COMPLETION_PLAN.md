@@ -9,15 +9,17 @@ the design decisions behind it in `REQUIREMENTS.md`.
 **`[x]` means 100% of the item, and nothing less.** An open item names what is
 missing. An item without a verification cannot be ticked. Tails found while
 implementing something go in the phase they belong to, among its open items
-(owner, 2026-10-10: there is no Later section; everything is implemented
-eventually).
+(owner, 2026-10-10: everything is implemented eventually). The one
+exception is **Postponed**, at the end: items that need something the owner
+cannot supply yet (owner, 2026-12-18: public AWS infrastructure, or a macOS
+build environment of their own). Each goes back to its phase when it can.
 
 `[x]` done · `[ ]` not started, or **In progress** where the text says so
 
-**The plan is finished when this returns nothing:**
+**The phases are finished when this returns nothing** (Postponed is left out):
 
 ```sh
-sed -n '/^## Phase /,$p' docs/COMPLETION_PLAN.md | grep '^- \[ \]'
+sed -n '/^## Phase /,/^## Postponed/p' docs/COMPLETION_PLAN.md | grep '^- \[ \]'
 ```
 
 The phases are worked in order: the flight model and state set/resume first, the
@@ -3246,12 +3248,8 @@ downloads and a server for anyone: the first goal's world, widened.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*
-- [ ] **Signed and notarised macOS builds.** *Verification: a downloaded package
-      opens with no Gatekeeper warning.*
 - [ ] **One Linux download for every distribution** — an AppImage or Flatpak.
       *Verification: one file runs on a fresh Ubuntu and a fresh Rocky.*
-- [ ] **A hosted public server**, if one is needed. *Verification: `server.txt`
-      names a running server a client reaches with `--online`.*
 - [ ] **Free buildings for the default scenery.** *Verification: a source
       recorded in `ASSETS.md`, and a shot of a city shows its buildings.*
 - [ ] **Every aircraft heard as herself** — recordings of each type, or of
@@ -3268,3 +3266,20 @@ downloads and a server for anyone: the first goal's world, widened.
       have none and the lesson is refused. *Verification: lakes of several
       regions sampled and the share refused stated, or a steeper approach
       for them flown unwrecked.*
+
+---
+
+## Postponed
+
+Set aside by the owner on 2026-12-18 because they need something that cannot be
+supplied at this time: public AWS infrastructure, or a macOS build environment
+of the owner's own. CI's macOS runners are GitHub's, so macOS CI jobs and the
+items they verify stay in their phases. These are not worked, and
+`tools/next_item.sh` does not offer them.
+
+- [ ] **Signed and notarised macOS builds** (from Phase 15; needs an Apple
+      developer account and a Mac to sign on). *Verification: a downloaded
+      package opens with no Gatekeeper warning.*
+- [ ] **A hosted public server**, if one is needed (from Phase 15; needs
+      public AWS hosting). *Verification: `server.txt` names a running server
+      a client reaches with `--online`.*

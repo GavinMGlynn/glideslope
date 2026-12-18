@@ -8,9 +8,10 @@
 #   tools/next_item.sh          the next item
 #   tools/next_item.sh --all    every open item, in plan order
 #
-# **Every phase is read, to the end of the file.** There is no Later section
-# (owner, 2026-10-10: everything is implemented eventually), so nothing after
-# the last phase is set aside.
+# **Every phase is read, up to the Postponed section.** Everything is
+# implemented eventually (owner, 2026-10-10). The exception is `## Postponed`
+# at the end (owner, 2026-12-18): items that need something the owner cannot
+# supply yet. Nothing in it or after it is offered.
 #
 # **An item before the first `## Phase` is not phase work and is skipped.**
 # Three tails once landed in the preamble - the script that inserted them
@@ -19,7 +20,7 @@
 # to do.
 plan="$(dirname "$0")/../docs/COMPLETION_PLAN.md"
 if [ "$1" = "--all" ]; then
-    awk '/^## Phase /{p=$0} /^- \[ \]/{if (p != "") print p" | "$0}' "$plan"
+    awk '/^## Postponed/{exit} /^## Phase /{p=$0} /^- \[ \]/{if (p != "") print p" | "$0}' "$plan"
     exit 0
 fi
-awk '/^## Phase /{p=$0} /^- \[ \]/{if (p != "") {print p; print; exit}}' "$plan"
+awk '/^## Postponed/{exit} /^## Phase /{p=$0} /^- \[ \]/{if (p != "") {print p; print; exit}}' "$plan"
