@@ -85,6 +85,7 @@
 #include <limits>
 #include <memory>
 #include <map>
+#include <mutex>
 #include <numbers>
 #include <optional>
 #include <random>
@@ -1701,6 +1702,127 @@ glideslope::copilot::Planned plan_by_model(const std::filesystem::path& data,
     return glideslope::copilot::plan_from_words(*provider, request);
 }
 
+// **Where a lesson is taught, found off the step loop**: the longest runway
+// within 50 km of her, of the runways the collision ground is made from,
+// from the end nearer her - its elevation the ground's there, as a runway
+// named is - or, for a flying boat, water under her whose approach and
+// departure are clear of the ground (sim::water_lane). None, and why, where
+// there is none.
+//
+// **On a thread of its own, over a collision ground of its own**: a water
+// lane reads the ground out to eight miles each way, 91 to 205 ms with its
+// tiles cold, and the server's step loop is not to wait on it. A Dem is not
+// thread-safe, so this one is never the server's: the same pinned tiles,
+// from the same cache, read through its own Dem - the same DEM, and so the
+// same ground - and every figure the lesson's beginning reads with it
+// (sim::read_lesson_figures). One place is found at a time; each is a future the server
+// polls between steps (Fleet::begin_lessons_found), never waits for.
+class LessonPlaces {
+public:
+    struct Place {
+        std::optional<glideslope::sim::Runway> runway;
+        std::string why; // where there is none
+        // And every figure the lesson's beginning reads, read here too.
+        glideslope::sim::LessonFigures figures;
+        double took_s = 0.0;
+    };
+    LessonPlaces(std::filesystem::path data, glideslope::world::DemCoverage coverage,
+                 glideslope::world::Fetch fetch, const glideslope::world::Geoid* geoid)
+        : data_(std::move(data)), coverage_(std::move(coverage)), fetch_(std::move(fetch)),
+          geoid_(geoid) {}
+    LessonPlaces(const LessonPlaces&) = delete;
+    LessonPlaces& operator=(const LessonPlaces&) = delete;
+
+    // Begun now, for her where she is, in `entry`'s aeroplane - a flying
+    // boat's, water - and `lesson`'s figures read. The future must not
+    // outlive this.
+    std::future<Place> find(double latitude_deg, double longitude_deg,
+                            glideslope::sim::CatalogueEntry entry, glideslope::sim::Lesson lesson) {
+        return std::async(std::launch::async, [this, latitude_deg, longitude_deg,
+                                               entry = std::move(entry),
+                                               lesson = std::move(lesson)] {
+            const bool seaplane = entry.seaplane;
+            const std::lock_guard<std::mutex> alone(one_at_a_time_);
+            const auto began = std::chrono::steady_clock::now();
+            Place out;
+            try {
+                if (!ground_) {
+                    ground_ = std::make_unique<Ground>(data_, coverage_, fetch_, geoid_);
+                }
+                out.runway = seaplane ? glideslope::sim::water_lane(*ground_->terrain, latitude_deg,
+                                                                    longitude_deg, out.why)
+                                      : runway_near(latitude_deg, longitude_deg, out.why);
+                if (out.runway) {
+                    out.figures = glideslope::sim::read_lesson_figures(data_, entry, lesson);
+                }
+            } catch (const std::exception& e) {
+                out.runway.reset();
+                out.why = std::string("where it is taught could not be found: ") + e.what();
+            }
+            out.took_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - began)
+                             .count();
+            return out;
+        });
+    }
+
+private:
+    // Its own collision ground, made on its thread the first time.
+    struct Ground {
+        Ground(const std::filesystem::path& data, const glideslope::world::DemCoverage& coverage,
+               const glideslope::world::Fetch& fetch, const glideslope::world::Geoid* geoid)
+            : tiles(glideslope::platform::cache_directory(), fetch),
+              collision(std::make_shared<glideslope::world::CollisionGround>(
+                  std::make_shared<glideslope::world::Dem>(coverage, tiles, geoid),
+                  glideslope::world::runway_surfaces(data))),
+              terrain(std::make_shared<glideslope::sim::FunctionTerrain>(
+                  [c = collision](double lat, double lon) {
+                      return c->height_above_ellipsoid(lat, lon);
+                  },
+                  [c = collision](double lat, double lon) {
+                      return c->water(lat, lon) != glideslope::world::Water::none;
+                  })) {}
+        glideslope::world::DownloadedTiles tiles;
+        std::shared_ptr<glideslope::world::CollisionGround> collision;
+        std::shared_ptr<glideslope::sim::FunctionTerrain> terrain;
+    };
+
+    std::optional<glideslope::sim::Runway> runway_near(double lat, double lon, std::string& why) {
+        const auto surfaces = glideslope::world::runway_surfaces(data_);
+        std::optional<glideslope::sim::Runway> best;
+        double best_m = 0.0;
+        for (const glideslope::sim::Runway& end :
+             glideslope::world::runway_ends_within(*surfaces, lat, lon, 50000.0)) {
+            glideslope::sim::Traffic her;
+            her.latitude_deg = lat;
+            her.longitude_deg = lon;
+            glideslope::sim::Traffic at;
+            at.latitude_deg = end.threshold_lat_deg;
+            at.longitude_deg = end.threshold_lon_deg;
+            const double m = glideslope::sim::horizontal_m(her, at);
+            if (!best || end.length_m > best->length_m + 1.0 ||
+                (std::abs(end.length_m - best->length_m) <= 1.0 && m < best_m)) {
+                best = end;
+                best_m = m;
+            }
+        }
+        if (!best) {
+            why = "no runway within 50 km of her to teach it at";
+            return std::nullopt;
+        }
+        best->elevation_ft = ground_->collision->height_above_ellipsoid(best->threshold_lat_deg,
+                                                                        best->threshold_lon_deg) *
+                             feet_per_metre;
+        return best;
+    }
+
+    const std::filesystem::path data_;
+    const glideslope::world::DemCoverage coverage_; // a copy: its Dem reads it
+    const glideslope::world::Fetch fetch_;
+    const glideslope::world::Geoid* geoid_;
+    std::mutex one_at_a_time_;
+    std::unique_ptr<Ground> ground_;
+};
+
 // **The aircraft the server flies, and the ground under them.** One `Dem`
 // serves them all: it caches tiles as it goes, so two aircraft on opposite
 // sides of the world each pull their own and neither waits for the other's.
@@ -2419,72 +2541,183 @@ public:
     // **A lesson asked for a player's own aircraft** (`ASK_LESSON`): the
     // instructor (sim::Instructor) wraps her and her controller - the AI is
     // the instructor, and handing her over is a controller swap - puts her
-    // where the lesson begins at the runway it is taught at
-    // (`lesson_runway`), and flies it first; or it is refused. Either way
-    // her client is told (`LESSON`, take_lesson_news). **She is moved only
-    // because her person asked**: a lesson begins where it begins. A lesson
-    // asked while one is flown ends that one first.
+    // where the lesson begins at the runway it is taught at, and flies it
+    // first; or it is refused. Either way her client is told (`LESSON`,
+    // take_lesson_news). **She is moved only because her person asked**: a
+    // lesson begins where it begins. A lesson asked while one is flown ends
+    // that one first, as the new one begins.
+    //
+    // **Where it is taught is found off the step loop** (LessonPlaces), and
+    // the lesson begun on the first step after it is found
+    // (begin_lessons_found): until then she flies on as she was, and her
+    // client is told nothing. What the step loop spent on the asking, and
+    // on the beginning, is said, for a test to hold under a step.
     void teach(std::uint8_t index, const std::string& id) {
+        const auto began = std::chrono::steady_clock::now();
         Aircraft* found = nullptr;
         for (Aircraft& a : flown_) {
             if (a.index == index && a.slot >= 0) {
                 found = &a;
             }
         }
-        const auto refuse = [&](const std::string& why) {
-            glideslope::net::LessonTold told;
-            told.aircraft = index;
-            told.lesson = id;
-            told.part = glideslope::net::LessonPart::refused;
-            const auto lesson = lessons_.find(id);
-            told.stages = lesson == lessons_.end()
-                              ? 0
-                              : static_cast<std::uint8_t>(
-                                    std::min<std::size_t>(lesson->second.stages.size(), 255));
-            told.lines = {why};
-            lesson_news_.push_back(told);
-            std::printf("aircraft %u's lesson %s refused: %s\n", static_cast<unsigned>(index),
-                        id.c_str(), why.c_str());
-            std::fflush(stdout);
-        };
         if (found == nullptr) {
-            refuse("no such player's aircraft");
+            refuse_lesson(index, id, "no such player's aircraft");
             return;
         }
         Aircraft& a = *found;
         if (a.wrecked_at_s >= 0.0) {
-            refuse("she is a wreck");
+            refuse_lesson(index, id, "she is a wreck");
             return;
         }
-        const auto lesson = lessons_.find(id);
-        if (lesson == lessons_.end()) {
-            refuse("this server has no lesson " + id);
+        if (!lessons_.contains(id)) {
+            refuse_lesson(index, id, "this server has no lesson " + id);
             return;
         }
         const auto entry = catalogue_.find(a.catalogue_id);
         if (entry == catalogue_.end()) {
-            refuse("the " + a.catalogue_id + " is not in this server's catalogue");
+            refuse_lesson(index, id, "the " + a.catalogue_id + " is not in this server's catalogue");
             return;
         }
-        std::string why;
-        const std::optional<glideslope::sim::Runway> runway = lesson_runway(a, entry->second.seaplane, why);
-        if (!runway) {
-            refuse(why);
+        drop_lesson_asked(a, "another lesson was asked for");
+        if (!lesson_places_) {
+            lesson_places_ = std::make_unique<LessonPlaces>(data_, coverage_, fetch_, &geoid_);
+        }
+        const glideslope::sim::AircraftState s = a.aircraft->state();
+        LessonAsked asked;
+        asked.index = index;
+        asked.number = ++lessons_asked_n_;
+        asked.lesson = id;
+        asked.at_step = steps_;
+        asked.place = lesson_places_->find(s.latitude_deg, s.longitude_deg, entry->second,
+                                           lessons_.at(id));
+        a.lesson_asked = asked.number;
+        a.lesson_asked_id = id;
+        lessons_asked_.push_back(std::move(asked));
+        std::printf("aircraft %u's lesson %s asked at step %lld: where it is taught is found "
+                    "off the step loop\n",
+                    static_cast<unsigned>(index), id.c_str(), static_cast<long long>(steps_));
+        said_lesson_cost(index, id, "asking", began);
+    }
+
+    // **What a lesson cost the step loop**, said: its asking, or its
+    // beginning, on the machine's clock.
+    static void said_lesson_cost(std::uint8_t index, const std::string& id, const char* what,
+                                 std::chrono::steady_clock::time_point began) {
+        const double ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began)
+                .count();
+        std::printf("aircraft %u's lesson %s: its %s cost the step loop %.3f ms\n",
+                    static_cast<unsigned>(index), id.c_str(), what, ms);
+        std::fflush(stdout);
+    }
+
+    // **A lesson refused**, and her client told why.
+    void refuse_lesson(std::uint8_t index, const std::string& id, const std::string& why) {
+        glideslope::net::LessonTold told;
+        told.aircraft = index;
+        told.lesson = id;
+        told.part = glideslope::net::LessonPart::refused;
+        const auto lesson = lessons_.find(id);
+        told.stages = lesson == lessons_.end()
+                          ? 0
+                          : static_cast<std::uint8_t>(
+                                std::min<std::size_t>(lesson->second.stages.size(), 255));
+        told.lines = {why};
+        lesson_news_.push_back(told);
+        std::printf("aircraft %u's lesson %s refused: %s\n", static_cast<unsigned>(index),
+                    id.c_str(), why.c_str());
+        std::fflush(stdout);
+    }
+
+    // **A lesson asked and not yet begun, dropped** - another asked, her
+    // person gone, or anything else that would end one begun (end_lesson) -
+    // and her client told why, as a lesson ended is. Where it is taught is
+    // still being found: it is let be, and not begun when it is.
+    void drop_lesson_asked(Aircraft& a, const std::string& why) {
+        if (a.lesson_asked == 0) {
             return;
         }
+        a.lesson_asked = 0;
+        glideslope::net::LessonTold told;
+        told.aircraft = a.index;
+        told.lesson = a.lesson_asked_id;
+        told.part = glideslope::net::LessonPart::ended;
+        const auto lesson = lessons_.find(a.lesson_asked_id);
+        told.stages = lesson == lessons_.end()
+                          ? 0
+                          : static_cast<std::uint8_t>(
+                                std::min<std::size_t>(lesson->second.stages.size(), 255));
+        told.lines = {why};
+        std::printf("aircraft %u's lesson %s ended before it began: %s\n",
+                    static_cast<unsigned>(a.index), told.lesson.c_str(), why.c_str());
+        std::fflush(stdout);
+        lesson_news_.push_back(std::move(told));
+    }
+
+    // **Each lesson whose place has been found, begun**, between steps -
+    // or refused where there is none - and one dropped meanwhile let go.
+    // Said with how many steps the loop flew while it was found.
+    void begin_lessons_found() {
+        for (auto it = lessons_asked_.begin(); it != lessons_asked_.end();) {
+            if (it->place.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+                ++it;
+                continue;
+            }
+            LessonAsked asked = std::move(*it);
+            it = lessons_asked_.erase(it);
+            const LessonPlaces::Place place = asked.place.get();
+            Aircraft* found = nullptr;
+            for (Aircraft& a : flown_) {
+                if (a.index == asked.index && a.slot >= 0 && a.lesson_asked == asked.number) {
+                    found = &a;
+                }
+            }
+            std::printf("aircraft %u's lesson %s: where it is taught found off the step loop "
+                        "in %.3f s, %lld steps flown meanwhile%s\n",
+                        static_cast<unsigned>(asked.index), asked.lesson.c_str(), place.took_s,
+                        static_cast<long long>(steps_ - asked.at_step),
+                        found == nullptr ? "; dropped meanwhile, not begun" : "");
+            std::fflush(stdout);
+            if (found == nullptr) {
+                continue;
+            }
+            found->lesson_asked = 0;
+            const auto began = std::chrono::steady_clock::now();
+            begin_lesson(*found, asked.lesson, place);
+            said_lesson_cost(asked.index, asked.lesson, "beginning", began);
+        }
+    }
+
+    // **The lesson begun where it is taught**, or refused where there is
+    // nowhere, or the instructor cannot teach her it.
+    void begin_lesson(Aircraft& a, const std::string& id, const LessonPlaces::Place& place) {
+        const std::uint8_t index = a.index;
+        const auto lesson = lessons_.find(id);
+        const auto entry = catalogue_.find(a.catalogue_id);
+        if (!place.runway) {
+            refuse_lesson(index, id, place.why);
+            return;
+        }
+        if (lesson == lessons_.end() || entry == catalogue_.end()) {
+            refuse_lesson(index, id, "this server has no lesson " + id + " for the " +
+                                         a.catalogue_id);
+            return;
+        }
+        const glideslope::sim::Runway& runway = *place.runway;
         end_lesson(a, "another lesson was asked for");
         try {
             // Taught at her figures' loading, and so a loading asked for at
             // joining is hers no longer: she flies again after a wreck at
             // the lesson's, not the one asked (take_lesson_loading).
             a.lesson = std::make_unique<glideslope::sim::Instructor>(
-                data_, entry->second, lesson->second, *runway, *a.aircraft, a.controller);
+                data_, entry->second, lesson->second, runway, *a.aircraft, a.controller,
+                place.figures);
             a.lesson->put_back_for_her_turn(true);
             if (test_put_back_fails_) {
                 a.lesson->fail_the_put_back_for_a_test();
             }
         } catch (const std::exception& e) {
-            refuse(e.what());
+            refuse_lesson(index, id, e.what());
             return;
         }
         a.copilot_route.clear();
@@ -2498,53 +2731,10 @@ public:
         a.judge.reset();
         announced_.push_back({index, glideslope::net::Controller::ai, now_s()});
         std::printf("aircraft %u is taught %s at %s, heading %.0f: the instructor has her\n",
-                    static_cast<unsigned>(index), id.c_str(), runway->name.c_str(),
-                    runway->heading_deg);
+                    static_cast<unsigned>(index), id.c_str(), runway.name.c_str(),
+                    runway.heading_deg);
         std::fflush(stdout);
         tell_lesson(a);
-    }
-
-    // **Where a lesson is taught**: the longest runway within 50 km of her,
-    // of the runways the collision ground is made from, from the end nearer
-    // her - its elevation the ground's there, as a runway named is. None,
-    // and why, where there is none.
-    //
-    // **A flying boat's is water**: the runways the ground is made from are
-    // land, and one alighting on them is wrecked. Hers begins under her, on
-    // water whose approach and departure are clear of the ground
-    // (sim::water_lane); none where she is not over water, or no way is.
-    std::optional<glideslope::sim::Runway> lesson_runway(const Aircraft& a, bool seaplane,
-                                                         std::string& why) {
-        const glideslope::sim::AircraftState s = a.aircraft->state();
-        if (seaplane) {
-            return glideslope::sim::water_lane(*ground_, s.latitude_deg, s.longitude_deg, why);
-        }
-        const auto surfaces = glideslope::world::runway_surfaces(data_);
-        std::optional<glideslope::sim::Runway> best;
-        double best_m = 0.0;
-        for (const glideslope::sim::Runway& end : glideslope::world::runway_ends_within(
-                 *surfaces, s.latitude_deg, s.longitude_deg, 50000.0)) {
-            glideslope::sim::Traffic her;
-            her.latitude_deg = s.latitude_deg;
-            her.longitude_deg = s.longitude_deg;
-            glideslope::sim::Traffic at;
-            at.latitude_deg = end.threshold_lat_deg;
-            at.longitude_deg = end.threshold_lon_deg;
-            const double m = glideslope::sim::horizontal_m(her, at);
-            if (!best || end.length_m > best->length_m + 1.0 ||
-                (std::abs(end.length_m - best->length_m) <= 1.0 && m < best_m)) {
-                best = end;
-                best_m = m;
-            }
-        }
-        if (!best) {
-            why = "no runway within 50 km of her to teach it at";
-            return std::nullopt;
-        }
-        best->elevation_ft =
-            collision_->height_above_ellipsoid(best->threshold_lat_deg, best->threshold_lon_deg) *
-            feet_per_metre;
-        return best;
     }
 
     // **Her loading, the lesson's**: the loading the instructor loaded her
@@ -2771,6 +2961,7 @@ public:
     // asked for something else, or she was wrecked - and her client told
     // why. Her controller stays: whoever has her now flies it.
     void end_lesson(Aircraft& a, const std::string& why) {
+        drop_lesson_asked(a, why);
         if (!a.lesson) {
             return;
         }
@@ -4311,6 +4502,7 @@ public:
     }
 
     std::vector<std::string> step() {
+        begin_lessons_found();
         ++steps_;
         const double now_s =
             static_cast<double>(steps_) / static_cast<double>(glideslope::sim::steps_per_second);
@@ -4726,6 +4918,10 @@ public:
         // her first, through her own controller, until it hands her over;
         // and how far the lesson had got when it was last told her client.
         std::unique_ptr<glideslope::sim::Instructor> lesson{};
+        // **A lesson asked and not yet begun** (teach): its number, 0 none,
+        // and which.
+        std::uint64_t lesson_asked = 0;
+        std::string lesson_asked_id{};
         // What the instructor flew this step, before the aircraft steps.
         glideslope::sim::Controls lesson_flown{};
         std::optional<glideslope::net::LessonPart> lesson_part_told{};
@@ -6167,6 +6363,19 @@ private:
     double weather_blend_s_ = 0.0;
     std::shared_ptr<glideslope::sim::FunctionTerrain> ground_;
     std::filesystem::path data_;
+    // **Lessons asked, their places being found** (teach): made at the
+    // first, and declared before what is asked of it, so that a find still
+    // going when the server ends is waited for before what it reads goes.
+    std::unique_ptr<LessonPlaces> lesson_places_;
+    struct LessonAsked {
+        std::uint8_t index = 0;
+        std::uint64_t number = 0;
+        std::string lesson;
+        std::int64_t at_step = 0;
+        std::future<LessonPlaces::Place> place;
+    };
+    std::vector<LessonAsked> lessons_asked_;
+    std::uint64_t lessons_asked_n_ = 0;
     std::vector<Aircraft> flown_;
     // Who has been told to leave a circuit for whom, by number: {the AI
     // asking, the person}; forgotten when she stops asking.

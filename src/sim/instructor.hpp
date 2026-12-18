@@ -41,6 +41,7 @@
 #include "sim/terrain.hpp"
 
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -103,6 +104,23 @@ std::string load_for_the_approach(Aircraft& aircraft, const std::filesystem::pat
 double a_climb_it_can_manage(const std::filesystem::path& data, const std::string& model,
                              double most_fpm = 600.0);
 
+// **Every figure a lesson's beginning reads**, for `entry` and how
+// `lesson` is demonstrated: its speeds, and what the demonstration flies by
+// - read ahead, on a thread of its own, by an owner whose step is not to
+// read them (a server's: 9 ms of a debug build's 8.3 ms step). A figure
+// that threw is kept, and thrown where the lesson begins, as reading it
+// there would have.
+struct LessonFigures {
+    LessonSpeeds speeds;
+    std::optional<DepartureSpeeds> departure; // begun from the runway
+    std::optional<ApproachSpeeds> approach;   // a circuit, an approach, the stalls
+    std::optional<double> joined_climb_fpm;   // a circuit
+    std::optional<double> climb_fpm;          // in the air
+    std::exception_ptr failed;
+};
+LessonFigures read_lesson_figures(const std::filesystem::path& data, const CatalogueEntry& entry,
+                                  const Lesson& lesson);
+
 class Instructor {
 public:
     enum class Part {
@@ -130,8 +148,21 @@ public:
     // figure she is flown by is read before she is loaded, moved or given
     // a controller. (JSBSim refusing the start, as `Aircraft::initialize`
     // can, would leave her loaded and moved.)
+    //
+    // **A flying boat settles afloat in the owner's steps**, not here: the
+    // half minute on her hull at idle (as the other's settles her before
+    // it returns) is flown through `fly` and `stepped`, the lesson
+    // `settling` meanwhile, and the same again at the put-back for her own
+    // turn before she is handed over - so that beginning a lesson, or her
+    // turn, costs the owner's step no 3,600 steps of hers (a server's step
+    // loop stood 1.6 s in a debug build).
     Instructor(const std::filesystem::path& data, const CatalogueEntry& entry, Lesson lesson,
                const Runway& runway, Aircraft& aircraft, std::unique_ptr<Controller>& controller);
+    // The same, with its figures read ahead (`read_lesson_figures`, for the
+    // same `entry` and `lesson`).
+    Instructor(const std::filesystem::path& data, const CatalogueEntry& entry, Lesson lesson,
+               const Runway& runway, Aircraft& aircraft, std::unique_ptr<Controller>& controller,
+               const LessonFigures& figures);
     ~Instructor();
     Instructor(const Instructor&) = delete;
     Instructor& operator=(const Instructor&) = delete;
@@ -149,6 +180,11 @@ public:
     void stepped();
 
     Part part() const { return part_; }
+    // **Settling afloat in the owner's steps** (the owner's constructor):
+    // the steps of it still to fly, or 0.
+    std::int64_t afloat_steps_left() const {
+        return afloat_ == Afloat::none ? 0 : afloat_until_ - tick_;
+    }
     // The step the controls were handed over at, or -1.
     std::int64_t handed_over_at() const { return handed_over_at_; }
     std::int64_t steps() const { return tick_; }
@@ -234,12 +270,16 @@ public:
     }
 
 private:
-    void begin(const Lesson& lesson);
+    void begin(const Lesson& lesson, const LessonFigures& figures);
     void begin_in_the_air(double agl_ft, double flaps);
     void put_on_the_threshold();
     void put_on_the_approach();
     void make_controller(const Controls& held);
     void instruct();
+    // From the runway, once she is on it (and settled, a flying boat).
+    void begin_from_the_runway();
+    // Handed to her for her own turn, once put back (and settled).
+    void hand_over_put_back(const Controls& held);
 
     std::filesystem::path data_;
     CatalogueEntry entry_;
@@ -271,6 +311,13 @@ private:
     void loaded();
     std::int64_t tick_ = 0;
     std::int64_t settle_until_ = 0;
+    // **A flying boat settling afloat in the owner's steps**, and what
+    // follows it: the lesson's beginning, or the hand-over for her turn.
+    enum class Afloat { none, before_the_lesson, before_her_turn };
+    bool settle_in_steps_ = false;
+    Afloat afloat_ = Afloat::none;
+    std::int64_t afloat_until_ = 0;
+    std::optional<DepartureSpeeds> departure_;
     std::int64_t handed_over_at_ = -1;
     // In the air: where she began, and what the autopilot was first asked.
     double start_heading_deg_ = 0.0;

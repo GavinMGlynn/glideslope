@@ -380,6 +380,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_short_s23_is_demonstrated_every_lesson_of_her_class_and_handed_over
     a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one
     the_s23_circuit_from_water_with_high_ground_behind_its_first_lane_is_not_wrecked
+    a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_its_steps
     a_lesson_the_instructor_cannot_demonstrate_is_refused_and_says_why
     after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefed_on_her_own_flying
     an_instructor_demonstrates_an_approach_and_hands_it_over
@@ -4272,6 +4273,19 @@ add_test(NAME a_player_the_operator_drops_is_told_and_kept_out_for_the_rest_of_t
 set_tests_properties(a_player_the_operator_drops_is_told_and_kept_out_for_the_rest_of_the_run
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_drop_keeps_out)
+
+# **A lesson asked costs the step loop under a step**: where it is taught is
+# found off it, and the flying boat settles afloat in its steps. See
+# cmake/server_lesson_off_step_loop.cmake.
+add_test(NAME a_lesson_asked_for_the_flying_boat_costs_the_servers_step_loop_under_one_step
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_lesson_off_step_loop -DPORT=25098
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_lesson_off_step_loop.cmake)
+set_tests_properties(a_lesson_asked_for_the_flying_boat_costs_the_servers_step_loop_under_one_step
+    PROPERTIES SKIP_RETURN_CODE 77)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_lesson_off_step_loop)
 
 # **A copy of an initiation from another address, answered first, does not
 # keep its client out.** See cmake/server_initiation_elsewhere.cmake.

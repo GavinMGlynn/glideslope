@@ -68,9 +68,10 @@ endforeach()
 # client_take_over_converting.cmake's server, a long one; 93 and 81 since
 # 2026-12-16: server_answer_lost.cmake's server, a long one; 94 and 82 since
 # 2026-12-17: client_joins_s23_flaps_out.cmake's server for the client with
-# the window, a long one).
-set(_expect_uses 94)
-set(_expect_long 82)
+# the window, a long one; 95 and 83 since 2026-12-18:
+# server_lesson_off_step_loop.cmake's server, a long one).
+set(_expect_uses 95)
+set(_expect_long 83)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 
