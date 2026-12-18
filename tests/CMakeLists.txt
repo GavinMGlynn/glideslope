@@ -3872,6 +3872,35 @@ add_test(NAME a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_
 set_tests_properties(a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_landing)
+# **At each of her figures' loadings, a STOVL law flies a player's F-35B on
+# both ends of a server or on neither, at every word her client puts its
+# prediction right from**: one test for each loading read from her figures,
+# so that a loading added is a test added; her model's own loading is the
+# test above's. See cmake/server_stovl_law_both_ends.cmake.
+file(READ ${PROJECT_SOURCE_DIR}/assets/figures/f35b.xml _f35b_figures)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${PROJECT_SOURCE_DIR}/assets/figures/f35b.xml)
+string(REGEX MATCHALL "<loading name=\"[a-z_]+\"" _f35b_named "${_f35b_figures}")
+list(LENGTH _f35b_named _f35b_count)
+if(_f35b_count EQUAL 0)
+    message(FATAL_ERROR "no loading was read from assets/figures/f35b.xml")
+endif()
+set(_f35b_port 25200)
+foreach(_f35b_loading IN LISTS _f35b_named)
+    string(REGEX REPLACE "<loading name=\"([a-z_]+)\"" "\\1" _f35b_loading "${_f35b_loading}")
+    set(_f35b_test an_f35b_at_her_${_f35b_loading}_loading_has_a_stovl_law_on_both_ends_of_a_server_at_the_same_steps)
+    add_test(NAME ${_f35b_test}
+        COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+            -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+            -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_law_${_f35b_loading}
+            -DPORT=${_f35b_port} -DLOADING=${_f35b_loading}
+            -DFIGURES=${PROJECT_SOURCE_DIR}/assets/figures/f35b.xml
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_law_both_ends.cmake)
+    set_tests_properties(${_f35b_test} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_law_${_f35b_loading})
+    math(EXPR _f35b_port "${_f35b_port} + 2")
+endforeach()
 # **And through a server that really slips**, built: every 5 s it is held up
 # for 5 to 20 steps' time and lets them slip. The words and corrections after
 # each slip are held to measured bounds, the rest as before.

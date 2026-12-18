@@ -508,3 +508,12 @@ message(STATUS "after a slip: ${_slip_said}")
 include("${CMAKE_CURRENT_LIST_DIR}/machine_stalls_check.cmake")
 check_machine_stalls("${_said}" updates "${_compared}" _stalls)
 message(STATUS "${_stalls}")
+# **A STOVL law flew her on both ends or on neither, at every word put
+# right from** (stovl_law_by_step_check.cmake), at her model's own loading;
+# her four named loadings in server_stovl_law_both_ends.cmake. Not in the
+# slipped run, where a word after a slip may be placed a step or two from
+# where the server was and the law's step with it.
+if(NOT SLIPPED)
+    include("${CMAKE_CURRENT_LIST_DIR}/stovl_law_by_step_check.cmake")
+    stovl_law_by_step_check("${_said}" 3000 "at her model's own loading")
+endif()

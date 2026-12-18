@@ -128,6 +128,12 @@ public:
         // The position this client had predicted after the step before it is
         // what the server's word is held against.
         std::optional<std::uint64_t> at_step;
+        // **Whether this client's own controller held a STOVL law at that
+        // step**, as it had flown it before the word put it right
+        // (Controller::transition): for a client to hold, word by word,
+        // against whether the server's held one there. None where no
+        // controller flies her or the step is not one held here.
+        std::optional<bool> law_held_here;
     };
 
     // **The server's word.** Puts the aircraft back to `server`, flies it

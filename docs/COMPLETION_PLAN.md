@@ -1906,18 +1906,14 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       peak. *Verification: pulled full back at every loading, height and
       speed, her angle of attack stays within a stated band of a stated,
       sourced limit, and her stall figure is still measured.*
-- [ ] **A heavy F-35B's server holds a STOVL law from her first step, her
-      client's prediction only from selection**: in
-      `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`
-      the server's controller had a STOVL law at its first step (5.333 s),
-      selector off, and the prediction made one only at selection (28.69
-      s). It now decides her pitch law's arming: the server arms her law
-      only while no STOVL law flies her, and tells the prediction, so a
-      server holding one early holds her law unarmed on both ends. A
-      selector-off F-35B given no controller is armed from her join
-      (tested). *Verification: logged by step on both ends, the two hold a
-      STOVL law on the same steps, or the difference is shown to move
-      nothing she flies.*
+- [x] **A heavy F-35B's server holds a STOVL law from her first step, her
+      client's prediction only from selection**: not reproduced on today's
+      code - both ends make her law on her selecting input; the likeliest
+      source, a person's F-35B with no controller left unarmed, was fixed
+      on 2026-12-17. *Verification: logged by step on both ends,
+      the two hold a STOVL law on the same steps.* Done 2026-12-19: at
+      every word put right from, at all five of her loadings, a law on
+      both ends or neither, none on one alone (docs/status).
 - [x] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,

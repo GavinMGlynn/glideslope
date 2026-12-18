@@ -338,6 +338,16 @@ Prediction::Correction Prediction::reconcile_placed(const Motion& server,
             held_.pop_front();
         }
     }
+    // **Her own law at the step placed at**, before the word puts her
+    // right: as the held step began, or as she is now where the word is
+    // about the step to be flown next.
+    if (laws_ && out.at_step) {
+        if (!held_.empty() && held_.front().step == *out.at_step && held_.front().laws_before) {
+            out.law_held_here = held_.front().laws_before->stovl.has_value();
+        } else if (held_.empty() && *out.at_step == steps_) {
+            out.law_held_here = laws_->transition() != nullptr;
+        }
+    }
     // Kept from `last_applied` on: a later word may say more of it.
     began_.erase(began_.begin(), began_.lower_bound(last_applied));
     sent_.erase(sent_.begin(), sent_.lower_bound(last_applied));
