@@ -230,6 +230,12 @@ ends in a debrief, never a score.
 - [x] **The instructor demonstrates, then hands over.** *Verification: the AI
       pilot flies each lesson within its limits and hands the controls over and
       back with no step.* Done 2026-09-23.
+- [x] **A flying boat is taught on water whose approach and departure are
+      clear**, not only on 3,000 m of water ahead: off South Head the
+      server's circuit flew its final into the ridge behind her. *Verification:
+      for every way a lane can point and both its ends, ground above 20:1
+      keeps her off it; the S.23's circuit from water with a hill behind is
+      handed over unwrecked.* Done 2026-12-18.
 
 ## Phase 6 — Client and server
 
@@ -2232,6 +2238,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       S.23's held giving was held two or three times under load, the client
       let go and joining again. *Verification: both scenes green in six
       runs beside 40 busy loops, or the bounds measured and stated.*
+- [ ] **The window's join falls back to the newest asking** when an answer's
+      number is not one it sent, so the round trip reads 1 step instead of
+      about 24. *Verification: only numbered answers are counted; an answer
+      with a number never sent is not taken as the round trip.*
 
 ---
 

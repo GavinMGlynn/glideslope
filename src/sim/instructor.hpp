@@ -50,6 +50,29 @@
 
 namespace glideslope::sim {
 
+// **The water a flying boat is taught on**, from where she is (the server's
+// lesson for her): a lane of `water_lane_m` beginning under her, pointing
+// the first way from north round to the right, by ten degrees, along which
+// it is all water - looked at every 100 m - and **whose approach and
+// departure are clear**: no land past either end of it above a surface
+// rising at 20:1 from the water at the lane's ends, out to eight miles, on
+// the lane's line and 100 m either side of it.
+// Her elevation is the water's under her, above the ellipsoid.
+//
+// The lane alone was looked at once, and a lane off Sydney's South Head
+// was all water for 3,000 m ahead with its approach over the cliffs behind
+// her: the circuit's final flew a three-degree glidepath into the ground
+// 1,237 m short of her (CI run 50228558476). **20:1 is the approach
+// surface of a visual runway** (14 CFR 77.19(d)) and the steepest approach
+// a seaplane base's guidance calls safe (ACRP Report 78, citing FAA AC
+// 150/5395-1A); the seaplane handbook would have the approach over the
+// water, but a lane needs only the ground below the path, not water.
+//
+// None, and why, where she is not over water or no way is.
+inline constexpr double water_lane_m = 3000.0;
+std::optional<Runway> water_lane(Terrain& terrain, double latitude_deg, double longitude_deg,
+                                 std::string& why);
+
 // **This aeroplane's own figures, for a lesson**, resolved without throwing:
 // what she does not publish reads nought (and `cannot_be_taught` says so).
 // Her take-off speeds are her book's alone - an aeroplane whose take-off
