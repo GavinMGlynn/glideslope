@@ -231,4 +231,42 @@ inline std::optional<long long> asked_step_answered(const std::map<std::uint16_t
     return found->second;
 }
 
+// **A join's count on her levers, made again from every word read until
+// she begins** (glideslope_cli): each word from its own asking - the one its
+// watched controls answer (net::Watched::asking), looked up in `asked` -
+// and its own `asked_due_on`. Counted only from words answering the asking
+// her levers first answered, a client that asked again (once a second,
+// through a relay slower than that) kept the count of an older word when
+// the words came to answer the newer asking, and began on a later word
+// with it: the count that placed her -96 steps off when the words stopped
+// saying it (docs/status/
+// 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+class JoinLeversCount {
+public:
+    // A word saying her levers, answering asking `answering`, read at
+    // `read_step` on the clock `asked` is on. A word answering an asking
+    // not sent counts from the newest (asked_step_answered).
+    void word(const std::map<std::uint16_t, long long>& asked, std::uint16_t answering,
+              long long read_step, long long asked_due_on, long long most) {
+        const auto from = asked_step_answered(asked, answering);
+        if (!from) {
+            return;
+        }
+        trip_ = read_step - *from;
+        asked_due_on_ = asked_due_on;
+        owed_ = steps_owed_on_levers(*from, read_step, asked_due_on, most);
+    }
+    // The steps owed by the newest word's count, if any word has counted.
+    std::optional<long long> owed() const { return owed_; }
+    // Its round trip and the word's `asked_due_on`, as said.
+    long long trip() const { return trip_; }
+    long long asked_due_on() const { return asked_due_on_; }
+    void reset() { *this = JoinLeversCount{}; }
+
+private:
+    std::optional<long long> owed_;
+    long long trip_ = 0;
+    long long asked_due_on_ = 0;
+};
+
 } // namespace glideslope::frontend

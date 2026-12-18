@@ -2187,8 +2187,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **Beside a loaded machine, a join's first words are placed past the
       bound**: since protocol 40 glideslope_cli counts from where the server
       read her asking, -1 to 25 steps off (was -8 to 382). **Missing**: three
-      of six past +7. *Verification: the S.23 giving scene beside 40 busy
-      loops, 11 runs within -12 to +7, asserted on every run; red as now.*
+      of six past +7 - a server reading her asking late, and slips after her
+      word, are counted by nothing. *Verification: the S.23 giving scene beside
+      40 busy loops, 11 runs within -12 to +7, asserted on every run; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: its first word in the loop began
       her again, throwing away what was flown before it; the round trip is

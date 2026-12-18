@@ -67,23 +67,59 @@ slips and the steps flown between the asking and the word also move it.
   held and let slip after the pass stamps her asking and before the pass
   sends the word saying her levers. That word, and every later one, says it
   as let slip since. Before, the hold came before the stamp, so it was
-  counted as owed at her asking. The SLIPPING scene's catch-up is now her
-  round trip less two (22), not the slip plus twelve: the slip is not flown
-  now, as no slip should be. Quiet it caught up 147, placed -161. The
-  session's own slips every half second still move that figure, so it is
-  said and not bounded.
-- **The giving scene asserts her first words within -50 to +50** of the
-  word she began on (glideslope_cli on her levers). Loaded runs placed her
-  -1 to 25, half the bound or less, and with it asserted 1 to 13 in six
-  green runs (`bound2-*`). A word with its own step left in puts
-  her hundreds of steps off. The plan's -12 to +7 stays open. **Tried, and
-  dropped: a slip built at her join** (100 steps, `--test-slip 1000 400
-  --test-slip-at-join`), so that a word leaving the slip out would also
-  cross a bound. Quiet she was placed 1, and -98 with the slip left out. But
-  beside 40 busy loops the six runs were 32, -222, 51, 88, 69 and 128
-  (scratchpad/loaded-join/bound-*). After the hold, the server let up to
-  296 more steps slip after the word she began on. So the slip term is held
-  by the unit test alone.
+  counted as owed at her asking.
+- **The SLIPPING scene holds that the slip is not flown** (from the
+  re-review). It checks three things. The word she began on says at least
+  the slip held at her join as let slip since her asking. Her client
+  counted that word's figure. Her catch-up is exactly her round trip plus
+  that figure. It still needs at least her round trip less two (22).
+  Before, it held the catch-up to the slip plus twelve, which only the old
+  count, the slip flown, passed. Quiet: round trip 352, the word -203 on,
+  410 let slip since (200 held at her join), 149 caught up, placed -161.
+  **Why 149 and -161**:
+  - The session's own slips, every half second, hold the server up 0.4 to
+    1.7 s at a time. One fell while her asking waited to be read: at 1.50 s
+    it held 150 steps, then the join's 200. Both are in her 352-step round
+    trip.
+  - The 150 came before the server read her asking. The asking's stamp
+    cannot see that, so she is counted that much too far on.
+  - The slips at 2.0 and 2.5 s came after the word she began on and before
+    her inputs were read.
+  - Both are the loaded-server item's unclaimed parts: a server reading
+    late, and slips after the word. So the catch-up's size is not bounded.
+- **Her round trip on this machine's clock, not the paced one** (found by
+  the SLIPPING scene beside 40 busy loops). Before the clocks' difference
+  is known, her client's pace is the session clock's fit, and beside a
+  server letting slip that fit is slow. Measured paced, her round trip came
+  to 234 steps of some 310, and the slips were then taken off it a second
+  time from the word: -51, so none caught up. The step due at a server runs
+  with the wall except for what it lets slip, which the word now says. A
+  server flown slower than real time for a test (`--test-pace`) runs its
+  due step slower, so a join on her levers there counts long; no scene
+  builds one.
+- **Each word's count is from its own asking** (frontend::JoinLeversCount,
+  from the re-review). Before, the count was made again only from words
+  answering the asking her levers first answered. Through a relay slower
+  than a second's round trip, the words then come to answer her second
+  asking, and she could begin on a later word with an older word's count.
+- **Every command-line join on her levers checks the figure exactly**
+  (from the re-review, in place of a loose bound on her placement). The
+  server's word she began on says X, with its due step D and the S steps
+  let slip since. The scene checks that X is D less S less the word's own
+  step, that her client counted that X, and that she caught up exactly her
+  round trip plus X. This is arithmetic on what the programs said, so it
+  holds beside load as it does quiet. **A loose bound on her placement was
+  tried and dropped.** At ±50 on the placement alone, six loaded runs were
+  green (1 to 13, `bound2-*`). After the wall-clock change, the server
+  sometimes let up to 306 steps slip after the word she began on:
+  - placements -240, -229, 69 and -274 in 13 runs (`giving3-*`,
+    `giving4-*`, `giving5-*`);
+  - taking those slips back left 36, 77, 42 and 267, since a slip lands
+    before or after her first inputs are read;
+  - a wrong word puts her about -570 off.
+  No bound held under load and was still crossed by a wrong word with a
+  margin. So her placement is said, not bounded; the plan's item names
+  slips after the word.
 - The server says the field with each word under `--test-say-owed`. The
   client says it with each begun prediction. The S.23 scenes print it.
 - The window passes 0 (above).
@@ -111,12 +147,33 @@ slips and the steps flown between the asking and the word also move it.
 - **Each server bug seen red, then reverted**
   (scratchpad/loaded-join/bug-*):
   - The word's step left in: the unit test fails, and the giving scene is
-    placed **-568**, past -50 (-571 with the join slip built).
+    placed **-568**, past -50 (-571 with the join slip built; -572 with the
+    slips after her word taken back, none).
   - The slip since left out: the unit test fails. With the join slip built
     (dropped, above) the scene was placed **-98**; without it there is no
     slip to leave out.
   - The asking before's step kept at a read: the unit test fails. The scene
     passes, because no second asking is sent.
+  - From the re-review, the SLIPPING scene with the slip flown, two ways.
+    (1) The server stamps her asking after the join's hold and slip, as
+    before: the word said 0 let slip since her asking. (2) Her client
+    counts her round trip alone: 353 caught up, not 353 and -203.
+  - The count made again only from words answering the first asking
+    answered: `a_joins_count_on_her_levers_is_made_again_from_every_word_each_from_its_own_asking`
+    fails at 18 of 36. That unit test builds askings at 0, 120 and 240;
+    her levers first said by a word for asking 1 or 2; the word begun on
+    for the same asking or the next; three read steps and three
+    `asked_due_on`. 36 combinations, and the 18 whose word answers a newer
+    asking count a round trip 120 steps shorter than the first's.
+  (scratchpad/loaded-join/red-r*.log)
+  - **Against the final figure checks** (scratchpad/loaded-join/red3-*):
+    - the word's step left in: the giving scene goes red (554 said where
+      D - S - step makes 112) and SLIPPING goes red;
+    - the slip since left out: SLIPPING goes red (267 said);
+    - her client counting her round trip alone: the giving scene goes red
+      (43 caught up, not 43 and 112).
+    Each was reverted. Quiet greens after: giving 23 caught up, SLIPPING
+    149, the slow relay 145.
 - **Seen red**: the rule with `asked_due_on` ignored (`steps_owed_on_levers`
   adding nothing) fails the first test at 442,368 of 1,327,104 within, only
   the words sent with nothing owed. Reverted. Building it, the model first
@@ -134,6 +191,9 @@ each run's ctest log, server stderr and client output kept in its own file):
 | 40 busy loops, the field read from an older word (`fix1-*`) | -96, 7, -86, -20, -16 | 361, 34, 371, 53, 435 |
 | 40 busy loops, watched until begun (`fix2-*`) | 25, 2, 8, -1, 2, 10 | 321, 32, 291, 49, 0, 336 (runs 5 and 6 let go and joined again: the giving held twice) |
 | 40 busy loops, the ±50 bound asserted (`bound2-*`), all six green | 4, 13, 1, 5, 1, 12 | 34, 358, 27, 258, 195, 299 |
+| 40 busy loops, SLIPPING, the slip not flown asserted (`slipping2-*`), all six green | -165, -88, -92, -170, -126, -98 | 93, 32, 40, 46, 30, 43 (round trips 248, 347, 357, 204, 133, 359) |
+| 40 busy loops, the final figure checks, giving (`final-giving-*`, `final-giving-b-*`) | 9, -114, 3, 2, 5, 3, 1 green; one run refused on the giving held twice (her client let go, the loaded item's) | 309, 307, 57 (343 let slip since her asking), 111, 276, 54, 51 |
+| 40 busy loops, the final figure checks, SLIPPING (`final-slipping-*`), all six green | -165, -144, -138, -164, -437, -337 | 110, 51, 87, 113, 299, 294 |
 
 **How other netcode does it** (searched): Overwatch's model, as secondary
 sources describe the GDC 2017 talk, has the server tell each client how its
