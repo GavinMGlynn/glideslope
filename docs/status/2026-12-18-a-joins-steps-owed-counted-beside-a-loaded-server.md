@@ -108,7 +108,13 @@ slips and the steps flown between the asking and the word also move it.
   let slip since. The scene checks that X is D less S less the word's own
   step, that her client counted that X, and that she caught up exactly her
   round trip plus X. This is arithmetic on what the programs said, so it
-  holds beside load as it does quiet. **A loose bound on her placement was
+  holds beside load as it does quiet. **Both identities are largely true by
+  construction** (from the third review). The server's figure and its
+  printed parts come from the same net::AskingRead, and her catch-up is
+  counted from the figure she printed. So the checks catch three things
+  only: a wrong formula in `said()`, a wrong `steps_owed_on_levers`, and a
+  flying loop that does not fly the count. What is stamped, when, and the
+  slips counted since are held by the unit tests, not by these checks. **A loose bound on her placement was
   tried and dropped.** At ±50 on the placement alone, six loaded runs were
   green (1 to 13, `bound2-*`). After the wall-clock change, the server
   sometimes let up to 306 steps slip after the word she began on:
@@ -192,8 +198,30 @@ each run's ctest log, server stderr and client output kept in its own file):
 | 40 busy loops, watched until begun (`fix2-*`) | 25, 2, 8, -1, 2, 10 | 321, 32, 291, 49, 0, 336 (runs 5 and 6 let go and joined again: the giving held twice) |
 | 40 busy loops, the ±50 bound asserted (`bound2-*`), all six green | 4, 13, 1, 5, 1, 12 | 34, 358, 27, 258, 195, 299 |
 | 40 busy loops, SLIPPING, the slip not flown asserted (`slipping2-*`), all six green | -165, -88, -92, -170, -126, -98 | 93, 32, 40, 46, 30, 43 (round trips 248, 347, 357, 204, 133, 359) |
-| 40 busy loops, the final figure checks, giving (`final-giving-*`, `final-giving-b-*`) | 9, -114, 3, 2, 5, 3, 1 green; one run refused on the giving held twice (her client let go, the loaded item's) | 309, 307, 57 (343 let slip since her asking), 111, 276, 54, 51 |
+| 40 busy loops, the final figure checks, giving (`final-giving-*`, `final-giving-b-*`), 8 runs: 7 green, 1 refused | 9, -114 (200 let slip after her word), 3, 2, 5, 3, 1 green; -225 (388 after) refused on the giving held twice (her client let go, the loaded item's) | 309, 307, 57 (343 let slip since her asking), 111, 276, 54, 51; 393 |
 | 40 busy loops, the final figure checks, SLIPPING (`final-slipping-*`), all six green | -165, -144, -138, -164, -437, -337 | 110, 51, 87, 113, 299, 294 |
+
+**Did the machine clock move her placement?** (from the third review.)
+No: the server's slips after the word did. The same build was run six
+times as it is and six times with the paced round trip put back, beside 40
+busy loops (`ab-machine-*`, `ab-paced-*`):
+
+| | placed (steps); slipped after her word |
+|---|---|
+| machine clock (b6d15fa2) | -193; 335 · -35; 93 · 9; 0 · 4; 37 · 5; 0 · 7; 107 |
+| paced, put back | 0; 0 · 12; 0 · 9; 0 · -51; 145 · 8; 0 · 5; 22 |
+
+Over all 45 loaded runs kept that said a placement, every one past ±25
+came with 93 to 388 steps let slip after her word, on either clock: -274,
+-240, -229, -225, -193, -114, -51, -35 and 69. The 26 runs with none let
+slip were placed 0 to 25. A slip after doesn't always move her: 2 with
+201 let slip, 7 with 107, depending on whether it lands before her first
+inputs are read. The two clocks mix only after the catch-up: the
+steps owed are counted on the machine's clock, and the passes after fly on
+the paced one, from where it stands. This run's machine was busier than 40
+loops alone: in 7 of the 12 the server held her giving more than once, her
+client let go after 30 s of a giving's silence, which the once-only check
+refuses (the loaded F-35B/S.23 item's).
 
 **How other netcode does it** (searched): Overwatch's model, as secondary
 sources describe the GDC 2017 talk, has the server tell each client how its

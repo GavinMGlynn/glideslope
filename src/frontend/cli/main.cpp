@@ -5094,8 +5094,9 @@ private:
         if (on_levers_joining) {
             std::snprintf(line, sizeof line,
                           "; her asking read %lld steps on from the word she began on, "
-                          "its round trip %lld steps",
-                          levers_count_.asked_due_on(), levers_count_.trip());
+                          "its round trip %lld steps, flown to at most %lld",
+                          levers_count_.asked_due_on(), levers_count_.trip(),
+                          static_cast<long long>(glideslope::sim::most_owed_at_a_join));
             begun += line;
         }
         begins_.emplace_back(begun);
