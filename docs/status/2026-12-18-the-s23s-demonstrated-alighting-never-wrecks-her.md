@@ -50,16 +50,39 @@ within 5 m of the line throughout. **Not measured**: places off any
 coast but this one, and the lanes' 100 m sides are the lane's line moved
 sideways, not the approach surface's widening.
 
+**What it costs, and where.** The server chooses the lane on its step
+thread, in `teach`, as an `ASK_LESSON` is read. Timed over the DEM on a
+local linux-debug (the sanitized build CI runs), at three places off the
+Heads: 91 to 205 ms the first time, the DEM's tile read from the disk
+cache, and 0.9 to 1.2 ms once it is in memory. A server has the tile
+under her already, so it is nearer the second. **It is not the stall
+here**: the same `teach` builds the instructor, which settles a flying
+boat afloat for 30 s of simulated time before it returns - 1,548 to
+1,621 ms in the same build, at each place. Both are pre-existing in
+kind; the server's fixed step catches up after. The settling is a plan
+item of its own (Phase 12a).
+
+**What is not true.** Where water lies under her but no lane is clear,
+the lesson is refused and says so ("... with its approach and departure
+clear of the ground"). **A lake among hills may never be taught**: a
+mountain lake whose shores rise faster than 20:1 within eight miles has
+no lane, though a seaplane pilot flies such lakes with a steeper,
+curving approach. Nothing measures how often that is; a Phase 15 item
+names it.
+
 **Verification.**
 - `a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one`
-  (unit): open sea gives the first way, north; then for every way a lane
-  can point, 36, and both its ends, a hill 100 m tall on its approach (600
-  to 2,000 m behind her) or its departure (600 to 1,600 m past the lane's
-  end), and the lane chosen is never that way; a hill 20 m tall, under the
-  surface, on the first way's approach or departure leaves it chosen. The
-  72 cases walked are asserted against 36 ways times 2 ends. **Seen red**:
-  with the surface check taken out, it fails at its first case, "a hill
-  above 20:1 on her approach keeps her off the lane pointing 0".
+  (unit): for every way a lane can point, 36, the water is a corridor
+  along that way alone - no other way's lane is all water - so the rule
+  alone decides each case: the lane is taken with no hill (36), taken
+  with a hill 20 m tall, under the surface, on its approach (600 to 2,000
+  m behind her) or its departure (600 to 1,600 m past the lane's end)
+  (72), and refused, saying why, with a hill 100 m tall at either (72).
+  Each case decided wrongly is named, and the three counts asserted.
+  **Seen red**: with the surface check taken out, all 72 of the 100 m
+  cases at every way are named wrong, "0 of 72 refused". (The first cut of
+  this test put the hill on open sea, where the first way was taken
+  whatever the rule did off north and south; review of #563.)
 - `the_s23_circuit_from_water_with_high_ground_behind_its_first_lane_is_not_wrecked`
   (unit): the S.23 taught the seaplane circuit on water with a hill 100 m
   tall behind the first lane, as off South Head, judged by

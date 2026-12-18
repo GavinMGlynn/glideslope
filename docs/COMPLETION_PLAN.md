@@ -2242,6 +2242,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       number is not one it sent, so the round trip reads 1 step instead of
       about 24. *Verification: only numbered answers are counted; an answer
       with a number never sent is not taken as the round trip.*
+- [ ] **A lesson begun stalls the server's step loop**: `teach` builds the
+      instructor on the step thread, and a flying boat's settles afloat for
+      30 s of simulation first - 1.6 s in a debug build. *Verification: a
+      lesson asked costs the step loop under one step's time.*
 
 ---
 
@@ -3259,3 +3263,8 @@ downloads and a server for anyone: the first goal's world, widened.
       ranged requests, each on a new connection to the bucket. *Verification:
       the cold wait's DEM figure at least halved, by reused connections or
       requests in parallel, three runs.*
+- [ ] **A flying boat taught on a lake among hills**: her lane needs land
+      under 20:1 for eight miles past both ends, so a mountain lake may
+      have none and the lesson is refused. *Verification: lakes of several
+      regions sampled and the share refused stated, or a steeper approach
+      for them flown unwrecked.*
