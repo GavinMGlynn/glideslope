@@ -3885,9 +3885,15 @@ list(LENGTH _f35b_named _f35b_count)
 if(_f35b_count EQUAL 0)
     message(FATAL_ERROR "no loading was read from assets/figures/f35b.xml")
 endif()
-set(_f35b_port 25200)
+# Their ports, each and the one after it for the relay, free in the tests'
+# block (test_ports.cmake); one more is needed for a fifth loading.
+set(_f35b_ports 24931 25005 25019 25042)
 foreach(_f35b_loading IN LISTS _f35b_named)
     string(REGEX REPLACE "<loading name=\"([a-z_]+)\"" "\\1" _f35b_loading "${_f35b_loading}")
+    list(POP_FRONT _f35b_ports _f35b_port)
+    if(NOT _f35b_port)
+        message(FATAL_ERROR "no port is set aside for the F-35B's ${_f35b_loading} loading")
+    endif()
     set(_f35b_test an_f35b_at_her_${_f35b_loading}_loading_has_a_stovl_law_on_both_ends_of_a_server_at_the_same_steps)
     add_test(NAME ${_f35b_test}
         COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
@@ -3899,7 +3905,6 @@ foreach(_f35b_loading IN LISTS _f35b_named)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_law_both_ends.cmake)
     set_tests_properties(${_f35b_test} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_law_${_f35b_loading})
-    math(EXPR _f35b_port "${_f35b_port} + 2")
 endforeach()
 # **And through a server that really slips**, built: every 5 s it is held up
 # for 5 to 20 steps' time and lets them slip. The words and corrections after

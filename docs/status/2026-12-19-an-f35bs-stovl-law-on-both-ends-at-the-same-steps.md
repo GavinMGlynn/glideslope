@@ -8,8 +8,13 @@ alone.
 
 **What is still not true first.** Nothing of this item. What it leaves out,
 named in the test: a client's first words, before its clocks' difference is
-known, which no step of hers places (6 in every run); and the slipped run of
-the heavy test, where a word after a slip may be placed a step or two off.
+known, which no step of hers places (6 in every run); her selecting input
+sent late - the server makes her law on the step it first flies it, so a
+prediction that flew it a step before it reached the server holds a law
+alone for that step (one word on CI's windows-debug, run 50380953219, an
+input sent a step late; two such words allowed, none other); and the
+slipped run of the heavy test, where a word after a slip may be placed a
+step or two off.
 
 **Not reproduced on today's code.** The item had the server's controller
 holding a law from 5.333 s, her selector off, and the prediction from her
@@ -35,8 +40,11 @@ that against the word, which carries her law's height asked while one flies
 her on the server (net::stovl_height_asked), and says the count: "stovl law
 by step: held alike at N of M words put right from (both B, neither E); the
 server's alone S, the prediction's alone P; not placed U (L after a word
-that was), placed off the steps held O". tests/cmake/stovl_law_by_step_check
-.cmake fails on any S or P, on any O or L, on more than 25 first words not
+that was), placed off the steps held O", and the words apart against the
+step its law was made on and how late it sent any input at most.
+tests/cmake/stovl_law_by_step_check.cmake fails on any word apart but the
+prediction's alone within those late steps after its law was made (more
+than two of those fail too), on any O or L, on more than 25 first words not
 placed, on fewer words placed than asked, and on words not of both kinds (a
 law on both, and on neither). Nothing on the wire changed; the selftest hash
 does not move (the client alone counts).
@@ -44,10 +52,10 @@ does not move (the client alone counts).
 **Every loading.** Her model's own (45,400 lb, what a server gives a player
 who asks for none) is held to it in
 `a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees`
-(the plain run, 3,000 words); each loading her figures name
+(the plain run, at least 2,000 words); each loading her figures name
 (assets/figures/f35b.xml: combat, full, vertical_landing, short_takeoff) in
 `an_f35b_at_her_<loading>_loading_has_a_stovl_law_on_both_ends_of_a_server_at_the_same_steps`
-(tests/cmake/server_stovl_law_both_ends.cmake, 1,500 words each), one test
+(tests/cmake/server_stovl_law_both_ends.cmake, at least 1,000 words each), one test
 made for each loading read from the figures at configure time, the script
 refusing a loading they do not name. Five of five.
 
@@ -65,7 +73,14 @@ refusing a loading they do not name. Five of five.
 first step and fly it with her selector on (frontend/server/main.cpp,
 planted), the full loading's test failed: "the server's alone 127" (a law on
 both 1,402, on neither 0). Taken out, it passed again (1,530 of 1,530 placed
-alike).
+alike). With the late-input allowance added, planted again: red, "the
+server's alone 122"; taken out, green.
+
+**Ports**: the four tests' ports are set aside in tests/CMakeLists.txt from
+the free pairs in the tests' block (24931, 25005, 25019, 25042, each with the
+one after it for the relay); a fifth loading needs one more, and configure
+says so. test_server_timeouts.cmake counts their server's 30 s timeout (95
+uses, 83 long).
 
 The four tests' CI costs are estimated (tests/ci_costs/*.txt, the heavy
 test's figure times 67/127, their local share of it), until a green run
