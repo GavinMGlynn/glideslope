@@ -245,3 +245,19 @@ the four multi-process F-35B prediction tests among them: 243 passed, 3
 skipped (no copilot key). `compiles_clean_under_clang`: passed. The
 linux-debug quick tests: run by the pre-push hook. The selftest (the C172P) flies no pitch law;
 its hash does not move.
+
+**Its six tests' CI costs estimated** (#560's full run 50192429555, macOS
+release): unmeasured, each counted 60 s, and a gust_sweep night's dealing
+held 33.9 min a shard against 33.75, three quarters of 45. Now in every
+cost table, estimated until a green run measures them: the minute under
+her law at its local share of a measured F-35B test
+(an_f35b_circuit_and_every_straight_in_as_she_joins_final_are_kept_apart_and_in_order:
+6.95 s against 42.78 in release, 60.59 against 457.06 in debug), so 12 s on
+macOS release; her law armed through a server at its twin's figure (the
+untouched F-35B and C172P, the same server and 30 s held: 31.86 s against
+31.71 locally), 33 s; four quick tests at 1 s. Dealt on Linux with
+tools/ci_shard.cmake, macOS release's table, the night's way (`gust_sweep`),
+the 52 tests this build has and macOS's does not at nought: 33.3 min a
+shard before, 33.0 after. The difference, 0.25 min (311 s over 21 places),
+takes CI's 33.9 to about 33.65, 74.8% of 45. Still 7 shards; the 75% limit
+is as it was.
