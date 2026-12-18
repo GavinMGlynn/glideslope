@@ -32,8 +32,11 @@ a flying boat put back on the water for her own turn settled again.
   the step thread they were 9 ms of a debug step's 8.3 (her figures file
   parsed six times, the catalogue twice, and 160 ms for the first
   approach speeds a process asks). And `sim::read_published_figures`
-  keeps each file it has read, by path, size and time written, handing out
-  a copy while the file is unchanged, behind one lock - any thread may ask.
+  keeps each file it has parsed, by path and its bytes, handing out a
+  copy while they are the same, behind one lock - any thread may ask (by
+  size and time written first: stale on Windows CI when a test wrote a file
+  again within the clock's resolution; `a_figures_file_written_again_with_
+  the_same_size_is_read_again_at_once`, red with that key, pins it).
   Anything that would end a lesson begun - another asked, her person gone or
   taking her back, a wreck - drops one asked and not yet begun, and her
   client is told `ended` with why; a find that comes back for one dropped is

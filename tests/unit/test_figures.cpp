@@ -836,6 +836,46 @@ GLIDESLOPE_TEST(a_throttle_lag_is_read_and_refused_unless_over_0_and_at_most_5_s
           "all four lags outside over 0 to 5 s were refused, not " + std::to_string(refused));
 }
 
+// **A figures file written again is read again**, whatever its size and
+// the time it was written say: the A320's, with a throttle lag of 1 s, then
+// of 2 s - the same size - and its time written put back to the first's, as
+// two writes within a clock's resolution leave it (Windows CI, review of
+// #565, where a kept file was handed out stale). Read back straight after
+// each write, with no wait.
+GLIDESLOPE_TEST(a_figures_file_written_again_with_the_same_size_is_read_again_at_once) {
+    std::ifstream in(figures_file("a320"));
+    const std::string text((std::istreambuf_iterator<char>(in)),
+                           std::istreambuf_iterator<char>());
+    const std::string attribute = "rotation_degps=\"3\"";
+    const auto at = text.find(attribute);
+    if (at == std::string::npos) {
+        fail("assets/figures/a320.xml does not give rotation_degps=\"3\"");
+    }
+    const auto file =
+        std::filesystem::temp_directory_path() /
+        ("glideslope_written_again_" + std::to_string(std::random_device{}()) + "_" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".xml");
+    const auto write = [&](const char* lag) {
+        std::string changed = text;
+        changed.replace(at, attribute.size(), attribute + " throttle_lag_s=\"" + lag + "\"");
+        std::ofstream out(file, std::ios::binary);
+        out << changed;
+    };
+    write("1");
+    const auto first_written = std::filesystem::last_write_time(file);
+    const auto first_size = std::filesystem::file_size(file);
+    check(read_published_figures(file).throttle_lag_s == 1.0, "a lag of 1 s is read");
+    write("2");
+    std::filesystem::last_write_time(file, first_written);
+    check(std::filesystem::file_size(file) == first_size &&
+              std::filesystem::last_write_time(file) == first_written,
+          "written again at the same size and, as it says, the same time");
+    const double again = read_published_figures(file).throttle_lag_s;
+    std::filesystem::remove(file);
+    std::printf("  read again: a lag of %.1f s\n", again);
+    check(again == 2.0, "a lag of 2 s is read back as written, not the 1 s kept");
+}
+
 // **Her elevator's pitching moment at full travel is read, and one that is
 // none or past any aeroplane's is refused** (`elevator_full_cm`, which damps
 // the lander's hold of a hull's trim on the step): the S.23's 0.28 read as

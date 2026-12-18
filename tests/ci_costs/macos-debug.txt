@@ -12,6 +12,7 @@
 # 2026-12-18: #560's six tests estimated, not measured, until a green run measures them: the F-35B's minute centred under her pitch law at its local linux-debug share of an_f35b_circuit_and_every_straight_in_as_she_joins_final_are_kept_apart_and_in_order (60.59 s against 457.06), rounded up; her law armed through a server at the figure of its twin, the F-35B and C172P left untouched for thirty seconds (the same server and a client held 30 s; 32 s against 32 locally); four quick tests at 1 s, not the 60 an unmeasured test counts (0.26 s or less locally)
 # 2026-12-18: the two tests of a flying boat's water lane estimated, not measured, until a green run measures them: the lane walk at 1 s (0.05 s locally), the S.23's circuit off a hill at 0.4 of her every-lesson test's figure, rounded up (one circuit, 43 s alone on a local linux-debug)
 # 2026-12-18: the two tests of a lesson built off the server's step loop estimated, not measured, until a green run measures them: the server's, to her hand-over, at 25 s and the owner's settling at 7 s on a local linux-debug, 35 s and 10 s on a debug preset, 12 s and 2 s on a release
+# 2026-12-19: the F-35B's three converting-back tests (#560's train), counted at 60 s unmeasured, from run 50362362771 where it ran them: linux-debug 22, 93, 485 s; linux-release 2, 7, 22 (Ubuntu's); macos-release 2 and 31, its wing-borne ask estimated at 10 (its shard did not run, linux-release's 7 by her hands-off's ratio); windows-release 3, 27, 42; windows-clang 2, 7, 33; windows-debug and macos-debug estimated, not measured, at 0.4 and 0.3 of linux-debug's, as the S.23's circuit is
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -261,6 +262,7 @@
 33 a_client_joining_a_short_s23_with_her_flaps_out_begins_her_prediction_with_them_out_and_keeps_them_out
 143 a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out
 1 a_client_joining_after_the_rain_flies_the_wet_runway_the_server_does
+7 a_client_joining_an_f35b_converting_back_on_a_selector_off_holds_her_or_lets_her_go_as_the_server_does
 10 a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_the_servers_law_state
 130 a_client_joining_an_f35b_mid_bank_predicts_her_from_the_servers_law_state
 130 a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state
@@ -1126,6 +1128,7 @@
 1 another_aircrafts_surfaces_move_between_two_updates_and_hold_past_the_last
 1 anything_that_is_not_a_server_line_is_refused
 1 anything_that_is_not_an_address_is_refused
+28 asked_back_to_wing_borne_flight_from_every_jet_borne_state_an_f35b_converts_back_within_120_s
 9 between_its_places_the_ground_lifts_lattice_is_within_3_percent_of_the_strongest_lift
 1 both_clients_join_read_stall_and_say_goodbye_through_one_session
 6 bounced_with_her_reversers_out_she_gets_her_thrust_back_once_they_are_stowed_and_climbs_away
@@ -1133,6 +1136,7 @@
 3 burned_below_her_hover_limit_in_stovl_mode_the_f35b_converts_and_hovers
 1 cesium_ions_layer_json_is_fetched_and_read
 1 changes_of_the_stations_and_their_reports_that_overlap_step_nothing
+146 converted_back_with_her_pilots_hands_off_an_f35b_holds_her_height_for_a_minute_until_a_control_moves
 3 corrupted_streams_are_refused_or_decoded_without_reading_or_writing_out_of_bounds
 1 crc32_gives_the_published_check_value
 1 dem_tiles_are_named_and_found_as_the_buckets_name_them
