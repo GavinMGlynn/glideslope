@@ -9,6 +9,7 @@
 # 2026-12-13: estimated, not measured, until a green run measures them: the J-3 Cub's learnt landing in the most headwind in halves, each half of its whole's figure; the lesson piece from 11 as every forty-second lesson from 11 and from 32, at their shares of it measured locally (0.206 and 0.795); the wholes taken out; all rounded up; and the lesson pieces' coverage test at 2 s, as measured locally
 # 2026-12-13: estimated, not measured, until a green run measures them: the pieces of seven tests of the lesson file a pull request ran past 500 s on Linux debug, in halves or thirds, and of two pieces past 500 s, a flight a piece - each its share of its whole's figure, rounded up (the two one-flight splits at their local linux-debug shares, 56:44 staying until she holds and for good, 58:42 the slowest and the fastest behind a person's slowest flying away; the rest even) (on Linux debug the longer of the figure here and the longest recent run's); the wholes taken out
 # 2026-12-14: the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch estimated, not measured: the command-line client's lost scene's 130 s and a fifth more, for the window drawing beside it
+# 2026-12-18: #560's six tests estimated, not measured, until a green run measures them: the F-35B's minute centred under her pitch law at its local linux-debug share of an_f35b_circuit_and_every_straight_in_as_she_joins_final_are_kept_apart_and_in_order (60.59 s against 457.06), rounded up; her law armed through a server at the figure of its twin, the F-35B and C172P left untouched for thirty seconds (the same server and a client held 30 s; 32 s against 32 locally); four quick tests at 1 s, not the 60 an unmeasured test counts (0.26 s or less locally)
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 200 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -579,6 +580,7 @@
 73 a_person_who_lines_up_and_rolls_under_the_fastest_at_200_ft_lifts_off_inside_the_minimum_of_her
 73 a_person_who_lines_up_and_rolls_under_the_slowest_at_200_ft_lifts_off_inside_the_minimum_of_her
 132 a_person_who_lines_up_and_rolls_with_an_ai_aircraft_2_nm_out_is_kept_apart_from_her_the_slowest_and_the_fastest_each_with_each
+37 a_persons_f35b_joined_wing_borne_through_a_server_has_her_pitch_law_armed_on_both_ends
 1 a_persons_place_is_clear_of_departures_behind_the_threshold_and_going_away_whatever_her_pattern
 2 a_pilot_flies_the_b2a_approach_lesson_by_hand_inside_its_band_only_with_her_speedbrakes_out
 31 a_pilot_taxiing_at_no_more_than_half_throttle_who_hands_over_is_stopped_and_above_it_is_not
@@ -763,6 +765,7 @@
 1 a_state_packet_written_and_read_back_is_the_same_packet
 1 a_state_packets_stovl_height_asked_is_none_at_minus_one_and_refused_below_nought
 1 a_state_packets_stovl_pitch_integral_rides_with_a_flag_and_is_read_exactly_or_refused
+1 a_state_packets_told_values_ride_with_a_count_and_are_read_exactly_or_refused
 1 a_state_update_carries_the_ailerons_elevator_and_rudder_by_their_properties
 1 a_station_found_or_let_go_blends_in_over_the_blend_and_steps_nothing
 1 a_station_given_reports_quicker_than_a_blend_keeps_a_bounded_chain_a_joiner_flies
@@ -1088,8 +1091,10 @@
 195 an_f35b_circuit_and_every_departure_lined_up_are_kept_apart_and_in_order
 288 an_f35b_circuit_and_every_straight_in_as_she_goes_around_are_kept_apart_and_in_order
 323 an_f35b_circuit_and_every_straight_in_as_she_joins_final_are_kept_apart_and_in_order
+1 an_f35b_started_again_begins_her_pitch_law_afresh
 4 an_f35b_taken_back_by_her_pilot_in_a_plans_hover_holds_the_hovers_height
 1 an_f35bs_law_made_again_from_what_is_told_of_it_gives_the_same_commands_step_for_step
+1 an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers
 3 an_http_error_status_is_a_response_and_a_failed_request_is_an_error
 2 an_https_get_fetches_a_pinned_file_byte_for_byte
 1 an_https_get_follows_redirects_to_the_file
@@ -1366,6 +1371,7 @@
 78 every_twenty_first_lesson_from_7_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying
 184 every_twenty_first_lesson_from_8_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying
 77 every_twenty_first_lesson_from_9_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying
+1 every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps
 1 every_value_written_to_the_wire_reads_back_as_itself
 1 every_view_stands_where_its_name_says_and_looks_at_the_aeroplane
 2 every_visual_model_is_aligned_to_the_aeroplane_it_draws
@@ -2444,6 +2450,7 @@
 1 where_the_filesystem_has_no_hard_links_a_file_is_still_moved_into_place
 1 where_the_rollouts_stick_starts_back_is_read_and_refused_outside_half_to_all_of_her_reference_speed
 1 who_follows_whom_round_a_circuit_is_by_time_then_down_the_runway_then_the_order
+43 wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_her_flight_path_for_a_minute
 1 with_every_snapshot_arriving_an_aircraft_is_shown_where_it_was
 1 with_nothing_lost_every_input_frame_arrives_once_and_in_order
 1 with_nothing_lost_every_reliable_message_arrives_once_and_in_order
