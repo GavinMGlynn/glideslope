@@ -83,9 +83,8 @@ struct Joined {
     std::optional<net::GivenState> given;
     bool given_unsaid = false;
     // **The round trip her asking for her levers took**, on this client's
-    // clock: the newest `WATCH` sent before the word that said them
-    // (`levers_asked_s`) - the one they answer, by its number (protocol 38) -
-    // and when that word was read (`levers_read_s`). After the server's
+    // clock: the `WATCH` they answer, by its number (protocol 38), and only
+    // one this join sent (`levers_asked_s`), and when that word was read (`levers_read_s`). After the server's
     // giving of her aircraft, however long that took and whether it caught it
     // up or let it slip, so that the steps owed at her join on her levers are
     // counted from them (frontend::steps_owed_on_levers).
@@ -619,9 +618,10 @@ private:
     void send_wire_watch(std::uint8_t number, std::uint16_t asking = 0);
     // **Her levers asked at joining, each asking numbered** (net::Watch::
     // asking, protocol 38) and when it was sent, so that her round trip is
-    // counted from the asking her levers answer (frontend::asked_step_answered),
-    // as glideslope_cli counts it: an older asking answered after one sent
-    // again was counted from the newer, up to a second short.
+    // counted from the asking her levers answer (frontend::asking_sent_answered):
+    // an older asking answered after one sent again was counted from the
+    // newer, up to a second short; an answer numbered with none sent is not
+    // taken at all.
     void ask_own_levers_numbered(double local_s);
     std::map<std::uint16_t, double> join_askings_;
     std::uint16_t join_asked_ = 0;
@@ -838,16 +838,22 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                             heard_s = local_s();
                             // For a test, dropped until asked enough
                             // (`levers_unsaid_asks`).
-                            if (state.watched && state.watched->aircraft == mine_ &&
-                                asks >= levers_unsaid_asks_) {
+                            // **From the asking answered, by its number, and
+                            // only one this join sent**
+                            // (frontend::asking_sent_answered): an answer
+                            // numbered 0 or with a number not sent is not
+                            // taken, and the window waits for a numbered
+                            // one, asking again each second. Counted from
+                            // the newest sent, such an answer read just
+                            // after an asking was a round trip of 1 step.
+                            const auto answered =
+                                state.watched && state.watched->aircraft == mine_
+                                    ? frontend::asking_sent_answered(join_askings_,
+                                                                     state.watched->asking)
+                                    : std::nullopt;
+                            if (answered && asks >= levers_unsaid_asks_) {
                                 joined->levers = state.watched;
-                                // From the asking answered, by its number;
-                                // the newest sent where none is known.
-                                const auto answered =
-                                    join_askings_.find(state.watched->asking);
-                                joined->levers_asked_s = answered != join_askings_.end()
-                                                             ? answered->second
-                                                             : asked_s;
+                                joined->levers_asked_s = *answered;
                                 joined->levers_read_s = local_s();
                             }
                             // Where it is, from the newest word, not the

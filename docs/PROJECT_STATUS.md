@@ -185,7 +185,8 @@ copy of her initiation the server heard first, the first lost (protocol 37,
 the command-line client's join on her levers counted from the asking they
 answer, by its number (protocol 38, 2026-12-17), and the window's placed
 -2 to 3 steps off quiet where it was a round trip behind, 25 to 28,
--25 to 21 beside a loaded machine, past the plan's 6 (2026-12-17); the
+-25 to 21 beside a loaded machine, past the plan's 6 (2026-12-17), from
+only an answer to an asking it sent (2026-12-18); the
 command-line client's beside a loaded server counted from where the server
 says it read her asking (protocol 40, 2026-12-18), -1 to 25 steps off where
 it was -8 to 382, still past the plan's -12 to +7 in three of six runs - in every
