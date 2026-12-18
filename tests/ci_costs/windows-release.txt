@@ -28,6 +28,7 @@
 # 2026-12-18: the two tests of a flying boat's water lane estimated, not measured, until a green run measures them: the lane walk at 1 s (0.05 s locally), the S.23's circuit off a hill at 0.4 of her every-lesson test's figure, rounded up (one circuit, 43 s alone on a local linux-debug)
 # 2026-12-18: the two tests of a lesson built off the server's step loop estimated, not measured, until a green run measures them: the server's, to her hand-over, at 25 s and the owner's settling at 7 s on a local linux-debug, 35 s and 10 s on a debug preset, 12 s and 2 s on a release
 # 2026-12-19: the F-35B's three converting-back tests (#560's train), counted at 60 s unmeasured, from run 50362362771 where it ran them: linux-debug 22, 93, 485 s; linux-release 2, 7, 22 (Ubuntu's); macos-release 2 and 31, its wing-borne ask estimated at 10 (its shard did not run, linux-release's 7 by her hands-off's ratio); windows-release 3, 27, 42; windows-clang 2, 7, 33; windows-debug and macos-debug estimated, not measured, at 0.4 and 0.3 of linux-debug's, as the S.23's circuit is
+# 2026-12-19: let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_10_s_and_holds_it_a_minute estimated, not measured: at its local share of wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_her_flight_path_for_a_minute (3.66 s against 9.29 in linux-release here)
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 162 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1521,6 +1522,7 @@
 1 joining_again_goes_back_only_on_the_old_sessions_answer_to_its_own_knock
 1 json_documents_rfc_8259_allows_are_read_into_their_values
 1 json_documents_rfc_8259_does_not_allow_are_refused
+17 let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_10_s_and_holds_it_a_minute
 1 level_terrain_holds_an_aircraft_exactly_as_jsbsims_own_ground_does
 1 losing_a_whole_packets_worth_of_datagrams_in_a_row_does_lose_an_input
 1 malformed_zlib_headers_and_deflate_blocks_are_refused

@@ -1617,10 +1617,10 @@ constexpr std::array<const char*, 3> moved_by_levers = {
 // they wound flown once (2 rpm, 0.1 points of a spool, at the least),
 // each surface within a hundredth of its travel, and **each integrator of her
 // flight controls** where it is flown once, within a tenth of how far it
-// moved (0.001 at the least) - twelve, counted: the S.23's four boost
+// moved (0.001 at the least) - thirteen, counted: the S.23's four boost
 // controls, her flaps' motor and two sums of fuel, the F-22A's roll, yaw
-// and pitch rates, and the F-35B's pitch law's integrator and its path's
-// rate (a pid with a derivative alone), her law armed on both. With the F-22A's put
+// and pitch rates, and the F-35B's pitch law's integrator, its path's
+// rate (a pid with a derivative alone) and her path off, her law armed on both. With the F-22A's put
 // back and her filters and actuators not, her roll rate's was 0.0083 apart,
 // over the 0.0069 that is a tenth. Not put back, with her manifold pressure put back, the
 // boost controls wound the S.23's stopped engine 70 rpm apart. Measured (linux-release):
@@ -1763,7 +1763,7 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
     for (const std::string& name : integrators_held) {
         std::printf("  integrator: %s\n", name.c_str());
     }
-    check(integrators_held.size() == 12, "twelve integrators were held, not " +
+    check(integrators_held.size() == 13, "thirteen integrators were held, not " +
                                              std::to_string(integrators_held.size()));
     check(catalogue.size() == 16 && engines == 35 && flown == engines,
           "every engine of every aircraft was stopped: " + std::to_string(flown) + " of " +
@@ -1772,20 +1772,21 @@ GLIDESLOPE_TEST(an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_r
 }
 
 // **What every integrator, filter and actuator of the flight controls carries
-// from step to step is put back exactly**: in the catalogue, twelve
+// from step to step is put back exactly**: in the catalogue, thirteen
 // integrators (the S.23's seven, the F-22A's three, and the F-35B's pitch
-// law's two, armed as a person's stick arms it), eight filters (the F-22A's four,
+// law's three, armed as a person's stick arms it), eight filters (the F-22A's four,
 // and a washout each of the A380's, the B-2's, the F-35B's and the Learjet's)
 // and the F-22A's nine actuators; those outside `fcs/`, the S.23's battery's,
 // hull's and autopilots', are not kept. **Built**: the stick, pedals, throttle
 // and flap lever worked, her state taken three seconds in, and flown on a
 // second with them worked the other way; her state put back, and read.
 // **Every value is a witness**: before it is put back each is put an eighth
-// off where it was, and read there - flown alone, 30 of the 76 do not move
+// off where it was, and read there - flown alone, 31 of the 78 do not move
 // (the F-22A's ground modes move only with her weight on her wheels). And
 // **they are what she flies on**: every integrator's sum moved in that second
 // but the S.23's fuel drawn from her supply, nought while she flies on her
-// service tanks, and the F-35B's path rate, a pid with a derivative alone.
+// service tanks, the F-35B's path rate, a pid with a derivative alone, and
+// her path off, reset while her stick is out of its middle, as it is here.
 GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was) {
     const std::map<std::string, std::string> kinds{{"sum", "integrator"},
                                                    {"last-output", "filter"},
@@ -1839,12 +1840,14 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
             moved_values += moved.controls[i] != was.controls[i] ? 1U : 0U;
             // **Named, the sums that do not move by construction**: the
             // S.23's fuel drawn from her supply, nought on her service
-            // tanks; and the F-35B's path rate, a pid with a derivative
+            // tanks; the F-35B's path rate, a pid with a derivative
             // alone (tools/make_f35b.py), whose sum is nought - its last
-            // input is what it carries, and it moves.
+            // input is what it carries, and it moves; and her path off the
+            // one she was let go on, reset while her stick is out of its
+            // middle, as it is here throughout.
             check(what != "sum" || moved.controls[i] != was.controls[i] ||
                       name == "fcs/fuel-system/debug/total-fuel-supply-consumed-lbs" ||
-                      name == "fcs/pitch-law-path-rate",
+                      name == "fcs/pitch-law-path-rate" || name == "fcs/pitch-law-path-off",
                   entry.id + " " + name + ": its sum moved, so that putting it back shows");
             check(off.controls[i] != was.controls[i] && put_off.controls[i] == off.controls[i],
                   entry.id + " " + names[i] + ": put an eighth off where it was, and read there");
@@ -1873,11 +1876,11 @@ GLIDESLOPE_TEST(every_integrator_filter_and_actuator_of_the_flight_controls_put_
     }
     std::printf("  %zu integrators, %zu filters, %zu actuators; %zu values, %zu of them moved\n",
                 held["integrator"], held["filter"], held["actuator"], values, moved_values);
-    check(held["integrator"] == 12 && held["filter"] == 8 && held["actuator"] == 9,
-          "twelve integrators, eight filters and nine actuators were held, not " +
+    check(held["integrator"] == 13 && held["filter"] == 8 && held["actuator"] == 9,
+          "thirteen integrators, eight filters and nine actuators were held, not " +
               std::to_string(held["integrator"]) + ", " + std::to_string(held["filter"]) +
               " and " + std::to_string(held["actuator"]));
-    check(values == 76, "76 values carried were held, not " + std::to_string(values));
+    check(values == 78, "78 values carried were held, not " + std::to_string(values));
 }
 
 // **The F-22A's pedal held until her yaw rate's integrator is past its stop,
@@ -5645,7 +5648,7 @@ GLIDESLOPE_TEST(a_client_joining_an_f35b_mid_bank_or_hovering_predicts_her_from_
 // replay keeps, and only the F-35B tells any** (sim::Aircraft::told): every
 // aircraft in the catalogue loaded, and each told name found among the
 // values her replay keeps - or her loading would throw. The F-35B tells her
-// pitch law's five; the others none. Coverage asserted: every entry.
+// pitch law's six; the others none. Coverage asserted: every entry.
 GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps) {
     const auto catalogue = glideslope::sim::read_catalogue(data());
     std::size_t walked = 0;
@@ -5665,9 +5668,10 @@ GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps
                                                      "fcs/pitch-law-integral/sum",
                                                      "fcs/pitch-law-integral",
                                                      "fcs/pitch-law-path-rate/last-input",
-                                                     "fcs/pitch-law-air"},
+                                                     "fcs/pitch-law-air",
+                                                     "fcs/pitch-law-path-off/sum"},
                   "the F-35B tells her pitch law's arming, its integrator, its output, her "
-                  "path a step before, and the law's weight");
+                  "path a step before, the law's weight, and her path off the one asked");
         } else {
             check(e.told.empty(), e.model + " tells nothing: no law in her model needs it");
         }
@@ -5693,7 +5697,7 @@ GLIDESLOPE_TEST(every_value_an_aircrafts_catalogue_tells_is_one_her_replay_keeps
 // then for a second the prediction's stick a fifth back and the server's
 // centred - the two integrators apart, asserted - and centred on both from
 // there. A word of the server's motion at that step, placed at it so that
-// nothing is flown again: told her law, each of the five values is the
+// nothing is flown again: told her law, each of the six values is the
 // server's to a float's rounding; told nothing, her integrator is as far
 // off as before. Then both fly 5 s more on the same inputs, a word every
 // fifth step, her pitch held against the server's before each word from a
@@ -5785,8 +5789,8 @@ GLIDESLOPE_TEST(an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_predic
     };
     const Flown told = fly(true);
     const Flown not_told = fly(false);
-    check(told.server.size() == 5 && told.before.size() == 5 && told.told.size() == 5,
-          "five values told");
+    check(told.server.size() == 6 && told.before.size() == 6 && told.told.size() == 6,
+          "six values told");
     check(told.armed_before == 0.0 && told.armed_after == 1.0 && not_told.armed_before == 0.0 &&
               not_told.armed_after == 1.0,
           "the prediction unarmed until the server's word arms it");

@@ -4255,8 +4255,10 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
     // The bands: her flight path's angle from level, at most, and her height
     // from where she began the minute. Trimmed, she drifts only as her speed
     // settles; with her trim at nought, or let go converted back, her law's
-    // integrator takes up the trim her model needs, and her path settles off
-    // level by about as much as it took (1.6 degrees at 200 KCAS).
+    // integrator takes up the trim her model needs, and her path swings off
+    // level as it does and comes back (2026-12-19: measured 0.11, 1.05 and
+    // 0.73 degrees, 12, 30 and 95 ft; before, she settled 1.6 degrees down at
+    // 200 KCAS and held it, 1.63 degrees and 364 ft untrimmed).
     struct Band {
         const char* said;
         double most_gamma_deg;
@@ -4265,9 +4267,9 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
         double ft = 0.0;
         std::string worst;
     };
-    Band trimmed_band{"trimmed", 1.0, 150.0, 0.0, 0.0, {}};
-    Band untrimmed_band{"trim at nought", 2.0, 450.0, 0.0, 0.0, {}};
-    Band converted_band{"converted back and let go", 3.5, 1000.0, 0.0, 0.0, {}};
+    Band trimmed_band{"trimmed", 0.5, 50.0, 0.0, 0.0, {}};
+    Band untrimmed_band{"trim at nought", 1.5, 100.0, 0.0, 0.0, {}};
+    Band converted_band{"converted back and let go", 1.25, 200.0, 0.0, 0.0, {}};
     const auto judge = [](Band& band, const std::string& what, double gamma_deg, double ft) {
         check(gamma_deg <= band.most_gamma_deg, what + ": her flight path " +
                                                     std::to_string(gamma_deg) + " degrees off level");
@@ -4359,13 +4361,118 @@ GLIDESLOPE_TEST(wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_h
     }
 }
 
+// **Let go with no trim at 200 KCAS wing-borne, an F-35B is back on the path
+// she had within 10 s and holds it a minute** (tools/make_f35b.py, her pitch
+// law's path off): begun level and trimmed at 200 KCAS over flat ground in
+// calm air, flown 4 s by her pilot as her law fades in; then her trim taken
+// off and her stick either let go at once, or held a twentieth forward or a
+// twentieth back for 2 s and let go. From the step it is let go, her flight
+// path is within half a degree of what it was then from 10 s on, for a
+// minute: at every loading her figures file names (4), at 1,700, 10,000 and
+// 25,000 ft, each of the three - 36 flights, asserted. **Named, the minute
+// let go climbing is held only while she is over 150 KCAS**: nothing moves
+// her lever, so held on a climb of about a degree she slows, and at 1,700
+// and 10,000 ft she stalls inside the minute. That case asserts its 0.5
+// degree from 10 s until she is under 150 KCAS, and that this lasted 15 s
+// at least (measured, 23 s at the least). Before, her law's
+// integrator took up the trim her model needs and her path settled about 1.6
+// degrees down, where it then held (docs/status/2026-12-17).
+GLIDESLOPE_TEST(let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_10_s_and_holds_it_a_minute) {
+    using namespace glideslope::sim;
+    const PublishedFigures figures = read_published_figures(figures_file("f35b"));
+    const std::vector<double> heights = {1700.0, 10000.0, 25000.0};
+    // Her stick held 2 s before it is let go (positive back), and whether the
+    // minute is cut short under 150 KCAS.
+    struct Stick {
+        const char* said;
+        double elevator;
+        bool climbing;
+    };
+    const std::vector<Stick> sticks = {{"let go at once", 0.0, false},
+                                       {"a twentieth forward 2 s", -0.05, false},
+                                       {"a twentieth back 2 s", 0.05, true}};
+    int flown = 0;
+    double worst = 0.0;
+    double shortest_held_s = 70.0;
+    std::string worst_what;
+    for (const auto& entry : figures.loadings) {
+        for (const double height : heights) {
+            for (const Stick& stick : sticks) {
+                const std::string what = entry.first + " at " +
+                                         std::to_string(static_cast<int>(height)) + " ft, " +
+                                         stick.said;
+                TransitionFlight f = f35b_level_at(height, 200.0, entry.first);
+                Controls c = trimmed_controls(*f.a);
+                check(f.a->trimmed() && c.elevator == 0.0,
+                      what + ": not trimmed on her pitch trim, her stick centred");
+                c.aileron = c.rudder = 0.0;
+                Controller controller(*f.a, c);
+                const auto step = [&] {
+                    controller.set_pilot(c);
+                    apply(*f.a, controller);
+                    f.a->step();
+                };
+                for (int i = 0; i < 4 * 120; ++i) {
+                    step();
+                }
+                check(f.a->property("fcs/pitch-law-weight") == 1.0,
+                      what + ": her law not in 4 s on");
+                c.pitch_trim = c.roll_trim = c.yaw_trim = 0.0;
+                if (stick.elevator != 0.0) {
+                    c.elevator = stick.elevator;
+                    for (int i = 0; i < 2 * 120; ++i) {
+                        step();
+                    }
+                    c.elevator = 0.0;
+                }
+                const double let_go = f.a->property("flight-path/gamma-deg");
+                check(stick.elevator == 0.0 ? true
+                      : stick.elevator > 0.0 ? let_go > 0.5
+                                             : let_go < -0.5,
+                      what + ": let go at " + std::to_string(let_go) + " degrees, not off level "
+                             "the way her stick asked");
+                double off = 0.0;
+                double held_s = 0.0;
+                bool slow = false;
+                for (int i = 0; i < 70 * 120 && !slow; ++i) {
+                    step();
+                    slow = stick.climbing && f.kcas() < 150.0;
+                    if (i + 1 >= 10 * 120 && !slow) {
+                        off = std::max(off, std::abs(f.a->property("flight-path/gamma-deg") - let_go));
+                        held_s = static_cast<double>(i + 1) / 120.0 - 10.0;
+                    }
+                }
+                std::printf("  %s: let go at %.2f degrees, at most %.3f off for %.0f s from 10 s\n",
+                            what.c_str(), let_go, off, held_s);
+                check(off <= 0.5, what + ": her path " + std::to_string(off) + " degrees off the " +
+                                      std::to_string(let_go) + " she had when let go");
+                check(held_s >= (stick.climbing ? 15.0 : 60.0) - 1e-9,
+                      what + ": held " + std::to_string(held_s) + " s from 10 s on");
+                if (off > worst) {
+                    worst = off;
+                    worst_what = what;
+                }
+                if (stick.climbing) {
+                    shortest_held_s = std::min(shortest_held_s, held_s);
+                }
+                ++flown;
+            }
+        }
+    }
+    check(figures.loadings.size() == 4 && flown == 36,
+          std::to_string(flown) + " flown, not 4 loadings at 3 heights and 3 let-gos");
+    std::printf("  %d flown: at most %.3f degrees off her path from 10 s on (%s); let go "
+                "climbing, held over 150 KCAS %.0f s at the least\n",
+                flown, worst, worst_what.c_str(), shortest_held_s);
+}
+
 // **An F-35B started again begins her pitch law afresh** (Aircraft::
 // initialize; the server's fly_again after a wreck): flown 10 s armed with
 // her stick a fifth back - her law faded in, its integrator wound off nought,
 // asserted - then started again where she began: unarmed, her law's weight,
 // its integrator's output and its sum nought, as a freshly loaded one's, and
 // her path's angle a step before level, until whoever flies her arms it
-// again. Every value her catalogue tells walked (5, asserted), a fresh
+// again. Every value her catalogue tells walked (6, asserted), a fresh
 // F-35B's at the same start alongside.
 GLIDESLOPE_TEST(an_f35b_started_again_begins_her_pitch_law_afresh) {
     using namespace glideslope::sim;
@@ -4380,12 +4487,12 @@ GLIDESLOPE_TEST(an_f35b_started_again_begins_her_pitch_law_afresh) {
         f.a->step();
     }
     const std::vector<double> flown = f.a->told();
-    check(flown.size() == 5 && flown[0] == 1.0 && flown[4] == 1.0 && std::abs(flown[1]) > 0.01,
+    check(flown.size() == 6 && flown[0] == 1.0 && flown[4] == 1.0 && std::abs(flown[1]) > 0.01,
           "flown armed, her law faded in and its integrator off nought");
     f.a->initialize(f35b_level_start(10000.0, 300.0)); // f35b_level_at's own start
     const std::vector<double> again = f.a->told();
     const std::vector<double> loaded = fresh.a->told();
-    check(again.size() == loaded.size() && again.size() == 5, "five values told");
+    check(again.size() == loaded.size() && again.size() == 6, "six values told");
     for (std::size_t k = 0; k < again.size(); ++k) {
         // Her path's angle a step before (3) is her trim's, level to a
         // trim's tolerance; the rest are nought.

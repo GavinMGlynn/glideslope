@@ -62,13 +62,24 @@ kind, simpler than an inversion: wing-borne, her stick asks a load factor
 above what her flight path needs - measured as her flight path's rate times
 her speed over g - full back 7.0 g and full forward -3.0 g, and the shortfall drives her stabilator
 through an integrator, its gains on the inverse of the dynamic pressure; so
-centred, it asks none, and her flight path holds, trimmed or not. Her pitch
-trim and her damper are added after the law, as before. **The law is its
-integrator alone**, with no term in proportion to the load factor: JSBSim's
-trim runs her flight controls with time stopped, where her integrator holds
-still (held by its trigger, as JSBSim runs a pid by the step it was built
-with), so her trim is found on her pitch trim as before; a term in
-the load factor, which JSBSim works out a step late, kept it from settling.
+centred, it asks none. Her pitch trim and her damper are added after the
+law, as before. **Let go, she goes back to the path she had** (2026-12-19):
+the shortfall's own integral, in radians of path, is her path off the one she
+had when her stick came back to its middle (reset while it is out of it), and
+the law asks PITCH_LAW_K_PATH of her speed over g of a g for each radian of
+it. Before, the integrator took up whatever trim her model needed and her
+path settled where that left it - 1.6 degrees down at 200 KCAS with no trim,
+some 600 ft a minute - and held that. A flight-path-angle-rate law "simply
+maintains the current flight path vector without pilot input" ("C* - An
+unknown star", on Scribd; a secondary source). **A term in proportion to the
+shortfall** (PITCH_LAW_KP) damps her path's 5 s swing, which the path's own
+term alone left near undamped (0.65 degrees at 25,000 ft, ten seconds on).
+JSBSim's trim runs her flight controls with time stopped, where her
+integrators hold still (held by their triggers, as JSBSim runs a pid by the
+step it was built with), and the law's weight is nought there - she is
+unarmed until the server arms her - so her trim is found on her pitch trim
+as before. A term in the load factor `accelerations/Nz`, which JSBSim works
+out a step late, kept it from settling when the law was first made.
 **Armed for a person's stick alone**: the server arms it
 (`fcs/pitch-law-armed`, sim::Controller::pitch_law_armed) while her pilot
 flies her and no STOVL law does. Her AI, autopilots and STOVL law were made
@@ -416,8 +427,16 @@ PITCH_DAMPER_GAIN, YAW_DAMPER_GAIN = 1.0, 1.0
 # her stabilator at 200 KCAS gives about 0.14 of its travel for each g.
 PITCH_LAW_G_PULL, PITCH_LAW_G_PUSH = 7.0 - 1.0, -3.0 - 1.0
 PITCH_LAW_KI, PITCH_LAW_KQ = 0.8, 0.8
+PITCH_LAW_KP = 0.3
 PITCH_LAW_QBAR_PSF = 135.0                 # 200 KCAS at sea level
 PITCH_LAW_GAIN_MIN, PITCH_LAW_GAIN_MAX = 0.15, 3.0
+# The g asked for each radian her path is off the one asked of her, for each
+# foot a second over g of her speed: her path put back with a time constant
+# of 1 / PITCH_LAW_K_PATH s (2026-12-19), an ESTIMATE.
+PITCH_LAW_K_PATH = 0.3
+# Her stick let go: within this much of its middle (an ESTIMATE, a fiftieth
+# of its travel).
+PITCH_LAW_STICK_LET_GO = 0.02
 # On her wheels the stick is her stabilator's; off them the law fades in
 # over this many seconds (NASA TM-112208 and the A320, tools/make_f22.py).
 PITCH_LAW_BLEND_S = 3.0
@@ -748,18 +767,58 @@ def pitch_law():
             f"{i}    <kd>1</kd>\n{i}</pid>\n")
     # Short of it: asked, less the load factor her path's rate makes - her
     # speed (her state's) over g, times that rate. Level in a turn, her path does not move.
+    # Her speed (her state's) over g: the load factor of a radian a second of
+    # her path's rate.
+    out += fn("pitch-law-speed-g",
+              f"{i}        <quotient><sqrt><sum><pow>{p('velocities/v-north-fps')}<value>2</value></pow>"
+              f"<pow>{p('velocities/v-east-fps')}<value>2</value></pow><pow>{p('velocities/v-down-fps')}"
+              f"<value>2</value></pow></sum></sqrt><value>32.174</value></quotient>\n")
     out += fn("pitch-law-g-error",
               f"{i}        <difference>\n{i}            {p('fcs/pitch-law-g-cmd')}\n"
-              f"{i}            <product><quotient><sqrt><sum><pow>{p('velocities/v-north-fps')}<value>2</value></pow>"
-              f"<pow>{p('velocities/v-east-fps')}<value>2</value></pow><pow>{p('velocities/v-down-fps')}"
-              f"<value>2</value></pow></sum></sqrt><value>32.174</value></quotient>"
+              f"{i}            <product>{p('fcs/pitch-law-speed-g')}"
               f"{p('fcs/pitch-law-path-rate')}</product>\n{i}        </difference>\n")
     out += fn("pitch-law-gain",
               f"{i}        <min><value>{PITCH_LAW_GAIN_MAX}</value><max><value>{PITCH_LAW_GAIN_MIN}</value>"
               f"<quotient><value>{PITCH_LAW_QBAR_PSF:.1f}</value><max><value>1</value>{p('aero/qbar-psf')}"
               f"</max></quotient></max></min>\n")
+    # **Her path off the one she was asked for, in radians** (2026-12-19): the
+    # shortfall's own integral, in her path's rate - her path's rate less the
+    # rate her stick asks. With the stick centred it is her path less the
+    # path she had when it was let go, so that the law goes back to that path
+    # whatever trim her model needs, where the shortfall alone held whatever
+    # path she had once the integrator had taken the trim up. Reset while her
+    # stick is out of the middle - PITCH_LAW_STICK_LET_GO of its travel, either
+    # way - so that the path held is the one she had when it was let go, not
+    # the one her stick asked and she did not fly. Reset off the law and held
+    # while JSBSim trims her, as the integrator is; and held
+    # while the integrator is at its stop and the shortfall would take it
+    # further, so that it does not wind up past what her stabilator can
+    # give. Its trigger reads nothing worked out later in the step: the
+    # integrator's output is the step before's, which she tells.
+    out += fn("pitch-law-path-trigger",
+              f"{i}        <ifthen>\n{i}            <or><lt>{p('fcs/pitch-law-weight')}<value>0.001</value></lt>"
+              f"<gt><abs>{p('fcs/elevator-cmd-norm')}</abs><value>{PITCH_LAW_STICK_LET_GO}</value></gt></or>\n"
+              f"{i}            <value>-1</value>\n{i}            <ifthen>\n{i}                <or>\n"
+              f"{i}                    <lt>{p('simulation/dt')}<value>1e-9</value></lt>\n"
+              f"{i}                    <and><ge>{p('fcs/pitch-law-integral')}<value>1</value></ge>"
+              f"<gt>{p('fcs/pitch-law-g-error')}<value>0</value></gt></and>\n"
+              f"{i}                    <and><le>{p('fcs/pitch-law-integral')}<value>-1</value></le>"
+              f"<lt>{p('fcs/pitch-law-g-error')}<value>0</value></lt></and>\n"
+              f"{i}                </or>\n{i}                <value>1</value>\n{i}                <value>0</value>\n"
+              f"{i}            </ifthen>\n{i}        </ifthen>\n")
+    out += fn("pitch-law-path-off-rate",
+              f"{i}        <product><value>-1</value>{p('fcs/pitch-law-g-error')}"
+              f"<quotient><value>1</value><max><value>1</value>{p('fcs/pitch-law-speed-g')}</max></quotient>"
+              f"</product>\n")
+    out += (f"{i}<pid name=\"fcs/pitch-law-path-off\">\n{i}    <input>fcs/pitch-law-path-off-rate</input>\n"
+            f"{i}    <ki type=\"rect\">1</ki>\n{i}    <trigger>fcs/pitch-law-path-trigger</trigger>\n"
+            f"{i}</pid>\n")
+    out += fn("pitch-law-shortfall",
+              f"{i}        <difference>{p('fcs/pitch-law-g-error')}"
+              f"<product><value>{PITCH_LAW_K_PATH}</value>{p('fcs/pitch-law-speed-g')}"
+              f"{p('fcs/pitch-law-path-off')}</product></difference>\n")
     out += fn("pitch-law-integrand",
-              f"{i}        <product>{p('fcs/pitch-law-g-error')}{p('fcs/pitch-law-gain')}"
+              f"{i}        <product>{p('fcs/pitch-law-shortfall')}{p('fcs/pitch-law-gain')}"
               f"{p('fcs/pitch-law-weight')}</product>\n")
     # Reset off the law; held while JSBSim trims her, its time stopped (a pid
     # integrates by the step it was built with, stopped or not), and at its
@@ -779,7 +838,9 @@ def pitch_law():
             f"{i}    <clipto><min>-1</min><max>1</max></clipto>\n{i}</pid>\n")
     out += fn("pitch-law",
               f"{i}        <product>\n{i}            <value>-1</value>\n{i}            {p('fcs/pitch-law-weight')}\n"
-              f"{i}            <difference>{p('fcs/pitch-law-integral')}<product><value>{PITCH_LAW_KQ}</value>"
+              f"{i}            <difference><sum>{p('fcs/pitch-law-integral')}<product><value>{PITCH_LAW_KP}</value>"
+              f"{p('fcs/pitch-law-gain')}{p('fcs/pitch-law-shortfall')}</product></sum>"
+              f"<product><value>{PITCH_LAW_KQ}</value>"
               f"{p('fcs/pitch-law-gain')}{p('velocities/q-aero-rad_sec')}</product></difference>\n"
               f"{i}        </product>\n")
     out += fn("pitch-law-stick",

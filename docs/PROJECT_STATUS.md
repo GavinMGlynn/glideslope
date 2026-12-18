@@ -713,12 +713,13 @@ are the risks the phase order is built around:
   KCAS until her pilot moves the stick, the pedals, the trim or the lever
   (2026-12-16). Wing-borne a person's stick asks a load factor, as a
   fly-by-wire law's does, and centred she holds her flight path for a
-  minute within 1 degree of level trimmed, 2 untrimmed and 3.5 converted
-  back and let go; the law's state, and
+  minute within half a degree of level trimmed, 1.5 untrimmed and 1.25
+  converted back and let go (2026-12-19); the law's state, and
   whether the server arms it, ride in every state update (protocol 39)
-  (2026-12-17). Her AI and autopilots still fly her stabilator directly;
-  with no trim her path settles about 1.6 degrees down, nothing holds her
-  speed, and the law has no angle-of-attack limit.
+  (2026-12-17). Let go with no trim at 200 KCAS she is back on the path she
+  had within 10 s and holds it (2026-12-19). Her AI and autopilots still fly
+  her stabilator directly; nothing holds her speed, so let go climbing she
+  slows, and the law has no angle-of-attack limit.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
   client draws the nine whole-degree cells around its start; fly out of them
   and there is sky below.

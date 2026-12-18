@@ -388,11 +388,16 @@
                 <input>fcs/pitch-law-path-rad</input>
                 <kd>1</kd>
             </pid>
+            <fcs_function name="fcs/pitch-law-speed-g">
+                <function>
+                    <quotient><sqrt><sum><pow><property>velocities/v-north-fps</property><value>2</value></pow><pow><property>velocities/v-east-fps</property><value>2</value></pow><pow><property>velocities/v-down-fps</property><value>2</value></pow></sum></sqrt><value>32.174</value></quotient>
+                </function>
+            </fcs_function>
             <fcs_function name="fcs/pitch-law-g-error">
                 <function>
                     <difference>
                         <property>fcs/pitch-law-g-cmd</property>
-                        <product><quotient><sqrt><sum><pow><property>velocities/v-north-fps</property><value>2</value></pow><pow><property>velocities/v-east-fps</property><value>2</value></pow><pow><property>velocities/v-down-fps</property><value>2</value></pow></sum></sqrt><value>32.174</value></quotient><property>fcs/pitch-law-path-rate</property></product>
+                        <product><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-rate</property></product>
                     </difference>
                 </function>
             </fcs_function>
@@ -401,9 +406,41 @@
                     <min><value>3.0</value><max><value>0.15</value><quotient><value>135.0</value><max><value>1</value><property>aero/qbar-psf</property></max></quotient></max></min>
                 </function>
             </fcs_function>
+            <fcs_function name="fcs/pitch-law-path-trigger">
+                <function>
+                    <ifthen>
+                        <or><lt><property>fcs/pitch-law-weight</property><value>0.001</value></lt><gt><abs><property>fcs/elevator-cmd-norm</property></abs><value>0.02</value></gt></or>
+                        <value>-1</value>
+                        <ifthen>
+                            <or>
+                                <lt><property>simulation/dt</property><value>1e-9</value></lt>
+                                <and><ge><property>fcs/pitch-law-integral</property><value>1</value></ge><gt><property>fcs/pitch-law-g-error</property><value>0</value></gt></and>
+                                <and><le><property>fcs/pitch-law-integral</property><value>-1</value></le><lt><property>fcs/pitch-law-g-error</property><value>0</value></lt></and>
+                            </or>
+                            <value>1</value>
+                            <value>0</value>
+                        </ifthen>
+                    </ifthen>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-path-off-rate">
+                <function>
+                    <product><value>-1</value><property>fcs/pitch-law-g-error</property><quotient><value>1</value><max><value>1</value><property>fcs/pitch-law-speed-g</property></max></quotient></product>
+                </function>
+            </fcs_function>
+            <pid name="fcs/pitch-law-path-off">
+                <input>fcs/pitch-law-path-off-rate</input>
+                <ki type="rect">1</ki>
+                <trigger>fcs/pitch-law-path-trigger</trigger>
+            </pid>
+            <fcs_function name="fcs/pitch-law-shortfall">
+                <function>
+                    <difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference>
+                </function>
+            </fcs_function>
             <fcs_function name="fcs/pitch-law-integrand">
                 <function>
-                    <product><property>fcs/pitch-law-g-error</property><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-weight</property></product>
+                    <product><property>fcs/pitch-law-shortfall</property><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-weight</property></product>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-trigger">
@@ -434,7 +471,7 @@
                     <product>
                         <value>-1</value>
                         <property>fcs/pitch-law-weight</property>
-                        <difference><property>fcs/pitch-law-integral</property><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>velocities/q-aero-rad_sec</property></product></difference>
+                        <difference><sum><property>fcs/pitch-law-integral</property><product><value>0.3</value><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-shortfall</property></product></sum><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>velocities/q-aero-rad_sec</property></product></difference>
                     </product>
                 </function>
             </fcs_function>
