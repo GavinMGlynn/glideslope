@@ -384,12 +384,15 @@ endif()
 # in her round trip (147 and 151 caught up quiet), which nothing at her join
 # can see - the plan's loaded-server item names a server reading late.
 if(NOT PLAIN)
-    if(NOT _said MATCHES "her asking read (-?[0-9]+) steps on from the word she began on, its round trip (-?[0-9]+) steps")
+    # The most she flies at a join (sim::most_owed_at_a_join), as her
+    # client says it.
+    if(NOT _said MATCHES "her asking read (-?[0-9]+) steps on from the word she began on, its round trip (-?[0-9]+) steps, flown to at most ([0-9]+)")
         message(FATAL_ERROR "the client did not say her round trip and where her asking was "
                             "read:\n${_said}")
     endif()
     set(_due_on "${CMAKE_MATCH_1}")
     set(_trip "${CMAKE_MATCH_2}")
+    set(_most_owed "${CMAKE_MATCH_3}")
     string(REPLACE "." "\\." _re "${_began_at}")
     if(NOT _err MATCHES "a word for ${_re} s says asking [0-9]+ read (-?[0-9]+) steps on from it: due at (-?[0-9]+), ([0-9]+) let slip since")
         message(FATAL_ERROR "the server did not say where it read her asking with its word "
@@ -416,8 +419,8 @@ if(NOT PLAIN)
     if(_counted LESS 0)
         set(_counted 0)
     endif()
-    if(_counted GREATER 1920)
-        set(_counted 1920)
+    if(_counted GREATER _most_owed)
+        set(_counted ${_most_owed})
     endif()
     if(NOT _caught_up EQUAL _counted)
         message(FATAL_ERROR "her prediction caught up ${_caught_up} steps, not her round trip "
