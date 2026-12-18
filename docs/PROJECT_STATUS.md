@@ -716,10 +716,12 @@ are the risks the phase order is built around:
   minute within half a degree of level trimmed, 1.5 untrimmed and 1.25
   converted back and let go (2026-12-19); the law's state, and
   whether the server arms it, ride in every state update (protocol 39)
-  (2026-12-17). Let go with no trim at 200 KCAS she is back on the path she
-  had within 10 s and holds it (2026-12-19). Her AI and autopilots still fly
-  her stabilator directly; nothing holds her speed, so let go climbing she
-  slows, and the law has no angle-of-attack limit.
+  (2026-12-17); through a server a STOVL law flies her on both ends or on
+  neither at every word her prediction is put right from, at every one of
+  her five loadings (2026-12-19). Let go with no trim at 200 KCAS she is
+  back on the path she had within 10 s and holds it (2026-12-19). Her AI and
+  autopilots still fly her stabilator directly; nothing holds her speed, so
+  let go climbing she slows, and the law has no angle-of-attack limit.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
   client draws the nine whole-degree cells around its start; fly out of them
   and there is sky below.

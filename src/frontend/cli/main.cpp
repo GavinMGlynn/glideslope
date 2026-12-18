@@ -3681,6 +3681,15 @@ public:
         // **Her pitch law as the server's word left it** (sim::Aircraft::told):
         // armed or not, and its weight, for a test to hold against the
         // server's.
+        // **And whether a STOVL law flew her on each end at that step**:
+        // the server's word carries her law's height asked while one flies
+        // her there (net::stovl_height_asked), and the prediction says
+        // whether its own held one at the step the word was placed at, as
+        // it had flown it (sim::Prediction::Correction::law_held_here).
+        if (aircraft_->has_lift_system()) {
+            const bool server_held = glideslope::net::stovl_height_asked(*state.yours).has_value();
+            stovl_law_by_step_.heard(server_held, c.law_held_here, settled->at_step);
+        }
         if (aircraft_->has_property("fcs/pitch-law-armed")) {
             ++law_words_;
             law_words_armed_ += aircraft_->property("fcs/pitch-law-armed") >= 0.5 ? 1U : 0U;
@@ -4287,6 +4296,9 @@ public:
         // and percentiles below are of all of them.
         for (const std::string& said : stalls_.said()) {
             lines.push_back(said);
+        }
+        if (stovl_law_by_step_.words > 0) {
+            lines.push_back(stovl_law_by_step_.said());
         }
         if (law_words_ > 0) {
             std::snprintf(line, sizeof line,
@@ -5335,6 +5347,59 @@ private:
     std::optional<glideslope::frontend::HeardAir> air_;
     double session_now_s_ = 0.0;
     std::unique_ptr<glideslope::sim::Aircraft> aircraft_;
+    // **Whether a STOVL law flew her on each end, word by word**: at each
+    // word put right from, the server's (its word carries her law's height
+    // asked while one flies her) against the prediction's own at the step
+    // the word was placed at. Counted so that a test can hold every word to
+    // agreement, and say how many it covered.
+    struct StovlLawByStep {
+        std::size_t words = 0;
+        std::size_t both = 0;
+        std::size_t neither = 0;
+        std::size_t server_alone = 0;
+        std::size_t prediction_alone = 0;
+        // Words no step could be placed at - before the clocks' difference
+        // is known - and of those, how many came after a word that was.
+        std::size_t unplaced = 0;
+        std::size_t unplaced_after_placed = 0;
+        // Placed, but on no step her prediction holds.
+        std::size_t off_held = 0;
+        std::optional<std::uint64_t> first_apart_step;
+        void heard(bool server, std::optional<bool> prediction,
+                   std::optional<std::uint64_t> at_step) {
+            ++words;
+            if (!at_step) {
+                ++unplaced;
+                unplaced_after_placed += words > unplaced ? 1U : 0U;
+                return;
+            }
+            if (!prediction) {
+                ++off_held;
+                return;
+            }
+            if (server == *prediction) {
+                ++(server ? both : neither);
+                return;
+            }
+            ++(server ? server_alone : prediction_alone);
+            if (!first_apart_step && at_step) {
+                first_apart_step = at_step;
+            }
+        }
+        std::string said() const {
+            char out[400];
+            std::snprintf(out, sizeof out,
+                          "stovl law by step: held alike at %zu of %zu words put right from "
+                          "(both %zu, neither %zu); the server's alone %zu, the prediction's "
+                          "alone %zu; not placed %zu (%zu after a word that was), placed off "
+                          "the steps held %zu; first apart at step %lld",
+                          both + neither, words, both, neither, server_alone, prediction_alone,
+                          unplaced, unplaced_after_placed, off_held,
+                          first_apart_step ? static_cast<long long>(*first_apart_step) : -1LL);
+            return out;
+        }
+    };
+    StovlLawByStep stovl_law_by_step_;
     // Her pitch law at the words put right from: how many, how many armed,
     // and its weight at the last.
     std::size_t law_words_ = 0;
