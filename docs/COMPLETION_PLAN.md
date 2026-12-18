@@ -2240,10 +2240,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       S.23's held giving was held two or three times under load, the client
       let go and joining again. *Verification: both scenes green in six
       runs beside 40 busy loops, or the bounds measured and stated.*
-- [ ] **The window's join falls back to the newest asking** when an answer's
-      number is not one it sent, so the round trip reads 1 step instead of
-      about 24. *Verification: only numbered answers are counted; an answer
-      with a number never sent is not taken as the round trip.*
+- [x] **The window's join counts only answers to askings it sent**: an
+      answer numbered 0 or with a number it never sent is not taken, and it
+      waits for a numbered one, where it once counted from the newest asking
+      (1 step instead of about 24). *Verification: only numbered answers are
+      counted; an answer with a number never sent is not taken as the round
+      trip.*
 - [ ] **A lesson begun stalls the server's step loop**: `teach` builds the
       instructor on the step thread, and a flying boat's settles afloat for
       30 s of simulation first - 1.6 s in a debug build. *Verification: a

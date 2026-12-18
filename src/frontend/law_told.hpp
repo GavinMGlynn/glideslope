@@ -231,6 +231,28 @@ inline std::optional<long long> asked_step_answered(const std::map<std::uint16_t
     return found->second;
 }
 
+// **When the window's asking an answer answers was sent**, by the number
+// the answer carries, from `asked` - each asking of this join's by its
+// number, and when it was sent: **only an asking it sent**. An answer
+// carrying 0 or a number this join did not send (one of a join before, or
+// from before the server took this join's first) is nothing, and the window
+// waits for a numbered one - it asks again each second until one comes.
+// Counted from the newest asking sent, such an answer, read just after an
+// asking, was a round trip of 1 step instead of about 24. glideslope_cli
+// keeps the newest-asking count for those (asked_step_answered), its own
+// rule; this is the window's.
+inline std::optional<double> asking_sent_answered(const std::map<std::uint16_t, double>& asked,
+                                                  std::uint16_t answered) {
+    if (answered == 0) {
+        return std::nullopt;
+    }
+    const auto found = asked.find(answered);
+    if (found == asked.end()) {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
 // **A join's count on her levers, made again from every word read until
 // she begins** (glideslope_cli): each word from its own asking - the one its
 // watched controls answer (net::Watched::asking), looked up in `asked` -
