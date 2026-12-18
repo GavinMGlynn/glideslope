@@ -632,51 +632,104 @@ std::shared_ptr<glideslope::sim::FunctionTerrain> sea_with_a_hill(double bearing
         [=](double lat, double lon) { return !hill(lat, lon); });
 }
 
+// **A corridor of water along one way, on land with a hill on it**: land
+// everywhere at the sea's height, 0 m, but for water 30 m either side of the
+// line from 50 m behind (-33.844, 151.290) to 50 m past a lane's length
+// along `heading_deg` - so that no other way's lane is all water, and the
+// rule alone decides whether that way's is taken - and a block of land
+// `high_m` tall from `from_m` to `to_m` along `bearing_deg`, 150 m either
+// side of that line.
+std::shared_ptr<glideslope::sim::FunctionTerrain> corridor_with_a_hill(double heading_deg,
+                                                                      double bearing_deg,
+                                                                      double from_m, double to_m,
+                                                                      double high_m) {
+    const auto along_across = [](double lat, double lon, double towards_deg, double& along,
+                                 double& across) {
+        const double north =
+            (lat - coast_lat_deg) * glideslope::sim::metres_per_degree_latitude(coast_lat_deg);
+        const double east =
+            (lon - coast_lon_deg) * glideslope::sim::metres_per_degree_longitude(coast_lat_deg);
+        const double rad = towards_deg * 3.14159265358979323846 / 180.0;
+        along = north * std::cos(rad) + east * std::sin(rad);
+        across = -north * std::sin(rad) + east * std::cos(rad);
+    };
+    const double lane_m = glideslope::sim::water_lane_m;
+    const auto wet = [=](double lat, double lon) {
+        double along = 0.0;
+        double across = 0.0;
+        along_across(lat, lon, heading_deg, along, across);
+        return along >= -50.0 && along <= lane_m + 50.0 && std::abs(across) <= 30.0;
+    };
+    const auto hill = [=](double lat, double lon) {
+        double along = 0.0;
+        double across = 0.0;
+        along_across(lat, lon, bearing_deg, along, across);
+        return along >= from_m && along <= to_m && std::abs(across) <= 150.0;
+    };
+    return std::make_shared<glideslope::sim::FunctionTerrain>(
+        [=](double lat, double lon) { return hill(lat, lon) && !wet(lat, lon) ? high_m : 0.0; },
+        wet);
+}
+
 } // namespace
 
 // **A flying boat is never taught on water whose approach or departure is
-// over ground above 20:1** (sim::water_lane): for every way a lane can
-// point, a hill 100 m tall put on its approach - 600 to 2,000 m behind her -
-// and then on its departure - 600 to 1,600 m past the lane's end - and the
-// lane chosen is never that way; a hill under the surface, 20 m tall at the
-// same places off the first way, leaves it chosen. Every way and both ends are
-// counted against the 36 ways and 2 ends there are.
+// over land above 20:1** (sim::water_lane). For every way a lane can point,
+// the water a corridor along that way alone: the lane is taken with no hill;
+// taken with a hill 20 m tall, under the surface, on its approach (600 to
+// 2,000 m behind her) and then on its departure (600 to 1,600 m past the
+// lane's end); and refused, saying why, with a hill 100 m tall at each.
+// Every case is one the rule decides - no other lane is water - and the
+// count of each is asserted: 36 taken bare, 72 taken under the surface, 72
+// refused.
 GLIDESLOPE_TEST(a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one) {
-    std::string why;
-    {
-        auto open_sea = sea_with_a_hill(0.0, 1.0, 0.0, 0.0, 0.0); // no hill: it ends before it begins
-        const auto lane = glideslope::sim::water_lane(*open_sea, coast_lat_deg, coast_lon_deg, why);
-        check(lane && lane->heading_deg == 0.0, "on open sea the lane points north, the first way");
-    }
     const double end_m = glideslope::sim::water_lane_m;
-    std::size_t walked = 0;
+    std::size_t bare = 0;
+    std::size_t under = 0;
+    std::size_t refused = 0;
+    std::vector<std::string> wrong; // each case the rule decided wrongly, by name
     for (int heading = 0; heading < 360; heading += 10) {
         const double h = static_cast<double>(heading);
+        const std::string way = std::to_string(heading);
+        std::string why;
+        {
+            auto plain = corridor_with_a_hill(h, h, 1.0, 0.0, 0.0); // no hill
+            const auto lane = glideslope::sim::water_lane(*plain, coast_lat_deg, coast_lon_deg, why);
+            if (!(lane && lane->heading_deg == h)) {
+                wrong.push_back("bare " + way);
+            }
+            bare += lane && lane->heading_deg == h ? 1U : 0U;
+        }
         for (const bool approach : {true, false}) {
-            ++walked;
             const double bearing = approach ? h + 180.0 : h;
             const double from = approach ? 600.0 : end_m + 600.0;
             const double to = approach ? 2000.0 : end_m + 1600.0;
-            auto high = sea_with_a_hill(bearing, from, to, 150.0, 100.0);
-            const auto lane = glideslope::sim::water_lane(*high, coast_lat_deg, coast_lon_deg, why);
-            check(lane.has_value(), "another way is clear: " + why);
-            check(!lane || lane->heading_deg != h,
-                  "a hill above 20:1 on her " + std::string(approach ? "approach" : "departure") +
-                      " keeps her off the lane pointing " + std::to_string(heading));
-            // **Under the surface, the first way is kept**: 20 m is below
-            // it from 400 m out. Only the first way can be seen kept: a
-            // hill off any other is passed by the first.
-            if (heading == 0) {
-                auto low = sea_with_a_hill(bearing, from, to, 150.0, 20.0);
-                const auto under =
-                    glideslope::sim::water_lane(*low, coast_lat_deg, coast_lon_deg, why);
-                check(under && under->heading_deg == 0.0,
-                      std::string("a hill under 20:1 on her ") +
-                          (approach ? "approach" : "departure") + " leaves the first lane chosen");
+            const std::string end = approach ? "approach" : "departure";
+            // 20 m is under the surface from 400 m out.
+            auto low = corridor_with_a_hill(h, bearing, from, to, 20.0);
+            const auto kept = glideslope::sim::water_lane(*low, coast_lat_deg, coast_lon_deg, why);
+            if (!(kept && kept->heading_deg == h)) {
+                wrong.push_back("under " + end + " " + way);
             }
+            under += kept && kept->heading_deg == h ? 1U : 0U;
+            auto high = corridor_with_a_hill(h, bearing, from, to, 100.0);
+            why.clear();
+            const auto gone = glideslope::sim::water_lane(*high, coast_lat_deg, coast_lon_deg, why);
+            if (gone || why.find("clear of the ground") == std::string::npos) {
+                wrong.push_back("above " + end + " " + way);
+            }
+            refused += !gone ? 1U : 0U;
         }
     }
-    check(walked == 36 * 2, "every way a lane can point, and both its ends");
+    std::printf("  %zu of 36 taken bare, %zu of 72 under the surface, %zu of 72 refused\n", bare,
+                under, refused);
+    std::string named;
+    for (const std::string& w : wrong) {
+        named += " " + w;
+    }
+    check(wrong.empty(), "every case decided as the rule says; wrong:" + named);
+    check(bare == 36 && under == 72 && refused == 72,
+          "every way a lane can point, and both its ends, decided by the rule");
 }
 
 // **The S.23's circuit demonstrated from water with high ground behind it**,
