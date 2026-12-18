@@ -281,6 +281,35 @@ void refuse_what_cannot_be_taught(const CatalogueEntry& entry, const Lesson& les
 
 } // namespace
 
+LessonFigures read_lesson_figures(const std::filesystem::path& data, const CatalogueEntry& entry,
+                                  const Lesson& lesson) {
+    LessonFigures out;
+    out.speeds = lesson_speeds(data, entry.model);
+    if (!lesson.demonstration) {
+        return out; // refused as the instructor is made
+    }
+    const Demonstration d = *lesson.demonstration;
+    try {
+        if (d == Demonstration::take_off || d == Demonstration::circuit) {
+            out.departure = book_departure_speeds(data, entry.model);
+        }
+        if (d == Demonstration::circuit || d == Demonstration::approach ||
+            d == Demonstration::stalls) {
+            out.approach = approach_speeds(data, entry.model);
+        }
+        if (d == Demonstration::circuit) {
+            out.joined_climb_fpm = a_climb_it_can_manage(data, entry.model, 2000.0);
+        }
+        if (d == Demonstration::climb_and_descent || d == Demonstration::stalls ||
+            d == Demonstration::turns) {
+            out.climb_fpm = a_climb_it_can_manage(data, entry.model);
+        }
+    } catch (...) {
+        out.failed = std::current_exception();
+    }
+    return out;
+}
+
 Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& entry,
                        Lesson lesson, const Runway& runway, std::shared_ptr<Terrain> terrain)
     : data_(data), entry_(entry), runway_(runway), speeds_(lesson_speeds(data, entry.model)),
@@ -291,20 +320,27 @@ Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& 
     aircraft_->set_terrain(std::move(terrain));
     making_ = &own_controller_;
     slot_ = making_;
-    begin(lesson);
+    begin(lesson, read_lesson_figures(data, entry, lesson));
     making_ = nullptr;
 }
 
 Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& entry,
                        Lesson lesson, const Runway& runway, Aircraft& aircraft,
                        std::unique_ptr<Controller>& controller)
-    : data_(data), entry_(entry), runway_(runway), speeds_(lesson_speeds(data, entry.model)),
+    : Instructor(data, entry, lesson, runway, aircraft, controller,
+                 read_lesson_figures(data, entry, lesson)) {}
+
+Instructor::Instructor(const std::filesystem::path& data, const CatalogueEntry& entry,
+                       Lesson lesson, const Runway& runway, Aircraft& aircraft,
+                       std::unique_ptr<Controller>& controller, const LessonFigures& figures)
+    : data_(data), entry_(entry), runway_(runway), speeds_(figures.speeds),
       run_(lesson, speeds_), attempt_(lesson, speeds_), demonstration_(demonstrated_as(lesson)) {
     refuse_what_cannot_be_taught(entry, lesson, speeds_);
     aircraft_ = &aircraft;
     making_ = &controller;
     slot_ = making_;
-    begin(lesson);
+    settle_in_steps_ = true;
+    begin(lesson, figures);
     making_ = nullptr;
 }
 
@@ -313,53 +349,42 @@ void Instructor::make_controller(const Controls& held) {
     controller_ = making_->get();
 }
 
-void Instructor::begin(const Lesson& lesson) {
+void Instructor::begin(const Lesson& lesson, const LessonFigures& figures) {
     start_heading_deg_ = runway_.heading_deg;
-    // **Every figure she is flown by, read first**, before she is loaded,
-    // moved or given a controller: an aeroplane whose figures throw is
-    // refused as she was, and an owner's aircraft is left as it was.
-    const bool from_the_runway =
-        demonstration_ == Demonstration::take_off || demonstration_ == Demonstration::circuit;
-    const bool in_the_air = demonstration_ == Demonstration::climb_and_descent ||
-                            demonstration_ == Demonstration::stalls ||
-                            demonstration_ == Demonstration::turns;
-    std::optional<DepartureSpeeds> dep;
-    if (from_the_runway) {
-        dep = book_departure_speeds(data_, entry_.model);
+    // **Every figure she is flown by, read first** (read_lesson_figures),
+    // before she is loaded, moved or given a controller: an aeroplane whose
+    // figures throw is refused as she was, and an owner's aircraft is left
+    // as it was.
+    if (figures.failed) {
+        std::rethrow_exception(figures.failed);
     }
-    if (demonstration_ == Demonstration::circuit || demonstration_ == Demonstration::approach ||
-        demonstration_ == Demonstration::stalls) {
-        approach_ = approach_speeds(data_, entry_.model);
+    const std::optional<DepartureSpeeds> dep = figures.departure;
+    if (figures.approach) {
+        approach_ = *figures.approach;
     }
-    if (demonstration_ == Demonstration::circuit) {
-        joined_.climb_fpm = a_climb_it_can_manage(data_, entry_.model, 2000.0);
+    if (figures.joined_climb_fpm) {
+        joined_.climb_fpm = *figures.joined_climb_fpm;
     }
-    if (in_the_air) {
-        climb_fpm_ = a_climb_it_can_manage(data_, entry_.model);
+    if (figures.climb_fpm) {
+        climb_fpm_ = *figures.climb_fpm;
     }
 
     switch (demonstration_) {
     case Demonstration::take_off:
     case Demonstration::circuit: {
+        departure_ = dep;
         put_on_the_threshold();
-        make_controller(Controls{});
-        if (demonstration_ == Demonstration::take_off) {
-            controller_->to_ai_take_off(runway_, *dep);
-            controller_->set_pilot(hands_at_rest(0.0, 1.0));
-        } else {
-            // The climb out: straight ahead to 650 ft, clear of where the
-            // lesson's climb out ends, and joined to the go-around's
-            // circuit there.
-            controller_->to_ai_take_off(runway_, *dep, 650.0);
-            joined_.from_take_off = true;
-            joined_.climb_kts = dep->initial_climb_kts;
-            joined_.flaps = dep->flap;
-            Controls pilot;
-            pilot.throttle = 0.25;
-            pilot.gear = 1.0;
-            controller_->set_pilot(pilot);
+        if (afloat_ != Afloat::none) {
+            // **Settling afloat first, in the owner's steps**: her
+            // controller one that holds nothing, flown by nothing - the
+            // owner's slot has one - and the lesson's made once she has
+            // settled, as it is made after the other constructor's settle.
+            make_controller(Controls{});
+            afloat_ = Afloat::before_the_lesson;
+            part_ = Part::settling;
+            break;
         }
-        part_ = Part::demonstrating;
+        begin_from_the_runway();
         break;
     }
     case Demonstration::approach: {
@@ -391,6 +416,36 @@ void Instructor::begin(const Lesson& lesson) {
         settle_until_ = 15 * steps_per_second;
         break;
     }
+}
+
+void Instructor::begin_from_the_runway() {
+    make_controller(Controls{});
+    if (demonstration_ == Demonstration::take_off) {
+        controller_->to_ai_take_off(runway_, *departure_);
+        controller_->set_pilot(hands_at_rest(0.0, 1.0));
+    } else {
+        // The climb out: straight ahead to 650 ft, clear of where the
+        // lesson's climb out ends, and joined to the go-around's
+        // circuit there.
+        controller_->to_ai_take_off(runway_, *departure_, 650.0);
+        joined_.from_take_off = true;
+        joined_.climb_kts = departure_->initial_climb_kts;
+        joined_.flaps = departure_->flap;
+        Controls pilot;
+        pilot.throttle = 0.25;
+        pilot.gear = 1.0;
+        controller_->set_pilot(pilot);
+    }
+    part_ = Part::demonstrating;
+}
+
+void Instructor::hand_over_put_back(const Controls& held) {
+    making_ = slot_;
+    make_controller(held);
+    making_ = nullptr;
+    part_ = Part::handed_over;
+    handed_over_at_ = tick_;
+    controller_->to_pilot();
 }
 
 Instructor::~Instructor() = default;
@@ -425,7 +480,10 @@ void Instructor::put_on_the_threshold() {
     }
     loaded();
     aircraft_->initialize(ic);
-    if (entry_.seaplane) {
+    if (entry_.seaplane && settle_in_steps_) {
+        afloat_until_ = tick_ + 30 * steps_per_second;
+        afloat_ = Afloat::before_the_lesson; // or her turn: the caller says which
+    } else if (entry_.seaplane) {
         settle_afloat(*aircraft_);
     }
 }
@@ -592,6 +650,22 @@ Controls Instructor::step() {
 }
 
 Controls Instructor::fly() {
+    // **Afloat, at idle, until she has settled**: as settle_afloat sets her
+    // controls, nothing flown and nothing judged; then what it was for.
+    if (afloat_ != Afloat::none) {
+        if (tick_ < afloat_until_) {
+            return Controls{};
+        }
+        const Afloat was = afloat_;
+        afloat_ = Afloat::none;
+        if (was == Afloat::before_the_lesson) {
+            making_ = slot_;
+            begin_from_the_runway();
+            making_ = nullptr;
+        } else {
+            hand_over_put_back(Controls{});
+        }
+    }
     if (part_ == Part::settling && tick_ >= settle_until_) {
         part_ = Part::demonstrating;
     }
@@ -616,22 +690,25 @@ Controls Instructor::fly() {
         }
         if (put_back_ && on_the_runway) {
             put_on_the_threshold();
-            making_ = slot_;
-            make_controller(Controls{});
-            making_ = nullptr;
+            if (afloat_ != Afloat::none) {
+                // Settled afloat in the owner's steps before she is handed
+                // over: the instructor has her meanwhile, at idle.
+                afloat_ = Afloat::before_her_turn;
+                return Controls{};
+            }
+            hand_over_put_back(Controls{});
         } else if (put_back_ && on_the_approach) {
             put_on_the_approach();
             Controls flying;
             flying.throttle = 0.4;
             flying.gear = 1.0;
             flying.flaps = approach_.flap;
-            making_ = slot_;
-            make_controller(flying);
-            making_ = nullptr;
+            hand_over_put_back(flying);
+        } else {
+            part_ = Part::handed_over;
+            handed_over_at_ = tick_;
+            controller_->to_pilot();
         }
-        part_ = Part::handed_over;
-        handed_over_at_ = tick_;
-        controller_->to_pilot();
     }
     if (part_ == Part::demonstrating) {
         instruct();
@@ -647,7 +724,9 @@ Controls Instructor::fly() {
 }
 
 void Instructor::stepped() {
-    if (part_ == Part::demonstrating) {
+    if (afloat_ != Afloat::none) {
+        // Settling afloat: nothing judged.
+    } else if (part_ == Part::demonstrating) {
         run_.update(*aircraft_, tick_);
     } else if (part_ == Part::handed_over && !attempt_over()) {
         // **Her own flying, judged as she flies it**, by the same lesson.

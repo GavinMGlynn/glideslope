@@ -22,7 +22,9 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <regex>
 #include <sstream>
@@ -2157,7 +2159,41 @@ std::vector<std::string> known_figures() {
     return names;
 }
 
+namespace {
+
+PublishedFigures read_figures_file(const std::filesystem::path& file);
+
+} // namespace
+
 PublishedFigures read_published_figures(const std::filesystem::path& file) {
+    struct Kept {
+        std::filesystem::file_time_type written;
+        std::uintmax_t size = 0;
+        PublishedFigures figures;
+    };
+    static std::mutex lock;
+    static std::map<std::string, Kept> kept;
+    const std::lock_guard<std::mutex> held(lock);
+    std::error_code e1;
+    std::error_code e2;
+    const auto written = std::filesystem::last_write_time(file, e1);
+    const auto size = std::filesystem::file_size(file, e2);
+    if (e1 || e2) {
+        return read_figures_file(file); // and so throws as it cannot be read
+    }
+    const std::string key = file.string();
+    if (const auto it = kept.find(key);
+        it != kept.end() && it->second.written == written && it->second.size == size) {
+        return it->second.figures;
+    }
+    PublishedFigures figures = read_figures_file(file);
+    kept[key] = Kept{written, size, figures};
+    return figures;
+}
+
+namespace {
+
+PublishedFigures read_figures_file(const std::filesystem::path& file) {
     JSBSim::FGXMLFileRead reader;
     const std::u8string utf8 = file.u8string();
     JSBSim::Element* root = reader.LoadXMLDocument(
@@ -2794,6 +2830,8 @@ PublishedFigures read_published_figures(const std::filesystem::path& file) {
     }
     return out;
 }
+
+} // namespace
 
 bool within_cg_limits(const CgLimits& limits, double lbs, double cg_in) {
     const std::vector<CgLimit>& l = limits.limits;

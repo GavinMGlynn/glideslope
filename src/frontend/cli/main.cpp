@@ -218,6 +218,19 @@ struct ConnectLearnt {
 };
 ConnectLearnt connect_learnt;
 
+// **A test flag's work (`--ask-lesson-at S ID`)**: S seconds after joining,
+// once it knows its own aircraft, it asks for lesson ID for her
+// (`ASK_LESSON`), says what the server tells of it (`LESSON`), and leaves
+// once told the instructor is demonstrating it, or that it was refused or
+// ended - a player who asked and watched it begin.
+struct ConnectLesson {
+    double at_s = -1.0;
+    std::string id;
+    bool asked = false;
+    bool over = false; // demonstrating, refused or ended, as told
+};
+ConnectLesson connect_lesson;
+
 // **A test flag's work (`--until-engine-compared N`)**: with `--predict`, stay
 // until N updates have been compared since the server said this client's
 // engine had stopped - the event a test of predicting a stopped engine
@@ -850,6 +863,9 @@ void print_usage(std::FILE* out) {
         "                            or --take-over-aircraft N, whichever that is,\n"
         "                            and with --once-the-ai-flies-it, not before an\n"
         "                            update shows the AI flying it\n"
+        "                            --ask-lesson-at S ID asks, S seconds in, for\n"
+        "                            lesson ID for its own aircraft, and leaves once\n"
+        "                            told it is demonstrated, refused or ended\n"
         "                            --watch-ai rides along in an AI's aircraft: told\n"
         "                            its controls, and with --track, writes them\n"
         "                            --dive-after S flies its own into the ground, S\n"
@@ -5917,6 +5933,10 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
         if (connect_learnt.until_landed && connect_learnt.landed) {
             break;
         }
+        // **Its lesson begun, or refused, it goes** (`--ask-lesson-at`).
+        if (connect_lesson.asked && connect_lesson.over) {
+            break;
+        }
         // **Answered, it goes** (`--until-answered`).
         if (connect_learnt.until_answered && (connect_learnt.handed || connect_learnt.refused)) {
             break;
@@ -6260,6 +6280,16 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 connect_learnt.asked = true;
                 ask(glideslope::net::Controller::learnt_landing);
                 say_heard("asked for the learnt landing");
+            }
+            if (connect_lesson.at_s >= 0.0 && up_s >= connect_lesson.at_s &&
+                !connect_lesson.asked) {
+                connect_lesson.asked = true;
+                glideslope::net::AskLesson lesson;
+                lesson.aircraft = mine;
+                lesson.lesson = connect_lesson.id;
+                const std::vector<std::uint8_t> body = glideslope::net::write(lesson);
+                (void)session.send_message(std::span<const std::uint8_t>(body.data(), body.size()));
+                say_heard("asked for lesson " + connect_lesson.id);
             }
             const auto hovered = [&](double from_s) {
                 return !connect_when_hovering ||
@@ -7073,6 +7103,26 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                               " refused the learnt landing: " + refused.why);
                     if (refused.aircraft == mine) {
                         connect_learnt.refused = true;
+                    }
+                }
+                glideslope::net::LessonTold lesson;
+                if (glideslope::net::read(
+                        std::span<const std::uint8_t>(message.data(), message.size()), lesson)) {
+                    using Part = glideslope::net::LessonPart;
+                    const char* part = lesson.part == Part::refused         ? "refused"
+                                       : lesson.part == Part::settling      ? "settling"
+                                       : lesson.part == Part::demonstrating ? "demonstrating"
+                                       : lesson.part == Part::handed_over   ? "handed over"
+                                       : lesson.part == Part::ended         ? "ended"
+                                       : lesson.part == Part::flying        ? "flying"
+                                                                            : "debriefed";
+                    say_heard("aircraft " + std::to_string(lesson.aircraft) + "'s lesson " +
+                              lesson.lesson + ": " + part +
+                              (lesson.lines.empty() ? std::string() : ": " + lesson.lines.front()));
+                    if (lesson.aircraft == mine &&
+                        (lesson.part == Part::demonstrating || lesson.part == Part::refused ||
+                         lesson.part == Part::ended)) {
+                        connect_lesson.over = true;
                     }
                 }
                 glideslope::net::TrafficInstruction instruction;
@@ -8323,6 +8373,12 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--until-answered") {
                     connect_learnt.until_answered = true;
+                    continue;
+                }
+                if (args[i] == "--ask-lesson-at" && i + 2 < args.size()) {
+                    connect_lesson.at_s = std::strtod(std::string(args[i + 1]).c_str(), nullptr);
+                    connect_lesson.id = std::string(args[i + 2]);
+                    i += 2;
                     continue;
                 }
                 if (args[i] == "--hand-over-at" && i + 1 < args.size()) {

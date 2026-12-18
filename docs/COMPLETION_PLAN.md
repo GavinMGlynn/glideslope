@@ -2246,10 +2246,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       (1 step instead of about 24). *Verification: only numbered answers are
       counted; an answer with a number never sent is not taken as the round
       trip.*
-- [ ] **A lesson begun stalls the server's step loop**: `teach` builds the
-      instructor on the step thread, and a flying boat's settles afloat for
-      30 s of simulation first - 1.6 s in a debug build. *Verification: a
-      lesson asked costs the step loop under one step's time.*
+- [x] **A lesson begun stalls the server's step loop**: where a lesson is
+      taught is found on a thread of its own, and a flying boat settles
+      afloat in the server's steps, not in one. *Verification: a lesson
+      asked for the S.23 costs the step loop under one step's time.*
 
 ---
 

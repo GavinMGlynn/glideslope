@@ -764,3 +764,87 @@ GLIDESLOPE_TEST(the_s23_circuit_from_water_with_high_ground_behind_its_first_lan
               instructor.run().completed() == lesson->stages.size(),
           "and is handed over with every stage flown");
 }
+
+// **A flying boat given to an owner's instructor settles afloat in the
+// owner's steps** - the server's, which owns her - and not in the lesson's
+// making: none of her steps is flown as the lesson begins; 3,600 steps at
+// idle are flown through `fly` and `stepped`, the lesson settling; and the
+// demonstration's first step leaves her where the other constructor's
+// settling, flown inside it, and that first step leave her, to the bit. At
+// the put-back for her own turn the same: 3,600 more at idle between the
+// demonstration's end and the hand-over.
+GLIDESLOPE_TEST(a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_its_steps) {
+    const auto lessons = glideslope::sim::read_lessons(data());
+    const auto lesson = std::find_if(lessons.begin(), lessons.end(),
+                                     [](const Lesson& l) { return l.id == "seaplane-take-off"; });
+    check(lesson != lessons.end(), "the seaplane take-off is a lesson");
+    const auto entry = glideslope::sim::find_aircraft(data(), "short_s23");
+    auto sea = std::make_shared<glideslope::sim::FunctionTerrain>(
+        [](double, double) { return 0.0; }, [](double, double) { return true; });
+    std::string why;
+    const auto lane = glideslope::sim::water_lane(*sea, coast_lat_deg, coast_lon_deg, why);
+    check(lane.has_value(), "a lane is found: " + why);
+
+    glideslope::sim::Aircraft aircraft(data() / "jsbsim", entry.model);
+    aircraft.set_terrain(sea);
+    std::unique_ptr<glideslope::sim::Controller> controller;
+    Instructor owners(data(), entry, *lesson, *lane, aircraft, controller);
+    owners.put_back_for_her_turn(true);
+    check(owners.part() == Instructor::Part::settling, "the lesson begins settling");
+    check(owners.afloat_steps_left() == 30 * steps_per_second,
+          "with 3,600 steps afloat to fly, none flown in its making");
+    check(aircraft.state().sim_time_s == 0.0, "her clock where her start put it");
+    check(controller != nullptr, "and the owner's slot has a controller meanwhile");
+    const auto owner_step = [&] {
+        const glideslope::sim::Controls flown = owners.fly();
+        aircraft.set_controls(flown);
+        aircraft.step();
+        owners.stepped();
+        return flown;
+    };
+    std::int64_t idle = 0;
+    bool all_idle = true;
+    while (owners.part() == Instructor::Part::settling && idle < 60 * steps_per_second) {
+        const glideslope::sim::Controls flown = owner_step();
+        if (owners.part() != Instructor::Part::settling) {
+            break;
+        }
+        all_idle = all_idle && flown.throttle == 0.0;
+        ++idle;
+    }
+    std::printf("  %lld steps settling afloat\n", static_cast<long long>(idle));
+    check(idle == 30 * steps_per_second && all_idle, "3,600 steps settled at idle");
+
+    // The other constructor settles her inside itself; its first step is
+    // the demonstration's, as the owner's last was.
+    Instructor own(data(), entry, *lesson, *lane, sea);
+    (void)own.step();
+    const glideslope::sim::AircraftState theirs = own.aircraft().state();
+    const glideslope::sim::AircraftState mine = aircraft.state();
+    std::printf("  settled: %.9f %.9f %.4f ft at %.4f s; the other's %.9f %.9f %.4f ft at %.4f s\n",
+                mine.latitude_deg, mine.longitude_deg, mine.altitude_ft, mine.sim_time_s,
+                theirs.latitude_deg, theirs.longitude_deg, theirs.altitude_ft,
+                theirs.sim_time_s);
+    check(mine.latitude_deg == theirs.latitude_deg &&
+              mine.longitude_deg == theirs.longitude_deg &&
+              mine.altitude_ft == theirs.altitude_ft && mine.sim_time_s == theirs.sim_time_s,
+          "where the other constructor's settling leaves her, to the bit");
+
+    std::int64_t steps = 0;
+    while (!owners.run().finished() && steps < 600 * steps_per_second) {
+        (void)owner_step();
+        ++steps;
+    }
+    check(owners.run().finished(), "the demonstration is flown");
+    std::int64_t put_back = 0;
+    while (owners.part() != Instructor::Part::handed_over && put_back < 60 * steps_per_second) {
+        (void)owner_step();
+        ++put_back;
+    }
+    std::printf("  demonstrated in %lld steps; %lld from its end to the hand-over\n",
+                static_cast<long long>(steps), static_cast<long long>(put_back));
+    // The step that puts her back is the first of the 3,600 at idle; the
+    // one after the last hands her over.
+    check(owners.part() == Instructor::Part::handed_over && put_back == 30 * steps_per_second + 1,
+          "settled afloat again, 3,600 steps, before she is handed over for her turn");
+}

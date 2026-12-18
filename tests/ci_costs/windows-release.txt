@@ -26,6 +26,7 @@
 # 2026-12-18: #560's six tests estimated, not measured, until a green run measures them: the F-35B's minute centred under her pitch law at its local linux-release share of an_f35b_circuit_and_every_straight_in_as_she_joins_final_are_kept_apart_and_in_order (6.95 s against 42.78), rounded up; her law armed through a server at the figure of its twin, the F-35B and C172P left untouched for thirty seconds (the same server and a client held 30 s; 32 s against 32 locally); four quick tests at 1 s, not the 60 an unmeasured test counts (0.26 s or less locally)
 # 2026-12-18: #561's two unit tests (a join's count from each word's own asking, the server's word on where it read her asking) estimated at 1 s, not measured, until a green run measures them (0.01 s locally)
 # 2026-12-18: the two tests of a flying boat's water lane estimated, not measured, until a green run measures them: the lane walk at 1 s (0.05 s locally), the S.23's circuit off a hill at 0.4 of her every-lesson test's figure, rounded up (one circuit, 43 s alone on a local linux-debug)
+# 2026-12-18: the two tests of a lesson built off the server's step loop estimated, not measured, until a green run measures them: the server's at 14 s and the owner's settling at 7 s on a local linux-debug, 20 s and 10 s on a debug preset, 8 s and 2 s on a release
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 162 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -393,6 +394,7 @@
 43 a_flyable_route_is_refused_when_it_is_not_this_client_s_aircraft_and_the_server_goes_on
 19 a_flyable_route_is_refused_when_its_speeds_are_not_known_and_the_server_goes_on
 4 a_flying_boat_alighting_in_calm_air_holds_the_step_without_porpoising_down_to_taxi_speed
+2 a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_its_steps
 1 a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one
 1 a_frame_is_a_machines_stall_only_when_the_machine_took_most_of_it_and_a_quarter_second_or_more
 1 a_frame_loop_back_from_an_hour_away_flies_four_seconds_on_a_server_and_a_fifth_alone
@@ -478,6 +480,7 @@
 1 a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
 1 a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
 1 a_joins_count_on_her_levers_is_made_again_from_every_word_each_from_its_own_asking
+8 a_lesson_asked_for_the_flying_boat_costs_the_servers_step_loop_under_one_step
 1 a_servers_word_says_where_it_read_her_asking_less_what_slipped_since_and_nothing_for_an_asking_not_stamped
 1 a_json_value_is_written_as_rfc_8259_has_it_and_reads_back_the_same
 1 a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it

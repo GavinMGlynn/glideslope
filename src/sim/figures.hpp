@@ -375,6 +375,13 @@ std::vector<std::pair<std::string, double>> hover_loadings(const std::filesystem
 // Reads an aircraft's figures file. Throws std::runtime_error if it cannot be
 // read, names a flight that does not exist or a loading it does not have, or
 // leaves out a range.
+//
+// **Read once while the file is as it was**: each file read is kept, by its
+// path, with its size and when it was last written, and handed out again
+// while those are unchanged - read again once either changes. From any
+// thread, one read at a time: a server's lesson reads its figures on a
+// thread of its own, so that the step loop that begins it does not (a
+// debug build's instructor read them for 9 ms of a step's 8.3).
 PublishedFigures read_published_figures(const std::filesystem::path& file);
 
 // The name of every flight a figure can be measured by.
