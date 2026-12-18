@@ -2551,9 +2551,9 @@ public:
     // the lesson begun on the first step after it is found
     // (begin_lessons_found): until then she flies on as she was, and her
     // client is told nothing. What the step loop spent on the asking, and
-    // on the beginning, is said, for a test to hold under a step.
+    // on the beginning, is said (said_lesson_cost), for a test to count.
     void teach(std::uint8_t index, const std::string& id) {
-        const auto began = std::chrono::steady_clock::now();
+        const LessonCost began;
         Aircraft* found = nullptr;
         for (Aircraft& a : flown_) {
             if (a.index == index && a.slot >= 0) {
@@ -2600,14 +2600,27 @@ public:
     }
 
     // **What a lesson cost the step loop**, said: its asking, or its
-    // beginning, on the machine's clock.
+    // beginning - the steps of any aircraft it flew there and the figures
+    // files it parsed there, counted from `began`, and on the machine's
+    // clock.
+    struct LessonCost {
+        std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
+        std::uint64_t steps = glideslope::sim::steps_on_this_thread();
+        std::uint64_t parsed = glideslope::sim::figures_files_parsed_on_this_thread();
+    };
     static void said_lesson_cost(std::uint8_t index, const std::string& id, const char* what,
-                                 std::chrono::steady_clock::time_point began) {
-        const double ms =
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began)
-                .count();
-        std::printf("aircraft %u's lesson %s: its %s cost the step loop %.3f ms\n",
-                    static_cast<unsigned>(index), id.c_str(), what, ms);
+                                 const LessonCost& began) {
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - began.at)
+                              .count();
+        std::printf("aircraft %u's lesson %s: its %s flew %llu steps and parsed %llu figures "
+                    "files on the step loop, in %.3f ms\n",
+                    static_cast<unsigned>(index), id.c_str(), what,
+                    static_cast<unsigned long long>(glideslope::sim::steps_on_this_thread() -
+                                                    began.steps),
+                    static_cast<unsigned long long>(
+                        glideslope::sim::figures_files_parsed_on_this_thread() - began.parsed),
+                    ms);
         std::fflush(stdout);
     }
 
@@ -2682,7 +2695,7 @@ public:
                 continue;
             }
             found->lesson_asked = 0;
-            const auto began = std::chrono::steady_clock::now();
+            const LessonCost began;
             begin_lesson(*found, asked.lesson, place);
             said_lesson_cost(asked.index, asked.lesson, "beginning", began);
         }
@@ -2750,6 +2763,11 @@ public:
             return;
         }
         a.lesson_loads_taken = a.lesson->loads();
+        // **Moved by it**, where it begins or put back there for her own
+        // turn: her crash judge begins again where she is, and does not
+        // read the move as a strike - a flying boat put back on the water
+        // settles 3,600 steps before her hand-over, which reset it before.
+        a.judge.reset();
         if (a.lesson->loading().empty()) {
             // An unnamed loading, or none: nothing a client can be told -
             // an empty name is her model's own on the wire - so said here,

@@ -2267,7 +2267,16 @@ void Aircraft::apply_weather() {
     set("fcs/right-brake-cmd-norm", std::min(right_brake_, brake_share_) * brake_scale_);
 }
 
+namespace {
+thread_local std::uint64_t steps_here = 0;
+} // namespace
+
+std::uint64_t steps_on_this_thread() {
+    return steps_here;
+}
+
 void Aircraft::step() {
+    ++steps_here;
     if (steps_since_standing_start_ < settling_steps) {
         ++steps_since_standing_start_;
     }

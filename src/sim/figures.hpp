@@ -16,6 +16,7 @@
 // a flight in figures.cpp that flies those conditions with a simple test pilot
 // and measures the one number.
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -383,6 +384,9 @@ std::vector<std::pair<std::string, double>> hover_loadings(const std::filesystem
 // thread of its own, so that the step loop that begins it does not (a
 // debug build's instructor read them for 9 ms of a step's 8.3).
 PublishedFigures read_published_figures(const std::filesystem::path& file);
+// **How many figures files the calling thread has parsed**, not handed out
+// from what was kept: for a test that asks what a thread spent its time on.
+std::uint64_t figures_files_parsed_on_this_thread();
 
 // The name of every flight a figure can be measured by.
 std::vector<std::string> known_figures();

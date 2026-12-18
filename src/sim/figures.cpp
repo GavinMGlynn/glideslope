@@ -2162,8 +2162,13 @@ std::vector<std::string> known_figures() {
 namespace {
 
 PublishedFigures read_figures_file(const std::filesystem::path& file);
+thread_local std::uint64_t parsed_here = 0;
 
 } // namespace
+
+std::uint64_t figures_files_parsed_on_this_thread() {
+    return parsed_here;
+}
 
 PublishedFigures read_published_figures(const std::filesystem::path& file) {
     struct Kept {
@@ -2194,6 +2199,7 @@ PublishedFigures read_published_figures(const std::filesystem::path& file) {
 namespace {
 
 PublishedFigures read_figures_file(const std::filesystem::path& file) {
+    ++parsed_here;
     JSBSim::FGXMLFileRead reader;
     const std::u8string utf8 = file.u8string();
     JSBSim::Element* root = reader.LoadXMLDocument(

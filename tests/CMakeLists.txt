@@ -4277,13 +4277,13 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_drop_keeps_out)
 # **A lesson asked costs the step loop under a step**: where it is taught is
 # found off it, and the flying boat settles afloat in its steps. See
 # cmake/server_lesson_off_step_loop.cmake.
-add_test(NAME a_lesson_asked_for_the_flying_boat_costs_the_servers_step_loop_under_one_step
+add_test(NAME a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_on_the_servers_step_loop_and_is_handed_over_unwrecked
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
         -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_lesson_off_step_loop -DPORT=25098
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_lesson_off_step_loop.cmake)
-set_tests_properties(a_lesson_asked_for_the_flying_boat_costs_the_servers_step_loop_under_one_step
+set_tests_properties(a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_on_the_servers_step_loop_and_is_handed_over_unwrecked
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_lesson_off_step_loop)
 

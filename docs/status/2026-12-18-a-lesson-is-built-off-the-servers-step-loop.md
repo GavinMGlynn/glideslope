@@ -18,9 +18,13 @@ a flying boat put back on the water for her own turn settled again.
   own: its own `Dem` and `DownloadedTiles` over the same pinned tiles in the
   same cache, so the same ground, and never the server's, which is not
   thread-safe. One place at a time; each a future the step loop polls before
-  each step (`Fleet::begin_lessons_found`) and never waits for. No JSBSim
-  instance and nothing the step thread uses is touched by it: it reads
-  where she was when asked, and returns a runway.
+  each step (`Fleet::begin_lessons_found`) and never waits for. It shares
+  no aircraft, no JSBSim instance and no collision ground with the step
+  thread: it reads where she was when asked and returns a runway and
+  figures. It does share JSBSim's XML reading - `FGXMLFileRead`, and
+  `Element`'s static unit table, filled the first time any model loads, at
+  the server's start, and only read after - and the on-disk tile cache,
+  whose writes are made whole before they are moved into place.
 - **The lesson is begun on the first step after it is found**, on the step
   thread, as before: the instructor wraps her aircraft and controller there.
   **Every figure its beginning reads is read with the place**
@@ -41,6 +45,9 @@ a flying boat put back on the water for her own turn settled again.
   before; at the put-back for her own turn, 30 s more at idle before the
   hand-over. The constructor that owns its aircraft (the command line's,
   the unit tests') settles inside itself as before.
+- **Her crash judge begins again whenever the lesson loads her** - where it
+  begins, and put back for her own turn - not only at the hand-over, which
+  the put-back's 3,600 steps of settling now come before.
 
 **How the lesson's start is delayed, and what the client sees.** The
 lesson begins when its place is found: the step after, cold about 0.1 to
@@ -55,28 +62,32 @@ nothing new told, before `handed over`.
 
 **Verification.**
 
-- `a_lesson_asked_for_the_flying_boat_costs_the_servers_step_loop_under_one_step`
+- `a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_on_the_servers_step_loop_and_is_handed_over_unwrecked`
   (tests/cmake/server_lesson_off_step_loop.cmake): a server with a player in
   the S.23 off Sydney, who asks for the seaplane take-off two seconds in
-  (`glideslope_cli connect --ask-lesson-at`). The server says what the
-  asking and the beginning each cost its step loop on the machine's clock,
-  and both must be under one step, 8.333 ms; and, whatever the clock, that
-  it flew steps while the place was found; that she is taught on water; and
-  that her client was told settling, then demonstrating. **Seen red** on
-  main's server with only the asking's cost said: its asking cost the step
-  loop 2,988.914 ms. Green after on a local linux-debug: asking 0.173 ms,
-  beginning 4.817 ms (JSBSim starting her where the lesson begins is most
-  of it), the place found in 0.099 s with 95 steps flown meanwhile. Before
-  the figures were read ahead the beginning was 15.636 ms, red.
+  (`glideslope_cli connect --ask-lesson-at`), and is flown to her hand-over.
+  **Counted, not timed**: the server says, of the asking and of the
+  beginning, how many aircraft steps it flew on its step loop and how many
+  figures files it parsed there (per-thread counts in `sim`), and both must
+  be none; that it flew steps while the place was found; that she is taught
+  on water; that her client was told settling, demonstrating and handed
+  over in turn; and that she was never a wreck. The clock is a backstop
+  only, 100 ms, and its milliseconds are said as figures. **Seen red** on
+  main's server: its asking flew 3,600 steps on the step loop, in 1,282 ms
+  (2,989 ms on an earlier run). Green after on a local linux-debug: 0 steps
+  and 0 files parsed for each; asking 0.17 ms, beginning 4.5 ms (JSBSim
+  starting her where the lesson begins), the place found in 0.098 s with 95
+  steps flown meanwhile. Before the figures were read ahead the beginning
+  parsed them on the step loop: 15.6 ms.
+  **The judge's reset at the put-back is not pinned by it**: taken out, the
+  test stays green - put back from the climb onto the water at rest, her
+  judge reads no strike - so it is kept as the hand-over's reset was, for
+  the move, and said here rather than claimed tested.
 - `a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_its_steps`
   (unit): no step flown in the making, 3,600 at idle flown through `fly`
   and `stepped` while `settling`, and the demonstration's first step leaves
   her where the other constructor's settling and first step do, to the bit;
   3,600 more from the demonstration's end to the hand-over.
-
-**Its margin.** The beginning's 4.8 ms is a debug build's on this machine
-against 8.3; a CI runner slower by more than 1.7 times would turn it red,
-and that would be this test's next fix, not a flake to re-run.
 
 **Not changed.** The selftest hash: the command line's instructor settles
 as it did. A lesson begun in the air, or on an approach, still trims on the

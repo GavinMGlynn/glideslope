@@ -2249,7 +2249,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [x] **A lesson begun stalls the server's step loop**: where a lesson is
       taught is found on a thread of its own, and a flying boat settles
       afloat in the server's steps, not in one. *Verification: a lesson
-      asked for the S.23 costs the step loop under one step's time.*
+      asked for the S.23 flies none of her steps and parses no figures on
+      the step loop, and she is handed over unwrecked.*
 
 ---
 
