@@ -430,6 +430,11 @@ struct CatalogueFacts {
 // **An Aircraft is read and written from one thread only**: even its const
 // accessors fill a cache of JSBSim's property nodes (`nodes_`), so a const
 // Aircraft& used from a second thread is a data race.
+// **How many steps any aircraft has flown on the calling thread**, for a
+// test that asks what a thread spent its time on: a server's step loop, say,
+// beginning a lesson without flying her lesson's settling in one step.
+std::uint64_t steps_on_this_thread();
+
 class Aircraft {
 public:
     // Loads `model` from `jsbsim_root`, which holds aircraft/, engine/ and

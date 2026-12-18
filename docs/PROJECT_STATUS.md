@@ -157,7 +157,7 @@ altimeter since 2026-11-29, and a flying boat's on water whose approach
 and departure are clear of the ground at 20:1 since 2026-12-18 (her
 circuit's final had flown into the ridge behind South Head), that place
 found off the server's step loop and a flying boat settled afloat in its
-steps, so that a lesson asked costs the loop under a step (2026-12-18); her own
+steps, so that a lesson asked flies none of her steps there (2026-12-18); her own
 flying after the hand-over is staged and judged by the server and shown as
 her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
 put back where her lesson began in every aeroplane's take-off, approach and

@@ -1,5 +1,6 @@
 # server_lesson_off_step_loop.cmake - a lesson asked for the Short S.23
-# flying boat costs the server's step loop less than one step.
+# flying boat flies none of her steps and parses no figures file on the
+# server's step loop, and is flown to its hand-over unwrecked.
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli> -DDATA=<data dir>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
@@ -15,15 +16,22 @@
 # player joins in the S.23, over the water off Sydney where the server starts
 # its players, and asks for the seaplane take-off lesson two seconds in
 # (`glideslope_cli connect --ask-lesson-at`), leaving once told it is
-# demonstrated - after her settling afloat, told as settling first. The
-# server runs until its client has gone (`--until-empty`).
+# handed over to her. The server runs until its client has gone
+# (`--until-empty`).
 #
-# **What must hold**: the server says what the asking cost its step loop,
-# and what the beginning did, each under one step's time, 1/120 s - and,
-# what does not depend on the machine's clock, that it flew steps while the
-# lesson's place was found, and that the lesson was settling, then
-# demonstrated. A cold find is the case: the server is new, and its finder's
-# ground has read no tile.
+# **What must hold - counted, not timed**: the server says, of the asking
+# and of the beginning, how many aircraft steps it flew on its step loop and
+# how many figures files it parsed there, and both must be none - the
+# settling afloat flown in the server's steps, the figures read with the
+# place on a thread of its own; that it flew steps while the place was
+# found; that she is taught on water; that her client was told settling,
+# demonstrating and handed over, in turn; and that she was never a wreck -
+# put back on the water for her own turn, her crash judge begins again
+# there. **The clock as a backstop only**: each is under 100 ms, which a
+# step loop flying 3,600 of her steps in one (2,989 ms on main) is not, and
+# no machine's speed decides; the milliseconds are said, as figures. A cold
+# find is the case: the server is new, and its finder's ground has read no
+# tile.
 #
 # It needs the DEM's tiles, so without the network it reports itself skipped
 # (exit 77), never passed.
@@ -71,8 +79,8 @@ endif()
 if(NOT _out MATCHES "lesson seaplane-take-off asked at step")
     message(FATAL_ERROR "the server was asked no lesson:\n${_out}\n${_err}\n${_said}")
 endif()
-# **Every cost said, under a step**: one step is 8.333 ms.
-string(REGEX MATCHALL "lesson seaplane-take-off: its [a-z]+ cost the step loop [0-9.]+ ms"
+# **Every cost said**: its asking's and its beginning's.
+string(REGEX MATCHALL "lesson seaplane-take-off: its [a-z]+ flew [0-9]+ steps and parsed [0-9]+ figures files on the step loop, in [0-9.]+ ms"
        _costs "${_out}")
 list(LENGTH _costs _costs_n)
 if(NOT _costs_n EQUAL 2)
@@ -80,14 +88,21 @@ if(NOT _costs_n EQUAL 2)
                         "and its beginning's:\n${_out}")
 endif()
 foreach(_cost IN LISTS _costs)
-    string(REGEX MATCH "its ([a-z]+) cost the step loop ([0-9]+)\\.([0-9]+) ms" _ "${_cost}")
+    string(REGEX MATCH "its ([a-z]+) flew ([0-9]+) steps and parsed ([0-9]+) figures files on the step loop, in ([0-9]+)\\.[0-9]+ ms"
+           _ "${_cost}")
     set(_what "${CMAKE_MATCH_1}")
-    set(_whole "${CMAKE_MATCH_2}")
-    if(_whole GREATER_EQUAL 9 OR (_whole EQUAL 8 AND CMAKE_MATCH_3 GREATER_EQUAL 334))
-        message(FATAL_ERROR "the lesson's ${_what} cost the step loop more than a step "
-                            "(8.333 ms): ${_cost}\n${_out}")
-    endif()
+    set(_steps "${CMAKE_MATCH_2}")
+    set(_parsed "${CMAKE_MATCH_3}")
+    set(_ms "${CMAKE_MATCH_4}")
     message(STATUS "${_cost}")
+    if(_ms GREATER_EQUAL 100)
+        message(FATAL_ERROR "the lesson's ${_what} held the step loop 100 ms or more: "
+                            "${_cost}\n${_out}")
+    endif()
+    if(NOT _steps EQUAL 0 OR NOT _parsed EQUAL 0)
+        message(FATAL_ERROR "the lesson's ${_what} flew ${_steps} steps and parsed ${_parsed} "
+                            "figures files on the step loop, not none: ${_cost}\n${_out}")
+    endif()
 endforeach()
 # **Steps flown while it was found**, whatever the machine's clock says.
 if(NOT _out MATCHES "lesson seaplane-take-off: where it is taught found off the step loop in ([0-9.]+) s, ([0-9]+) steps flown meanwhile\n")
@@ -101,10 +116,17 @@ endif()
 if(NOT _out MATCHES "aircraft [0-9]+ is taught seaplane-take-off at water [0-9]+")
     message(FATAL_ERROR "the S.23 was not taught on water:\n${_out}")
 endif()
-# **Settling afloat, then demonstrated**, as her client was told.
-if(NOT _said MATCHES "lesson seaplane-take-off: settling\n(.*\n)?.*lesson seaplane-take-off: demonstrating")
-    message(FATAL_ERROR "her client was not told her settling, then the demonstration:\n"
-                        "${_said}\n${_out}")
+# **Settling afloat, demonstrated, handed over**, as her client was told.
+if(NOT _said MATCHES "lesson seaplane-take-off: settling\n(.*\n)?.*lesson seaplane-take-off: demonstrating(.*\n)*.*lesson seaplane-take-off: handed over")
+    message(FATAL_ERROR "her client was not told her settling, the demonstration and the "
+                        "hand-over in turn:\n${_said}\n${_out}")
+endif()
+# **Never a wreck**, put back on the water for her turn and all.
+if(_out MATCHES "aircraft 0, short_s23, is a wreck[^\n]*")
+    message(FATAL_ERROR "the S.23 was wrecked: ${CMAKE_MATCH_0}\n${_out}")
+endif()
+if(NOT _out MATCHES "lesson seaplane-take-off: handed over at")
+    message(FATAL_ERROR "the server did not hand her over:\n${_out}")
 endif()
 list(GET _rcs 0 _client_rc)
 list(GET _rcs 1 _server_rc)

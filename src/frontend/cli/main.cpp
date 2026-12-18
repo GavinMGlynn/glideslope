@@ -221,13 +221,13 @@ ConnectLearnt connect_learnt;
 // **A test flag's work (`--ask-lesson-at S ID`)**: S seconds after joining,
 // once it knows its own aircraft, it asks for lesson ID for her
 // (`ASK_LESSON`), says what the server tells of it (`LESSON`), and leaves
-// once told the instructor is demonstrating it, or that it was refused or
-// ended - a player who asked and watched it begin.
+// once told it is handed over to her, or that it was refused or ended - a
+// player who asked and watched the instructor fly it.
 struct ConnectLesson {
     double at_s = -1.0;
     std::string id;
     bool asked = false;
-    bool over = false; // demonstrating, refused or ended, as told
+    bool over = false; // handed over, refused or ended, as told
 };
 ConnectLesson connect_lesson;
 
@@ -865,7 +865,7 @@ void print_usage(std::FILE* out) {
         "                            update shows the AI flying it\n"
         "                            --ask-lesson-at S ID asks, S seconds in, for\n"
         "                            lesson ID for its own aircraft, and leaves once\n"
-        "                            told it is demonstrated, refused or ended\n"
+        "                            told it is handed over, refused or ended\n"
         "                            --watch-ai rides along in an AI's aircraft: told\n"
         "                            its controls, and with --track, writes them\n"
         "                            --dive-after S flies its own into the ground, S\n"
@@ -5933,7 +5933,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
         if (connect_learnt.until_landed && connect_learnt.landed) {
             break;
         }
-        // **Its lesson begun, or refused, it goes** (`--ask-lesson-at`).
+        // **Its lesson handed over, or refused, it goes** (`--ask-lesson-at`).
         if (connect_lesson.asked && connect_lesson.over) {
             break;
         }
@@ -7120,7 +7120,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                               lesson.lesson + ": " + part +
                               (lesson.lines.empty() ? std::string() : ": " + lesson.lines.front()));
                     if (lesson.aircraft == mine &&
-                        (lesson.part == Part::demonstrating || lesson.part == Part::refused ||
+                        (lesson.part == Part::handed_over || lesson.part == Part::refused ||
                          lesson.part == Part::ended)) {
                         connect_lesson.over = true;
                     }
