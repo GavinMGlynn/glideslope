@@ -499,7 +499,7 @@ verification.
 - **Phase 7 — User/AI controller swap** across the network, including player
   disconnect.
 - **Phase 8 — LLM copilot**, then RL agents as a stretch goal.
-- **Tails:** found work, kept in the phase it belongs to (Phases 9 to 15), among its open items (owner, 2026-10-10: there is no Later section; everything is implemented eventually).
+- **Tails:** found work, kept in the phase it belongs to (Phases 9 to 15), among its open items (owner, 2026-10-10: there is no Later section; everything is implemented eventually). One exception (owner, 2026-12-18): items needing public AWS infrastructure or a macOS build environment of the owner's own, which cannot be supplied at this time, wait in the plan's Postponed section at its end, not worked. CI's macOS runners are GitHub's, so macOS CI stays.
 
 ## 8. Development and documentation strategy (from gearstick)
 
@@ -531,10 +531,10 @@ deterministic integer simulation, the adaptation for this project is stated.
   with the missing part named in its text. Splitting an item to tick the easy
   half is not allowed.
 - An item without a named verification cannot be ticked.
-- The plan is finished when this returns nothing:
+- The phases are finished when this returns nothing (Postponed left out):
 
   ```
-  sed -n '/^## Phase /,$p' docs/COMPLETION_PLAN.md | grep '^- \[ \]'
+  sed -n '/^## Phase /,/^## Postponed/p' docs/COMPLETION_PLAN.md | grep '^- \[ \]'
   ```
 
 ### 8.2 Discipline
