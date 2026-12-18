@@ -138,7 +138,7 @@ terrain measured at reference airfields. A tileset its provider refuses -
 Google's root through ion, when ion's shared quota is spent - is said to be
 refused, and a shot of it is not drawn (2026-11-02).
 
-**Phase 5c, learning to fly, is complete — 4 of 4 items** (2026-09-24):
+**Phase 5c, learning to fly, is complete — 5 of 5 items** (2026-09-24; the fifth 2026-12-18):
 checklists in every aircraft's data, ticking themselves on screen; lessons -
 take-off, the circuit, climbs and descents, turns, stalls, and approach and
 landing - for all seven classes, 42 lesson files, each flown by the book to
@@ -153,7 +153,9 @@ a player chooses any of the 42 on the window client's lessons screen and
 watches the server's instructor fly it in her own aircraft, stage by stage,
 hand over and debrief it (protocol 22, `ASK_LESSON` and `LESSON`), every
 one flown to the book on the server's ground, its heights judged on the
-altimeter since 2026-11-29; her own
+altimeter since 2026-11-29, and a flying boat's on water whose approach
+and departure are clear of the ground at 20:1 since 2026-12-18 (her
+circuit's final had flown into the ridge behind South Head); her own
 flying after the hand-over is staged and judged by the server and shown as
 her own debrief, apart from the demonstration's (protocol 23, 2026-11-29),
 put back where her lesson began in every aeroplane's take-off, approach and

@@ -61,6 +61,68 @@ void settle_afloat(Aircraft& aircraft) {
 
 } // namespace
 
+std::optional<Runway> water_lane(Terrain& terrain, double latitude_deg, double longitude_deg,
+                                 std::string& why) {
+    constexpr double look_m = 100.0;
+    constexpr double surface_rise = 1.0 / 20.0;
+    constexpr double out_m = 8.0 * metres_per_nm;
+    constexpr double side_m = 100.0;
+    const double north = metres_per_degree_latitude(latitude_deg);
+    const double east = metres_per_degree_longitude(latitude_deg);
+    const double water_m = terrain.height_m(latitude_deg, longitude_deg);
+    bool any_lane = false;
+    for (int heading = 0; heading < 360; heading += 10) {
+        const double rad = static_cast<double>(heading) / degrees;
+        const auto at = [&](double along_m, double across_m, double& lat, double& lon) {
+            lat = latitude_deg + (along_m * std::cos(rad) - across_m * std::sin(rad)) / north;
+            lon = longitude_deg + (along_m * std::sin(rad) + across_m * std::cos(rad)) / east;
+        };
+        bool all_water = true;
+        for (double m = 0.0; m <= water_lane_m && all_water; m += look_m) {
+            double lat = 0.0;
+            double lon = 0.0;
+            at(m, 0.0, lat, lon);
+            all_water = terrain.water(lat, lon);
+        }
+        if (!all_water) {
+            continue;
+        }
+        any_lane = true;
+        bool clear = true;
+        // Out from each end, the approach behind her and the departure
+        // past the lane: land there is under the surface, and water is no
+        // obstacle - the sea's own height moves with the geoid, some
+        // centimetres in a few miles.
+        for (double beyond_m = look_m; beyond_m <= out_m && clear; beyond_m += look_m) {
+            for (const double m : {-beyond_m, water_lane_m + beyond_m}) {
+                for (const double across : {-side_m, 0.0, side_m}) {
+                    double lat = 0.0;
+                    double lon = 0.0;
+                    at(m, across, lat, lon);
+                    clear = clear && (terrain.water(lat, lon) ||
+                                      terrain.height_m(lat, lon) <=
+                                          water_m + beyond_m * surface_rise);
+                }
+            }
+        }
+        if (!clear) {
+            continue;
+        }
+        Runway lane;
+        lane.name = "water " + std::to_string(heading);
+        lane.threshold_lat_deg = latitude_deg;
+        lane.threshold_lon_deg = longitude_deg;
+        lane.heading_deg = static_cast<double>(heading);
+        lane.length_m = water_lane_m;
+        lane.elevation_ft = water_m * feet_per_metre;
+        return lane;
+    }
+    why = any_lane ? "no 3,000 m of water under her for a flying boat to be taught on with its "
+                     "approach and departure clear of the ground"
+                   : "no 3,000 m of water under her for a flying boat to be taught on";
+    return std::nullopt;
+}
+
 LessonSpeeds lesson_speeds(const std::filesystem::path& data, const std::string& model) {
     LessonSpeeds speeds;
     try {

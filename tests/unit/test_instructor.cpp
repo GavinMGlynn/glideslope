@@ -7,6 +7,7 @@
 
 #include "frontend/lesson_test_pilot.hpp"
 #include "sim/catalogue.hpp"
+#include "sim/crash.hpp"
 #include "sim/instructor.hpp"
 #include "sim/lesson.hpp"
 #include "sim/terrain.hpp"
@@ -600,4 +601,113 @@ GLIDESLOPE_TEST(after_the_hand_over_she_flies_the_lesson_herself_and_is_debriefe
               "the circuit is put back on the threshold, stopped");
         check(circuit->attempt().stage() == 0, "her circuit begins at its first stage");
     }
+}
+
+namespace {
+
+// **Water off a coast, with a hill on it**: the sea everywhere at its own
+// height, 0 m, but for a block of land `high_m` tall, `from_m` to `to_m`
+// along `bearing_deg` from (-33.844, 151.290) and `half_m` either side of
+// that line - the water under the flying boat, as off Sydney's South Head,
+// where the lane she was taught on had its approach over the cliffs behind
+// her (CI run 50228558476).
+constexpr double coast_lat_deg = -33.844;
+constexpr double coast_lon_deg = 151.290;
+
+std::shared_ptr<glideslope::sim::FunctionTerrain> sea_with_a_hill(double bearing_deg, double from_m,
+                                                                  double to_m, double half_m,
+                                                                  double high_m) {
+    const auto hill = [=](double lat, double lon) {
+        const double north =
+            (lat - coast_lat_deg) * glideslope::sim::metres_per_degree_latitude(coast_lat_deg);
+        const double east =
+            (lon - coast_lon_deg) * glideslope::sim::metres_per_degree_longitude(coast_lat_deg);
+        const double rad = bearing_deg * 3.14159265358979323846 / 180.0;
+        const double along = north * std::cos(rad) + east * std::sin(rad);
+        const double across = -north * std::sin(rad) + east * std::cos(rad);
+        return along >= from_m && along <= to_m && std::abs(across) <= half_m;
+    };
+    return std::make_shared<glideslope::sim::FunctionTerrain>(
+        [=](double lat, double lon) { return hill(lat, lon) ? high_m : 0.0; },
+        [=](double lat, double lon) { return !hill(lat, lon); });
+}
+
+} // namespace
+
+// **A flying boat is never taught on water whose approach or departure is
+// over ground above 20:1** (sim::water_lane): for every way a lane can
+// point, a hill 100 m tall put on its approach - 600 to 2,000 m behind her -
+// and then on its departure - 600 to 1,600 m past the lane's end - and the
+// lane chosen is never that way; a hill under the surface, 20 m tall at the
+// same places off the first way, leaves it chosen. Every way and both ends are
+// counted against the 36 ways and 2 ends there are.
+GLIDESLOPE_TEST(a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one) {
+    std::string why;
+    {
+        auto open_sea = sea_with_a_hill(0.0, 1.0, 0.0, 0.0, 0.0); // no hill: it ends before it begins
+        const auto lane = glideslope::sim::water_lane(*open_sea, coast_lat_deg, coast_lon_deg, why);
+        check(lane && lane->heading_deg == 0.0, "on open sea the lane points north, the first way");
+    }
+    const double end_m = glideslope::sim::water_lane_m;
+    std::size_t walked = 0;
+    for (int heading = 0; heading < 360; heading += 10) {
+        const double h = static_cast<double>(heading);
+        for (const bool approach : {true, false}) {
+            ++walked;
+            const double bearing = approach ? h + 180.0 : h;
+            const double from = approach ? 600.0 : end_m + 600.0;
+            const double to = approach ? 2000.0 : end_m + 1600.0;
+            auto high = sea_with_a_hill(bearing, from, to, 150.0, 100.0);
+            const auto lane = glideslope::sim::water_lane(*high, coast_lat_deg, coast_lon_deg, why);
+            check(lane.has_value(), "another way is clear: " + why);
+            check(!lane || lane->heading_deg != h,
+                  "a hill above 20:1 on her " + std::string(approach ? "approach" : "departure") +
+                      " keeps her off the lane pointing " + std::to_string(heading));
+            // **Under the surface, the first way is kept**: 20 m is below
+            // it from 400 m out. Only the first way can be seen kept: a
+            // hill off any other is passed by the first.
+            if (heading == 0) {
+                auto low = sea_with_a_hill(bearing, from, to, 150.0, 20.0);
+                const auto under =
+                    glideslope::sim::water_lane(*low, coast_lat_deg, coast_lon_deg, why);
+                check(under && under->heading_deg == 0.0,
+                      std::string("a hill under 20:1 on her ") +
+                          (approach ? "approach" : "departure") + " leaves the first lane chosen");
+            }
+        }
+    }
+    check(walked == 36 * 2, "every way a lane can point, and both its ends");
+}
+
+// **The S.23's circuit demonstrated from water with high ground behind it**,
+// as CI's run 50228558476 had her off South Head, is flown to the hand-over
+// and not wrecked: a hill 100 m tall from 600 to 2,000 m behind the first
+// lane, the one her approach flew into before the lane looked past its own
+// water.
+GLIDESLOPE_TEST(the_s23_circuit_from_water_with_high_ground_behind_its_first_lane_is_not_wrecked) {
+    const auto lessons = glideslope::sim::read_lessons(data());
+    const auto lesson = std::find_if(lessons.begin(), lessons.end(),
+                                     [](const Lesson& l) { return l.id == "seaplane-circuit"; });
+    check(lesson != lessons.end(), "the seaplane circuit is a lesson");
+    const auto entry = glideslope::sim::find_aircraft(data(), "short_s23");
+    auto terrain = sea_with_a_hill(180.0, 600.0, 2000.0, 300.0, 100.0);
+    std::string why;
+    const auto lane = glideslope::sim::water_lane(*terrain, coast_lat_deg, coast_lon_deg, why);
+    check(lane.has_value(), "a lane is found: " + why);
+    std::printf("  taught on %s\n", lane ? lane->name.c_str() : "nothing");
+    Instructor instructor(data(), entry, *lesson, *lane, terrain);
+    glideslope::sim::GroundJudge judge(true);
+    std::optional<std::string> wrecked;
+    for (std::int64_t tick = 0; tick < 900 * steps_per_second && !wrecked &&
+                                instructor.part() != Instructor::Part::handed_over;
+         ++tick) {
+        (void)instructor.step();
+        wrecked = judge.judge(instructor.aircraft());
+    }
+    std::printf("  %s, %zu of %zu stages flown\n", wrecked ? wrecked->c_str() : "not wrecked",
+                instructor.run().completed(), lesson->stages.size());
+    check(!wrecked, "she is not wrecked");
+    check(instructor.part() == Instructor::Part::handed_over &&
+              instructor.run().completed() == lesson->stages.size(),
+          "and is handed over with every stage flown");
 }
