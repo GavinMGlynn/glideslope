@@ -37,6 +37,7 @@ squat-switch
 # (src/sim/catalogue.hpp): her wing-borne pitch law's state (tools/make_f35b.py,
 # pitch_law) - whether the server arms it (a person's stick), its integrator's
 # sum and output, her flight path's angle a step before (its rate's last
-# input), and the law's weight fading in or out - which her prediction cannot
-# work out from her motion.
-told fcs/pitch-law-armed fcs/pitch-law-integral/sum fcs/pitch-law-integral fcs/pitch-law-path-rate/last-input fcs/pitch-law-air
+# input), the law's weight fading in or out, and her path off the one she
+# was asked for (its integrator's sum) - which her prediction cannot work out
+# from her motion.
+told fcs/pitch-law-armed fcs/pitch-law-integral/sum fcs/pitch-law-integral fcs/pitch-law-path-rate/last-input fcs/pitch-law-air fcs/pitch-law-path-off/sum

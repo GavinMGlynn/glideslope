@@ -1918,13 +1918,16 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       (tested). *Verification: logged by step on both ends, the two hold a
       STOVL law on the same steps, or the difference is shown to move
       nothing she flies.*
-- [ ] **Let go with her trim not her model's, an F-35B's path settles off
+- [x] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,
       where the path she had when let go is what a flight-path hold keeps.
       *Verification: wing-borne at 200 KCAS with no trim, her stick let go,
       her path is back within half a degree of where it was within 10 s and
-      stays there a minute.*
+      stays there a minute.* Done 2026-12-19: her law goes back to the path
+      she had when let go; 0.29 degrees at worst over 36 flights, let go
+      climbing held while over 150 KCAS, as nothing holds her speed
+      (docs/status).
 - [x] **Under load fewer than nine in ten of the STOVL selector test's
       updates are corrections once joined**: the client puts right from the
       newest word by design, so the check counted its frame rate; it now
