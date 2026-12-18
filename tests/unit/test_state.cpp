@@ -1601,6 +1601,65 @@ GLIDESLOPE_TEST(a_servers_word_says_where_it_read_her_asking_less_what_slipped_s
     check(never.said(452, 0) == 0, "an asking never read says 0");
 }
 
+// **A join's count on her levers is made again from every word read, each
+// from its own asking** (frontend::JoinLeversCount): glideslope_cli asks for
+// her levers again once a second while unanswered, and through a relay
+// slower than that, the words after her levers' first come to answer the
+// newer asking. Counted only from words answering the asking her levers
+// first answered, she kept an older word's count and began on a later word
+// with it (the review of #561; the count that placed her -96 off).
+//
+// **Built**: askings sent at steps 0, 120 and 240 (numbers 1 to 3); her
+// levers first said by a word answering asking 1 or 2, read at step 300;
+// the word she begins on answering the same asking or the next, read at
+// 300, 420 or 600, each word saying where the server read its asking (-200,
+// 0 or 300 steps on). Every combination, 36, is counted: the count is the
+// begun word's own - its read step less its own asking's step, plus its own
+// `asked_due_on` - and the 18 whose begun word answers a newer asking are
+// asserted to count a round trip apart from the first asking's.
+GLIDESLOPE_TEST(a_joins_count_on_her_levers_is_made_again_from_every_word_each_from_its_own_asking) {
+    using glideslope::frontend::JoinLeversCount;
+    constexpr long long most = 1920;
+    const std::map<std::uint16_t, long long> asked{{1, 0}, {2, 120}, {3, 240}};
+    std::size_t built = 0;
+    std::size_t right = 0;
+    std::size_t newer = 0;
+    std::size_t newer_differs = 0;
+    for (const std::uint16_t first : {std::uint16_t{1}, std::uint16_t{2}}) {
+     for (const std::uint16_t step_on : {std::uint16_t{0}, std::uint16_t{1}}) {
+      for (const long long read : {300LL, 420LL, 600LL}) {
+       for (const long long due_on : {-200LL, 0LL, 300LL}) {
+        ++built;
+        const auto begun_on = static_cast<std::uint16_t>(first + step_on);
+        JoinLeversCount count;
+        count.word(asked, first, 300, 50, most);
+        count.word(asked, begun_on, read, due_on, most);
+        const long long own = std::clamp(read - asked.at(begun_on) + due_on, 0LL, most);
+        if (count.owed() == own && count.asked_due_on() == due_on &&
+            count.trip() == read - asked.at(begun_on)) {
+            ++right;
+        }
+        if (step_on == 1) {
+            ++newer;
+            // Its round trip, unclamped: the first asking's is 120 longer.
+            if (count.trip() != read - asked.at(first)) {
+                ++newer_differs;
+            }
+        }
+       }
+      }
+     }
+    }
+    check(built == 36, "every combination built: " + std::to_string(built) + " of 36");
+    check(right == 36, "every count the begun word's own: " + std::to_string(right) + " of 36");
+    check(newer == 18 && newer_differs == 18,
+          "and every begun word answering a newer asking counted apart from the first's: " +
+              std::to_string(newer_differs) + " of " + std::to_string(newer));
+    JoinLeversCount none;
+    none.word({}, 1, 300, 0, most);
+    check(!none.owed().has_value(), "nothing asked, nothing counted");
+}
+
 // **A join's round trip is counted from the asking its answer answers, by
 // that asking's number, and not from the newest asking sent**
 // (frontend::asked_step_answered): glideslope_cli asks for her levers again

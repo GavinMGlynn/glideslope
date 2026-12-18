@@ -2590,8 +2590,7 @@ public:
     void ask_levers_again() {
         if (wants_levers()) {
             levers_.reset();
-            levers_asked_step_.reset();
-            levers_asked_due_on_ = 0;
+            levers_count_.reset();
         }
     }
     // What the server holds her on before her first input, where it has
@@ -3060,24 +3059,24 @@ public:
                 // late was counted from the newest, up to 120 steps short
                 // (docs/status/
                 // 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
-                if (const auto asked = glideslope::frontend::asked_step_answered(
-                        levers_asked_steps_, state.watched->asking)) {
-                    levers_asked_step_ = *asked;
+                if (glideslope::frontend::asked_step_answered(levers_asked_steps_,
+                                                              state.watched->asking)) {
                     levers_answered_ = state.watched->asking;
                 }
             }
-            // **Counted again from each word read until she is begun**, with
-            // where that word says the asking was read (since protocol 40):
-            // one begun on a later word than her levers' is a round trip on
-            // from the asking all the same, the server's catching up and
-            // letting slip between the two words said in the later one.
-            if (levers_asked_step_ && !prediction_ && state.watched &&
-                state.watched->aircraft == state.your_aircraft &&
-                state.watched->asking == levers_answered_) {
-                levers_round_trip_ = glideslope::frontend::steps_owed_on_levers(
-                    *levers_asked_step_, clock_step_now(), state.watched->asked_due_on,
-                    static_cast<long long>(glideslope::sim::most_owed_at_a_join));
-                levers_asked_due_on_ = state.watched->asked_due_on;
+            // **Counted again from each word read until she is begun**, from
+            // that word's own asking and where it says the server read it
+            // (since protocol 40, frontend::JoinLeversCount): one begun on a
+            // later word than her levers' is a round trip on from the asking
+            // all the same, the server's catching up and letting slip
+            // between the two words said in the later one.
+            if (levers_ && !prediction_ && state.watched &&
+                state.watched->aircraft == state.your_aircraft) {
+                levers_count_.word(levers_asked_steps_, state.watched->asking,
+                                   wall_step(since_began()),
+                                   state.watched->asked_due_on,
+                                   static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+                levers_round_trip_ = levers_count_.owed();
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
@@ -4013,14 +4012,26 @@ public:
                                       static_cast<double>(glideslope::sim::steps_per_second));
     }
     // Each asking numbered from 1 (net::Watch::asking), and its step kept
-    // by its number: the number of the asking to send.
+    // by its number: the number of the asking to send. **On this machine's
+    // clock, not the paced one** (since 2026-12-18): the server's word says
+    // what it let slip since the asking (net::Watched::asked_due_on), and
+    // the step due at a server runs with the wall but for what it lets
+    // slip. Paced, a client's round trip beside a server letting slip was
+    // shortened by the slips its pace had learnt and had them taken off again
+    // from the word: 234 paced steps of some 310, and none caught up (the
+    // SLIPPING scene beside 40 busy loops, docs/status/
+    // 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md). A
+    // server flown slower than real time for a test (`--test-pace`) runs its
+    // due step slower too, and a join on her levers there counts long; no
+    // scene builds one.
     std::uint16_t levers_asked_at(double up_s) {
-        const double flown_s = paced_ ? pacing_.would_be_at(up_s) : up_s;
         levers_askings_ = static_cast<std::uint16_t>(levers_askings_ == 65535 ? 1
                                                                                : levers_askings_ + 1);
-        levers_asked_steps_[levers_askings_] = static_cast<long long>(
-            flown_s * static_cast<double>(glideslope::sim::steps_per_second));
+        levers_asked_steps_[levers_askings_] = wall_step(up_s);
         return levers_askings_;
+    }
+    static long long wall_step(double at_s) {
+        return static_cast<long long>(at_s * static_cast<double>(glideslope::sim::steps_per_second));
     }
 
     void initiation_heard_before(double before_s) {
@@ -5082,8 +5093,9 @@ private:
         // slip since, counted in her catch-up.
         if (on_levers_joining) {
             std::snprintf(line, sizeof line,
-                          "; her asking read %lld steps on from the word she began on",
-                          levers_asked_due_on_);
+                          "; her asking read %lld steps on from the word she began on, "
+                          "its round trip %lld steps",
+                          levers_count_.asked_due_on(), levers_count_.trip());
             begun += line;
         }
         begins_.emplace_back(begun);
@@ -5355,10 +5367,9 @@ private:
     std::uint16_t levers_askings_ = 0;
     std::uint16_t levers_answered_ = 0;
     std::optional<long long> levers_round_trip_;
-    // The step the asking her levers answer was sent at, and where the
-    // newest word read says the server read it (net::Watched::asked_due_on).
-    std::optional<long long> levers_asked_step_;
-    long long levers_asked_due_on_ = 0;
+    // Her count on her levers, from the newest word read
+    // (frontend::JoinLeversCount).
+    glideslope::frontend::JoinLeversCount levers_count_;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;

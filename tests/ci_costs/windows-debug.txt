@@ -26,6 +26,7 @@
 # 2026-12-17: the window's two S.23 join scenes (a fifth more than the command-line client's, and 5 s more held) estimated, not measured, until a green run measures them
 # 2026-12-17: the window told nothing of what the server holds her on, joining an F-35B, estimated at its plain join scene's figure until a green run measures it
 # 2026-12-18: #560's six tests estimated, not measured, until a green run measures them: the F-35B's minute centred under her pitch law at its local linux-debug share of an_f35b_circuit_and_every_straight_in_as_she_joins_final_are_kept_apart_and_in_order (60.59 s against 457.06), rounded up; her law armed through a server at the figure of its twin, the F-35B and C172P left untouched for thirty seconds (the same server and a client held 30 s; 32 s against 32 locally); four quick tests at 1 s, not the 60 an unmeasured test counts (0.26 s or less locally)
+# 2026-12-18: #561's two unit tests (a join's count from each word's own asking, the server's word on where it read her asking) estimated at 1 s, not measured, until a green run measures them (0.01 s locally)
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 598 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -475,6 +476,8 @@
 2 a_join_that_comes_to_nothing_says_how
 1 a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
 1 a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
+1 a_joins_count_on_her_levers_is_made_again_from_every_word_each_from_its_own_asking
+1 a_servers_word_says_where_it_read_her_asking_less_what_slipped_since_and_nothing_for_an_asking_not_stamped
 1 a_json_value_is_written_as_rfc_8259_has_it_and_reads_back_the_same
 1 a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it
 1 a_key_written_down_and_read_back_is_the_same_key

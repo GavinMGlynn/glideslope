@@ -489,6 +489,8 @@ set(GLIDESLOPE_UNIT_TESTS
     a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
     a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
     a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
+    a_joins_count_on_her_levers_is_made_again_from_every_word_each_from_its_own_asking
+    a_servers_word_says_where_it_read_her_asking_less_what_slipped_since_and_nothing_for_an_asking_not_stamped
     a_state_packet_filled_to_its_limits_fits_in_one_datagram
     every_truncation_of_a_state_packet_is_refused
     every_single_byte_change_to_a_state_packet_is_read_or_refused
@@ -3267,9 +3269,10 @@ set_tests_properties(a_client_joining_a_short_s23_with_her_flaps_out_on_a_server
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipping)
 # **And on a server whose giving takes seconds**, held up 600 steps (5 s) as
 # it gives her the aircraft, on every build: her flaps begun out, and where
-# her first words were placed said, with what the server's clock gained -
-# not held to a bound (the script says why; the rule's bound is held in the
-# unit tests). Same script, GIVING.
+# her first words were placed said - not bounded: beside 40 busy loops the
+# server lets steps slip after the word she began on - and where the server
+# read her asking said right and counted exactly (the script says why; the
+# plan's -12 to +7 is the rule's, in the unit tests). Same script, GIVING.
 add_test(NAME a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>

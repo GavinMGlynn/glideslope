@@ -159,12 +159,6 @@ set(_giving --test-say-owed)
 if(DEFINED GIVING)
     list(APPEND _giving --test-hold-giving ${GIVING} --test-say-slipped)
 endif()
-# **Her levers' giving, her first words bounded** (glideslope_cli on her
-# levers, GIVING): below.
-set(_bounded FALSE)
-if(DEFINED GIVING AND NOT PLAIN AND NOT WINDOW)
-    set(_bounded TRUE)
-endif()
 # **WINDOW, the client with the window** (`--headless`, drawing offscreen),
 # joined as a person joins: it flies 30 s (its tick 3,600) and says where
 # her first words were placed, as glideslope_cli says it.
@@ -344,11 +338,12 @@ message(STATUS "the word she began on said her asking was read ${CMAKE_MATCH_1} 
 # gain belongs to the plan's item on a loaded server.
 foreach(_at IN ITEMS began known)
     string(REPLACE "." "\\." _re "${_${_at}_at}")
-    if(NOT _err MATCHES "a word for ${_re} s sent with [0-9]+ steps owed, [0-9]+ let slip in all, its clock (-?[0-9]+) steps on from the wall's")
+    if(NOT _err MATCHES "a word for ${_re} s sent with [0-9]+ steps owed, ([0-9]+) let slip in all, its clock (-?[0-9]+) steps on from the wall's")
         message(FATAL_ERROR "the server did not say its clock with its word for "
                             "${_${_at}_at} s:\n${_err}")
     endif()
-    set(_lead_${_at} "${CMAKE_MATCH_1}")
+    set(_slipped_${_at} "${CMAKE_MATCH_1}")
+    set(_lead_${_at} "${CMAKE_MATCH_2}")
 endforeach()
 math(EXPR _gained "${_lead_known} - ${_lead_began}")
 math(EXPR _counted "${_placed} - ${_gained}")
@@ -363,40 +358,84 @@ endif()
 # client's rule is held to the bound in the unit test
 # a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation,
 # on a stated clock; a loaded server's part is the plan's item.
-# **The slip at her join, not flown**: the server holds it after reading
-# her asking and lets it slip before the word that says her levers, which
-# says it as let slip since (since protocol 40); her client flies her round
-# trip from that word, less the slip, so her catch-up is the round trip
-# through the relay (24 steps) less a step of rounding at each end: 22 or
-# more, flown on her held levers - more than the twelve her motor needs to
-# wind her flaps in past the thousandth this allows. Until 2026-12-18 she
-# flew the slip too (the hold's time in her round trip), and this held her
-# catch-up to the slip and twelve; the session's own slips, every half
-# second, still move where her first words are placed, which is said.
+# **Where the server read her asking, said right and counted** (every
+# command-line join on her levers): the server's word she began on says
+# her asking was read X steps on from it, and with it the asking's due
+# step D and the S steps let slip since; X is D less S less the word's own
+# step, and her client counted that X, and caught up her round trip plus X,
+# exactly (net::Watched::asked_due_on, net::AskingRead, since protocol 40).
+# Exact arithmetic on what the programs said, so it holds beside 40 busy
+# loops as quiet. Seen red with the server's word leaving its own step in,
+# and with her client counting her round trip alone (docs/status/
+# 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+# **Her placement is said, not bounded**: a loose bound on it was tried, and
+# beside 40 busy loops the server letting up to 306 steps slip after the
+# word she began on moved it past any bound a wrong word would cross, with
+# the slips after taken back or not (-240, -229, 69, 77 in 19 runs).
+#
+# **The slip at her join, not flown** (SLIPPING): the server holds it after
+# reading her asking and lets it slip before any word saying her levers
+# (since 2026-12-18), so the word she begins on says at least that slip as
+# let slip since her asking. Seen red with the hold put back before the
+# asking's stamp, as it was: none let slip since, and her catch-up the slip
+# and the round trip (351 quiet). Its catch-up's size is not bounded: the
+# session's own slips every half second hold the server up 0.4 to 1.7 s at
+# a time, and one falling while her asking waits to be read puts its time
+# in her round trip (147 and 151 caught up quiet), which nothing at her join
+# can see - the plan's loaded-server item names a server reading late.
+if(NOT PLAIN)
+    if(NOT _said MATCHES "her asking read (-?[0-9]+) steps on from the word she began on, its round trip (-?[0-9]+) steps")
+        message(FATAL_ERROR "the client did not say her round trip and where her asking was "
+                            "read:\n${_said}")
+    endif()
+    set(_due_on "${CMAKE_MATCH_1}")
+    set(_trip "${CMAKE_MATCH_2}")
+    string(REPLACE "." "\\." _re "${_began_at}")
+    if(NOT _err MATCHES "a word for ${_re} s says asking [0-9]+ read (-?[0-9]+) steps on from it: due at (-?[0-9]+), ([0-9]+) let slip since")
+        message(FATAL_ERROR "the server did not say where it read her asking with its word "
+                            "for ${_began_at} s:\n${_err}")
+    endif()
+    set(_said_on "${CMAKE_MATCH_1}")
+    set(_asked_due "${CMAKE_MATCH_2}")
+    set(_slipped_since "${CMAKE_MATCH_3}")
+    # The word's step from its time, said to the millisecond: 120 a second.
+    string(REPLACE "." "" _began_ms "${_began_at}")
+    math(EXPR _began_step "(${_began_ms} * 120 + 500) / 1000")
+    math(EXPR _right_on "${_asked_due} - ${_slipped_since} - ${_began_step}")
+    if(NOT _said_on EQUAL _right_on)
+        message(FATAL_ERROR "the server's word for ${_began_at} s (step ${_began_step}) said "
+                            "her asking read ${_said_on} steps on from it, not its due step "
+                            "${_asked_due} less the ${_slipped_since} let slip since less its "
+                            "own step, ${_right_on}")
+    endif()
+    if(NOT _said_on EQUAL _due_on)
+        message(FATAL_ERROR "the server's word said her asking read ${_said_on} steps on, the "
+                            "client counted ${_due_on}")
+    endif()
+    math(EXPR _counted "${_trip} + ${_due_on}")
+    if(_counted LESS 0)
+        set(_counted 0)
+    endif()
+    if(_counted GREATER 1920)
+        set(_counted 1920)
+    endif()
+    if(NOT _caught_up EQUAL _counted)
+        message(FATAL_ERROR "her prediction caught up ${_caught_up} steps, not her round trip "
+                            "of ${_trip} and the ${_due_on} the word said, ${_counted}:\n${_said}")
+    endif()
+    message(STATUS "her round trip ${_trip} steps, the word ${_due_on} on from it "
+                   "(due ${_asked_due}, ${_slipped_since} let slip since), ${_caught_up} caught up")
+endif()
 if(SLIPPING)
     math(EXPR _need "${DELAY} * 2 * 120 / 1000 - 2")
     if(_caught_up LESS _need)
         message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
                             "${_need} of her round trip through the relay:\n${_said}")
     endif()
-endif()
-# **Her first words placed within 50 steps of the word she began on**
-# (GIVING, glideslope_cli on her levers): a loose bound, which a server
-# whose word says where it read her asking wrongly crosses. Counted from her
-# round trip and that word's `asked_due_on` (since protocol 40), she was
-# placed -1 to 25 steps off beside 40 busy loops, and -8 to 382 counted
-# from the word's step alone, before. The word's own step left in puts her
-# hundreds of steps on (-571, seen). 50 is twice the worst seen loaded. **A
-# slip since her asking left out is not bounded here**: a slip held at her
-# join, built for it, moved the loaded runs to -222 to 128 (the server
-# letting more slip after the word, and late reads), so that bug is the
-# unit test's (a_servers_word_says_where_it_read_her_asking_...). The plan's
-# -12 to +7 is its loaded-server item's, open (docs/status/
-# 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
-if(_bounded)
-    if(_placed LESS -50 OR _placed GREATER 50)
-        message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
-                            "began on, past 50 either way:\n${_said}")
+    if(_slipped_since LESS _join_slip)
+        message(FATAL_ERROR "the word she began on said ${_slipped_since} steps let slip since "
+                            "her asking, fewer than the ${_join_slip} held at her join: the "
+                            "slip was before her asking's stamp, and flown")
     endif()
 endif()
 # **Her levers answered after she asked again, counted from the asking
