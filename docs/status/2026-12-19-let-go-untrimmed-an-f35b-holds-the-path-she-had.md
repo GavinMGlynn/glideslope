@@ -106,7 +106,9 @@ assets/jsbsim/aircraft/f35b/f35b.xml):
 (`-R "f35b|stovl|hover|convert|vertical|wing_borne|told|pitch_law|a_state_packet|a_law_state|given_state|transport_document|gearstick|protocol_version|let_go_untrimmed|integrator_filter_and_actuator|winds_down_in_a_prediction|committed"`),
 the multi-process F-35B tests among them: 277 passed, 3 skipped (no copilot
 key), and the two replay counts failed, as above; counted again, both pass.
-`compiles_clean_under_clang`, and the linux-debug quick tests in pre-push.
+`compiles_clean_under_clang`: passed. **No linux-debug build here**: this
+worktree had none, so it was pushed with `GLIDESLOPE_PUSH_QUICK=0` and the
+pre-push hook built and ran nothing; the debug builds are CI's.
 
 **CI costs.** The new test is in every cost table, estimated until a green
 run measures it, at its local share of
