@@ -95,4 +95,4 @@ if(NOT _said MATCHES "stovl: selected with input ([0-9]+), its prediction settle
     message(FATAL_ERROR "the client never selected STOVL mode, its prediction settled:\n${_said}")
 endif()
 include(${CMAKE_CURRENT_LIST_DIR}/stovl_law_by_step_check.cmake)
-stovl_law_by_step_check("${_said}" 1500 "at her ${LOADING} loading")
+stovl_law_by_step_check("${_said}" 1000 "at her ${LOADING} loading")

@@ -515,5 +515,5 @@ message(STATUS "${_stalls}")
 # where the server was and the law's step with it.
 if(NOT SLIPPED)
     include("${CMAKE_CURRENT_LIST_DIR}/stovl_law_by_step_check.cmake")
-    stovl_law_by_step_check("${_said}" 3000 "at her model's own loading")
+    stovl_law_by_step_check("${_said}" 2000 "at her model's own loading")
 endif()
