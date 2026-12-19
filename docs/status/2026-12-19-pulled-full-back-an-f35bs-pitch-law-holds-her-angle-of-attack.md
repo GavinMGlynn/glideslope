@@ -1,10 +1,13 @@
 ### Pulled full back, an F-35B's pitch law holds her angle of attack, 2026-12-19
 
 Phase 12a: "Wing-borne, an F-35B under her pitch law has no angle-of-attack
-limit". Closed: pulled full back under her law at every loading, height and
-speed tried, her angle of attack is within a degree past her 31.5 degree
-limit while she is over 80 KCAS - 31.95 degrees at worst over 36 pulls - and
-her stall figure's test passes unchanged.
+limit". Not closed; the item stays open, renamed for what is left (she is not
+held zoomed out of speed). Pulled full back under her law at every loading,
+height and speed tried, her angle of attack is within a degree past her 31.5
+degree limit while she is over 80 KCAS - 31.95 degrees at worst over 36 pulls
+- and her stall figure's test passes unchanged. Below 80 KCAS she reaches 39,
+and no pull starts slower than 160 KCAS, so the item's "every speed" is not
+met.
 
 **What is still not true first.**
 - **The limit is derived from her model, not published.** It is her lift's
