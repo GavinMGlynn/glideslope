@@ -523,10 +523,10 @@ void Online::hear(Flight& flight) {
                                 static_cast<double>(began_steps) /
                                     static_cast<double>(sim::steps_per_second),
                                 since_given, from_m);
-                    // **Further than a step's flight could explain is not
-                    // the same steps flown** - a server behind real time
-                    // letting steps slip between the two words: begun on
-                    // the word, with the engines flown on to it.
+                    // **Further off, the server flew her otherwise** between
+                    // the two words - other levers, air, ground or an input;
+                    // not steps let slip, which its clock does not count:
+                    // begun on the word, with the engines flown on to it.
                     if (!(from_m <= most_flown_on_from_given_m)) {
                         (void)flight.adopt_to_now(word.motion, word.law);
                         flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
