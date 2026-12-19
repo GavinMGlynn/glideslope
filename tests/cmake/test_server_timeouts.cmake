@@ -70,9 +70,10 @@ endforeach()
 # 2026-12-17: client_joins_s23_flaps_out.cmake's server for the client with
 # the window, a long one; 95 and 83 since 2026-12-18:
 # server_lesson_off_step_loop.cmake's server, a long one; 96 and 84 since
-# 2026-12-19: server_stovl_law_both_ends.cmake's server, a long one).
-set(_expect_uses 96)
-set(_expect_long 84)
+# 2026-12-19: server_stovl_law_both_ends.cmake's server, a long one; 97 and 85
+# since 2026-12-20: client_joins_given_engines.cmake's server, a long one).
+set(_expect_uses 97)
+set(_expect_long 85)
 set(_expect_short 12)
 set(_expect_nonvalue 4)
 

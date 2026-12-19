@@ -455,7 +455,43 @@ void Online::hear(Flight& flight) {
         if (word.levers) {
             flight.begin_flaps_at(word.levers->flaps_at);
         }
-        const std::size_t flown_on = flight.adopt_to_now(word.motion, word.law);
+        // **A join's first word, her engines and flight controls given**
+        // (`GIVEN_STATE`): she is begun on them, with their own motion at
+        // their step, and flown on from there to this word on what the
+        // server holds her on until her first input, as a take-over is
+        // flown on from them. Begun on this word's motion, she kept them
+        // from their step, a flight's building before it, and was put right
+        // at her first correction by their difference (docs/status/
+        // 2026-12-20-the-window-begun-again-keeps-the-engines-of-the-word-she-joined-on.md).
+        const bool join_begun = join_round_trip_ && !word.law && !word.levers;
+        const std::optional<net::GivenState> given =
+            join_begun && joined_levers_ ? joined_given_ : std::nullopt;
+        joined_given_.reset();
+        std::uint64_t began_steps = word.server_steps;
+        long long since_given = 0;
+        if (given) {
+            began_steps = frontend::server_steps_of(given->simulation_time_s);
+            since_given = static_cast<long long>(word.server_steps) -
+                          static_cast<long long>(began_steps);
+        }
+        // **Not after this word, nor more than a minute before it**: begun
+        // on the word, as before, and said.
+        const bool on_given = given && since_given >= 0 &&
+                              since_given <= 60 * static_cast<long long>(sim::steps_per_second);
+        if (given && !on_given) {
+            std::printf("glideslope: joined: her given state %lld steps before the word she is "
+                        "begun on; begun on the word's motion\n",
+                        since_given);
+            std::fflush(stdout);
+        }
+        std::size_t flown_on = 0;
+        if (on_given) {
+            flight.adopt(motion_of(given->motion), std::nullopt, given);
+        } else {
+            began_steps = word.server_steps;
+            since_given = 0;
+            flown_on = flight.adopt_to_now(word.motion, word.law);
+        }
         // **Joining on her levers, the round trip her asking for them took
         // flown on from this word**, on what the server holds her on until
         // her first input (frontend::steps_owed_on_levers, glideslope_cli's
@@ -468,13 +504,37 @@ void Online::hear(Flight& flight) {
         // **Placed from the word that began her again**, whatever is flown
         // on from it: the first figure is about this prediction's step
         // nought, not the word she joined on.
-        if (join_round_trip_ && !word.law && !word.levers) {
-            flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
+        if (join_begun) {
+            flight.place_join_from(static_cast<std::int64_t>(began_steps));
             long long owed = 0;
             if (joined_levers_) {
                 owed = *join_round_trip_;
-                flight.fly_held_on_law(static_cast<std::size_t>(owed),
-                                       frontend::held_as_told(*joined_levers_));
+                const sim::Controls held = frontend::held_as_told(*joined_levers_);
+                // **Flown on from her given state to this word**, and how
+                // far from its motion that left her, said: the server flew
+                // the same steps on the same levers, so what is left is
+                // what her prediction was not given.
+                if (on_given) {
+                    flight.fly_held_on_law(static_cast<std::size_t>(since_given), held);
+                    const double from_m = flight.metres_from(word.motion);
+                    std::printf("glideslope: joined: begun on her given state at %.3f s, %lld "
+                                "steps before that word, and flown on to it on her held "
+                                "levers: %.6f m from it\n",
+                                static_cast<double>(began_steps) /
+                                    static_cast<double>(sim::steps_per_second),
+                                since_given, from_m);
+                    // **Further than a step's flight could explain is not
+                    // the same steps flown** - a server behind real time
+                    // letting steps slip between the two words: begun on
+                    // the word, with the engines flown on to it.
+                    if (!(from_m <= most_flown_on_from_given_m)) {
+                        (void)flight.adopt_to_now(word.motion, word.law);
+                        flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
+                        std::printf("glideslope: joined: not the server's flight; begun on the "
+                                    "word's motion\n");
+                    }
+                }
+                flight.fly_held_on_law(static_cast<std::size_t>(owed), held);
             }
             // And how long after her levers were read this word was, in
             // steps: her flight's building, which begun again on this word
@@ -488,6 +548,10 @@ void Online::hear(Flight& flight) {
                             static_cast<double>(sim::steps_per_second),
                         owed, built);
             std::fflush(stdout);
+            // **Her first correction after joining, said**, as a take-over's
+            // is: how far her prediction, begun and flown on, was from the
+            // server's at its first word after.
+            say_first_correction_ = "joining";
         }
         join_round_trip_.reset();
         if (word.law) {
