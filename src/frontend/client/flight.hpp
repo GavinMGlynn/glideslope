@@ -27,6 +27,7 @@
 #include "world/weather.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -296,6 +297,17 @@ public:
     // Where her flaps are now, 0 up to 1 down over their travel
     // (sim::Aircraft::flaps_at); none where her model has no flaps.
     std::optional<double> flaps_at() const { return aircraft_->flaps_at(); }
+    // How far, in metres, she is from where `motion` has her: her
+    // prediction flown on to a word, from that word's.
+    double metres_from(const sim::Motion& motion) const {
+        const sim::Motion now = aircraft_->motion();
+        double sum = 0.0;
+        for (std::size_t i = 0; i < 3; ++i) {
+            const double d = now.location_ecef_m[i] - motion.location_ecef_m[i];
+            sum += d * d;
+        }
+        return std::sqrt(sum);
+    }
     // **Loaded otherwise, as the server says** (`AIRCRAFT`'s loading, as a
     // lesson loads her): the loading her figures in `data` name `name` put
     // on her where she is, and a prediction begun again from there - the

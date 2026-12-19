@@ -542,6 +542,17 @@ private:
     // on. Under her law, none: her law's step is begun on before the loop
     // (client main), and the first word does not begin her again.
     std::optional<long long> join_round_trip_;
+    // **Her engines and flight controls as given at joining** (`GIVEN_STATE`,
+    // a person flying her), with their own motion and step, until her
+    // prediction is begun on the first word heard since (`hear`): begun on
+    // them and flown on to that word, not on that word's motion with them
+    // - a flight's building after their step, some 380 steps in debug - and
+    // her propeller, manifold and actuators where they were then.
+    std::optional<net::GivenState> joined_given_;
+    // How far from that word flown on from them she may be and still be
+    // taken as the server's flight: a tenth of a metre, a sixth of a step's
+    // flight on final, where the same steps flown left her 0.19 mm off.
+    static constexpr double most_flown_on_from_given_m = 0.1;
     // When, on this client's clock, the word that said her levers at joining
     // was read: the span from there to the word her prediction is begun again
     // on is her flight's building, said with it for a test to hold.
@@ -909,6 +920,7 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                     }
                     joined_levers_ = joined->levers;
                     join_round_trip_.reset();
+                    joined_given_ = joined->given;
                     if (!joined->law) {
                         const auto step_of = [](double at_s) {
                             return static_cast<long long>(std::llround(
