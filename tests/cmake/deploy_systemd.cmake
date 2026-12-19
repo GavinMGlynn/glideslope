@@ -68,7 +68,7 @@ execute_process(
             "--property=StandardOutput=file:${_log}"
             "--property=StandardError=file:${WORK}/deploy.err"
             "${SERVER}" --headless --data "${DATA}" --store "${_store}"
-            --port ${PORT} --ai 0
+            --port ${PORT} --ai 0 ${SERVER_EXTRA}
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(STATUS "systemd would not run a user unit here: ${_err}")
@@ -116,9 +116,16 @@ if(NOT _said MATCHES "listening on port ${PORT}")
     message(FATAL_ERROR "it is not listening on ${PORT}:\n${_said}")
 endif()
 
-# **And it accepts a client**, which is the whole of the verification.
+# **And it accepts a client**, which is the whole of the verification. The
+# client stays until its own aircraft has been given and heard for half a
+# second of the session's clock (`--until-held`), and not for a fixed three
+# seconds: on CI's busy runner a server
+# had answered nothing by then ("answered 0 pings and heard 0 state updates",
+# run 50463965398). 280 s is only the most it waits, which a slow machine
+# never reaches. `-DSERVER_EXTRA=--test-step-ms;3000` slows the server's steps
+# to reproduce that; it may not turn this red.
 execute_process(
-    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 3
+    COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --until-held 0.5
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
 
@@ -127,6 +134,9 @@ if(NOT _rc EQUAL 0)
 endif()
 if(NOT _out MATCHES "session with ${_key}")
     message(FATAL_ERROR "the client got no session with the server's key:\n${_out}")
+endif()
+if(NOT _out MATCHES "heard [1-9][0-9]* state update")
+    message(FATAL_ERROR "the client was never given her aircraft - it heard no state update:\n${_out}")
 endif()
 file(READ "${_log}" _said)
 if(NOT _said MATCHES "admitted ([0-9a-f]+) to slot ([0-9]+)")
