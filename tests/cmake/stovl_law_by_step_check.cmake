@@ -32,13 +32,16 @@
 # the newest it applied - are allowed, two at most: on CI's windows-debug
 # one word was so twice (runs 50380953219, 50400214586), and on CI's
 # Windows once at each of two loadings (run 50482072587). Every other word
-# apart fails. **Not a window of steps**: one of the steps sent late and the
-# paced clock's worst steps off left her input's trip out, and a word four
-# steps after her law fell outside a window of three on CI's windows-clang
-# and windows-debug (run 50482072587). The client says each word apart's
-# steps after the law and the server's newest input, and her selecting
-# input's own sample: how late it was sent, and its trip's steps over the
-# difference its word was placed by.
+# apart fails. **And each by no more steps after her law than the server's
+# first step on her input allows**: that step, less the clocks' difference
+# the word was placed by, less her law's step - the steps it was sent late
+# plus its trip's over that difference - which the client says for each word
+# ("at most"), from the first word naming her input or a later one as the
+# newest applied (a later one's first step is after hers: a bound). **Not
+# the steps sent late and the paced clock's worst steps off**: that window
+# left her input's trip out, and a word four steps after her law fell
+# outside a window of three on CI's windows-clang and windows-debug (run
+# 50482072587).
 
 function(stovl_law_by_step_check said least what)
     if(NOT said MATCHES "stovl law by step: held alike at ([0-9]+) of ([0-9]+) words put right from \\(both ([0-9]+), neither ([0-9]+)\\); the server's alone ([0-9]+), the prediction's alone ([0-9]+); not placed ([0-9]+) \\(([0-9]+) after a word that was\\), placed off the steps held ([0-9]+)")
@@ -77,6 +80,27 @@ function(stovl_law_by_step_check said least what)
                             "before the server had flown her selecting input ${_selecting} - "
                             "more than the two words this allows:\n${said}")
     endif()
+    # Each of them no further after her law than the server's first step on
+    # her selecting input, placed by the word's own difference, allows.
+    if(NOT said MATCHES "the steps the server's first step on hers allows: ([^;]*);")
+        message(FATAL_ERROR "the client did not say her STOVL law's words apart's bounds ${what}:\n${said}")
+    endif()
+    string(REGEX MATCHALL "[0-9]+ \\(input [0-9]+, at most [-0-9a-z]+\\)" _bounded "${CMAKE_MATCH_1}")
+    list(LENGTH _bounded _n_bounded)
+    if(NOT _n_bounded EQUAL _sent_late)
+        message(FATAL_ERROR "${what}, ${_n_bounded} words apart were said with their bounds, "
+                            "not the ${_sent_late} allowed:\n${said}")
+    endif()
+    foreach(_b IN LISTS _bounded)
+        string(REGEX MATCH "^([0-9]+) \\(input [0-9]+, at most ([-0-9a-z]+)\\)" _ "${_b}")
+        set(_steps ${CMAKE_MATCH_1})
+        set(_most ${CMAKE_MATCH_2})
+        if(NOT _most MATCHES "^-?[0-9]+$" OR _steps GREATER _most)
+            message(FATAL_ERROR "${what}, a word had her prediction's law alone ${_steps} steps "
+                                "after it, past the ${_most} the server's first step on her "
+                                "selecting input allows:\n${said}")
+        endif()
+    endforeach()
     math(EXPR _counted "${_alike} + ${_apart}")
     if(NOT _off_held EQUAL 0 OR NOT _unplaced_late EQUAL 0 OR NOT _counted EQUAL _placed)
         message(FATAL_ERROR "${what}, not every word was compared: ${_off_held} placed on no "

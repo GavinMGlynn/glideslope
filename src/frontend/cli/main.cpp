@@ -2937,6 +2937,21 @@ public:
             flown_s * static_cast<double>(glideslope::sim::steps_per_second));
         const auto late = static_cast<std::uint64_t>(std::max(0LL, due - stepped_));
         most_sent_late_ = std::max(most_sent_late_, late);
+        // How late each recent input was sent, for her selecting input's
+        // (`selecting_`): it is sent before her law is made on it.
+        if (!selecting_.sent_late) {
+            sent_late_of_.emplace_back(sequence, late);
+            if (sent_late_of_.size() > 64) {
+                sent_late_of_.pop_front();
+            }
+            if (law_made_) {
+                for (const auto& [s, l] : sent_late_of_) {
+                    if (s == law_made_->input) {
+                        selecting_.sent_late = l;
+                    }
+                }
+            }
+        }
         return glideslope::frontend::stamp_sent(*prediction_, sequence, late);
     }
 
@@ -3243,17 +3258,15 @@ public:
                 }
             }
         }
-        // **Her selecting input's own sample**, from the first word that
-        // took one of it: how late it was sent, and how many steps its trip
-        // to the server was over the difference that word was placed by -
-        // what the server flew it later than this client's clock says
+        // **The server's step her selecting input was first flown on**, from
+        // the first word naming it or a later input as the newest applied:
+        // that input's first step, which is hers where the word names hers,
+        // and later than hers where it names a later one - a bound, said so
         // (StovlLawByStep::said).
-        if (law_made_ && !selecting_sample_ && applied == law_made_->input && at &&
-            prediction_->samples_taken() > samples_before) {
-            const auto sample = *prediction_->newest_sample();
-            selecting_sample_ = SelectingSample{
-                sample.sent_late, sample.difference - (static_cast<std::int64_t>(server_steps) -
-                                                       static_cast<std::int64_t>(*at))};
+        if (law_made_ && !selecting_.server_began && applied >= law_made_->input &&
+            state.yours->steps_into_input <= server_steps) {
+            selecting_.server_began = server_steps - state.yours->steps_into_input;
+            selecting_.exact = applied == law_made_->input;
         }
         // **Each word's sample, for a test to read**: the input, the clocks'
         // difference taken, how late its input was sent, and what it said
@@ -3701,7 +3714,9 @@ public:
         if (aircraft_->has_lift_system()) {
             const bool server_held = glideslope::net::stovl_height_asked(*state.yours).has_value();
             stovl_law_by_step_.heard(server_held, c.law_held_here, settled->at_step,
-                                     state.last_input_applied);
+                                     state.last_input_applied,
+                                     glideslope::frontend::server_steps_of(
+                                         state.simulation_time_s));
         }
         if (aircraft_->has_property("fcs/pitch-law-armed")) {
             ++law_words_;
@@ -4311,7 +4326,7 @@ public:
             lines.push_back(said);
         }
         if (stovl_law_by_step_.words > 0) {
-            for (std::string& said : stovl_law_by_step_.said(law_made_, selecting_sample_)) {
+            for (std::string& said : stovl_law_by_step_.said(law_made_, selecting_)) {
                 lines.push_back(std::move(said));
             }
         }
@@ -5310,15 +5325,16 @@ private:
         double pitch_trim = 0.0;
     };
     std::optional<LawMade> law_made_;
-    // **Her selecting input's sample** - the input `law_made_` was made on -
-    // from the first word that took one of it: the steps after the one it
-    // is flown from it was sent, and the steps its trip to the server was
-    // over the clocks' difference that word was placed by.
-    struct SelectingSample {
-        std::int64_t sent_late = 0;
-        std::int64_t trip_over = 0;
+    // **Her selecting input** - the input `law_made_` was made on: the steps
+    // after the one it is flown from it was sent, and the server's step it
+    // was first flown on (exact, or a later input's first step).
+    struct Selecting {
+        std::optional<std::uint64_t> sent_late;
+        std::optional<std::uint64_t> server_began;
+        bool exact = false;
     };
-    std::optional<SelectingSample> selecting_sample_;
+    Selecting selecting_;
+    std::deque<std::pair<std::uint32_t, std::uint64_t>> sent_late_of_;
     std::size_t law_steps_before_first_input_ = 0;
     // **What the server holds her on until this client's first input, begun
     // on her law** (`GIVEN_STATE`'s levers, her selector as `LAW_STATE` tells
@@ -5389,16 +5405,19 @@ private:
         // Placed, but on no step her prediction holds.
         std::size_t off_held = 0;
         // The words where the prediction alone held a law, the first few:
-        // the step each was placed at, and the newest input the server's
-        // word says it had applied - which a test holds to her selecting
-        // input (`said`).
+        // the step each was placed at, the clocks' difference it was placed
+        // by (the server's step less that), and the newest input the
+        // server's word says it had applied - which a test holds to her
+        // selecting input (`said`).
         struct Apart {
             std::uint64_t at_step = 0;
+            std::int64_t placed_by = 0;
             std::uint32_t last_applied = 0;
         };
         std::vector<Apart> apart;
         void heard(bool server, std::optional<bool> prediction,
-                   std::optional<std::uint64_t> at_step, std::uint32_t last_applied) {
+                   std::optional<std::uint64_t> at_step, std::uint32_t last_applied,
+                   std::uint64_t server_steps) {
             ++words;
             if (!at_step) {
                 ++unplaced;
@@ -5415,7 +5434,10 @@ private:
             }
             ++(server ? server_alone : prediction_alone);
             if (!server && apart.size() < 64) {
-                apart.push_back({*at_step, last_applied});
+                apart.push_back({*at_step,
+                                 static_cast<std::int64_t>(server_steps) -
+                                     static_cast<std::int64_t>(*at_step),
+                                 last_applied});
             }
         }
         // **Said in two lines**: the counts, and the words apart against her
@@ -5427,26 +5449,37 @@ private:
         // than the quickest of the window. So until the server has flown it
         // - its word naming an older input as the newest applied - the
         // prediction may hold her law at the step a word is placed at, and
-        // the server's word not. Counted by that, not by a window of steps:
-        // a window of the steps sent late and the clock's worst move left
-        // the trip out, and on CI's Windows a word four steps after her law
-        // fell outside a window of three (run 50482072587). Each word apart
-        // is said by its steps after the law was made and the server's
-        // newest input; and her selecting input's own sample, which says
-        // how far that may be.
+        // the server's word not. **And by as many steps as that**: a word
+        // from before the server's first step on it, placed by its own
+        // difference, is placed at most that step less the difference -
+        // the steps sent late and the trip over - after her law was made.
+        // Said for each such word ("at most"), from the server's step she
+        // was first flown on as the first word naming her input or a later
+        // one says it: exact where it names hers, a bound where a later one,
+        // whose first step is after hers. Not the steps sent late and the
+        // clock's worst move: that left the trip out, and on CI's Windows a
+        // word four steps after her law fell outside a window of three (run
+        // 50482072587).
         std::vector<std::string> said(const std::optional<LawMade>& law,
-                                      const std::optional<SelectingSample>& sample) const {
+                                      const Selecting& selecting) const {
             std::size_t before_flown = 0;
             std::string after;
             for (const Apart& a : apart) {
                 if (law && a.at_step > law->step) {
+                    std::string most = "none";
+                    if (selecting.server_began) {
+                        most = std::to_string(static_cast<std::int64_t>(*selecting.server_began) -
+                                              a.placed_by -
+                                              static_cast<std::int64_t>(law->step));
+                    }
                     after += (after.empty() ? "" : " ") + std::to_string(a.at_step - law->step) +
-                             " (input " + std::to_string(a.last_applied) + ")";
+                             " (input " + std::to_string(a.last_applied) + ", at most " + most +
+                             ")";
                     before_flown += a.last_applied < law->input ? 1U : 0U;
                 }
             }
             std::vector<std::string> lines;
-            char out[800];
+            char out[1000];
             std::snprintf(out, sizeof out,
                           "stovl law by step: held alike at %zu of %zu words put right from "
                           "(both %zu, neither %zu); the server's alone %zu, the prediction's "
@@ -5455,23 +5488,27 @@ private:
                           both + neither, words, both, neither, server_alone, prediction_alone,
                           unplaced, unplaced_after_placed, off_held);
             lines.emplace_back(out);
-            char sampled[160] = "never sampled";
-            if (sample) {
-                std::snprintf(sampled, sizeof sampled,
-                              "sent %lld steps late, its trip %lld steps over the difference "
-                              "it was placed by",
-                              static_cast<long long>(sample->sent_late),
-                              static_cast<long long>(sample->trip_over));
+            char sent[64] = "its sending not seen";
+            if (selecting.sent_late) {
+                std::snprintf(sent, sizeof sent, "sent %llu steps late",
+                              static_cast<unsigned long long>(*selecting.sent_late));
+            }
+            char began[96] = "never flown on the server";
+            if (selecting.server_began) {
+                std::snprintf(began, sizeof began, "first flown on the server's step %llu (%s)",
+                              static_cast<unsigned long long>(*selecting.server_began),
+                              selecting.exact ? "exact" : "at the latest, a later input's");
             }
             std::snprintf(out, sizeof out,
                           "stovl law by step, apart: %zu words, %zu of them after her "
                           "prediction made its law and before the server had flown her "
                           "selecting input %u, the server's alone %zu; the prediction's alone "
-                          "that many steps after it, with the server's newest input: %s; her "
-                          "selecting input %s",
+                          "that many steps after it, with the server's newest input and the "
+                          "steps the server's first step on hers allows: %s; her selecting "
+                          "input %s, %s",
                           server_alone + prediction_alone, before_flown,
                           law ? static_cast<unsigned>(law->input) : 0U, server_alone,
-                          after.empty() ? "none" : after.c_str(), sampled);
+                          after.empty() ? "none" : after.c_str(), sent, began);
             lines.emplace_back(out);
             return lines;
         }
