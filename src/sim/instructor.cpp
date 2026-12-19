@@ -379,7 +379,12 @@ void Instructor::begin(const Lesson& lesson, const LessonFigures& figures) {
             // controller one that holds nothing, flown by nothing - the
             // owner's slot has one - and the lesson's made once she has
             // settled, as it is made after the other constructor's settle.
+            // **The AI's**, as the instructor's always is: an owner says who
+            // flies her by it, and a server that said her person did had
+            // her window client predict her through the settling - and
+            // stall, let go for its silence (CI run 50398512862).
             make_controller(Controls{});
+            controller_->to_ai();
             afloat_ = Afloat::before_the_lesson;
             part_ = Part::settling;
             break;

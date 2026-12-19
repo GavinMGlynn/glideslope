@@ -795,6 +795,12 @@ GLIDESLOPE_TEST(a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_it
           "with 3,600 steps afloat to fly, none flown in its making");
     check(aircraft.state().sim_time_s == 0.0, "her clock where her start put it");
     check(controller != nullptr, "and the owner's slot has a controller meanwhile");
+    // **The AI's**, as the owner tells her clients: a server says who flies
+    // her by it, and one that said her person did had her window client
+    // predict her through the settling, and stall (CI run 50398512862).
+    check(controller != nullptr &&
+              controller->flying() == glideslope::sim::Controller::Flying::ai,
+          "and it is the AI's while she settles, not her person's");
     const auto owner_step = [&] {
         const glideslope::sim::Controls flown = owners.fly();
         aircraft.set_controls(flown);
