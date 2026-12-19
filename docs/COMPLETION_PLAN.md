@@ -2231,7 +2231,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       is given them (`GIVEN_STATE`) has them put on at that word's step,
       and the start again on a later word flies on from them, not the
       server's at that word. *Verification: a join given her engines, her
-      first correction as small as a take-over's; red as now.*
+      first correction as small as a take-over's; red as now.* Since
+      2026-12-20 she is flown on from her given state to that word, and
+      lands 0.2 mm from it (8 m with her engines left out). **Missing**: her
+      first correction is still 5 to 15 m. Her first words are placed while
+      her clocks' difference is being learnt, not by her engines.
 - [ ] **A join under her law overshoots when her giving slips**: both
       clients count her steps owed from her initiation, so steps the
       server let slip are flown anyway (-179 and -180, 180 let slip).
