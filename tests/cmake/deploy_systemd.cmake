@@ -68,7 +68,7 @@ execute_process(
             "--property=StandardOutput=file:${_log}"
             "--property=StandardError=file:${WORK}/deploy.err"
             "${SERVER}" --headless --data "${DATA}" --store "${_store}"
-            --port ${PORT} --ai 0 ${SERVER_EXTRA}
+            --port ${PORT} --ai 0
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(STATUS "systemd would not run a user unit here: ${_err}")
@@ -119,11 +119,11 @@ endif()
 # **And it accepts a client**, which is the whole of the verification. The
 # client stays until its own aircraft has been given and heard for half a
 # second of the session's clock (`--until-held`), and not for a fixed three
-# seconds: on CI's busy runner a server
-# had answered nothing by then ("answered 0 pings and heard 0 state updates",
+# seconds: on CI's busy runner a server had
+# answered nothing by then ("answered 0 pings and heard 0 state updates",
 # run 50463965398). 280 s is only the most it waits, which a slow machine
-# never reaches. `-DSERVER_EXTRA=--test-step-ms;3000` slows the server's steps
-# to reproduce that; it may not turn this red.
+# never reaches. At that ceiling the client leaves with nothing heard, so the
+# held aircraft is asserted below, not just a clean exit.
 execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --until-held 0.5
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -135,8 +135,22 @@ endif()
 if(NOT _out MATCHES "session with ${_key}")
     message(FATAL_ERROR "the client got no session with the server's key:\n${_out}")
 endif()
-if(NOT _out MATCHES "heard [1-9][0-9]* state update")
-    message(FATAL_ERROR "the client was never given her aircraft - it heard no state update:\n${_out}")
+# **Her aircraft given and held for the half second asked**, as the client
+# says it on standard error - not just any update, and not a clean exit at
+# the ceiling.
+if(NOT _err MATCHES "my aircraft heard from ([0-9.]+) s to ([0-9.]+) s")
+    message(FATAL_ERROR "the client was never given her aircraft:\n${_err}${_out}")
+endif()
+# Printed with three decimals, so without the point they are milliseconds.
+set(_from "${CMAKE_MATCH_1}")
+set(_to "${CMAKE_MATCH_2}")
+foreach(_v _from _to)
+    string(REPLACE "." "" ${_v} "${${_v}}")
+    string(REGEX REPLACE "^0+([0-9])" "\\1" ${_v} "${${_v}}")
+endforeach()
+math(EXPR _held_ms "${_to} - ${_from}")
+if(_held_ms LESS 500)
+    message(FATAL_ERROR "her aircraft was heard only ${_held_ms} ms, not 0.5 s:\n${_err}")
 endif()
 file(READ "${_log}" _said)
 if(NOT _said MATCHES "admitted ([0-9a-f]+) to slot ([0-9]+)")
