@@ -48,6 +48,14 @@ a flying boat put back on the water for her own turn settled again.
   before; at the put-back for her own turn, 30 s more at idle before the
   hand-over. The constructor that owns its aircraft (the command line's,
   the unit tests') settles inside itself as before.
+  **Her controller is the AI's while she settles**, as every instructor's
+  is: the first version made one that held nothing and flew nothing, and
+  so said her person flew her - which the server told every client - and
+  on CI's linux-debug (run 50398512862, the seaplane circuit) her window
+  client, told she was its own again, went silent 30 s and was let go -
+  most likely predicting her through the settling; not reproduced locally,
+  where the client kept up. The owner's-settling unit test now holds the
+  controller the AI's, seen red before the fix.
 - **Her crash judge begins again whenever the lesson loads her** - where it
   begins, and put back for her own turn - not only at the hand-over, which
   the put-back's 3,600 steps of settling now come before.
