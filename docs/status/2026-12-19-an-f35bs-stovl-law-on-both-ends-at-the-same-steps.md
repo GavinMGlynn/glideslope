@@ -101,3 +101,9 @@ uses, 83 long).
 The four tests' CI costs are estimated (tests/ci_costs/*.txt, the heavy
 test's figure times 67/127, their local share of it), until a green run
 measures them.
+
+**Since changed (2026-12-20).** The window of steps above left out her
+selecting input's trip, and on CI's Windows a word four steps after her law
+fell outside a window of three (run 50482072587). A word apart is now
+allowed only while the server had not yet flown her selecting input; see
+2026-12-20-a-stovl-laws-word-four-steps-after-her-selecting-input.md.
