@@ -1919,12 +1919,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [x] **A STOVL law's word four steps after her selecting input on
       Windows**: the allowance was a window of the steps sent late and the
       clock's worst move, which left out her input's slower trip to the
-      server. *Verification: a word apart is allowed only before the server
-      has flown her selecting input, and no further after her law than the
-      server's first step on it allows; each rule seen red with a bug put
-      in.* Done 2026-12-20: CI's red not re-run locally, and whether it
-      passes the new rule is inferred, as that run did not print the
-      server's input (docs/status).
+      server. *Verification: a word apart is allowed only if it is no
+      further after her law than the server's first step on her selecting
+      input allows, seen red with that bound broken.* Done 2026-12-20: the
+      nine words of #570's failed run (50507268490) are within it; run
+      50482072587's are inferred to be, as it did not print the bound
+      (docs/status).
 - [x] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,

@@ -24,45 +24,55 @@ on the same input (the server's "STOVL law made at step" and the client's
 while a prediction lasts, so the figure said at the end is no smaller than
 it was at the word.
 
-**The change: allowed by the mechanism, not a window.** glideslope_cli now
-keeps, for each word where her prediction alone held a law, the newest
-input the server's word says it applied, and a word is allowed only when it
-is after her prediction made its law and before the server had flown her
-selecting input - the server's newest input older than it. Two such words
-at most, as before. **And bounded in steps by the mechanism**: each such
-word may be no more steps after her law than the server's first step on
-her selecting input, less the clocks' difference that word was placed by,
-less her law's step - which is the steps it was sent late plus its trip
-over that difference. The client says that bound for each word ("at
-most"), taking the server's first step from the first word naming her
-input (exact) or a later one (a bound: a later input's first step is after
-hers), and says how late her input was sent. tests/cmake/stovl_law_by_step_check.cmake
-reads the new line and fails a word past its bound, or one said without
-one; everything else it holds is unchanged.
+**The change: allowed by the mechanism's bound, not a window.** A word
+where her prediction alone held a law is allowed only if it is after her
+prediction made its law and no more steps after it than the server's first
+step on her selecting input allows: that step, less the clocks' difference
+the word was placed by, less her law's step - which is the steps it was
+sent late plus its trip over that difference. Two such words at most, as
+before. The client says that bound for each word ("at most") and the
+server's newest input, taking the server's first step from the first word
+naming her input (exact) or a later one (a bound: a later input's first
+step is after hers), and says how late her input was sent.
+tests/cmake/stovl_law_by_step_check.cmake reads the new line, holds every
+word after her law to its bound itself, and fails one past it, one said
+without one, or a count other than the client's; everything else it holds
+is unchanged.
+
+**Not by the input a word names as applied** (as #570 first had it): once
+a pass of steps is done, the server applies the input due by its next step
+(`apply_due` after the loop, frontend/server/main.cpp) - its
+`last_input_applied`, with `steps_into_input` nought - and only then sends
+its words. A word at that step names her selecting input though none of it
+has been flown and her law is not yet made. That is the word's meaning, not
+a fault: the client places it from that input's first step, which is the
+word's own. #570's full run (50507268490) failed eight tests on Windows and
+macOS that way, every word naming input 150 sitting at exactly its bound.
 
 **Verified.**
 
-- **The old red is CI's run 50482072587**, not re-run locally on the old
-  code: with 40 ms of jitter at four seeds the old window was 3 or 4 steps
-  and the words apart (one, a step after her law, in two runs) fell inside
-  it.
-- **Whether that run's words pass the new rule is inferred**: it did not
-  print the server's newest input or the bound. It needs her input's trip
-  at least 3 steps over the placing difference (4 steps against 1 sent
-  late); locally through jitter it was 4 and 5 steps where sampled.
+- **Run 50507268490's words** (jobs 155845284033, 155845283876,
+  155845284018, 155845283911, 155845283825, 155845283875, 155844582292,
+  155844582205): all nine words apart in the eight failed tests are within
+  their bound - eight naming input 150 at exactly it (1, 2, 2, 2, 3, 3, 5
+  and 5 steps), one naming 149 at 1 of 5.
+- **Run 50482072587's words** (the first failure, 4 steps after her law):
+  inferred to be within it, not shown - that run did not print the bound;
+  it needs her input's trip at least 3 steps over the placing difference
+  (4 against 1 sent late). The old code was not re-run red locally: with 40
+  ms of jitter at four seeds its window of 3 or 4 steps held the one word
+  apart there was.
 - **The new code through a relay with jitter** (`glideslope_impair
   --jitter`, the test's own script otherwise, short_takeoff, local
-  linux-debug): green at seven runs. At 60 ms, seed 4, the word apart was 5
-  steps after her law with a bound of 8, her input sent 0 steps late - and
-  the run's own figures (sent late at most 1, 2 at worst) make the old
-  window 3: the same figures as CI's failure, past the old window, within
-  the new bound. Every word apart named input 148 or 149 against her 150.
-- **Each rule seen red with a bug put in, then taken out**: the server's
-  input condition inverted (`<` to `>=`) turned the 60 ms run red, "1 of
-  them not before the server had flown her selecting input 150"; each
-  word's bound put at 0 in a run's output (the rest unchanged, through
-  the checker) turned it red, "2 steps after it, past the 0 the server's
-  first step on her selecting input allows", and green as printed.
+  linux-debug): green. At 60 ms, seed 4, a word 5 steps after her law had a
+  bound of 8, the run's own figures (sent late at most 1, 2 at worst)
+  making the old window 3 - CI's figures - and at 100 ms, seed 3, a word 5
+  steps after it a bound of 9.
+- **Red with the bound broken**: each word's bound put at 0 in that run's
+  output, the rest unchanged, through the checker - red, "5 steps after
+  it, past the 0 the server's first step on her selecting input allows";
+  as printed, green; with its word made input 150 at exactly its bound,
+  as CI's were, green.
 - ctest's five STOVL-law tests on linux-debug at the test's own 100 ms
   relay, and compiles_clean_under_clang: green. glideslope_cli builds on
   Windows (tools/windows_build.sh).

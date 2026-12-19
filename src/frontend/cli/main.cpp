@@ -5446,14 +5446,19 @@ private:
         // has it: the input left this client as many steps after the step it
         // is flown from as it was sent late, and its trip took as many steps
         // over the clocks' difference a word is placed by as it was slower
-        // than the quickest of the window. So until the server has flown it
-        // - its word naming an older input as the newest applied - the
-        // prediction may hold her law at the step a word is placed at, and
-        // the server's word not. **And by as many steps as that**: a word
-        // from before the server's first step on it, placed by its own
-        // difference, is placed at most that step less the difference -
-        // the steps sent late and the trip over - after her law was made.
-        // Said for each such word ("at most"), from the server's step she
+        // than the quickest of the window. So until the server has flown a
+        // step of it the prediction may hold her law at the step a word is
+        // placed at, and the server's word not - **by as many steps as
+        // that**: a word from before the server's first step on it, placed
+        // by its own difference, is placed at most that step less the
+        // difference - the steps sent late and the trip over - after her
+        // law was made. **Not by the input the word names as applied**: a
+        // server names the input due by its next step once a pass is done
+        // (apply_due, frontend/server/main.cpp), none of it flown - its
+        // word at that very step, her law not yet made - and on CI's
+        // Windows and macOS eight such words named her input at exactly
+        // their bound (run 50507268490). Allowed by the bound alone, said
+        // for each such word ("at most"), from the server's step she
         // was first flown on as the first word naming her input or a later
         // one says it: exact where it names hers, a bound where a later one,
         // whose first step is after hers. Not the steps sent late and the
@@ -5462,20 +5467,22 @@ private:
         // 50482072587).
         std::vector<std::string> said(const std::optional<LawMade>& law,
                                       const Selecting& selecting) const {
-            std::size_t before_flown = 0;
+            std::size_t within = 0;
             std::string after;
             for (const Apart& a : apart) {
                 if (law && a.at_step > law->step) {
                     std::string most = "none";
+                    const auto steps = static_cast<std::int64_t>(a.at_step - law->step);
                     if (selecting.server_began) {
-                        most = std::to_string(static_cast<std::int64_t>(*selecting.server_began) -
-                                              a.placed_by -
-                                              static_cast<std::int64_t>(law->step));
+                        const std::int64_t bound =
+                            static_cast<std::int64_t>(*selecting.server_began) - a.placed_by -
+                            static_cast<std::int64_t>(law->step);
+                        most = std::to_string(bound);
+                        within += steps <= bound ? 1U : 0U;
                     }
                     after += (after.empty() ? "" : " ") + std::to_string(a.at_step - law->step) +
                              " (input " + std::to_string(a.last_applied) + ", at most " + most +
                              ")";
-                    before_flown += a.last_applied < law->input ? 1U : 0U;
                 }
             }
             std::vector<std::string> lines;
@@ -5501,12 +5508,13 @@ private:
             }
             std::snprintf(out, sizeof out,
                           "stovl law by step, apart: %zu words, %zu of them after her "
-                          "prediction made its law and before the server had flown her "
-                          "selecting input %u, the server's alone %zu; the prediction's alone "
+                          "prediction made its law and no more steps after it than the "
+                          "server's first step on her selecting input %u allows, the server's "
+                          "alone %zu; the prediction's alone "
                           "that many steps after it, with the server's newest input and the "
                           "steps the server's first step on hers allows: %s; her selecting "
                           "input %s, %s",
-                          server_alone + prediction_alone, before_flown,
+                          server_alone + prediction_alone, within,
                           law ? static_cast<unsigned>(law->input) : 0U, server_alone,
                           after.empty() ? "none" : after.c_str(), sent, began);
             lines.emplace_back(out);
