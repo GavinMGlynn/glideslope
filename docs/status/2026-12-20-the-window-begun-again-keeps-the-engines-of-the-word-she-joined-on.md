@@ -28,11 +28,16 @@ Nothing that reached `adopt_to_now` said them.
   levers' round trip as before. Her placement is measured from the given
   state's step, the step her prediction's step nought is.
 - It says how far from the word that flying left her. If she is more than
-  0.1 m from it (`most_flown_on_from_given_m`, a sixth of a step's flight
-  on final), the server did not fly those same steps: a server behind real
-  time letting steps slip. She is then begun on the word as before, with
-  the engines flown on to it, and the client says so. The same happens
-  when the given state is after the word, or more than a minute before it.
+  0.1 m from it (`most_flown_on_from_given_m`), the server flew her
+  otherwise between the two words: other levers, air, ground or an input.
+  Steps let slip are not the cause, because the server's clock counts the
+  steps it flew (`Fleet::now_s()`), so they open no gap. She is then begun
+  on the word as before, with the engines flown on to it, and the client
+  says so. The same happens when the given state is after the word, or
+  more than a minute before it. **Neither fallback is tested**: no scene
+  builds a server that flies her otherwise between the two words, or a
+  given state after the word or more than a minute before it. The green
+  scene asserts the first fallback's message is absent.
 - Her first correction after joining is said ("the first correction after
   joining"), as a take-over's is.
 - Under her law (an F-35B on her key) nothing changes: the first word does
@@ -78,6 +83,11 @@ table.
   The first words after a join are compared while her clocks' difference
   is learnt, and one placed a few steps wrong is metres off. This is the
   item's verification, still open.
+- **Only a Learjet 35A on final is covered.** Final is the start at which
+  the server gives her a person's state at once, steady and trimmed.
+  Propeller aircraft, whose engines move more over a flight's building
+  (governor and manifold settling), are not covered, and neither is any
+  other start.
 - **On final her engines barely move during a flight's building**, so in
   this scene being begun on stale engines was not what made the first
   correction large. The change shows what it fixes as the flight flown on

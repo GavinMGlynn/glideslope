@@ -12,9 +12,21 @@
 # 16R (`--players-on-final`): a Learjet 35A, a person's, so that the server
 # says her engines and flight controls as it gives her (`GIVEN_STATE`, with
 # their own motion and step). The window's frame loop begins her on the
-# first word it hears, a flight's building after that step (some 380 steps
-# in debug): the giving is always a word before the one she is begun on.
-# Through a relay of 100 ms each way.
+# first word it hears, a flight's building after that step (440 to 480
+# steps in debug): the giving is always a word before the one she is begun
+# on. Through a relay of 100 ms each way.
+#
+# **Covered: a Learjet 35A on final, and nothing else.** Final is the start
+# at which the server gives her a person's state at once, steady and
+# trimmed, with a pinned approach. **Not covered**: propeller aircraft, whose
+# engines move more over a flight's building (governor and manifold
+# settling), and any other start.
+#
+# **Not tested**: either way she is begun on the word instead - flown on to
+# it more than 0.1 m from it (the server flew her otherwise: other levers,
+# air, ground or an input), or her given state after the word or more than
+# a minute before it. No scene builds either. This one asserts the first is
+# not said.
 #
 # **What must hold**: the client says she was begun on her given state,
 # more than nought steps before the word, and flown on to it on her held
@@ -118,6 +130,10 @@ if(_before EQUAL 0)
     message(FATAL_ERROR "her given state was at the word she was begun on: the test tests "
                         "nothing
 ${_out}")
+endif()
+if(_out MATCHES "glideslope: joined: not the server's flight"
+   OR _out MATCHES "glideslope: joined: her given state -?[0-9]+ steps before the word")
+    message(FATAL_ERROR "she was begun on the word, not flown on from her given state:\n${_out}")
 endif()
 if(_from_m GREATER FROM_M)
     message(FATAL_ERROR "flown on from her given state she was ${_from_m} m from the word, the "
