@@ -4466,6 +4466,104 @@ GLIDESLOPE_TEST(let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_
                 flown, worst, worst_what.c_str(), shortest_held_s);
 }
 
+// **Pulled full back wing-borne, an F-35B's pitch law holds her angle of
+// attack within a degree past her 31.5 degree limit** (tools/make_f35b.py,
+// PITCH_LAW_ALPHA_LIMIT: her lift's peak, derived from her model, as the
+// B's full aft stick targets her lift limit, 33 degrees on the real jet - the
+// USMC F-35B Model Manager's demonstration profiles, 7 April 2020). Begun
+// level and trimmed over flat ground in calm air, flown 4 s by her pilot as
+// her law fades in, then her stick held full back 12 s: at every loading her
+// figures file names (4), at 1,700, 10,000 and 25,000 ft and at 160, 250
+// and 400 KCAS - 36 flights, asserted. Her angle of attack (JSBSim's own,
+// `aero/alpha-deg`) is never more than 32.5 degrees, and the pulls from 160
+// KCAS reach her limit (within a degree of it, 12 asserted), so it is the
+// limit that holds her and not her stick's 7 g. **Named: asserted while she
+// is over 80 KCAS.** Nothing moves her lever, and held full back from 250 and
+// 400 KCAS she zooms out of her speed: under 80 KCAS, near the top, her
+// stabilator full nose down does not turn her nose as fast as her path falls,
+// and she went to 39 degrees (docs/status/2026-12-19). Every flight is held
+// to the band for 4 s at the least, asserted (6.3 measured). Before, full
+// back departed her: 179.9 degrees from 160 KCAS.
+GLIDESLOPE_TEST(pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit) {
+    using namespace glideslope::sim;
+    constexpr double limit_deg = 31.5;
+    constexpr double most_deg = limit_deg + 1.0;
+    constexpr double floor_kcas = 80.0;
+    const PublishedFigures figures = read_published_figures(figures_file("f35b"));
+    const std::vector<double> heights = {1700.0, 10000.0, 25000.0};
+    const std::vector<double> speeds = {160.0, 250.0, 400.0};
+    int flown = 0;
+    int reached = 0;
+    int slow = 0;
+    double worst = -90.0;
+    double shortest_s = 12.0;
+    double past_floor = -90.0;
+    std::string worst_what;
+    for (const auto& entry : figures.loadings) {
+        for (const double height : heights) {
+            for (const double kcas : speeds) {
+                const std::string what = entry.first + " at " +
+                                         std::to_string(static_cast<int>(height)) + " ft, " +
+                                         std::to_string(static_cast<int>(kcas)) + " KCAS";
+                TransitionFlight f = f35b_level_at(height, kcas, entry.first);
+                Controls c = trimmed_controls(*f.a);
+                check(f.a->trimmed() && c.elevator == 0.0,
+                      what + ": not trimmed on her pitch trim, her stick centred");
+                c.aileron = c.rudder = 0.0;
+                Controller controller(*f.a, c);
+                const auto step = [&] {
+                    controller.set_pilot(c);
+                    apply(*f.a, controller);
+                    f.a->step();
+                };
+                for (int i = 0; i < 4 * 120; ++i) {
+                    step();
+                }
+                check(f.a->property("fcs/pitch-law-weight") == 1.0,
+                      what + ": her law not in 4 s on");
+                c.elevator = 1.0;
+                double most = -90.0;
+                double held_s = 0.0;
+                bool under = false;
+                for (int i = 0; i < 12 * 120; ++i) {
+                    step();
+                    under = under || f.kcas() < floor_kcas;
+                    if (under) {
+                        past_floor = std::max(past_floor, f.a->property("aero/alpha-deg"));
+                        continue;
+                    }
+                    most = std::max(most, f.a->property("aero/alpha-deg"));
+                    held_s = static_cast<double>(i + 1) / 120.0;
+                }
+                std::printf("  %s: at most %.2f degrees over %.0f KCAS, for %.1f s\n", what.c_str(),
+                            most, floor_kcas, held_s);
+                check(most <= most_deg, what + ": " + std::to_string(most) +
+                                            " degrees of angle of attack, past " +
+                                            std::to_string(most_deg));
+                check(held_s >= 4.0, what + ": over " + std::to_string(floor_kcas) + " KCAS " +
+                                         std::to_string(held_s) + " s");
+                if (kcas == speeds.front()) {
+                    check(most >= limit_deg - 1.0,
+                          what + ": " + std::to_string(most) + " degrees, short of her limit");
+                    ++slow;
+                }
+                reached += most >= limit_deg - 1.0 ? 1 : 0;
+                shortest_s = std::min(shortest_s, held_s);
+                if (most > worst) {
+                    worst = most;
+                    worst_what = what;
+                }
+                ++flown;
+            }
+        }
+    }
+    check(figures.loadings.size() == 4 && flown == 36 && slow == 12,
+          std::to_string(flown) + " flown, not 4 loadings at 3 heights and 3 speeds");
+    std::printf("  %d flown, %d of them to her limit: at most %.2f degrees (%s); over %.0f KCAS "
+                "%.1f s at the least; under it, %.2f degrees at most\n",
+                flown, reached, worst, worst_what.c_str(), floor_kcas, shortest_s, past_floor);
+}
+
 // **An F-35B started again begins her pitch law afresh** (Aircraft::
 // initialize; the server's fly_again after a wreck): flown 10 s armed with
 // her stick a fifth back - her law faded in, its integrator wound off nought,

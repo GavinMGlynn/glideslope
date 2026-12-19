@@ -1899,13 +1899,23 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       back and let go; the law's state and arming ride in every state update
       (protocol 39) (docs/status). Her AI and autopilots still fly her
       stabilator.
-- [ ] **Wing-borne, an F-35B under her pitch law has no angle-of-attack
-      limit**: full back stick took her to 23.6 degrees with a 20 degree
-      try, which swung past its limit; the F-35A's 50 degrees (Edwards,
-      2012) is the only figure found, past this model's 31.5 degree lift
-      peak. *Verification: pulled full back at every loading, height and
-      speed, her angle of attack stays within a stated band of a stated,
-      sourced limit, and her stall figure is still measured.*
+- [ ] **Wing-borne, an F-35B under her pitch law is not held at her
+      angle-of-attack limit zoomed out of speed**: since 2026-12-19 she is
+      limited at her lift's peak, 31.5 degrees (the B's full aft stick
+      targets her lift limit, 33 on the real jet, USMC 2020), within a
+      degree past it over 80 KCAS in 36 pulls (31.95 at worst); under 80
+      KCAS, zoomed out of speed, she reaches 39, and pulls are not started
+      slower than 160 KCAS. *Verification: pulled full back at every
+      loading, height and speed, her angle of attack stays within a stated
+      band of a stated, sourced limit, and her stall figure is still
+      measured.*
+- [ ] **Away 6 s before joining, the window client is put right 23 m while
+      it learns the clocks' difference**: on CI's macOS release (run
+      50525106329, 2026-12-20) the on-server window test's client, its
+      session kept for the frame loop 6.1 s, began 12 steps off and was put
+      right 23.5 m against the 20 m it may hide; 1.4 m once the difference
+      was known. First seen in 60 runs. *Verification: that client, held
+      6 s before joining, is never put right 20 m or more.*
 - [x] **A heavy F-35B's server holds a STOVL law from her first step, her
       client's prediction only from selection**: not reproduced on today's
       code - both ends make her law on her selecting input; the likeliest

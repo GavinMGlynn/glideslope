@@ -98,8 +98,22 @@ her STOVL selector is on until her doors are shut again, her STOVL law flying
 it through every conversion as it was made to. Faded in over
 PITCH_LAW_BLEND_S once she is off her wheels with her selector off and her
 doors shut, and out over the same.
-**Not modelled**: an angle-of-attack limiter (she can be pulled to the
-stall, as before), and any g limit beyond the stick's reach; the gains,
+**Her angle of attack limited at her lift's peak** (2026-12-19): the law
+flies the lesser of the g it would ask and the g left to PITCH_LAW_ALPHA_LIMIT
+- her lift's straight slope, dynamic pressure and wing over her weight, times
+the angle left - so that its integrator holds her there, and her path off is
+reset while it does. The B's full aft stick "targets 33° AOA", her lift
+limit (USMC F-35B Model Manager, F-35B airshow demonstration profiles, 7
+April 2020); 33 is the real jet's, and her model's lift peaks at STALL_ALPHA,
+31.5 degrees, which is taken: derived, not published. Past it is her
+"CLAW limit (maximum AOA allowable)", reached with a switch (S10) held as
+well, the same document; the A's 50 degrees (Edwards, 2012) is the only
+figure found for such a limit, and it is not modelled. Her angle of attack
+is worked out from her state and the wind, not `aero/alpha-rad`, which JSBSim
+works out after her flight controls; its rate, for the limit's look ahead,
+from her pitch rate (`velocities/q-aero-rad_sec`, as her damping reads it)
+less her path's.
+**Not modelled**: any g limit beyond the stick's reach; the gains,
 stick shape and negative limit are estimates, each named below; the real
 law's own numbers are not public.
 
@@ -440,6 +454,23 @@ PITCH_LAW_STICK_LET_GO = 0.02
 # On her wheels the stick is her stabilator's; off them the law fades in
 # over this many seconds (NASA TM-112208 and the A320, tools/make_f22.py).
 PITCH_LAW_BLEND_S = 3.0
+# **Her angle-of-attack limit under the law** (2026-12-19, the docstring):
+# her lift limit, which the B's full aft stick targets - the USMC F-35B Model
+# Manager's demonstration profiles (7 April 2020): "Lift limit pulls are
+# defined as full aft stick which targets 33° AOA". 33 is the real jet's lift
+# limit; this model's is her lift's peak, STALL_ALPHA (31.5 degrees), so the
+# limit is that: DERIVED from her model, not published. Asked as the g left
+# to it - her lift's straight slope at TRANSITION_MACH times her dynamic
+# pressure and wing over her weight, times the angle left - and the law flies
+# the lesser of the g asked and the g left. PITCH_LAW_ALPHA_K scales it and
+# PITCH_LAW_ALPHA_LEAD_S looks ahead by her angle of attack's rate (her pitch
+# rate less her path's): ESTIMATES, tuned on the full-back pulls. With the
+# slope alone (K 1) and no lead her stabilator stayed full nose up until the
+# limit and she swung to 42 degrees from 160 KCAS; at K 5 with the lead,
+# 32.5 at worst; at 12, 31.95 (K 3: 33.3; 8: 32.2; 20: 31.8).
+PITCH_LAW_ALPHA_LIMIT = STALL_ALPHA
+PITCH_LAW_ALPHA_K = 12.0
+PITCH_LAW_ALPHA_LEAD_S = 0.4
 
 
 # **Her LiftSystem** (the docstring). Rolls-Royce's thrusts, shared out of
@@ -781,6 +812,49 @@ def pitch_law():
               f"{i}        <min><value>{PITCH_LAW_GAIN_MAX}</value><max><value>{PITCH_LAW_GAIN_MIN}</value>"
               f"<quotient><value>{PITCH_LAW_QBAR_PSF:.1f}</value><max><value>1</value>{p('aero/qbar-psf')}"
               f"</max></quotient></max></min>\n")
+    # **Her angle of attack, from her state** (2026-12-19): her body's
+    # velocity (JSBSim's Propagate, `velocities/u-fps` and `w-fps`) less the
+    # wind's (`atmosphere/total-wind-*-fps`, which JSBSim works out before her
+    # flight controls in the step) turned into her body's axes by her
+    # attitude, as JSBSim's Auxiliary works `aero/alpha-rad` out - after her
+    # flight controls run, so that put back by a replay it is still the step
+    # before's (as her path's angle is, above).
+    ph, th, ps = p("attitude/phi-rad"), p("attitude/theta-rad"), p("attitude/psi-rad")
+    wn, we, wd = (p(f"atmosphere/total-wind-{k}-fps") for k in ("north", "east", "down"))
+
+    def trig(f, x):
+        return f"<{f}>{x}</{f}>"
+
+    u_air = (f"<difference>{p('velocities/u-fps')}<sum>"
+             f"<product>{trig('cos', th)}{trig('cos', ps)}{wn}</product>"
+             f"<product>{trig('cos', th)}{trig('sin', ps)}{we}</product>"
+             f"<product><value>-1</value>{trig('sin', th)}{wd}</product></sum></difference>")
+    w_air = (f"<difference>{p('velocities/w-fps')}<sum>"
+             f"<product><sum><product>{trig('cos', ph)}{trig('sin', th)}{trig('cos', ps)}</product>"
+             f"<product>{trig('sin', ph)}{trig('sin', ps)}</product></sum>{wn}</product>"
+             f"<product><difference><product>{trig('cos', ph)}{trig('sin', th)}{trig('sin', ps)}</product>"
+             f"<product>{trig('sin', ph)}{trig('cos', ps)}</product></difference>{we}</product>"
+             f"<product>{trig('cos', ph)}{trig('cos', th)}{wd}</product></sum></difference>")
+    out += fn("pitch-law-alpha-rad", f"{i}        <atan2>{w_air}{u_air}</atan2>\n")
+    # **The g left to her angle-of-attack limit** (PITCH_LAW_ALPHA_LIMIT): her
+    # lift's straight slope times her dynamic pressure and wing over her
+    # weight - the g a radian of angle of attack gives on the straight part of
+    # her lift - times the angle left to the limit. Past it, negative.
+    slope = LIFT_FACTOR * fighter.lift_slope(TRANSITION_MACH, ASPECT, SWEEP_QUARTER_CHORD)
+    out += fn("pitch-law-alpha-room",
+              f"{i}        <product><value>{PITCH_LAW_ALPHA_K * slope:.4f}</value>{p('aero/qbar-psf')}"
+              f"{p('metrics/Sw-sqft')}<quotient><value>1</value><max><value>1</value>"
+              f"{p('inertia/weight-lbs')}</max></quotient>"
+              f"<difference><value>{PITCH_LAW_ALPHA_LIMIT}</value><sum>{p('fcs/pitch-law-alpha-rad')}"
+              f"<product><value>{PITCH_LAW_ALPHA_LEAD_S}</value><difference>{p('velocities/q-aero-rad_sec')}"
+              f"{p('fcs/pitch-law-path-rate')}</difference></product></sum></difference>"
+              f"</product>\n")
+    # Limited: the g left is less than what the law would ask without the
+    # limit, her path off as the step before left it (its output, which she
+    # tells).
+    limited = (f"<lt>{p('fcs/pitch-law-alpha-room')}<difference>{p('fcs/pitch-law-g-error')}"
+               f"<product><value>{PITCH_LAW_K_PATH}</value>{p('fcs/pitch-law-speed-g')}"
+               f"{p('fcs/pitch-law-path-off')}</product></difference></lt>")
     # **Her path off the one she was asked for, in radians** (2026-12-19): the
     # shortfall's own integral, in her path's rate - her path's rate less the
     # rate her stick asks. With the stick centred it is her path less the
@@ -797,7 +871,8 @@ def pitch_law():
     # integrator's output is the step before's, which she tells.
     out += fn("pitch-law-path-trigger",
               f"{i}        <ifthen>\n{i}            <or><lt>{p('fcs/pitch-law-weight')}<value>0.001</value></lt>"
-              f"<gt><abs>{p('fcs/elevator-cmd-norm')}</abs><value>{PITCH_LAW_STICK_LET_GO}</value></gt></or>\n"
+              f"<gt><abs>{p('fcs/elevator-cmd-norm')}</abs><value>{PITCH_LAW_STICK_LET_GO}</value></gt>"
+              f"{limited}</or>\n"
               f"{i}            <value>-1</value>\n{i}            <ifthen>\n{i}                <or>\n"
               f"{i}                    <lt>{p('simulation/dt')}<value>1e-9</value></lt>\n"
               f"{i}                    <and><ge>{p('fcs/pitch-law-integral')}<value>1</value></ge>"
@@ -813,10 +888,13 @@ def pitch_law():
     out += (f"{i}<pid name=\"fcs/pitch-law-path-off\">\n{i}    <input>fcs/pitch-law-path-off-rate</input>\n"
             f"{i}    <ki type=\"rect\">1</ki>\n{i}    <trigger>fcs/pitch-law-path-trigger</trigger>\n"
             f"{i}</pid>\n")
+    # The lesser of what the law asks and the g left to her angle-of-attack
+    # limit.
     out += fn("pitch-law-shortfall",
-              f"{i}        <difference>{p('fcs/pitch-law-g-error')}"
+              f"{i}        <min><difference>{p('fcs/pitch-law-g-error')}"
               f"<product><value>{PITCH_LAW_K_PATH}</value>{p('fcs/pitch-law-speed-g')}"
-              f"{p('fcs/pitch-law-path-off')}</product></difference>\n")
+              f"{p('fcs/pitch-law-path-off')}</product></difference>"
+              f"{p('fcs/pitch-law-alpha-room')}</min>\n")
     out += fn("pitch-law-integrand",
               f"{i}        <product>{p('fcs/pitch-law-shortfall')}{p('fcs/pitch-law-gain')}"
               f"{p('fcs/pitch-law-weight')}</product>\n")

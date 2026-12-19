@@ -406,10 +406,20 @@
                     <min><value>3.0</value><max><value>0.15</value><quotient><value>135.0</value><max><value>1</value><property>aero/qbar-psf</property></max></quotient></max></min>
                 </function>
             </fcs_function>
+            <fcs_function name="fcs/pitch-law-alpha-rad">
+                <function>
+                    <atan2><difference><property>velocities/w-fps</property><sum><product><sum><product><cos><property>attitude/phi-rad</property></cos><sin><property>attitude/theta-rad</property></sin><cos><property>attitude/psi-rad</property></cos></product><product><sin><property>attitude/phi-rad</property></sin><sin><property>attitude/psi-rad</property></sin></product></sum><property>atmosphere/total-wind-north-fps</property></product><product><difference><product><cos><property>attitude/phi-rad</property></cos><sin><property>attitude/theta-rad</property></sin><sin><property>attitude/psi-rad</property></sin></product><product><sin><property>attitude/phi-rad</property></sin><cos><property>attitude/psi-rad</property></cos></product></difference><property>atmosphere/total-wind-east-fps</property></product><product><cos><property>attitude/phi-rad</property></cos><cos><property>attitude/theta-rad</property></cos><property>atmosphere/total-wind-down-fps</property></product></sum></difference><difference><property>velocities/u-fps</property><sum><product><cos><property>attitude/theta-rad</property></cos><cos><property>attitude/psi-rad</property></cos><property>atmosphere/total-wind-north-fps</property></product><product><cos><property>attitude/theta-rad</property></cos><sin><property>attitude/psi-rad</property></sin><property>atmosphere/total-wind-east-fps</property></product><product><value>-1</value><sin><property>attitude/theta-rad</property></sin><property>atmosphere/total-wind-down-fps</property></product></sum></difference></atan2>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-alpha-room">
+                <function>
+                    <product><value>57.5120</value><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><quotient><value>1</value><max><value>1</value><property>inertia/weight-lbs</property></max></quotient><difference><value>0.55</value><sum><property>fcs/pitch-law-alpha-rad</property><product><value>0.4</value><difference><property>velocities/q-aero-rad_sec</property><property>fcs/pitch-law-path-rate</property></difference></product></sum></difference></product>
+                </function>
+            </fcs_function>
             <fcs_function name="fcs/pitch-law-path-trigger">
                 <function>
                     <ifthen>
-                        <or><lt><property>fcs/pitch-law-weight</property><value>0.001</value></lt><gt><abs><property>fcs/elevator-cmd-norm</property></abs><value>0.02</value></gt></or>
+                        <or><lt><property>fcs/pitch-law-weight</property><value>0.001</value></lt><gt><abs><property>fcs/elevator-cmd-norm</property></abs><value>0.02</value></gt><lt><property>fcs/pitch-law-alpha-room</property><difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference></lt></or>
                         <value>-1</value>
                         <ifthen>
                             <or>
@@ -435,7 +445,7 @@
             </pid>
             <fcs_function name="fcs/pitch-law-shortfall">
                 <function>
-                    <difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference>
+                    <min><difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference><property>fcs/pitch-law-alpha-room</property></min>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-integrand">
