@@ -20,15 +20,17 @@
 # first words alone (none after a word placed is allowed), and at most 25, a
 # second's: 6 in every run of the five on a local linux-debug (2026-12-19).
 #
-# **And named: her selecting input sent late.** The server makes her law on
-# the step it first flies the input that selects STOVL mode; an input sent
-# a step or more after the step it was flown here for reaches it that much
-# later, and her prediction, which made its law on the step it flew it, holds
-# one alone until the server's word catches up. Those words - the
-# prediction's alone, within the steps any input was sent late after its law
-# was made, the client says how many - are allowed, two at most: on CI's
-# windows-debug one word was so, an input sent a step late (run
-# 50380953219). Every other word apart fails.
+# **And named: her selecting input's first steps.** The server makes her
+# law on the step it first flies the input that selects STOVL mode, which
+# reaches it when it does: an input sent late reaches it that many steps
+# later, and a word may be placed as many steps off as the client's paced
+# clock has been at worst - Windows' two-step spread, its own item. So for
+# that many steps after her prediction made its law it may hold one before
+# the server's word does. Those words - the prediction's alone, within that
+# window, which the client states with each word's steps after the law was
+# made - are allowed, two at most: on CI's windows-debug one word was so
+# twice, an input a step late with words placed up to two steps off (runs
+# 50380953219, 50400214586). Every other word apart fails.
 
 function(stovl_law_by_step_check said least what)
     if(NOT said MATCHES "stovl law by step: held alike at ([0-9]+) of ([0-9]+) words put right from \\(both ([0-9]+), neither ([0-9]+)\\); the server's alone ([0-9]+), the prediction's alone ([0-9]+); not placed ([0-9]+) \\(([0-9]+) after a word that was\\), placed off the steps held ([0-9]+)")
@@ -52,18 +54,18 @@ function(stovl_law_by_step_check said least what)
     math(EXPR _placed "${_words} - ${_unplaced}")
     message(STATUS "her STOVL law ${what}: held alike at ${_alike} of the ${_placed} words placed, "
                    "of ${_words} (a law on both ${_both}, on neither ${_neither}); the server's "
-                   "alone ${_server}, the prediction's alone ${_prediction} (${_sent_late} at her "
-                   "selecting input, sent up to ${_late_steps} steps late); ${_unplaced} first "
+                   "alone ${_server}, the prediction's alone ${_prediction} (${_sent_late} within "
+                   "${_late_steps} steps after her selecting input); ${_unplaced} first "
                    "words not placed, the clocks' difference not yet known")
     math(EXPR _rest "${_apart} - ${_sent_late}")
     if(NOT _rest EQUAL 0)
         message(FATAL_ERROR "${what}, a STOVL law flew her on one end alone: the server's at "
                             "${_server} words, the prediction's at ${_prediction}, ${_rest} of "
-                            "them not at her selecting input sent late:\n${said}")
+                            "them not within her selecting input's first steps:\n${said}")
     endif()
     if(_sent_late GREATER 2)
-        message(FATAL_ERROR "${what}, ${_sent_late} words had her prediction's law alone at "
-                            "her selecting input, sent up to ${_late_steps} steps late - more "
+        message(FATAL_ERROR "${what}, ${_sent_late} words had her prediction's law alone "
+                            "within ${_late_steps} steps after her selecting input - more "
                             "than the two words this allows:\n${said}")
     endif()
     math(EXPR _counted "${_alike} + ${_apart}")

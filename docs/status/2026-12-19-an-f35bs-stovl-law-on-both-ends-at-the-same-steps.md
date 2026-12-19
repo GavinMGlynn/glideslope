@@ -8,11 +8,13 @@ alone.
 
 **What is still not true first.** Nothing of this item. What it leaves out,
 named in the test: a client's first words, before its clocks' difference is
-known, which no step of hers places (6 in every run); her selecting input
-sent late - the server makes her law on the step it first flies it, so a
-prediction that flew it a step before it reached the server holds a law
-alone for that step (one word on CI's windows-debug, run 50380953219, an
-input sent a step late; two such words allowed, none other); and the
+known, which no step of hers places (6 in every run); her selecting
+input's first steps - the server makes her law on the step it first flies
+it, which reaches it when it does, so for as many steps as an input was sent
+late plus as many as a word was placed off at worst (Windows' two-step
+spread, its own item) a prediction may hold a law alone (one word on CI's
+windows-debug in each of runs 50380953219 and 50400214586; two such words
+allowed, none other); and the
 slipped run of the heavy test, where a word after a slip may be placed a
 step or two off.
 
@@ -41,9 +43,10 @@ her on the server (net::stovl_height_asked), and says the count: "stovl law
 by step: held alike at N of M words put right from (both B, neither E); the
 server's alone S, the prediction's alone P; not placed U (L after a word
 that was), placed off the steps held O", and the words apart against the
-step its law was made on and how late it sent any input at most.
+step its law was made on, within as many steps as it sent any input late
+plus its paced clock's worst steps off.
 tests/cmake/stovl_law_by_step_check.cmake fails on any word apart but the
-prediction's alone within those late steps after its law was made (more
+prediction's alone within those steps after its law was made (more
 than two of those fail too), on any O or L, on more than 25 first words not
 placed, on fewer words placed than asked, and on words not of both kinds (a
 law on both, and on neither). Nothing on the wire changed; the selftest hash
