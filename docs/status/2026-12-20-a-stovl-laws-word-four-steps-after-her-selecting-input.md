@@ -29,33 +29,43 @@ keeps, for each word where her prediction alone held a law, the newest
 input the server's word says it applied, and a word is allowed only when it
 is after her prediction made its law and before the server had flown her
 selecting input - the server's newest input older than it. Two such words
-at most, as before. It also says her selecting input's own sample, from the
-first word that sampled it: how late it was sent, and its trip's steps over
-the difference that word was placed by. tests/cmake/stovl_law_by_step_check.cmake
-reads the new line; everything else it holds is unchanged.
+at most, as before. **And bounded in steps by the mechanism**: each such
+word may be no more steps after her law than the server's first step on
+her selecting input, less the clocks' difference that word was placed by,
+less her law's step - which is the steps it was sent late plus its trip
+over that difference. The client says that bound for each word ("at
+most"), taking the server's first step from the first word naming her
+input (exact) or a later one (a bound: a later input's first step is after
+hers), and says how late her input was sent. tests/cmake/stovl_law_by_step_check.cmake
+reads the new line and fails a word past its bound, or one said without
+one; everything else it holds is unchanged.
 
 **Verified.**
 
-- A relay adding up to 60 or 100 ms of jitter each way
-  (`glideslope_impair --jitter`, the test's own script otherwise, at her
-  short_takeoff loading, local linux-debug): green at four seeds. Her
-  selecting input's trip was 5 steps over the difference its word was
-  placed by at 100 ms (seed 2) and 4 at 60 ms (seed 4), against the paced
-  clock's 3 at worst in both - the mechanism above, the trip larger than
-  the window counted. The word apart in each run (3, 2 and 2 steps after
-  her law) was before the server had flown her selecting input, its word
-  naming input 149 or 148 against her 150.
-- Not reproduced red on the old code: with 40 ms of jitter at four seeds
-  the old window was 3 or 4 steps, and the words apart (one, a step after
-  her law, in two of the runs) fell inside it; a word must fall in the
-  step or two the window misses, which at 25 words a second is chance.
-  The red is CI's run 50482072587.
-- Deliberate bug: the condition inverted (`<` turned to `>=`, a word allowed
-  only once the server had flown her selecting input) turns the jitter run
-  (60 ms, seed 4) red - "1 of them not before the server had flown her
-  selecting input 150"; reverted.
+- **The old red is CI's run 50482072587**, not re-run locally on the old
+  code: with 40 ms of jitter at four seeds the old window was 3 or 4 steps
+  and the words apart (one, a step after her law, in two runs) fell inside
+  it.
+- **Whether that run's words pass the new rule is inferred**: it did not
+  print the server's newest input or the bound. It needs her input's trip
+  at least 3 steps over the placing difference (4 steps against 1 sent
+  late); locally through jitter it was 4 and 5 steps where sampled.
+- **The new code through a relay with jitter** (`glideslope_impair
+  --jitter`, the test's own script otherwise, short_takeoff, local
+  linux-debug): green at seven runs. At 60 ms, seed 4, the word apart was 5
+  steps after her law with a bound of 8, her input sent 0 steps late - and
+  the run's own figures (sent late at most 1, 2 at worst) make the old
+  window 3: the same figures as CI's failure, past the old window, within
+  the new bound. Every word apart named input 148 or 149 against her 150.
+- **Each rule seen red with a bug put in, then taken out**: the server's
+  input condition inverted (`<` to `>=`) turned the 60 ms run red, "1 of
+  them not before the server had flown her selecting input 150"; each
+  word's bound put at 0 in a run's output (the rest unchanged, through
+  the checker) turned it red, "2 steps after it, past the 0 the server's
+  first step on her selecting input allows", and green as printed.
 - ctest's five STOVL-law tests on linux-debug at the test's own 100 ms
-  relay: green.
+  relay, and compiles_clean_under_clang: green. glideslope_cli builds on
+  Windows (tools/windows_build.sh).
 
 Nothing on the wire changed; the selftest hash does not move (the client
 alone counts).
