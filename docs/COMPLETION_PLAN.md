@@ -1911,9 +1911,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       code - both ends make her law on her selecting input; the likeliest
       source, a person's F-35B with no controller left unarmed, was fixed
       on 2026-12-17. *Verification: logged by step on both ends,
-      the two hold a STOVL law on the same steps.* Done 2026-12-19: at
-      every word put right from, at all five of her loadings, a law on
-      both ends or neither, none on one alone (docs/status).
+      the two hold a STOVL law on the same steps.* Done 2026-12-19, held at
+      every word put right from, not every step (her law is made on the
+      step her selecting input reaches the server): at all five loadings a
+      law on both ends or neither, but for at most two words of the
+      prediction's alone just after it makes one (docs/status).
 - [x] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,

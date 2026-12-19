@@ -1,10 +1,23 @@
-### An F-35B's STOVL law flies her on both ends at the same steps, 2026-12-19
+### An F-35B's STOVL law flies her on both ends at every word, 2026-12-19
 
 Phase 12a: "A heavy F-35B's server holds a STOVL law from her first step,
 her client's prediction only from selection". Closed: logged word by word on
 both ends, at every one of her five loadings, a STOVL law flew her on the
-server and in her client's prediction at the same steps - none on one end
-alone.
+server and in her client's prediction alike at every word the prediction
+was put right from - none on one end alone but for the named window below,
+at most two words of the prediction's alone just after it made its law.
+
+**At every word, not at every step, and why.** The server makes her law on
+the step it first flies her selecting input, which is the step that input
+reaches it; her prediction makes its own on the step it flew the input
+for. The two are the same step only while the input arrives in time: sent
+a step late (CI's windows-debug, runs 50380953219 and 50400214586) the
+server's is a step later, and nothing the client does makes it otherwise.
+So asserting the two law-made steps equal would fail on a slow send, not
+on a disagreement of the laws; the words, placed on the prediction's own
+steps, are what both ends can be held to. (The server's "STOVL law made at
+step" line is also on its standard output, which these tests feed to the
+relay, so they cannot read it.)
 
 **What is still not true first.** Nothing of this item. What it leaves out,
 named in the test: a client's first words, before its clocks' difference is
@@ -75,8 +88,8 @@ refusing a loading they do not name. Five of five.
 **Seen red**: the server made to give a person's F-35B a controller from her
 first step and fly it with her selector on (frontend/server/main.cpp,
 planted), the full loading's test failed: "the server's alone 127" (a law on
-both 1,402, on neither 0). Taken out, it passed again (1,530 of 1,530 placed
-alike). With the late-input allowance added, planted again: red, "the
+both 1,402, on neither 0). Taken out, it passed again (1,530 of the 1,530 words
+placed alike, of 1,536 - a run apart from the table's). With the late-input allowance added, planted again: red, "the
 server's alone 122"; taken out, green.
 
 **Ports**: the four tests' ports are set aside in tests/CMakeLists.txt from
