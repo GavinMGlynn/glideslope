@@ -2251,11 +2251,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       `--predict`): quiet, its inputs since its stay began are the round
       trip, placed 0 and -1 steps off. **Missing**: beside 40 busy loops it
       was placed up to 307 steps off, begun late with hundreds of steps to
-      catch up, so the 6 is not held. The cause (2026-12-20) is the
-      server's, not her join's: loaded, it lets steps slip after her word
-      (200 at 8.9 s), before her clocks' difference is known, and nothing
-      tells a plain client what it let slip; a fix needs the server to say
-      so. *Verification: such a join, giving held 600 steps and none,
+      catch up, so the 6 is not held. Likely cause (2026-12-20): the
+      server lets steps slip after her word and tells a plain client
+      nothing of it (docs/status). *Verification: such a join, giving held 600 steps and none,
       within 6 steps beside 40 busy loops in 6 runs.*
 - [ ] **The F-35B rejoin scene's worst prediction error beside load**: her
       first words held within 12 steps in six loaded runs, but her worst
