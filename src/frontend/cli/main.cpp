@@ -4300,7 +4300,8 @@ public:
         if (stovl_law_by_step_.words > 0) {
             for (std::string& said : stovl_law_by_step_.said(
                      law_made_ ? std::optional<std::uint64_t>(law_made_->step) : std::nullopt,
-                     most_sent_late_)) {
+                     most_sent_late_ + static_cast<std::uint64_t>(std::llabs(
+                                           static_cast<long long>(pacing_.worst_off()))))) {
                 lines.push_back(std::move(said));
             }
         }
@@ -5394,22 +5395,27 @@ private:
             }
         }
         // **Said in two lines**: the counts, and the words apart against the
-        // step her prediction made its law on and how late an input was
-        // sent at most. **An input sent late reaches the server late**, and
-        // the server makes her law on the step it first flies her selecting
-        // input: so the prediction, which flew it on the step it was made
-        // for, may hold her law that many steps before the server's word
-        // does. Those words are counted apart from the rest.
+        // step her prediction made its law on. **Her selecting input reaches
+        // the server when it does**, and the server makes her law on the step
+        // it first flies it: an input sent late reaches it that many steps
+        // later, and a word may be placed as many steps off as this client's
+        // paced clock has been from the difference it holds (`pacing_`,
+        // "at worst"). So for those steps after its law was made the
+        // prediction may hold her law before the server's word does. Those
+        // words are counted apart from the rest, each said by its steps
+        // after the law was made.
         std::vector<std::string> said(std::optional<std::uint64_t> law_made_step,
-                                      std::uint64_t most_sent_late) const {
+                                      std::uint64_t window) const {
             std::size_t sent_late = 0;
+            std::string after;
             for (const std::uint64_t at : apart_steps) {
-                if (law_made_step && at > *law_made_step && at <= *law_made_step + most_sent_late) {
-                    ++sent_late;
+                if (law_made_step && at > *law_made_step) {
+                    after += (after.empty() ? "" : " ") + std::to_string(at - *law_made_step);
+                    sent_late += at <= *law_made_step + window ? 1U : 0U;
                 }
             }
             std::vector<std::string> lines;
-            char out[400];
+            char out[600];
             std::snprintf(out, sizeof out,
                           "stovl law by step: held alike at %zu of %zu words put right from "
                           "(both %zu, neither %zu); the server's alone %zu, the prediction's "
@@ -5420,10 +5426,12 @@ private:
             lines.emplace_back(out);
             std::snprintf(out, sizeof out,
                           "stovl law by step, apart: %zu words, %zu of them within %llu steps "
-                          "after her prediction made its law (an input sent at most that "
-                          "late), the server's alone %zu",
+                          "after her prediction made its law (an input sent late and a word "
+                          "placed off at most that far), the server's alone %zu; the "
+                          "prediction's alone that many steps after it: %s",
                           server_alone + prediction_alone, sent_late,
-                          static_cast<unsigned long long>(most_sent_late), server_alone);
+                          static_cast<unsigned long long>(window), server_alone,
+                          after.empty() ? "none" : after.c_str());
             lines.emplace_back(out);
             return lines;
         }
