@@ -1916,6 +1916,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       step her selecting input reaches the server): at all five loadings a
       law on both ends or neither, but for at most two words of the
       prediction's alone just after it makes one (docs/status).
+- [x] **A STOVL law's word four steps after her selecting input on
+      Windows**: the allowance was a window of the steps sent late and the
+      clock's worst move, which left out her input's slower trip to the
+      server. *Verification: the words apart are allowed only while the
+      server had not yet flown her selecting input; a relay with jitter
+      that failed the old window passes.* Done 2026-12-20 (docs/status).
 - [x] **Let go with her trim not her model's, an F-35B's path settles off
       level**: her pitch law's integrator takes up the trim and her path
       settles about 1.6 degrees down at 200 KCAS, some 600 ft a minute,
