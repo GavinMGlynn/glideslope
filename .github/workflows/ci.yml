@@ -864,14 +864,19 @@ jobs:
         # plan item.
         # Seven since #470's flap swaps of every aircraft: a night's way
         # dealt six shards 33.9 of their 33.75 minutes (run 46596840163).
+        # Eight since 2026-12-19: #565-#567's tests, measured within 2 s of
+        # their estimates on macOS (65 s each for #567's four), put each of
+        # seven at 34.3 of 33.75 on a gust sweep night (run 50456389686);
+        # about 30.0 at eight.
         include:
-          - { preset: macos-release, shard: 1, of: 7 }
-          - { preset: macos-release, shard: 2, of: 7 }
-          - { preset: macos-release, shard: 3, of: 7 }
-          - { preset: macos-release, shard: 4, of: 7 }
-          - { preset: macos-release, shard: 5, of: 7 }
-          - { preset: macos-release, shard: 6, of: 7 }
-          - { preset: macos-release, shard: 7, of: 7 }
+          - { preset: macos-release, shard: 1, of: 8 }
+          - { preset: macos-release, shard: 2, of: 8 }
+          - { preset: macos-release, shard: 3, of: 8 }
+          - { preset: macos-release, shard: 4, of: 8 }
+          - { preset: macos-release, shard: 5, of: 8 }
+          - { preset: macos-release, shard: 6, of: 8 }
+          - { preset: macos-release, shard: 7, of: 8 }
+          - { preset: macos-release, shard: 8, of: 8 }
     steps:
       - uses: actions/checkout@v5
         with: { submodules: true }
