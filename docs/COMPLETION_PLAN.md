@@ -2261,6 +2261,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       afloat in the server's steps, not in one. *Verification: a lesson
       asked for the S.23 flies none of her steps and parses no figures on
       the step loop, and she is handed over unwrecked.*
+- [x] **The systemd test stayed a fixed three seconds**: CI run 50463965398
+      (Ubuntu release) heard nothing from a server a busy runner had starved
+      in that time. The client now stays until its aircraft is given and heard
+      for half a second, and must have heard updates; 280 s is only the most. *Verification: with the
+      server stopped six seconds as it admits the client, the three-second
+      stay hears no update and is red, and the waiting one is green.*
 
 ---
 
