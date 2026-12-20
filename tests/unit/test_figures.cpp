@@ -4470,42 +4470,59 @@ GLIDESLOPE_TEST(let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_
 // attack within a degree past her 31.5 degree limit** (tools/make_f35b.py,
 // PITCH_LAW_ALPHA_LIMIT: her lift's peak, derived from her model, as the
 // B's full aft stick targets her lift limit, 33 degrees on the real jet - the
-// USMC F-35B Model Manager's demonstration profiles, 7 April 2020). Begun
-// level and trimmed over flat ground in calm air, flown 4 s by her pilot as
-// her law fades in, then her stick held full back 12 s: at every loading her
-// figures file names (4), at 1,700, 10,000 and 25,000 ft and at 160, 250
-// and 400 KCAS - 36 flights, asserted. Her angle of attack (JSBSim's own,
-// `aero/alpha-deg`) is never more than 32.5 degrees, and the pulls from 160
-// KCAS reach her limit (within a degree of it, 12 asserted), so it is the
-// limit that holds her and not her stick's 7 g. **Named: asserted while she
-// is over 80 KCAS.** Nothing moves her lever, and held full back from 250 and
-// 400 KCAS she zooms out of her speed: under 80 KCAS, near the top, her
-// stabilator full nose down does not turn her nose as fast as her path falls,
-// and she went to 39 degrees (docs/status/2026-12-19). Every flight is held
-// to the band for 4 s at the least, asserted (6.3 measured). Before, full
-// back departed her: 179.9 degrees from 160 KCAS.
+// USMC F-35B Model Manager's demonstration profiles, 7 April 2020), at every
+// speed she flies wing-borne, zoomed out of it as well. At every loading her
+// figures file names (4), at 1,700, 10,000 and 25,000 ft, from six starts:
+// level and trimmed over flat ground in calm air at 400, 250, 160 and 140
+// KCAS (140 the slowest she trims at, every loading, on her pitch trim), and
+// from 140 slowed at idle with her stick centred to 120 KCAS and to her
+// wing-borne minimum - where her law can no longer hold her path and her
+// limit takes her, stick centred - 72 flights, asserted. Each is flown 4 s
+// by her pilot as her law fades in, then her stick held full back 12 s, her
+// lever where it was. Her angle of attack (JSBSim's own, `aero/alpha-deg`) is
+// never more than 32.5 degrees, the whole 12 s, at whatever speed she is
+// down to: held full back from 250 and 400 KCAS she zooms out of her speed
+// (to 36 KCAS), and that is asserted to happen, so the zoom is flown and not
+// assumed - under 80 KCAS in 20 of those 24 at the least (23 measured).
+// Every pull from 160 KCAS and slower reaches her limit (within a degree of
+// it, 48 asserted), so it is the limit that holds her and not her stick's
+// 7 g. Before (2026-12-19), zoomed out of speed she went to 38.96; before
+// that, full back departed her: 179.9 degrees from 160 KCAS.
 GLIDESLOPE_TEST(pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit) {
     using namespace glideslope::sim;
     constexpr double limit_deg = 31.5;
     constexpr double most_deg = limit_deg + 1.0;
-    constexpr double floor_kcas = 80.0;
+    constexpr double trimmed_slowest_kcas = 140.0;
     const PublishedFigures figures = read_published_figures(figures_file("f35b"));
     const std::vector<double> heights = {1700.0, 10000.0, 25000.0};
-    const std::vector<double> speeds = {160.0, 250.0, 400.0};
+    // Where her stick comes back: trimmed level at `kcas`, or slowed to it
+    // (0: to her wing-borne minimum) from trimmed_slowest_kcas.
+    struct Start {
+        double kcas;
+        bool slowed;
+        bool to_her_limit;
+    };
+    const std::vector<Start> starts = {{400.0, false, false}, {250.0, false, false},
+                                       {160.0, false, true},  {trimmed_slowest_kcas, false, true},
+                                       {120.0, true, true},   {0.0, true, true}};
     int flown = 0;
     int reached = 0;
-    int slow = 0;
+    int asked_to_reach = 0;
+    int zoomed = 0;
     double worst = -90.0;
-    double shortest_s = 12.0;
-    double past_floor = -90.0;
+    double slowest_kcas = 1000.0;
+    double slowest_start_kcas = 1000.0;
     std::string worst_what;
     for (const auto& entry : figures.loadings) {
         for (const double height : heights) {
-            for (const double kcas : speeds) {
-                const std::string what = entry.first + " at " +
-                                         std::to_string(static_cast<int>(height)) + " ft, " +
-                                         std::to_string(static_cast<int>(kcas)) + " KCAS";
-                TransitionFlight f = f35b_level_at(height, kcas, entry.first);
+            for (const Start& start : starts) {
+                const std::string what =
+                    entry.first + " at " + std::to_string(static_cast<int>(height)) + " ft, " +
+                    (start.kcas == 0.0  ? std::string("slowed to her minimum")
+                     : start.slowed     ? "slowed to " + std::to_string(static_cast<int>(start.kcas)) + " KCAS"
+                                        : std::to_string(static_cast<int>(start.kcas)) + " KCAS");
+                TransitionFlight f =
+                    f35b_level_at(height, start.slowed ? trimmed_slowest_kcas : start.kcas, entry.first);
                 Controls c = trimmed_controls(*f.a);
                 check(f.a->trimmed() && c.elevator == 0.0,
                       what + ": not trimmed on her pitch trim, her stick centred");
@@ -4521,34 +4538,50 @@ GLIDESLOPE_TEST(pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past
                 }
                 check(f.a->property("fcs/pitch-law-weight") == 1.0,
                       what + ": her law not in 4 s on");
+                if (start.slowed) {
+                    // At idle, her stick centred, her law holding her path
+                    // until her limit takes her.
+                    c.throttle = 0.0;
+                    const auto there = [&] {
+                        return start.kcas == 0.0 ? f.a->property("fcs/pitch-law-limited") == 1.0
+                                                 : f.kcas() <= start.kcas;
+                    };
+                    int s = 0;
+                    for (; s < 120 * 120 && !there(); ++s) {
+                        step();
+                    }
+                    check(there(), what + ": not there in 120 s, at " + std::to_string(f.kcas()) + " KCAS");
+                    check(std::abs(f.a->property("flight-path/gamma-deg")) < 2.0,
+                          what + ": her path " + std::to_string(f.a->property("flight-path/gamma-deg")) +
+                              " degrees off level, slowed");
+                }
+                const double start_kcas = f.kcas();
+                const double start_path = f.a->property("flight-path/gamma-deg");
+                slowest_start_kcas = std::min(slowest_start_kcas, start_kcas);
                 c.elevator = 1.0;
                 double most = -90.0;
-                double held_s = 0.0;
-                bool under = false;
+                double least_kcas = start_kcas;
                 for (int i = 0; i < 12 * 120; ++i) {
                     step();
-                    under = under || f.kcas() < floor_kcas;
-                    if (under) {
-                        past_floor = std::max(past_floor, f.a->property("aero/alpha-deg"));
-                        continue;
-                    }
                     most = std::max(most, f.a->property("aero/alpha-deg"));
-                    held_s = static_cast<double>(i + 1) / 120.0;
+                    least_kcas = std::min(least_kcas, f.kcas());
                 }
-                std::printf("  %s: at most %.2f degrees over %.0f KCAS, for %.1f s\n", what.c_str(),
-                            most, floor_kcas, held_s);
+                std::printf("  %s: pulled at %.1f KCAS, her path %.2f, at most %.2f degrees, down to %.1f KCAS\n",
+                            what.c_str(), start_kcas, start_path, most, least_kcas);
                 check(most <= most_deg, what + ": " + std::to_string(most) +
                                             " degrees of angle of attack, past " +
                                             std::to_string(most_deg));
-                check(held_s >= 4.0, what + ": over " + std::to_string(floor_kcas) + " KCAS " +
-                                         std::to_string(held_s) + " s");
-                if (kcas == speeds.front()) {
+                if (start.to_her_limit) {
                     check(most >= limit_deg - 1.0,
                           what + ": " + std::to_string(most) + " degrees, short of her limit");
-                    ++slow;
+                    ++asked_to_reach;
+                }
+                // Held full back from 250 KCAS and over, she runs out of her speed.
+                if (start.kcas >= 250.0 && least_kcas < 80.0) {
+                    ++zoomed;
                 }
                 reached += most >= limit_deg - 1.0 ? 1 : 0;
-                shortest_s = std::min(shortest_s, held_s);
+                slowest_kcas = std::min(slowest_kcas, least_kcas);
                 if (most > worst) {
                     worst = most;
                     worst_what = what;
@@ -4557,11 +4590,13 @@ GLIDESLOPE_TEST(pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past
             }
         }
     }
-    check(figures.loadings.size() == 4 && flown == 36 && slow == 12,
-          std::to_string(flown) + " flown, not 4 loadings at 3 heights and 3 speeds");
-    std::printf("  %d flown, %d of them to her limit: at most %.2f degrees (%s); over %.0f KCAS "
-                "%.1f s at the least; under it, %.2f degrees at most\n",
-                flown, reached, worst, worst_what.c_str(), floor_kcas, shortest_s, past_floor);
+    check(figures.loadings.size() == 4 && flown == 72 && asked_to_reach == 48,
+          std::to_string(flown) + " flown, not 4 loadings at 3 heights from 6 starts");
+    // 23 measured (2026-12-20): all but the lightest from 400 KCAS at 1,700 ft.
+    check(zoomed >= 20, std::to_string(zoomed) + " of the 24 pulls from 250 and 400 KCAS zoomed under 80 KCAS");
+    std::printf("  %d flown, %d of them to her limit: at most %.2f degrees (%s); %d zoomed under 80 KCAS, "
+                "down to %.1f KCAS at the least; the slowest pulled at %.1f KCAS\n",
+                flown, reached, worst, worst_what.c_str(), zoomed, slowest_kcas, slowest_start_kcas);
 }
 
 // **An F-35B started again begins her pitch law afresh** (Aircraft::

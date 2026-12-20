@@ -1899,16 +1899,16 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       back and let go; the law's state and arming ride in every state update
       (protocol 39) (docs/status). Her AI and autopilots still fly her
       stabilator.
-- [ ] **Wing-borne, an F-35B under her pitch law is not held at her
-      angle-of-attack limit zoomed out of speed**: since 2026-12-19 she is
-      limited at her lift's peak, 31.5 degrees (the B's full aft stick
-      targets her lift limit, 33 on the real jet, USMC 2020), within a
-      degree past it over 80 KCAS in 36 pulls (31.95 at worst); under 80
-      KCAS, zoomed out of speed, she reaches 39, and pulls are not started
-      slower than 160 KCAS. *Verification: pulled full back at every
-      loading, height and speed, her angle of attack stays within a stated
-      band of a stated, sourced limit, and her stall figure is still
-      measured.*
+- [x] **Wing-borne, an F-35B under her pitch law is held at her
+      angle-of-attack limit, zoomed out of speed too**: limited at her
+      lift's peak, 31.5 degrees (the B's full aft stick targets her lift
+      limit, 33 on the real jet, USMC 2020). *Verification: pulled full back
+      at every loading, height and speed, her angle of attack stays within a
+      stated band of a stated, sourced limit, and her stall figure is still
+      measured.* Done 2026-12-20: 72 pulls from 400 KCAS down to her
+      wing-borne minimum (105-122 KCAS), 23 of them zoomed out of speed to
+      as little as 36 KCAS, all within a degree past it - 31.96 at worst
+      (39 before); her stall figure unchanged (docs/status).
 - [ ] **Away 6 s before joining, the window client is put right 23 m while
       it learns the clocks' difference**: on CI's macOS release (run
       50525106329, 2026-12-20) the on-server window test's client, its
