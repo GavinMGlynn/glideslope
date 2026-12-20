@@ -1,7 +1,7 @@
 ### glideslope_cli counts a join's round trip at the server's pace, 2026-12-21
 
 Phase 12a, "glideslope_cli counts a join's round trip on its own wall's
-steps, not the server's". **Closed.**
+steps, not the server's". **Not closed**: the count is right on a quiet machine and not yet robust loaded.
 
 **The change.** `JoinLeversCount::word` takes the server's pace, and the
 round trip (from the asking answered to the word read) is counted in the
@@ -31,3 +31,13 @@ under the heavy lock, no display. Its cost in tests/ci_costs is estimated
 **Not covered.** A join on a `--test-pace` server with the giving held
 (`--test-hold-giving`) is a different scene: the server catches up after the
 hold, so its pace at joining is above 1 and capped at 1.
+
+**Why it is not closed.** On a quiet machine: red -394 (409 caught up), green
+0 (14). On CI's Ubuntu debug shard 13/15: -168 (183 caught up). Beside 8
+busy loops here: -39, -21, -18. The count is the round trip in the server's
+steps (pace times about 1,000 wall steps) less the 579 the word says the
+server flew since reading her asking, two large numbers that nearly cancel,
+so an error of 1% in the pace is 10 steps. The pace is measured from the word
+her levers were first read on to the word counted, a span that is not the
+asking's own. A pace measured over the span of the asking to the word, or
+the server saying its own steps for the round trip, is the next step.
