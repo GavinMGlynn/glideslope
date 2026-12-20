@@ -726,8 +726,10 @@ are the risks the phase order is built around:
   stabilator directly; nothing holds her speed, so let go climbing she
   slows. Pulled full back under the law her angle of attack is held within
   a degree past her 31.5 degree lift peak, a limit derived from her model
-  (the real B's full aft stick targets 33), while she is over 80 KCAS;
-  zoomed out of her speed below that, nothing holds it (2026-12-19).
+  (the real B's full aft stick targets 33), at every speed she flies
+  wing-borne - pulled from 400 KCAS down to her wing-borne minimum, and
+  zoomed out of her speed to 36 KCAS: 31.96 at worst in 72 pulls
+  (2026-12-20). No CLAW limit past it, and no g limit beyond her stick's.
 - **Terrain is drawn around where the flight starts, and nowhere else.** The
   client draws the nine whole-degree cells around its start; fly out of them
   and there is sky below.

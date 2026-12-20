@@ -330,11 +330,6 @@
         <property value="0">fcs/pitch-law-integral</property>
         <property value="0">fcs/pitch-law-armed</property>
         <channel name="Controls">
-            <pure_gain name="Pitch Damper">
-                <input>velocities/q-aero-rad_sec</input>
-                <gain>1.0</gain>
-                <clipto><min>-0.3</min><max>0.3</max></clipto>
-            </pure_gain>
             <fcs_function name="fcs/pitch-law-air-cmd">
                 <function>
                     <product>
@@ -413,7 +408,7 @@
             </fcs_function>
             <fcs_function name="fcs/pitch-law-alpha-room">
                 <function>
-                    <product><value>57.5120</value><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><quotient><value>1</value><max><value>1</value><property>inertia/weight-lbs</property></max></quotient><difference><value>0.55</value><sum><property>fcs/pitch-law-alpha-rad</property><product><value>0.4</value><difference><property>velocities/q-aero-rad_sec</property><property>fcs/pitch-law-path-rate</property></difference></product></sum></difference></product>
+                    <product><value>57.5120</value><max><property>aero/qbar-psf</property><value>45.0</value></max><property>metrics/Sw-sqft</property><quotient><value>1</value><max><value>1</value><property>inertia/weight-lbs</property></max></quotient><difference><value>0.55</value><sum><property>fcs/pitch-law-alpha-rad</property><product><value>0.4</value><difference><property>velocities/q-aero-rad_sec</property><property>fcs/pitch-law-path-rate</property></difference></product></sum></difference></product>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-path-trigger">
@@ -443,6 +438,16 @@
                 <ki type="rect">1</ki>
                 <trigger>fcs/pitch-law-path-trigger</trigger>
             </pid>
+            <fcs_function name="fcs/pitch-law-limited">
+                <function>
+                    <lt><property>fcs/pitch-law-alpha-room</property><difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference></lt>
+                </function>
+            </fcs_function>
+            <fcs_function name="fcs/pitch-law-damped-rate">
+                <function>
+                    <difference><property>velocities/q-aero-rad_sec</property><product><property>fcs/pitch-law-limited</property><property>fcs/pitch-law-path-rate</property></product></difference>
+                </function>
+            </fcs_function>
             <fcs_function name="fcs/pitch-law-shortfall">
                 <function>
                     <min><difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference><property>fcs/pitch-law-alpha-room</property></min>
@@ -481,7 +486,7 @@
                     <product>
                         <value>-1</value>
                         <property>fcs/pitch-law-weight</property>
-                        <difference><sum><property>fcs/pitch-law-integral</property><product><value>0.3</value><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-shortfall</property></product></sum><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>velocities/q-aero-rad_sec</property></product></difference>
+                        <difference><sum><property>fcs/pitch-law-integral</property><product><value>0.3</value><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-shortfall</property></product></sum><product><value>0.8</value><property>fcs/pitch-law-gain</property><property>fcs/pitch-law-damped-rate</property></product></difference>
                     </product>
                 </function>
             </fcs_function>
@@ -490,6 +495,16 @@
                     <product><difference><value>1</value><property>fcs/pitch-law-weight</property></difference><property>fcs/elevator-cmd-norm</property></product>
                 </function>
             </fcs_function>
+            <fcs_function name="fcs/pitch-damper-rate">
+                <function>
+                    <difference><property>velocities/q-aero-rad_sec</property><product><property>fcs/pitch-law-weight</property><property>fcs/pitch-law-limited</property><property>fcs/pitch-law-path-rate</property></product></difference>
+                </function>
+            </fcs_function>
+            <pure_gain name="Pitch Damper">
+                <input>fcs/pitch-damper-rate</input>
+                <gain>1.0</gain>
+                <clipto><min>-0.3</min><max>0.3</max></clipto>
+            </pure_gain>
             <summer name="Elevator Sum">
                 <input>fcs/pitch-law-stick</input>
                 <input>fcs/pitch-law</input>

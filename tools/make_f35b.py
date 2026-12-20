@@ -112,7 +112,19 @@ figure found for such a limit, and it is not modelled. Her angle of attack
 is worked out from her state and the wind, not `aero/alpha-rad`, which JSBSim
 works out after her flight controls; its rate, for the limit's look ahead,
 from her pitch rate (`velocities/q-aero-rad_sec`, as her damping reads it)
-less her path's.
+less her path's. **Held zoomed out of her speed too** (2026-12-20): while
+the limit flies her, the law and her pitch damper damp her angle of attack's
+rate - her pitch rate less her path's - not her pitch rate alone, and the g
+left is worked out on no less than the dynamic pressure where her law's gain
+stops rising. Before, held full back from 250 KCAS she zoomed to 43 KCAS and
+39 degrees: her path fell faster than her nose, and the pitch-rate damping,
+taking back the nose-down rate she needed, held her stabilator at 14 of its
+25 degrees nose down, while the g left, on a dynamic pressure of 6 psf, was
+too small to wind the integrator round in time. Her angle of attack's
+damping is the usual short-period damping at the limit (her path's rate is
+her pitch rate there), and a limiter acting on her angle of attack's rate
+is how a zoom's deceleration is kept from carrying it past (Boeing, "Zoom
+climb prevention system", US 9,845,146).
 **Not modelled**: any g limit beyond the stick's reach; the gains,
 stick shape and negative limit are estimates, each named below; the real
 law's own numbers are not public.
@@ -467,7 +479,11 @@ PITCH_LAW_BLEND_S = 3.0
 # rate less her path's): ESTIMATES, tuned on the full-back pulls. With the
 # slope alone (K 1) and no lead her stabilator stayed full nose up until the
 # limit and she swung to 42 degrees from 160 KCAS; at K 5 with the lead,
-# 32.5 at worst; at 12, 31.95 (K 3: 33.3; 8: 32.2; 20: 31.8).
+# 32.5 at worst; at 12, 31.95 (K 3: 33.3; 8: 32.2; 20: 31.8). Zoomed out of
+# speed (2026-12-20, the docstring), worst from 250 KCAS: 38.96 with these
+# alone; damping her angle of attack's rate in the law, 35.08; in her damper
+# too, 34.44; and the g left on no less than PITCH_LAW_QBAR_PSF /
+# PITCH_LAW_GAIN_MAX, 31.96 (that alone, 33.30).
 PITCH_LAW_ALPHA_LIMIT = STALL_ALPHA
 PITCH_LAW_ALPHA_K = 12.0
 PITCH_LAW_ALPHA_LEAD_S = 0.4
@@ -729,12 +745,22 @@ def flight_control():
            # (sim::Controller::pitch_law_armed), and told to her prediction.
            "        <property value=\"0\">fcs/pitch-law-armed</property>\n"
            "        <channel name=\"Controls\">\n")
+    out += pitch_law()
+    # Her pitch damper's rate: her pitch rate, less her path's while her
+    # law's angle-of-attack limit flies her (pitch_law, 2026-12-20). Unarmed
+    # - her AI, autopilots and STOVL law - her pitch rate alone, as before.
+    out += ("            <fcs_function name=\"fcs/pitch-damper-rate\">\n"
+            "                <function>\n"
+            "                    <difference><property>velocities/q-aero-rad_sec</property><product>"
+            "<property>fcs/pitch-law-weight</property><property>fcs/pitch-law-limited</property>"
+            "<property>fcs/pitch-law-path-rate</property></product></difference>\n"
+            "                </function>\n"
+            "            </fcs_function>\n")
     out += ("            <pure_gain name=\"Pitch Damper\">\n"
-            "                <input>velocities/q-aero-rad_sec</input>\n"
+            "                <input>fcs/pitch-damper-rate</input>\n"
             f"                <gain>{PITCH_DAMPER_GAIN}</gain>\n"
             "                <clipto><min>-0.3</min><max>0.3</max></clipto>\n"
             "            </pure_gain>\n")
-    out += pitch_law()
     out += written.surface("Elevator", ["fcs/pitch-law-stick", "fcs/pitch-law", "fcs/pitch-trim-cmd-norm",
                                         "fcs/pitch-damper"],
                            -rad(STABILATOR_DEG), rad(STABILATOR_DEG), "fcs/elevator-pos-rad")
@@ -839,10 +865,15 @@ def pitch_law():
     # **The g left to her angle-of-attack limit** (PITCH_LAW_ALPHA_LIMIT): her
     # lift's straight slope times her dynamic pressure and wing over her
     # weight - the g a radian of angle of attack gives on the straight part of
-    # her lift - times the angle left to the limit. Past it, negative.
+    # her lift - times the angle left to the limit. Past it, negative. Her
+    # dynamic pressure taken as no less than where her law's gain stops
+    # rising (PITCH_LAW_QBAR_PSF / PITCH_LAW_GAIN_MAX, 2026-12-20), so that
+    # the limit's own gain, in stabilator travel, does not fade with it
+    # zoomed out of her speed.
     slope = LIFT_FACTOR * fighter.lift_slope(TRANSITION_MACH, ASPECT, SWEEP_QUARTER_CHORD)
     out += fn("pitch-law-alpha-room",
-              f"{i}        <product><value>{PITCH_LAW_ALPHA_K * slope:.4f}</value>{p('aero/qbar-psf')}"
+              f"{i}        <product><value>{PITCH_LAW_ALPHA_K * slope:.4f}</value>"
+              f"<max>{p('aero/qbar-psf')}<value>{PITCH_LAW_QBAR_PSF / PITCH_LAW_GAIN_MAX:.1f}</value></max>"
               f"{p('metrics/Sw-sqft')}<quotient><value>1</value><max><value>1</value>"
               f"{p('inertia/weight-lbs')}</max></quotient>"
               f"<difference><value>{PITCH_LAW_ALPHA_LIMIT}</value><sum>{p('fcs/pitch-law-alpha-rad')}"
@@ -890,6 +921,15 @@ def pitch_law():
             f"{i}</pid>\n")
     # The lesser of what the law asks and the g left to her angle-of-attack
     # limit.
+    # **Damped on her angle of attack's rate while the limit flies her**
+    # (2026-12-20, the docstring): 1 limited, and the rate the law (and her
+    # pitch damper, flight_control) damps is her pitch rate less her path's;
+    # otherwise her pitch rate, as before. Zoomed out of her speed her path
+    # falls and her nose must follow it, which damping her pitch rate fought.
+    out += fn("pitch-law-limited", f"{i}        {limited}\n")
+    out += fn("pitch-law-damped-rate",
+              f"{i}        <difference>{p('velocities/q-aero-rad_sec')}<product>{p('fcs/pitch-law-limited')}"
+              f"{p('fcs/pitch-law-path-rate')}</product></difference>\n")
     out += fn("pitch-law-shortfall",
               f"{i}        <min><difference>{p('fcs/pitch-law-g-error')}"
               f"<product><value>{PITCH_LAW_K_PATH}</value>{p('fcs/pitch-law-speed-g')}"
@@ -919,7 +959,7 @@ def pitch_law():
               f"{i}            <difference><sum>{p('fcs/pitch-law-integral')}<product><value>{PITCH_LAW_KP}</value>"
               f"{p('fcs/pitch-law-gain')}{p('fcs/pitch-law-shortfall')}</product></sum>"
               f"<product><value>{PITCH_LAW_KQ}</value>"
-              f"{p('fcs/pitch-law-gain')}{p('velocities/q-aero-rad_sec')}</product></difference>\n"
+              f"{p('fcs/pitch-law-gain')}{p('fcs/pitch-law-damped-rate')}</product></difference>\n"
               f"{i}        </product>\n")
     out += fn("pitch-law-stick",
               f"{i}        <product><difference><value>1</value>{p('fcs/pitch-law-weight')}</difference>"
