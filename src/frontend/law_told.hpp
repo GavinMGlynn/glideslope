@@ -242,7 +242,10 @@ inline long long steps_owed_on_levers(long long asked_step, long long read_step,
 // steps slip runs slow, and is counted so. **Not counted**: one that falls
 // behind during her building without letting steps slip is read as slow, by
 // up to the quarter-second it may owe (30 steps). glideslope_cli's join
-// (JoinLeversCount) counts at this pace too, as the window's does.
+// (JoinLeversCount) counts at a pace measured over the asking's own span
+// (join_pace_over_asking); this window's is measured over the words read, a
+// span that is not the asking's (a tail: docs/status/
+// 2026-12-21-glideslope-cli-counts-a-joins-round-trip-at-the-servers-pace.md).
 inline double join_pace(long long joined_steps, double joined_s, long long word_steps,
                         double word_s) {
     const double apart_s = word_s - joined_s;
@@ -252,6 +255,26 @@ inline double join_pace(long long joined_steps, double joined_s, long long word_
     const double pace = static_cast<double>(word_steps - joined_steps) /
                         (apart_s * static_cast<double>(sim::steps_per_second));
     return std::clamp(pace, 0.0, 1.0);
+}
+
+// **The pace of the server's clock over the asking's own span**
+// (glideslope_cli's join): the server's steps the word says it flew from
+// reading her asking to sending the word are `-asked_due_on`, over the wall
+// steps from sending the asking to reading the word (`trip`) less the first
+// answer's round trip (`first_trip`), which the server did not fly
+// between. It is the same trip the count uses, so the count's two large
+// numbers (the trip in the server's steps, and what the word says it flew)
+// cancel to the round trip's own steps, not to an error in a pace measured
+// over some other span: 1% of pace was ten steps of placing at an 8 s hold,
+// and -18 to -168 on a loaded machine and CI. At most 1, and 1 where the
+// span is under a second or the word says none flown.
+inline double join_pace_over_asking(long long asked_due_on, long long trip,
+                                    long long first_trip) {
+    const long long span = trip - first_trip;
+    if (span < sim::steps_per_second || asked_due_on >= 0) {
+        return 1.0;
+    }
+    return std::clamp(static_cast<double>(-asked_due_on) / static_cast<double>(span), 0.0, 1.0);
 }
 
 // **The steps owed on her levers, counted from the word she is begun on**

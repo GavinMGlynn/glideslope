@@ -1,7 +1,7 @@
 ### glideslope_cli counts a join's round trip at the server's pace, 2026-12-21
 
 Phase 12a, "glideslope_cli counts a join's round trip on its own wall's
-steps, not the server's". **Not closed**: the count is right on a quiet machine and not yet robust loaded.
+steps, not the server's". **Closed.**
 
 **The change.** `JoinLeversCount::word` takes the server's pace, and the
 round trip (from the asking answered to the word read) is counted in the
@@ -32,12 +32,29 @@ under the heavy lock, no display. Its cost in tests/ci_costs is estimated
 (`--test-hold-giving`) is a different scene: the server catches up after the
 hold, so its pace at joining is above 1 and capped at 1.
 
-**Why it is not closed.** On a quiet machine: red -394 (409 caught up), green
-0 (14). On CI's Ubuntu debug shard 13/15: -168 (183 caught up). Beside 8
-busy loops here: -39, -21, -18. The count is the round trip in the server's
-steps (pace times about 1,000 wall steps) less the 579 the word says the
-server flew since reading her asking, two large numbers that nearly cancel,
-so an error of 1% in the pace is 10 steps. The pace is measured from the word
-her levers were first read on to the word counted, a span that is not the
-asking's own. A pace measured over the span of the asking to the word, or
-the server saying its own steps for the round trip, is the next step.
+**The first push measured the pace over the wrong span.** It took the
+server's steps between the word her levers were first read on and the word
+counted, over the wall time between them. The count is the round trip in the
+server's steps (pace times about 1,000 wall steps) less the 579 the word says
+the server flew after reading her asking: two large numbers that nearly
+cancel, so 1% of pace error was ten steps. Placed -168 on CI's Ubuntu debug
+and -18 to -39 here beside 8 busy loops.
+
+**The change.** The pace is now `frontend::join_pace_over_asking`: the
+server's steps the word says were flown (`-asked_due_on`) over the wall steps
+from her asking to the word, less the first answer's round trip, which the
+server did not fly between. Then the count is the round trip's own steps
+(about the pace times the first answer's round trip), not an error in some
+other span. At most 1; 1 where the span is under a second (a join begun on
+the first word, as before) or the word says none flown.
+
+**Figures** (Linux debug, under the heavy lock, no display): quiet, -2
+(16 caught up); six runs beside 8 busy loops, -1, 0, -1, -3, -5, 0, all
+within -12 to +7. Red, with the pace left at 1 again: -395 (409 caught up).
+CI's Ubuntu debug is slower than this machine; its figure is in the PR.
+
+**Tail, not fixed here.** The window (Online::hear, #576) measures its pace
+over the words read, from the newest word read at joining to the word begun
+on (`frontend::join_pace`), not over the asking's span, so it has the same
+weakness: a pace error of 1% is ten steps of placing at an 8 s hold. It
+passes its 6 s scene because that bounds only 20 m.
