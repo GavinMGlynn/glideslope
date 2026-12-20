@@ -10,9 +10,11 @@
 #include "net/state.hpp"
 #include "sim/catalogue.hpp"
 #include "sim/controller.hpp"
+#include "sim/fixed_step.hpp"
 #include "sim/transition.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -224,6 +226,41 @@ inline std::optional<long long> steps_owed_on_law(long long now_step, long long 
 inline long long steps_owed_on_levers(long long asked_step, long long read_step,
                                       long long asked_due_on, long long most) {
     return std::clamp(read_step - asked_step + asked_due_on, 0LL, most);
+}
+
+// **The pace of the server's clock while the window built her flight**: the
+// server's steps from the newest word read at joining, `joined_steps` read
+// at `joined_s`, to the word she is begun on, `word_steps` read at `word_s`,
+// over this client's steps between - at most 1, and 1 where the two are read
+// less than a second apart. A round trip on this client's clock is that many
+// of the server's steps: a server run at 0.6 of real time (`--test-pace`)
+// flies 600 in this client's 1,000, and counted as 1,000 a join 8.3 s away
+// flew 400 too many and was put right 189 m (run 50627786682). **Never above
+// 1**: a server behind real time at joining catches its steps up after, and
+// the step an input is due at runs at the wall's pace all the same
+// (net::HeldInputs), which `asked_due_on` already counts from. One that lets
+// steps slip runs slow, and is counted so.
+inline double join_pace(long long joined_steps, double joined_s, long long word_steps,
+                        double word_s) {
+    const double apart_s = word_s - joined_s;
+    if (!(apart_s >= 1.0)) {
+        return 1.0;
+    }
+    const double pace = static_cast<double>(word_steps - joined_steps) /
+                        (apart_s * static_cast<double>(sim::steps_per_second));
+    return std::clamp(pace, 0.0, 1.0);
+}
+
+// **The steps owed on her levers, counted from the word she is begun on**
+// (the window's join, Online::hear): the round trip from the asking that
+// word answers, sent at `asked_s`, to its reading at `read_s`, in the
+// server's steps at `pace` (join_pace), and where it says the server read
+// the asking (`asked_due_on`) - steps_owed_on_levers on the server's clock.
+inline long long steps_owed_from_word(double asked_s, double read_s, long long asked_due_on,
+                                      double pace, long long most) {
+    const auto trip = static_cast<long long>(
+        std::llround((read_s - asked_s) * pace * static_cast<double>(sim::steps_per_second)));
+    return steps_owed_on_levers(0, trip, asked_due_on, most);
 }
 
 // **The step an answer's asking was sent at**, by the number the answer

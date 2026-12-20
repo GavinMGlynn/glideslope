@@ -559,6 +559,9 @@ private:
     // was read: the span from there to the word her prediction is begun again
     // on is her flight's building, said with it for a test to hold.
     double join_levers_read_s_ = 0.0;
+    // And the newest word's step read then, for the server's pace over her
+    // flight's building (frontend::join_pace).
+    long long join_newest_steps_ = 0;
     // And its first correction since, as said, or none.
     const char* say_first_correction_ = nullptr;
     // Whether the next input sent is the first since joining again, taken
@@ -945,6 +948,7 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                                 at_s * static_cast<double>(sim::steps_per_second)));
                         };
                         join_levers_read_s_ = joined->levers_read_s;
+                        join_newest_steps_ = static_cast<long long>(joined->server_steps);
                         // Where the server read the asking is not counted:
                         // she is begun again on a later word (`hear`), which
                         // says no levers, this client having stopped
