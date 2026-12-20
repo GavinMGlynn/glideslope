@@ -30,7 +30,7 @@ She can say nothing until she is answered, so her silence now counts from
 the answer: `last_heard_s` is the reading's time plus how long `take()` took
 to reach the answer.
 
-- **The test.** The S.23 giving scene now runs with `-DTIMEOUT=4` and
+- **The test.** The S.23 giving scene now runs with `-DSHORT_TIMEOUT=ON` (4 s) and
   `--players 1`: its 5 s hold is past the timeout on every build. It fails
   on any client let go for silence, and on the giving held more than once.
   `--test-hold-giving` at or past `--timeout` is now taken with one player
