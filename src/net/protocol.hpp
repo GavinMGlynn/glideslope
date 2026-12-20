@@ -163,7 +163,12 @@ inline constexpr std::array<std::uint8_t, 4> magic{'G', 'L', 'D', 'S'};
 // the server let slip while it flew her on her newest input, beside the
 // steps it flew, so that a client joining under her law counts what its
 // own clock cannot tell from steps flown (2026-12-20).
-inline constexpr std::uint8_t protocol_version = 41;
+// Version 42 (`2a`): the same ground, and every state update saying the
+// steps the server owed as it sent it and the client's round trip as the
+// server last measured it, so that a client joining without asking for her
+// levers, begun on a word seconds late, counts what the server flies before
+// an input sent now (2026-12-21).
+inline constexpr std::uint8_t protocol_version = 42;
 
 // The six bytes every datagram begins with: four of magic, one of version,
 // one of type.

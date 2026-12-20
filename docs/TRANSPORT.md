@@ -207,6 +207,11 @@ Said first, because a transport's limits matter more than its features.
   joining under her law, counting on its own clock from her initiation,
   does not fly steps the server never flew; so do the own motions in
   `LAW_STATE` and `GIVEN_STATE`.
+  Version `2A` is on the same ground, and is the first whose state update
+  says the steps the server owed as it sent it and the client's round trip
+  as the server last measured it (below, "State updates"), so that a client
+  joining without asking for her levers, begun on a word seconds after her
+  first, counts what the server flies before an input sent now.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -217,7 +222,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `29` |
+| 4 | 1 | version | `2A` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -264,7 +269,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `29`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `2A`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1851,6 +1856,8 @@ of order.
 | `u8` | `03`, the kind |
 | `f64` | the simulation's clock, seconds since the session began |
 | `u32` | the newest input sequence from this client the server has applied - flown from the step that was due when it arrived; see "Where the server's word falls on the client's clock" |
+| `u16` | the steps the server owed as it sent this: due on its clock and not yet flown, which it flies after this update and before an input read now, from `0000` to `FFFF`, which is that many or more (since `2A`) |
+| `u16` | this client's round trip as the server last measured it - its `PING` answered - in steps of 1/120 s, from `0000` to `FFFE`, which is that many or more; `FFFF` before the server has measured one (since `2A`) |
 | `u8` | `your_aircraft`: the number, as below, of this client's own aircraft, or `FF` for none - its number, not its place in the list |
 | `u8` | how many aircraft follow, at most 20 |
 
@@ -1935,6 +1942,19 @@ was taken are not in it - a client counting from an older word is that much
 long - nor is a server's delay in reading the input. A server catching up
 flies what it owes, and catching up is not slipping. A client that does not
 join under her law may read it and need not use it.
+
+**The steps owed and the round trip** (since `2A`, in the update's head)
+are what a client joining without asking for her levers cannot see. It
+begins on the newest word with her once it can predict her - seconds after
+the first, beside a loaded machine - and the steps the server flies before
+an input this client sends now is flown are what it owed at that word and
+the trip there and back. Counted instead as every input since her stay
+began, a join beside 40 busy loops was placed -306 to +182 steps off. **What
+they do not claim**: steps owed or let slip after the update are not in
+it; the round trip is the newest the server measured, once a second, with
+its own delay in reading the answer; and neither says anything of a client
+that asks for her levers, which counts from its asking. A client may read
+them and need not use them.
 
 **The height asked, the pitch integral and the speed capture are what a predicting client
 cannot work out for itself.** In STOVL mode the pilot's stick asks a height,
@@ -2064,7 +2084,7 @@ the server's to hand out.
 **20 aircraft is the most one can hold**, which is the four players
 `--players` allows and the sixteen AI aircraft `--ai` allows. A packet that
 full, with the client's own motion and a watched aircraft's controls, is
-1,161 bytes, and 1,191 with the
+1,165 bytes, and 1,195 with the
 envelope and the sealing in front of it, inside the 1,232 a datagram holds; a test fills one to its limits and
 holds it to that. Each aircraft's four surfaces would not have fitted
 twenty times beside its velocity's three `f32`s: 1,273 bytes sealed.

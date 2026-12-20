@@ -83,11 +83,13 @@ std::array<std::int8_t, carried_surfaces> surfaces_on_the_wire(
 inline constexpr double velocity_steps_per_mps = 16.0;
 std::int16_t velocity_on_the_wire(float mps);
 
-// The kind byte, the clock, the input sequence, this client's own aircraft
-// and the count; then an index, a controller, a condition, the engine
+// The kind byte, the clock, the input sequence, the steps owed and the
+// round trip (since version 42), this client's own aircraft and the count; then an index, a controller, a condition, the engine
 // stopped, three doubles, three sixteenths, three floats and the surfaces'
 // four bytes per aircraft. Named so that nothing has to count bytes twice.
-inline constexpr std::size_t state_header_bytes = 1 + 8 + 4 + 1 + 1;
+inline constexpr std::size_t state_header_bytes = 1 + 8 + 4 + 2 + 2 + 1 + 1;
+// What `StatePacket::round_trip_steps` holds before the server has measured one.
+inline constexpr std::uint16_t no_round_trip = 0xFFFF;
 inline constexpr std::size_t state_per_aircraft_bytes =
     1 + 1 + 1 + 1 + 3 * 8 + 3 * 2 + 3 * 4 + carried_surfaces;
 
@@ -329,6 +331,20 @@ struct StatePacket {
     // The newest input sequence from *this* client that the server has
     // applied. A client reconciles everything it has predicted after this.
     std::uint32_t last_input_applied = 0;
+    // **The steps the server owed as it sent this** (since version 42):
+    // due on its clock and not yet flown, which it flies after this word and
+    // before any input read now - so a client joining without asking for
+    // her levers, begun on this word, counts them as hers to fly. Beside 40
+    // busy loops they were 0 to 321, and a plain join that did not count
+    // them was placed -306 to +182 steps off (docs/status/
+    // 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
+    // Saturates at 65,535.
+    std::uint16_t steps_owed = 0;
+    // **And this client's round trip, as the server last measured it**, in
+    // steps of 1/120 s (since version 42): its ping answered, at the
+    // server's end, so with the server's own delay in reading it.
+    // `no_round_trip` before it has measured one; saturates one short.
+    std::uint16_t round_trip_steps = no_round_trip;
     // **Which of the aircraft below is this client's own**, by index, or
     // `no_aircraft`. A client cannot reconcile its prediction without knowing
     // which line is its own, and it is here rather than in a `SESSION`

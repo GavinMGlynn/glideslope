@@ -8620,6 +8620,20 @@ int run(const Options& o) {
                 }
                 packet.your_aircraft = c.aircraft;
                 packet.last_input_applied = c.last_input_applied;
+                // **What it owes as it sends this, and her round trip** (since
+                // protocol 42): the steps it flies after this word before an
+                // input read now, and the trip there and back as its pings
+                // last measured it - what a client joining without asking for
+                // her levers, begun on this word, counts as hers to fly.
+                packet.steps_owed = static_cast<std::uint16_t>(
+                    std::clamp<std::int64_t>(owed.owed(), 0, 65535));
+                packet.round_trip_steps =
+                    c.ping_s >= 0.0
+                        ? static_cast<std::uint16_t>(std::min<long long>(
+                              std::llround(c.ping_s *
+                                           static_cast<double>(glideslope::sim::steps_per_second)),
+                              glideslope::net::no_round_trip - 1))
+                        : glideslope::net::no_round_trip;
                 // Its own aircraft's motion, which only its own packet carries.
                 packet.yours = c.aircraft != glideslope::net::no_aircraft
                                    ? fleet->motion_of(c.aircraft)

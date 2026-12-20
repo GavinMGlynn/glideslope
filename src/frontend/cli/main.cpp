@@ -3164,8 +3164,13 @@ public:
                                   state.yours->steps_into_input);
                         }
                     } else {
+                        // **What the server owed at this word, and her
+                        // round trip** (since protocol 42), for a join that
+                        // asks for no levers (start).
+                        plain_word_ = PlainWord{state.steps_owed, state.round_trip_steps};
                         start(motion_of(*state.yours), model->second, loadings_[state.your_aircraft],
                               tanks_[state.your_aircraft], state.last_input_applied, state.yours->steps_into_input);
+                        plain_word_.reset();
                     }
                 }
             } else {
@@ -5141,9 +5146,30 @@ private:
             law == nullptr && last_applied == 0 && levers_ && levers_round_trip_;
         const long long round_trip = on_levers_joining ? *levers_round_trip_ : 0;
         levers_round_trip_.reset();
+        // **Joining without asking for her levers, the first time**: what
+        // the server owed at the word she begins on and her round trip as
+        // it measured it (since protocol 42) - the steps it flies after
+        // that word before an input sent now is flown. Begun on her first
+        // word, quiet, that is the round trip and her inputs since her stay
+        // began are the same count; begun seconds later, beside 40 busy
+        // loops, on a word owing 0 to 321 steps, every input since her
+        // stay began was flown and she was placed -306 to +182 steps off
+        // (docs/status/
+        // 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
+        // A server that has not yet measured her round trip says none, and
+        // she is counted as before.
+        const bool on_plain_joining = law == nullptr && !wants_levers() && !plain_joined_ &&
+                                      plain_word_ &&
+                                      plain_word_->round_trip != glideslope::net::no_round_trip;
+        if (law == nullptr && !wants_levers()) {
+            plain_joined_ = true;
+        }
         std::optional<long long> owing;
         if (on_levers_joining) {
             owing = round_trip;
+        } else if (on_plain_joining) {
+            owing = static_cast<long long>(plain_word_->owed) +
+                    static_cast<long long>(plain_word_->round_trip);
         } else if (on_law_joining) {
             // **Less what the server says it let slip** while it held her
             // (net::OwnMotion::slipped_into_input, since protocol 41): this
@@ -5220,6 +5246,13 @@ private:
                           "its round trip %lld steps, flown to at most %lld",
                           levers_count_.asked_due_on(), levers_count_.trip(),
                           static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+            begun += line;
+        }
+        if (on_plain_joining) {
+            std::snprintf(line, sizeof line,
+                          "; begun on a word owing %u steps, her round trip %u steps",
+                          static_cast<unsigned>(plain_word_->owed),
+                          static_cast<unsigned>(plain_word_->round_trip));
             begun += line;
         }
         begins_.emplace_back(begun);
@@ -5636,6 +5669,16 @@ private:
     std::uint16_t levers_askings_ = 0;
     std::uint16_t levers_answered_ = 0;
     std::optional<long long> levers_round_trip_;
+    // **The word a join asking no levers begins on**: what the server owed
+    // as it sent it and her round trip as it measured it (since protocol
+    // 42), set only while `start` reads it; and whether she has joined so
+    // once, after which a prediction begun again counts as before.
+    struct PlainWord {
+        std::uint16_t owed = 0;
+        std::uint16_t round_trip = glideslope::net::no_round_trip;
+    };
+    std::optional<PlainWord> plain_word_;
+    bool plain_joined_ = false;
     // Her count on her levers, from the newest word read
     // (frontend::JoinLeversCount).
     glideslope::frontend::JoinLeversCount levers_count_;
