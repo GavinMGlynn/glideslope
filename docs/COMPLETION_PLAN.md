@@ -2235,7 +2235,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       small as a take-over's; red as now.*
 - [ ] **A window join's first words are placed while her clocks'
       difference is learnt**, a few steps off, so her first correction
-      after joining is 5 to 15 m where a take-over's is 0.024 mm.
+      after joining is 5 to 11 m where a take-over's is 0.024 mm.
       *Verification: a Learjet joined on final, given her engines, her first
       correction within a take-over's bound in five quiet runs; red as now.*
 - [ ] **A join under her law overshoots when her giving slips**: both
