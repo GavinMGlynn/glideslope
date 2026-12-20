@@ -3089,6 +3089,11 @@ add_test(NAME the_server_refuses_a_slip_at_each_join_without_slips
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-slip-at-join --dry-run"
         -DEXIT=2 "-DSTDERR_MATCHES=--test-slip-at-join holds one of --test-slip's slips at each join, and there is none without it"
         -P ${GLIDESLOPE_EXPECT_RUN})
+add_test(NAME the_server_refuses_slips_kept_clear_of_joins_without_slips
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-slip-past-joins --dry-run"
+        -DEXIT=2 "-DSTDERR_MATCHES=--test-slip-past-joins keeps --test-slip's slips clear of joins, and there is none without it"
+        -P ${GLIDESLOPE_EXPECT_RUN})
 add_test(NAME the_server_refuses_a_held_giving_as_long_as_its_timeout
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-hold-giving 1200 --dry-run"
@@ -4020,6 +4025,18 @@ add_test(NAME a_client_joining_an_f35b_mid_bank_predicts_her_from_the_servers_la
 set_tests_properties(a_client_joining_an_f35b_mid_bank_predicts_her_from_the_servers_law_state
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE LABELS nightly)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join)
+# **And on a server letting steps slip once she is flying**: every run's
+# words after a slip held to her travel for every step let slip, built by
+# the server (`--test-slip 8 100 --test-slip-past-joins`). Same script, SLIPPED.
+add_test(NAME a_client_joining_an_f35b_mid_bank_on_a_server_letting_steps_slip_holds_the_words_after_each_slip_to_her_travel_in_the_steps_let_slip
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_slipped -DPORT=25110 -DSCENE=join
+        -DSLIPPED=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_join.cmake)
+set_tests_properties(a_client_joining_an_f35b_mid_bank_on_a_server_letting_steps_slip_holds_the_words_after_each_slip_to_her_travel_in_the_steps_let_slip
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_slipped)
 # **And with the first sealed datagrams from the server to B lost**: her
 # first updates and the law told with them; sent again, B joins all the same.
 add_test(NAME a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state

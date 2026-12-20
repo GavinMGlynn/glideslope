@@ -284,6 +284,17 @@ struct Options {
     // however soon it begins. A turn on final given later,
     // while she waited, is not; nor a client that never asks for her levers.
     bool test_slip_at_join = false;
+    // For a test: **slips kept past joins** (`--test-slip-past-joins`) -
+    // with `--test-slip`, a slip falling due waits until a client that
+    // joined on a key with an aircraft already has flown her ten seconds
+    // past its join, and while any client is joining (no input of hers
+    // applied yet, or admitted under ten seconds ago) or has gone quiet
+    // half a second (about to join again). So the slips a test builds fall
+    // on the joined client flying - not on the client before her, and not
+    // inside the count of a join's steps owed, which is a join test's to
+    // build (`--test-slip-at-join`). A 100-step slip in a rejoin's join
+    // placed her 98 steps off.
+    bool test_slip_past_joins = false;
     // For a test: **a slow giving built** (`--test-hold-giving STEPS`) - as
     // a joining player is given her aircraft, the server runs nothing for
     // STEPS steps' time more, as a debug build loading her terrain does
@@ -519,6 +530,10 @@ void print_usage(std::FILE* out) {
         "                     clock run nothing for a quarter, a half, three\n"
         "                     quarters, then all of STEPS steps' time in turn,\n"
         "                     and let them slip, for tests\n"
+        "  --test-slip-past-joins  with --test-slip, hold its slips until a\n"
+        "                     client joined on a key with an aircraft flies\n"
+        "                     ten seconds past its join, and while any is\n"
+        "                     joining or quiet, for tests\n"
         "  --test-slip-at-join  with --test-slip, hold one of its slips too\n"
         "                     as each player joining first asks for her own\n"
         "                     aircraft's levers, before any word with them,\n"
@@ -626,6 +641,10 @@ std::string wrong_with(const Options& o) {
     }
     if (o.nothing_to_fly && (o.ai > 0 || !o.fly.empty())) {
         return "--test-nothing-to-fly flies nothing, so it wants --ai 0 and no --fly";
+    }
+    if (o.test_slip_past_joins && o.test_slip_every_s <= 0.0) {
+        return "--test-slip-past-joins keeps --test-slip's slips clear of joins, and there "
+               "is none without it";
     }
     if (o.test_slip_at_join && o.test_slip_every_s <= 0.0) {
         return "--test-slip-at-join holds one of --test-slip's slips at each join, and there "
@@ -782,6 +801,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
             o.test_say_slipped = true;
         } else if (a == "--test-say-owed") {
             o.test_say_owed = true;
+        } else if (a == "--test-slip-past-joins") {
+            o.test_slip_past_joins = true;
         } else if (a == "--test-slip-at-join") {
             o.test_slip_at_join = true;
         } else if (a == "--test-hold-giving") {
@@ -1354,6 +1375,8 @@ struct Connection {
     // goes back in every state update so the client knows what to reconcile.
     glideslope::net::InputReceiver inputs;
     std::uint32_t last_input_applied = 0;
+    // Joined on a key that had an aircraft already (`--test-slip-past-joins`).
+    bool joined_on_key = false;
     // **How many steps the aircraft has been flown on that input**, which
     // goes back with it: an input is flown from when it arrives until the next
     // does, and the client places the server's word on its own clock by it
@@ -7098,6 +7121,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
         if (same_key != connections.end()) {
             c.aircraft = same_key->second.aircraft;
             if (c.aircraft != glideslope::net::no_aircraft) {
+                c.joined_on_key = true;
                 hold_giving();
             }
             // **And her place in the turns on final**, if the key is waiting
@@ -8026,7 +8050,22 @@ int run(const Options& o) {
             now = std::chrono::steady_clock::now();
             up_s = std::chrono::duration<double>(now - began).count();
         }
-        if (o.test_slip_every_s > 0.0 && fleet && fleet->now_s() >= slip_next_s) {
+        const auto past_its_join = [&](const Connection& each) {
+            return each.last_input_applied > 0 && up_s - each.admitted_s >= 10.0;
+        };
+        const bool slip_held_for_a_join =
+            o.test_slip_past_joins &&
+            (std::none_of(connections.begin(), connections.end(),
+                          [&](const auto& each) {
+                              return each.second.joined_on_key && past_its_join(each.second);
+                          }) ||
+             std::any_of(connections.begin(), connections.end(), [&](const auto& each) {
+                 return (each.second.aircraft != glideslope::net::no_aircraft &&
+                         !past_its_join(each.second)) ||
+                        up_s - each.second.last_heard_s > 0.5;
+             }));
+        if (o.test_slip_every_s > 0.0 && fleet && fleet->now_s() >= slip_next_s &&
+            !slip_held_for_a_join) {
             slip_next_s = fleet->now_s() + o.test_slip_every_s;
             slip_due = std::max<std::int64_t>(1, o.test_slip_steps * (slip_times % 4 + 1) / 4);
             std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
