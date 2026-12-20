@@ -1622,6 +1622,14 @@ GLIDESLOPE_TEST(a_window_join_counted_from_the_word_begun_on_flies_the_servers_s
     check(tried == 5, "five paces tried: " + std::to_string(tried));
     check(join_pace(0, 0.0, 130, 1.0) == 1.0, "a server catching up is counted at 1");
     check(join_pace(0, 0.0, 50, 0.5) == 1.0, "read less than a second apart, at 1");
+    check(join_pace(600, 0.0, 600, 2.0) == 0.0, "a server that flew nothing is at 0");
+    check(join_pace(600, 0.0, 300, 2.0) == 0.0,
+          "and one whose word begun on is older than the one at joining at 0, not below");
+    check(join_pace(0, 2.0, 600, 0.0) == 1.0, "read out of order, at 1");
+    check(steps_owed_from_word(0.0, 8.3, -30, 0.0, most) == 0,
+          "at a pace of 0 no round trip is flown, nor less than none");
+    check(steps_owed_from_word(0.0, 8.3, 40, 0.0, most) == 40,
+          "and only what the word says is owed past the asking's read");
     check(steps_owed_from_word(0.0, 1.0, -60, 0.5, most) == 0,
           "and nothing owed where the server read the asking a slow round trip back");
 }

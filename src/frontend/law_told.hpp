@@ -239,7 +239,12 @@ inline long long steps_owed_on_levers(long long asked_step, long long read_step,
 // 1**: a server behind real time at joining catches its steps up after, and
 // the step an input is due at runs at the wall's pace all the same
 // (net::HeldInputs), which `asked_due_on` already counts from. One that lets
-// steps slip runs slow, and is counted so.
+// steps slip runs slow, and is counted so. **Not counted**: one that falls
+// behind during her building without letting steps slip is read as slow, by
+// up to the quarter-second it may owe (30 steps). glideslope_cli's join
+// (JoinLeversCount) counts on its own wall's steps, with no pace: on a
+// `--test-pace` server the two clients disagree, until a plan item makes
+// it count so too.
 inline double join_pace(long long joined_steps, double joined_s, long long word_steps,
                         double word_s) {
     const double apart_s = word_s - joined_s;
@@ -255,7 +260,9 @@ inline double join_pace(long long joined_steps, double joined_s, long long word_
 // (the window's join, Online::hear): the round trip from the asking that
 // word answers, sent at `asked_s`, to its reading at `read_s`, in the
 // server's steps at `pace` (join_pace), and where it says the server read
-// the asking (`asked_due_on`) - steps_owed_on_levers on the server's clock.
+// the asking (`asked_due_on`) - steps_owed_on_levers on the server's clock,
+// where glideslope_cli's is on its own wall's (join_pace says the
+// difference).
 inline long long steps_owed_from_word(double asked_s, double read_s, long long asked_due_on,
                                       double pace, long long most) {
     const auto trip = static_cast<long long>(

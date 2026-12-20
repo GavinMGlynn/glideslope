@@ -964,6 +964,9 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                     if (join_round_trip_) {
                         join_watching_ = true;
                     } else {
+                        // Never begun from here: left set, a later begin
+                        // would look for an asking this join never kept.
+                        join_watching_ = false;
                         send_watch(net::no_aircraft);
                     }
                     givens_used_ = session_.told().given_states_heard();
