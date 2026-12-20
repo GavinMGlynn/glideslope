@@ -408,7 +408,7 @@
             </fcs_function>
             <fcs_function name="fcs/pitch-law-alpha-room">
                 <function>
-                    <product><value>57.5120</value><max><property>aero/qbar-psf</property><value>45.0</value></max><property>metrics/Sw-sqft</property><quotient><value>1</value><max><value>1</value><property>inertia/weight-lbs</property></max></quotient><difference><value>0.55</value><sum><property>fcs/pitch-law-alpha-rad</property><product><value>0.4</value><difference><property>velocities/q-aero-rad_sec</property><property>fcs/pitch-law-path-rate</property></difference></product></sum></difference></product>
+                    <product><value>57.5120</value><max><property>aero/qbar-psf</property><value>135.0</value></max><property>metrics/Sw-sqft</property><quotient><value>1</value><max><value>1</value><property>inertia/weight-lbs</property></max></quotient><difference><value>0.55</value><sum><property>fcs/pitch-law-alpha-rad</property><product><value>0.4</value><difference><property>velocities/q-aero-rad_sec</property><property>fcs/pitch-law-path-rate</property></difference></product></sum></difference></product>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-path-trigger">
@@ -443,9 +443,14 @@
                     <lt><property>fcs/pitch-law-alpha-room</property><difference><property>fcs/pitch-law-g-error</property><product><value>0.3</value><property>fcs/pitch-law-speed-g</property><property>fcs/pitch-law-path-off</property></product></difference></lt>
                 </function>
             </fcs_function>
+            <fcs_function name="fcs/pitch-law-limit-blend">
+                <function>
+                    <min><value>1</value><max><value>0</value><quotient><difference><sum><property>fcs/pitch-law-alpha-rad</property><product><value>0.4</value><difference><property>velocities/q-aero-rad_sec</property><property>fcs/pitch-law-path-rate</property></difference></product></sum><value>0.4976</value></difference><value>0.0524</value></quotient></max></min>
+                </function>
+            </fcs_function>
             <fcs_function name="fcs/pitch-law-damped-rate">
                 <function>
-                    <difference><property>velocities/q-aero-rad_sec</property><product><property>fcs/pitch-law-limited</property><property>fcs/pitch-law-path-rate</property></product></difference>
+                    <difference><property>velocities/q-aero-rad_sec</property><product><property>fcs/pitch-law-limit-blend</property><property>fcs/pitch-law-path-rate</property></product></difference>
                 </function>
             </fcs_function>
             <fcs_function name="fcs/pitch-law-shortfall">
@@ -497,7 +502,7 @@
             </fcs_function>
             <fcs_function name="fcs/pitch-damper-rate">
                 <function>
-                    <difference><property>velocities/q-aero-rad_sec</property><product><property>fcs/pitch-law-weight</property><property>fcs/pitch-law-limited</property><property>fcs/pitch-law-path-rate</property></product></difference>
+                    <difference><property>velocities/q-aero-rad_sec</property><product><property>fcs/pitch-law-weight</property><property>fcs/pitch-law-limit-blend</property><property>fcs/pitch-law-path-rate</property></product></difference>
                 </function>
             </fcs_function>
             <pure_gain name="Pitch Damper">

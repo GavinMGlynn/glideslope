@@ -1529,8 +1529,8 @@
 1 json_documents_rfc_8259_does_not_allow_are_refused
 47 let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_10_s_and_holds_it_a_minute
 # 2026-12-19: pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit estimated, not measured: at its share of let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_10_s_and_holds_it_a_minute by the time each flies (576 s against 2,736), at the least 1 s; 7.8 s in linux-debug here
-# 2026-12-20: pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit re-estimated, not measured, for its 72 flights (36 before): its figure here times 17.3 s over 7.8, as the two took in linux-debug here, rounded up (10 before)
-23 pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit
+# 2026-12-20: pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit re-estimated, not measured, for its 108 flights (36 before): its figure here times 27.5 s over 7.8, as the two took in linux-debug here, rounded up (10 before)
+36 pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit
 1 level_terrain_holds_an_aircraft_exactly_as_jsbsims_own_ground_does
 1 losing_a_whole_packets_worth_of_datagrams_in_a_row_does_lose_an_input
 1 malformed_zlib_headers_and_deflate_blocks_are_refused
