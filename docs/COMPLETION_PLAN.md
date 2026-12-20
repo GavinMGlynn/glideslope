@@ -2227,15 +2227,16 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       held were -25 to 21 off, the server letting slip or catching up after
       the word; the scenes hold the round trip flown and say the figure.
 - [ ] **The window, begun again on her first word in the loop, keeps the
-      engines and flight controls of the word she joined on**: she is flown
-      on from her given engines to that word, 0.2 mm off. **Missing**: her
-      first correction is 5 to 15 m (the next item).
+      engines and flight controls of the word she joined on**: tried and
+      taken out (2026-12-20). Flown on from her given state she matched to
+      0.19 mm given 0.7 s after she appeared, but was 0.6 to 6.6 m off given
+      at 0.1 to 0.18 s; cause not found (guess: her first steps, untested).
       *Verification: a join given her engines, her first correction as
       small as a take-over's; red as now.*
 - [ ] **A window join's first words are placed while her clocks'
       difference is learnt**, a few steps off, so her first correction
       after joining is 5 to 15 m where a take-over's is 0.024 mm.
-      *Verification: the Learjet join given her engines, her first
+      *Verification: a Learjet joined on final, given her engines, her first
       correction within a take-over's bound in five quiet runs; red as now.*
 - [ ] **A join under her law overshoots when her giving slips**: both
       clients count her steps owed from her initiation, so steps the
