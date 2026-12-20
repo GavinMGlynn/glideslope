@@ -471,8 +471,24 @@ void Online::hear(Flight& flight) {
         if (join_round_trip_ && !word.law && !word.levers) {
             flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
             long long owed = 0;
+            // **Counted from the word begun on**, as glideslope_cli counts
+            // it (frontend::JoinLeversCount): the round trip from the asking
+            // it answers to now, and where it says the server read that
+            // asking - so the steps owed are this word's, whatever was slow
+            // at joining. The round trip counted at joining stands only
+            // where the word answers none of this join's askings.
+            const auto step_of = [](double at_s) {
+                return static_cast<long long>(
+                    std::llround(at_s * static_cast<double>(sim::steps_per_second)));
+            };
+            const bool from_word = word.join_asked_s.has_value();
             if (joined_levers_) {
-                owed = *join_round_trip_;
+                owed = from_word
+                           ? frontend::steps_owed_on_levers(
+                                 step_of(*word.join_asked_s), step_of(arrived_s_),
+                                 word.asked_due_on,
+                                 static_cast<long long>(sim::most_owed_at_a_join))
+                           : *join_round_trip_;
                 flight.fly_held_on_law(static_cast<std::size_t>(owed),
                                        frontend::held_as_told(*joined_levers_));
             }
@@ -487,6 +503,18 @@ void Online::hear(Flight& flight) {
                         static_cast<double>(word.server_steps) /
                             static_cast<double>(sim::steps_per_second),
                         owed, built);
+            // **How they were counted**, and the round trip at joining that
+            // was flown before, for a test to hold the two apart.
+            if (from_word) {
+                std::printf("glideslope: joined: counted from the word begun on, the server "
+                            "reading her asking %d steps from it; her levers' round trip at "
+                            "joining %lld steps\n",
+                            static_cast<int>(word.asked_due_on), *join_round_trip_);
+            } else {
+                std::printf("glideslope: joined: counted from her levers' round trip at "
+                            "joining, %lld steps: the word begun on answers no asking\n",
+                            *join_round_trip_);
+            }
             std::fflush(stdout);
             // **Her first correction after joining, said**, as a take-over's
             // is: how far her prediction, begun and flown on, was from the
@@ -494,6 +522,11 @@ void Online::hear(Flight& flight) {
             say_first_correction_ = "joining";
         }
         join_round_trip_.reset();
+        // Begun: her levers watched no longer (`join_watching_`).
+        if (join_watching_) {
+            join_watching_ = false;
+            watch(net::no_aircraft);
+        }
         if (word.law) {
             std::printf("glideslope: her prediction begun on the server's LAW_STATE at %.3f s: "
                         "stage %u, %zu steps flown on to now\n",
@@ -979,6 +1012,15 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             givens_used_ = session_.told().given_states_heard();
             word.motion = motion_of(*state.yours);
             word.server_steps = frontend::server_steps_of(state.simulation_time_s);
+            // **Joining, where it says the server read her asking**: her
+            // levers still watched until she is begun (`join_watching_`).
+            if (join_watching_) {
+                if (const auto asked =
+                        frontend::join_levers_asked_s(state.watched, mine_, join_askings_)) {
+                    word.join_asked_s = *asked;
+                    word.asked_due_on = state.watched->asked_due_on;
+                }
+            }
             let_go_own_word();
             if (net::stovl_height_asked(*state.yours)) {
                 word.law = fresh_law(mine_);

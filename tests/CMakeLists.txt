@@ -5457,6 +5457,23 @@ add_test(NAME the_client_with_the_window_flies_the_servers_aircraft_and_draws_th
 set_tests_properties(the_client_with_the_window_flies_the_servers_aircraft_and_draws_the_others
     PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/on_server)
+# **Held six seconds before joining, her levers read late, it is never put
+# right 20 m**: the session's newest five seconds of words are all it keeps
+# of the six, and her levers' round trip at joining is 200 ms long, as a
+# machine busy as it joins reads them. On CI's macOS release that round
+# trip, 11 steps, was flown on from the word she was begun on 6.1 s later,
+# which owed about none, and she was put right 23.5 m (run 50525106329).
+add_test(NAME the_client_with_the_window_held_six_seconds_before_joining_its_levers_read_late_is_never_put_right_20_m
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/on_server_held_six -DPORT=24854 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -DSLOW_START=6 -DLEVERS_READ_LATE=200
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_on_server.cmake)
+# RUN_SERIAL as the plain one is: a debug server that must keep real time.
+set_tests_properties(the_client_with_the_window_held_six_seconds_before_joining_its_levers_read_late_is_never_put_right_20_m
+    PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/on_server_held_six)
 # **And draws another player's chosen aeroplane as that aeroplane**: a
 # second player, the command-line client, asks for the PA-28.
 add_test(NAME the_client_with_the_window_draws_another_players_chosen_aeroplane_as_that_aeroplane

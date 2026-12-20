@@ -224,6 +224,9 @@ struct Options {
     // (`--test-given-unsaid`) her given state taken as none.
     unsigned levers_unsaid_asks = 0;
     bool given_unsaid = false;
+    // For a test (`--test-levers-read-late MS`): at joining, nothing read
+    // until MS after her levers were first asked (Online::levers_read_late).
+    int levers_read_late_ms = 0;
     // For a test (`--test-pilot`): on a server, every input sent is
     // frontend::test_pilot's, controls that keep changing; and
     // (`--unpaced`) its ticks flown, and its inputs stamped, at this
@@ -492,6 +495,9 @@ void usage(std::FILE* out) {
         "                answer to asking them were lost\n"
         "  --test-levers-unsaid-asks N  for a test: take an update's word on her\n"
         "                levers only once they are asked N times\n"
+        "  --test-levers-read-late MS  for a test: at joining, read nothing until\n"
+        "                MS milliseconds after her levers were first asked, as a\n"
+        "                machine busy as it joins reads them late\n"
         "  --test-given-unsaid  for a test: take her given state at a take-over\n"
         "                or joining again as none\n"
         "  --test-pilot  for a test: on a server, send a pilot's controls that\n"
@@ -896,6 +902,11 @@ static int run_program(int argc, char** argv) {
             const auto asks = parse_integer(args[++i]);
             ok = asks && *asks > 0 && *asks < 1000;
             o.levers_unsaid_asks = ok ? static_cast<unsigned>(*asks) : 0U;
+        } else if (a == "--test-levers-read-late" && has_value) {
+            // 1 to 1000 ms, or refused: a hold read as nought built nothing.
+            const auto ms = parse_integer(args[++i]);
+            ok = ms && *ms > 0 && *ms <= 1000;
+            o.levers_read_late_ms = ok ? static_cast<int>(*ms) : 0;
         } else if (a == "--test-given-unsaid") {
             o.given_unsaid = true;
         } else if (a == "--test-pilot") {
@@ -1483,6 +1494,9 @@ static int run_program(int argc, char** argv) {
             }
             if (o.given_unsaid) {
                 online->given_unsaid();
+            }
+            if (o.levers_read_late_ms > 0) {
+                online->levers_read_late(static_cast<double>(o.levers_read_late_ms) / 1000.0);
             }
             if (o.test_pilot) {
                 online->fly_test_pilot(o.test_pilot_gear);
