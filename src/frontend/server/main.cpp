@@ -631,13 +631,16 @@ std::string wrong_with(const Options& o) {
         return "--test-slip-at-join holds one of --test-slip's slips at each join, and there "
                "is none without it";
     }
-    // **A held giving under the timeout**: nothing is read while it is held,
-    // so a hold as long as `--timeout` lets every other client go for a
-    // silence the server made.
-    if (o.test_hold_giving_steps > 0 && static_cast<double>(o.test_hold_giving_steps) >=
-        o.timeout_s * static_cast<double>(glideslope::sim::steps_per_second)) {
+    // **A held giving under the timeout, beside other players**: nothing is
+    // read while it is held, so a hold as long as `--timeout` can let
+    // another client go for a silence the server made. With one player
+    // there is no other, and the joiner's own silence is counted from her
+    // answer: a hold past the timeout is how a test builds that.
+    if (o.test_hold_giving_steps > 0 && o.players > 1 &&
+        static_cast<double>(o.test_hold_giving_steps) >=
+            o.timeout_s * static_cast<double>(glideslope::sim::steps_per_second)) {
         return "--test-hold-giving holds the server up as long as its --timeout or longer, "
-               "and every other client would be let go";
+               "and every other client would be let go: that wants --players 1";
     }
     if (o.lose_goodbyes && !o.drop_once_flown) {
         return "--lose-goodbyes loses the goodbyes of --drop-once-flown's drop, and there is "
@@ -6887,6 +6890,9 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
           const glideslope::platform::Address& from,
           std::span<const std::uint8_t> datagram, double now_s, const Options& o,
           glideslope::server::Happenings& happened) {
+    // `now_s` is this datagram's reading; what is done with it may take
+    // seconds (a giving), counted from here.
+    const auto taken_at = std::chrono::steady_clock::now();
     glideslope::net::Reader reader(datagram);
     glideslope::net::Envelope envelope;
     glideslope::net::Refusal why{};
@@ -7119,6 +7125,18 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
                 c.slip_at_join = o.test_slip_at_join;
             }
         }
+
+        // **Her silence counted from her answer, not from her initiation**:
+        // she can say nothing more until she is answered, and the giving
+        // above - her terrain loaded, 27 s of it in a debug build beside 40
+        // busy loops - is the server's own silence. Counted from her
+        // initiation, a giving as long as `--timeout` let her go in the same
+        // pass she was admitted in, and she joined again, given her aircraft
+        // twice (docs/status/2026-12-20-a-joiner-is-not-let-go-for-the-
+        // servers-own-giving.md).
+        c.last_heard_s =
+            now_s + std::chrono::duration<double>(std::chrono::steady_clock::now() - taken_at)
+                        .count();
 
         glideslope::net::Writer w =
             glideslope::net::begin(glideslope::net::Type::handshake_response);

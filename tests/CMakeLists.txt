@@ -3094,6 +3094,15 @@ add_test(NAME the_server_refuses_a_held_giving_as_long_as_its_timeout
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--test-hold-giving 1200 --dry-run"
         -DEXIT=2 "-DSTDERR_MATCHES=--test-hold-giving holds the server up as long as its"
         -P ${GLIDESLOPE_EXPECT_RUN})
+# **But takes one with one player**: there is no other client to let go, and
+# the joiner's silence is counted from her answer, which the S.23 giving scene
+# builds with a hold past its timeout.
+add_test(NAME the_server_takes_a_held_giving_past_its_timeout_with_one_player
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_server>
+        "-DARGS=--players 1 --timeout 4 --test-hold-giving 600 --dry-run"
+        -DEXIT=0 "-DSTDOUT_MATCHES=timeout   4.000 s"
+        -P ${GLIDESLOPE_EXPECT_RUN})
 add_test(NAME the_server_refuses_lost_goodbyes_without_a_drop
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope_server> "-DARGS=--lose-goodbyes --dry-run"
@@ -3281,13 +3290,15 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipp
 # her first words were placed said - not bounded: beside 40 busy loops the
 # server lets steps slip after the word she began on - and where the server
 # read her asking said right and counted exactly (the script says why; the
-# plan's -12 to +7 is the rule's, in the unit tests). Same script, GIVING.
+# plan's -12 to +7 is the rule's, in the unit tests). Same script, GIVING;
+# and the giving held past the server's 4 s timeout (TIMEOUT), she is not
+# let go for the server's own silence.
 add_test(NAME a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving -DPORT=25094
-        -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+        -DGIVING=600 -DTIMEOUT=4 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
 set_tests_properties(a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)

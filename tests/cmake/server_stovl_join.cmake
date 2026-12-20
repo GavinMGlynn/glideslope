@@ -194,7 +194,7 @@ set(_b_flies --predict --stovl-land --stovl-level --until-compared 750 --heard "
 set(_lose)
 set(_giving)
 if(DEFINED GIVING)
-    set(_giving --test-hold-giving ${GIVING} --test-say-slipped)
+    set(_giving --test-hold-giving ${GIVING})
 endif()
 if(SCENE STREQUAL "lost")
     # **The first sealed datagrams from the server lost on their way to B**:
@@ -236,6 +236,7 @@ execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" ${_a}
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}" ${_giving}
+            --test-say-slipped
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900 ${_lose}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -493,8 +494,66 @@ endif()
 if(_compared LESS 750)
     message(FATAL_ERROR "only ${_compared} updates were compared:\n${_said}")
 endif()
-if(_worst_mm GREATER 5600)
-    message(FATAL_ERROR "the worst prediction error was ${_worst} m, over 5.6 m:\n${_said}")
+# **The worst within 5.6 m, but where the server let steps slip as she
+# was compared** - a busy machine's server too slow to catch up what it
+# owes (`--test-say-slipped` says each, `let N steps slip at T s`, on its
+# clock). Her client places the words after a slip by a figure held until
+# ten of its window are below it (sim::ClockDifference, the owner's choice,
+# 2026-11-22), so they are placed up to the slip's steps off, and their
+# error is that many steps' travel (frontend::AfterASlip): beside 40 busy
+# loops 20.1 and 9.0 m in two of six rejoin runs, the rest's worst 0.064 m.
+# So, the server having said a slip after the law she began on: the words
+# her client counts as after a slip within 5.6 m and 0.6 m (a step's travel
+# at 140 kt, over her most) for every step of the largest slip said since,
+# and every other word within 5.6 m as always (docs/status/
+# 2026-12-20-a-joiner-is-not-let-go-for-the-servers-own-giving.md). Without
+# a slip said, nothing is excused.
+string(REGEX MATCHALL "let [0-9]+ steps? slip at [0-9.]+ s" _slips "${_err}")
+string(REGEX MATCH "at ([0-9]+)\\.([0-9][0-9][0-9])" _ "${_law_told}")
+math(EXPR _law_ms "${CMAKE_MATCH_1} * 1000 + ${CMAKE_MATCH_2}")
+set(_most_slip 0)
+set(_slips_since 0)
+foreach(_slip IN LISTS _slips)
+    string(REGEX MATCH "let ([0-9]+) steps? slip at ([0-9]+)\\.([0-9][0-9][0-9])" _ "${_slip}")
+    set(_n "${CMAKE_MATCH_1}")
+    math(EXPR _at_ms "${CMAKE_MATCH_2} * 1000 + ${CMAKE_MATCH_3}")
+    if(_at_ms GREATER _law_ms)
+        math(EXPR _slips_since "${_slips_since} + 1")
+        if(_n GREATER _most_slip)
+            set(_most_slip "${_n}")
+        endif()
+    endif()
+endforeach()
+if(NOT _said MATCHES "after a slip: [0-9]+ seen, ([0-9]+) updates compared after them, [^\n]*, the worst ([0-9]+)\\.([0-9][0-9][0-9]) m; the rest: ([0-9]+) updates, the worst ([0-9]+)\\.([0-9][0-9][0-9]) m")
+    message(FATAL_ERROR "B did not say its words after a slip and the rest:\n${_said}")
+endif()
+set(_after_n "${CMAKE_MATCH_1}")
+math(EXPR _after_mm "${CMAKE_MATCH_2} * 1000 + ${CMAKE_MATCH_3}")
+set(_rest_n "${CMAKE_MATCH_4}")
+math(EXPR _rest_mm "${CMAKE_MATCH_5} * 1000 + ${CMAKE_MATCH_6}")
+file(APPEND "${WORK}/figures.txt"
+     "figure (${_which}): ${_slips_since} slips said after her law, the largest ${_most_slip} "
+     "steps; ${_after_n} words after a slip, the worst ${_after_mm} mm; the rest ${_rest_n}, "
+     "the worst ${_rest_mm} mm\n")
+message(STATUS "${SCENE}: ${_slips_since} slips said after her law, the largest ${_most_slip} "
+               "steps; ${_after_n} words after a slip, the worst ${_after_mm} mm; the rest "
+               "${_rest_n}, the worst ${_rest_mm} mm")
+if(_slips_since EQUAL 0)
+    if(_worst_mm GREATER 5600)
+        message(FATAL_ERROR "the worst prediction error was ${_worst} m, over 5.6 m, and the "
+                            "server said no slip after her law:\n${_said}")
+    endif()
+else()
+    math(EXPR _after_bound_mm "5600 + 600 * ${_most_slip}")
+    if(_rest_mm GREATER 5600)
+        message(FATAL_ERROR "the worst prediction error outside the words after a slip was "
+                            "${_rest_mm} mm, over 5.6 m:\n${_said}")
+    endif()
+    if(_after_mm GREATER _after_bound_mm)
+        message(FATAL_ERROR "the worst prediction error after a slip was ${_after_mm} mm, over "
+                            "the ${_after_bound_mm} mm of the largest slip said since her law "
+                            "(${_most_slip} steps):\n${_said}")
+    endif()
 endif()
 if(_p95_mm GREATER 3400)
     message(FATAL_ERROR "the 95th percentile was ${_p95_mm} mm, over 3.4 m:\n${_said}")
