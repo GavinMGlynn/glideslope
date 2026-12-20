@@ -471,8 +471,11 @@ void Online::hear(Flight& flight) {
         if (join_round_trip_ && !word.law && !word.levers) {
             flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
             long long owed = 0;
-            // **Counted from the word begun on**, as glideslope_cli counts
-            // it (frontend::JoinLeversCount): the round trip from the asking
+            // **Counted from the word begun on**, by glideslope_cli's rule
+            // (frontend::JoinLeversCount) but at the server's pace, which
+            // glideslope_cli does not yet count (its wall's steps alone, so
+            // the two disagree on a `--test-pace` server; a plan item names
+            // it): the round trip from the asking
             // it answers to now, and where it says the server read that
             // asking - so the steps owed are this word's, whatever was slow
             // at joining. The round trip counted at joining stands only

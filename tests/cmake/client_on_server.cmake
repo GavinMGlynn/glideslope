@@ -160,7 +160,6 @@ execute_process(
 port_listened("${_out}" "${_err}")
 # What the client said, kept for reading after a run.
 file(WRITE "${WORK}/said.txt" "${_out}")
-file(WRITE "${WORK}/said-err.txt" "${_err}")
 # The window client's is the last.
 list(GET _rcs -1 _rc)
 

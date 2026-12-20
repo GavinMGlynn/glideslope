@@ -29,8 +29,11 @@ its comment said the loaded-server item named it.
   word heard in the frame loop (`join_watching_`). That word then says
   which asking it answers, and where the server read that asking
   (`asked_due_on`, protocol 40).
-- The steps flown on are counted from that word, as glideslope_cli counts
-  them: `steps_owed_on_levers(asking sent, word read, asked_due_on)`. This
+- The steps flown on are counted from that word, by glideslope_cli's rule
+  (`steps_owed_on_levers(asking sent, word read, asked_due_on)`), but at the
+  server's pace (below), which glideslope_cli does not count. Its
+  JoinLeversCount counts on its own wall's steps, so on a `--test-pace`
+  server the two clients disagree. A new plan item names that. This
   is the round trip from the asking to now, less the server's steps from
   reading the asking to the word. What was slow at joining cancels out.
   The count at joining is used only when the word answers none of this
@@ -49,16 +52,17 @@ its comment said the loaded-server item named it.
   the model `a_joins_first_words_are_placed_within_the_bound_...` holds,
   and `asked_due_on` already counts it. **Not covered**: a server that
   falls behind during her building without letting steps slip, by up to
-  the quarter-second it may owe (30 steps), is read as slow. That is the
-  loaded-server item's ground.
+  the quarter-second it may owe (30 steps, about 41 m at 165 m/s), is read
+  as slow. The loaded-server item now names that gap.
   `a_window_join_counted_from_the_word_begun_on_flies_the_servers_steps_at_its_pace`
   (unit) holds paces from 0.25 to 1 within a step of what is owed, the cap
-  at 1, and the second's floor. Run locally, the paced window test measured
-  a pace of 0.595 and passed: worst 1.85 m, her clocks' difference first
-  known -24 steps (a C172 at 63 m/s). The held-six scene measured 0.999:
-  +2 steps, 5.5 m.
+  at 1, the second's floor, a pace of 0 and a word older than the one at
+  joining (0, not below). It was seen red with the pace left out of
+  `steps_owed_from_word` (a deliberate bug: "at 0.25, 768 steps flown on
+  where 3 are owed"), and the bug was reverted.
 - Once she is begun, her levers are watched no longer. A join under her
-  law is unchanged: nothing is watched past joining.
+  law is unchanged: nothing is watched past joining, and `join_watching_` is
+  cleared there.
 - A test flag, `--test-levers-read-late MS`: at joining the session is
   polled, so the asking leaves and the words arrive, but nothing is taken
   for MS. That is a machine busy as it joins.
@@ -71,13 +75,16 @@ was built: away at least 6 s, the steps counted from the word begun on,
 and her round trip at joining at least the 23 steps the 200 ms hold
 makes. It then holds the plain test's bound: never put right 20 m or more.
 
-**Figures** (Linux debug, under the heavy lock, no display):
+**Figures** (Linux debug, under the heavy lock, no display). Each row says
+the code it ran on:
 
-| Run | Round trip at joining | Flown on | Clocks' difference, first known | Worst correction |
-|---|---|---|---|---|
-| fixed | 25, 24, 24 | 3, 5, 4 | -1 in the first | 4.1, 5.5, 5.5 m |
-| deliberate bug (counted at joining) | 24 | 24 | -23 | 34.5 m, red |
-| plain, `--slow-start 6`, before the change | 0 | 0 | 1 | 2.8 m |
+| Code | Scene | Pace | Round trip at joining | Flown on | Clocks' difference, first known | Worst correction |
+|---|---|---|---|---|---|---|
+| main, before the change | plain, `--slow-start 6` | - | 0 | 0 | 1 | 2.8 m |
+| first push, word count without the pace, deliberate bug: counted at joining | held six | - | 24 | 24 | -23 | 34.5 m, red |
+| first push (3baa9c8d), word count without the pace | held six, three runs | - | 25, 24, 24 | 3, 5, 4 | -1 in the first | 4.1, 5.5, 5.5 m |
+| final, with join_pace | held six, three runs | 0.999, 1.000, 1.000 | 24, 25, 24 | 3, 1, 3 | 1, 0, 0 | 5.5, 1.4, 4.1 m |
+| 8a97c6d6, then final, both with join_pace | paced window test (server at 0.6), one run each | 0.595, 0.599 | 7, 6 | - | -24, -25 | 1.85, 1.85 m (C172, 63 m/s) |
 
 **The first try at the test flag was wrong, and is recorded.** With no
 poll during the hold, the asking was not sent for 200 ms either. The server
@@ -99,10 +106,15 @@ lead should be measured from the client's own tick on each message and
 corrected by the server's view of when the message arrived, not from one
 round trip taken earlier. That is the rule here.
 
-**Verification:** the new test red as above with the deliberate bug, and
-green with the fix, three runs. Also green: 22 related scenes (the plain
+**Verification:** the new scene red as above with the deliberate bug and
+green on the final code in three runs; the new unit test red with its
+deliberate bug and green on the final code; on the final code, the paced
+window and command-line tests, the port check, and the three
+compiles-clean-under-clang tests. On the code before join_pace (8a97c6d6's
+parent) these were also green: 22 related scenes (the plain
 on-server test, every window join and join-again scene, the S.23 round-trip
 scenes, the F-35B law joins, the several-updates-a-frame test, and the away
 past the timeout test). The port, silence-timeout and CI shard checks are
-green, and so are the three compiles-clean-under-clang tests. The selftest hash does not move:
+green. On 8a97c6d6 (join_pace, before this review) 34 tests were green,
+among them all the window join scenes. The selftest hash does not move:
 `selftest` does not connect.

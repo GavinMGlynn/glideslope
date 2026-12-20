@@ -2208,7 +2208,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **Beside a loaded machine, a join's first words are placed past the bound**:
       since protocol 40 she is placed 0 to 25 steps off when the server lets
       nothing slip after her word, and as far as -274 when it lets 93 to 388 slip.
+      The window's count reads a server behind but not slipping during her
+      building as slow, by up to 30 steps (about 41 m at 165 m/s).
       *Verification: the S.23 giving scene beside 40 busy loops, 11 runs within -12 to +7, asserted on every run; red as now.*
+- [ ] **glideslope_cli counts a join's round trip on its own wall's steps,
+      not the server's**: on a `--test-pace` server it and the window
+      disagree. *Verification: glideslope_cli joining an S.23 on a server at
+      0.6, flight held 8 s, first words within -12 to +7; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: its first word in the loop began
       her again, throwing away what was flown before it; the round trip is
