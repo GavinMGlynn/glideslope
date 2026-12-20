@@ -150,6 +150,12 @@ if(NOT DEFINED DELAY)
     set(DELAY 100)
 endif()
 set(_flies --predict --from-held)
+# **Her flight held building** (`-DBEGIN_HELD=<s>`, glideslope_cli's
+# `--test-begin-held`): as the window's `--slow-start`, her prediction is
+# begun that long after her levers were read.
+if(DEFINED BEGIN_HELD)
+    list(APPEND _flies --test-begin-held ${BEGIN_HELD})
+endif()
 if(PLAIN)
     # Her test pilot flies her (frontend::test_pilot), which states her
     # gear as every client flying her must: down, on final.
@@ -168,6 +174,12 @@ if(SLIPPING)
     set(_held_s 40)
 endif()
 set(_giving --test-say-owed)
+# **A server behind real time by a set factor** (`-DSERVER_PACE=<fraction>`,
+# its `--test-pace`): glideslope_cli counts the round trip in the server's
+# steps, at its pace, as the window does.
+if(DEFINED SERVER_PACE)
+    list(APPEND _giving --test-pace ${SERVER_PACE})
+endif()
 if(DEFINED GIVING)
     list(APPEND _giving --test-hold-giving ${GIVING} --test-say-slipped)
 endif()
@@ -383,6 +395,20 @@ message(STATUS "her clocks' difference, first known, ${_placed} steps from the w
                "began on (${_began_at} s), ${_caught_up} steps caught up; the server's clock "
                "gained ${_gained} on the wall's by ${_known_at} s, so her own count was "
                "${_counted} off")
+endif()
+# **On a server behind real time, held to the plan's bound** (SERVER_PACE):
+# her first words placed within -12 to +7 steps of the word she began on, the
+# round trip counted in the server's steps. Counted on this client's own
+# wall's, a server at 0.6 flew 0.6 of the steps and she flew 1 of them on:
+# placed by the figure below (docs/status/
+# 2026-12-21-glideslope-cli-counts-a-joins-round-trip-at-the-servers-pace.md).
+# Not held beside busy loops (below), so this test runs alone.
+if(DEFINED SERVER_PACE)
+    if(_placed LESS -12 OR _placed GREATER 7)
+        message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
+                            "began on, outside -12 to +7, on a server at ${SERVER_PACE} of "
+                            "real time:\n${_said}")
+    endif()
 endif()
 # **Said, not held to a bound**: beside 40 busy loops this was out of
 # -12..+7 in 6 of 11 runs even less what the server's clock gained (docs/status/
