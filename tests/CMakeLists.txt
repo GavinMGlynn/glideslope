@@ -3307,6 +3307,18 @@ add_test(NAME a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_beg
 set_tests_properties(a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)
+# **And on a server at 0.6 of real time, her flight held 8 s**: her
+# round trip counted in the server's steps, at its pace, as the window's is,
+# and her first words placed within -12 to +7. Same script, SERVER_PACE.
+add_test(NAME a_client_joining_a_short_s23_on_a_server_at_0_6_of_real_time_with_her_flight_held_eight_seconds_counts_her_round_trip_at_the_servers_pace
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_paced -DPORT=24717
+        -DSERVER_PACE=0.6 -DBEGIN_HELD=8 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+set_tests_properties(a_client_joining_a_short_s23_on_a_server_at_0_6_of_real_time_with_her_flight_held_eight_seconds_counts_her_round_trip_at_the_servers_pace
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_paced)
 # **And through a relay slower than a second's round trip** (600 ms each
 # way): her levers answer her first asking after she has asked again, and
 # she counts the trip of the one answered, by its number (protocol 38).

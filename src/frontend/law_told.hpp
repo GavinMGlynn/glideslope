@@ -242,9 +242,7 @@ inline long long steps_owed_on_levers(long long asked_step, long long read_step,
 // steps slip runs slow, and is counted so. **Not counted**: one that falls
 // behind during her building without letting steps slip is read as slow, by
 // up to the quarter-second it may owe (30 steps). glideslope_cli's join
-// (JoinLeversCount) counts on its own wall's steps, with no pace: on a
-// `--test-pace` server the two clients disagree, until a plan item makes
-// it count so too.
+// (JoinLeversCount) counts at this pace too, as the window's does.
 inline double join_pace(long long joined_steps, double joined_s, long long word_steps,
                         double word_s) {
     const double apart_s = word_s - joined_s;
@@ -260,9 +258,7 @@ inline double join_pace(long long joined_steps, double joined_s, long long word_
 // (the window's join, Online::hear): the round trip from the asking that
 // word answers, sent at `asked_s`, to its reading at `read_s`, in the
 // server's steps at `pace` (join_pace), and where it says the server read
-// the asking (`asked_due_on`) - steps_owed_on_levers on the server's clock,
-// where glideslope_cli's is on its own wall's (join_pace says the
-// difference).
+// the asking (`asked_due_on`) - steps_owed_on_levers on the server's clock.
 inline long long steps_owed_from_word(double asked_s, double read_s, long long asked_due_on,
                                       double pace, long long most) {
     const auto trip = static_cast<long long>(
@@ -326,20 +322,25 @@ inline std::optional<double> join_levers_asked_s(const std::optional<net::Watche
 // with it: the count that placed her -96 steps off when the words stopped
 // saying it (docs/status/
 // 2026-12-18-a-joins-steps-owed-counted-beside-a-loaded-server.md).
+// **In the server's steps, at its pace** (join_pace; 1 where none is
+// given), as the window's join counts them: a `--test-pace` server flies
+// 0.6 of the steps in the round trip, and counted on the wall's a join
+// flew the rest on too many.
 class JoinLeversCount {
 public:
     // A word saying her levers, answering asking `answering`, read at
-    // `read_step` on the clock `asked` is on. A word answering an asking
-    // not sent counts from the newest (asked_step_answered).
+    // `read_step` on the clock `asked` is on, the server flying `pace` of
+    // that clock's steps. A word answering an asking not sent counts from
+    // the newest (asked_step_answered).
     void word(const std::map<std::uint16_t, long long>& asked, std::uint16_t answering,
-              long long read_step, long long asked_due_on, long long most) {
+              long long read_step, long long asked_due_on, long long most, double pace = 1.0) {
         const auto from = asked_step_answered(asked, answering);
         if (!from) {
             return;
         }
-        trip_ = read_step - *from;
+        trip_ = static_cast<long long>(std::llround(static_cast<double>(read_step - *from) * pace));
         asked_due_on_ = asked_due_on;
-        owed_ = steps_owed_on_levers(*from, read_step, asked_due_on, most);
+        owed_ = steps_owed_on_levers(0, trip_, asked_due_on, most);
     }
     // The steps owed by the newest word's count, if any word has counted.
     std::optional<long long> owed() const { return owed_; }

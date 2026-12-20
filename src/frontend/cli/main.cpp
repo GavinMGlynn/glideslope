@@ -257,6 +257,11 @@ std::size_t connect_until_compared_on_ground = 0;
 // **(`--unpaced`)**: with `--predict`, fly at this machine's pace, not
 // steered to the server's (sim::Pacing) - what a test shows going wrong.
 bool connect_unpaced = false;
+// **(`--test-begin-held S`)**: with `--predict --from-held`, her prediction
+// is begun S seconds after her levers were first read, the words read and
+// counted meanwhile - a flight slow to build, as the window's is held
+// (`--slow-start`).
+double connect_begin_held_s = 0.0;
 // **(`--stopped-once S MS`)**: at S seconds on the session's clock, as it
 // reckons it predicting, it runs nothing for MS milliseconds - reads, sends
 // and flies nothing - as a machine that stops it does (GitHub's Windows
@@ -931,6 +936,12 @@ void print_usage(std::FILE* out) {
         "                            that lever\n"
         "                            --unpaced (with --predict) flies at this\n"
         "                            machine's pace, not steered to the server's\n"
+        "                            --test-begin-held S (with --predict --from-held)\n"
+        "                            begins the prediction S seconds after her\n"
+        "                            levers were read, as a flight slow to build\n"
+        "                            --test-begin-held S (with --predict --from-held)\n"
+        "                            begins the prediction S seconds after her\n"
+        "                            levers were read, as a flight slow to build\n"
         "                            --stopped-once S MS (with --predict) runs\n"
         "                            nothing for MS milliseconds at S seconds on the\n"
         "                            session's clock, as a machine that stops it does,\n"
@@ -3082,6 +3093,11 @@ public:
                 state.watched->aircraft == state.your_aircraft) {
                 levers_ = state.watched;
                 levers_told_s_ = state.simulation_time_s;
+                // Where the server was, and when, as her levers were read:
+                // the pace it flies at is measured from here (join_pace).
+                levers_read_ = {static_cast<long long>(glideslope::frontend::server_steps_of(
+                                    state.simulation_time_s)),
+                                since_began()};
                 // **The round trip they took**: from the asking they answer -
                 // by its number, which they carry (since protocol 38), not
                 // the newest sent before they came - to now, on the clock
@@ -3103,15 +3119,25 @@ public:
             // between the two words said in the later one.
             if (levers_ && !prediction_ && state.watched &&
                 state.watched->aircraft == state.your_aircraft) {
+                // **In the server's steps** (frontend::join_pace): a server
+                // run slower than real time (`--test-pace`) flies fewer in
+                // the same round trip.
+                const double pace = glideslope::frontend::join_pace(
+                    levers_read_.first, levers_read_.second,
+                    static_cast<long long>(glideslope::frontend::server_steps_of(
+                        state.simulation_time_s)),
+                    since_began());
                 levers_count_.word(levers_asked_steps_, state.watched->asking,
                                    wall_step(since_began()),
                                    state.watched->asked_due_on,
-                                   static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+                                   static_cast<long long>(glideslope::sim::most_owed_at_a_join),
+                                   pace);
                 levers_round_trip_ = levers_count_.owed();
             }
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
-                if (model != models_.end() && (!wants_levers() || levers_)) {
+                if (model != models_.end() && (!wants_levers() || levers_) &&
+                    (!levers_ || since_began() - levers_read_.second >= begin_held_s_)) {
                     // **A law flying her already**: not predicted until the
                     // server's `LAW_STATE` says the whole of it, and begun
                     // from that (law_told); drawn from the updates meanwhile.
@@ -4119,6 +4145,7 @@ public:
     // **Flown at this machine's pace, not the server's** (`--unpaced`): what
     // a test shows going wrong against a server behind real time.
     void unpaced() { paced_ = false; }
+    void begin_held(double s) { begin_held_s_ = s; }
 
     // **Where its own aircraft is shown this frame**: predicted while this
     // client flies it, drawn from the updates while the AI does, and blended
@@ -5612,6 +5639,14 @@ private:
     // Her count on her levers, from the newest word read
     // (frontend::JoinLeversCount).
     glideslope::frontend::JoinLeversCount levers_count_;
+    // The server's step and this machine's clock as her levers were first
+    // read: the pace the server flies at over her flight's building is
+    // measured from them (frontend::join_pace).
+    std::pair<long long, double> levers_read_{0, 0.0};
+    // For a test (`--test-begin-held S`): her prediction is not begun until
+    // S seconds after her levers were first read, as the window's is held
+    // building her flight; the words go on being read and counted.
+    double begin_held_s_ = 0.0;
     // The step each input began at here, from the newest the server says
     // it applied (note_began); and the newest sent.
     std::map<std::uint32_t, long long> input_began_;
@@ -5980,6 +6015,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
         if (connect_unpaced) {
             predicting->unpaced();
         }
+        predicting->begin_held(connect_begin_held_s);
         if (connect_stovl_land) {
             predicting->stovl_land(connect_stovl_ground ? connect_stovl_ground
                                                         : prepare_stovl_ground());
@@ -8273,6 +8309,10 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--unpaced") {
                     connect_unpaced = true;
+                    continue;
+                }
+                if (args[i] == "--test-begin-held" && i + 1 < args.size()) {
+                    connect_begin_held_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
                     continue;
                 }
                 if (args[i] == "--stopped-once" && i + 2 < args.size()) {
