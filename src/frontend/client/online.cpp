@@ -477,16 +477,17 @@ void Online::hear(Flight& flight) {
             // asking - so the steps owed are this word's, whatever was slow
             // at joining. The round trip counted at joining stands only
             // where the word answers none of this join's askings.
-            const auto step_of = [](double at_s) {
-                return static_cast<long long>(
-                    std::llround(at_s * static_cast<double>(sim::steps_per_second)));
-            };
+            // **In the server's steps**, at its pace over her flight's
+            // building (frontend::join_pace): a server run slower than real
+            // time flies fewer in the same round trip.
+            const double pace =
+                frontend::join_pace(join_newest_steps_, join_levers_read_s_,
+                                    static_cast<long long>(word.server_steps), arrived_s_);
             const bool from_word = word.join_asked_s.has_value();
             if (joined_levers_) {
                 owed = from_word
-                           ? frontend::steps_owed_on_levers(
-                                 step_of(*word.join_asked_s), step_of(arrived_s_),
-                                 word.asked_due_on,
+                           ? frontend::steps_owed_from_word(
+                                 *word.join_asked_s, arrived_s_, word.asked_due_on, pace,
                                  static_cast<long long>(sim::most_owed_at_a_join))
                            : *join_round_trip_;
                 flight.fly_held_on_law(static_cast<std::size_t>(owed),
@@ -507,9 +508,9 @@ void Online::hear(Flight& flight) {
             // was flown before, for a test to hold the two apart.
             if (from_word) {
                 std::printf("glideslope: joined: counted from the word begun on, the server "
-                            "reading her asking %d steps from it; her levers' round trip at "
-                            "joining %lld steps\n",
-                            static_cast<int>(word.asked_due_on), *join_round_trip_);
+                            "reading her asking %d steps from it, at %.3f of this client's "
+                            "pace; her levers' round trip at joining %lld steps\n",
+                            static_cast<int>(word.asked_due_on), pace, *join_round_trip_);
             } else {
                 std::printf("glideslope: joined: counted from her levers' round trip at "
                             "joining, %lld steps: the word begun on answers no asking\n",

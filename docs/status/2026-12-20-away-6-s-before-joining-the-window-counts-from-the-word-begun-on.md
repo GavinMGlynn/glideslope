@@ -35,6 +35,28 @@ its comment said the loaded-server item named it.
   reading the asking to the word. What was slow at joining cancels out.
   The count at joining is used only when the word answers none of this
   join's askings, and the client says which way it counted.
+- **The round trip is measured in the server's steps**, at the server's
+  pace over her flight's building: the server's steps from the newest word
+  read at joining to the word begun on, over this client's steps
+  (frontend::join_pace). The pace is never above 1, and is 1 where the two
+  words were read under a second apart. The first push counted on this
+  client's clock alone. On Windows debug's
+  `a_window_client_predicting_against_a_server_behind_real_time_flies_at_its_pace_and_is_off_by_centimetres`
+  the server runs at 0.6 (`--test-pace`), and that count flew 400 steps
+  where about none were owed: -426, 189 m (run 50627786682). The pace is
+  capped at 1 because a server behind real time at joining catches up
+  later, while the step an input is due at runs at the wall's pace; that is
+  the model `a_joins_first_words_are_placed_within_the_bound_...` holds,
+  and `asked_due_on` already counts it. **Not covered**: a server that
+  falls behind during her building without letting steps slip, by up to
+  the quarter-second it may owe (30 steps), is read as slow. That is the
+  loaded-server item's ground.
+  `a_window_join_counted_from_the_word_begun_on_flies_the_servers_steps_at_its_pace`
+  (unit) holds paces from 0.25 to 1 within a step of what is owed, the cap
+  at 1, and the second's floor. Run locally, the paced window test measured
+  a pace of 0.595 and passed: worst 1.85 m, her clocks' difference first
+  known -24 steps (a C172 at 63 m/s). The held-six scene measured 0.999:
+  +2 steps, 5.5 m.
 - Once she is begun, her levers are watched no longer. A join under her
   law is unchanged: nothing is watched past joining.
 - A test flag, `--test-levers-read-late MS`: at joining the session is

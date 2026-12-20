@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <span>
@@ -1574,6 +1575,55 @@ GLIDESLOPE_TEST(a_joins_first_words_are_placed_within_the_bound_counted_from_her
     check(steps_owed_on_levers(10, 5, 0, most) == 0, "and a read before the asking flies none");
     check(steps_owed_on_levers(0, 24, -30, most) == 0,
           "nor one whose asking the server read further back than the trip");
+}
+
+// **A window join counted from the word she is begun on flies the server's
+// steps, at its pace** (frontend::join_pace, frontend::steps_owed_from_word):
+// her asking sent at 0.1 s, read 0.05 s on, and the word she is begun on,
+// 8.3 s later, read 0.05 s after it was sent. A server at real time and one
+// at 0.6 of it each owe her the 0.05 s back and the 0.05 s on to its read,
+// in its own steps; counted on this client's clock alone, the slow one owed
+// 400 more (run 50627786682). Every pace tried, 0.25 to 1, and one catching
+// up (past 1), which is counted at 1; and read less than a second apart, 1.
+GLIDESLOPE_TEST(a_window_join_counted_from_the_word_begun_on_flies_the_servers_steps_at_its_pace) {
+    using glideslope::frontend::join_pace;
+    using glideslope::frontend::steps_owed_from_word;
+    constexpr long long most = 1920;
+    const double asked_s = 0.1;
+    const double one_way_s = 0.05;
+    const double built_s = 8.3;
+    std::size_t tried = 0;
+    for (const double pace : {0.25, 0.5, 0.6, 0.8, 1.0}) {
+        // The server's step reading the asking, and the word begun on's,
+        // each one way after it was sent.
+        const auto server = [&](double at_s) {
+            return static_cast<long long>(std::llround(at_s * pace * 120.0));
+        };
+        const double asking_read_s = asked_s + one_way_s;
+        const long long joined_steps = server(asking_read_s + 0.04);
+        const double joined_s = asking_read_s + 0.04 + one_way_s;
+        const double word_sent_s = joined_s + built_s;
+        const long long word_steps = server(word_sent_s);
+        const double word_read_s = word_sent_s + one_way_s;
+        const double measured = join_pace(joined_steps, joined_s, word_steps, word_read_s);
+        check(std::abs(measured - pace) < 0.01,
+              "her server's pace measured over her flight's building: " +
+                  std::to_string(measured) + " for " + std::to_string(pace));
+        const long long asked_due_on = server(asking_read_s) - word_steps;
+        const long long owed =
+            steps_owed_from_word(asked_s, word_read_s, asked_due_on, measured, most);
+        // What is owed: the word's age and an input's way out, in its steps.
+        const long long due = server(word_read_s + one_way_s) - word_steps;
+        check(std::llabs(owed - due) <= 1, "at " + std::to_string(pace) + ", " +
+                                               std::to_string(owed) + " steps flown on where " +
+                                               std::to_string(due) + " are owed");
+        ++tried;
+    }
+    check(tried == 5, "five paces tried: " + std::to_string(tried));
+    check(join_pace(0, 0.0, 130, 1.0) == 1.0, "a server catching up is counted at 1");
+    check(join_pace(0, 0.0, 50, 0.5) == 1.0, "read less than a second apart, at 1");
+    check(steps_owed_from_word(0.0, 1.0, -60, 0.5, most) == 0,
+          "and nothing owed where the server read the asking a slow round trip back");
 }
 
 // **What a server's word says of where it read her asking**
