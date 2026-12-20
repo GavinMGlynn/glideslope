@@ -32,12 +32,23 @@ Nothing that reached `adopt_to_now` said them.
   otherwise between the two words: other levers, air, ground or an input.
   Steps let slip are not the cause, because the server's clock counts the
   steps it flew (`Fleet::now_s()`), so they open no gap. She is then begun
-  on the word as before, with the engines flown on to it, and the client
-  says so. The same happens when the given state is after the word, or
-  more than a minute before it. **Neither fallback is tested**: no scene
-  builds a server that flies her otherwise between the two words, or a
-  given state after the word or more than a minute before it. The green
-  scene asserts the first fallback's message is absent.
+  on the word as before, with her given state put back on her, tanks and
+  all, and the client says so. The same happens when the given state is
+  after the word, or further before it than a join may owe
+  (`sim::most_owed_at_a_join`, 1,920 steps, 16 s); she is then not flown
+  on at all. **Neither fallback's message is asserted**: no scene builds a
+  server that flies her otherwise between the two words. Every lesson join
+  takes the second fallback (below). The green scene asserts neither
+  message is said.
+- **Why the bound, from the draft run 50542959613.** A lesson's join comes
+  2,956 to 6,772 steps after her given state, because her lessons screen
+  is read before her first input. Flown on from her given state, she was
+  0.6 to 6.6 m from the word, so the first fallback began her on the word
+  anyway. On CI four Mosquito lessons (shards 17 to 21) then wrecked in
+  their demonstration and were never told its stage 2. Locally (with FMA)
+  they passed with the same fallback, so the cause on CI was not found.
+  With the bound, a lesson's join is never flown on; it takes the path
+  main took.
 - Her first correction after joining is said ("the first correction after
   joining"), as a take-over's is.
 - Under her law (an F-35B on her key) nothing changes: the first word does
