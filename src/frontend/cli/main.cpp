@@ -5092,7 +5092,7 @@ private:
             // **Less what the server says it let slip** while it held her
             // (net::OwnMotion::slipped_into_input, since protocol 41): this
             // clock counted those as flown, and a giving held 600 steps, 180
-            // let slip, flew 179 steps too many.
+            // let slip, flew 180 steps too many.
             owing = glideslope::frontend::steps_owed_on_law(
                 stepped_, initiated,
                 static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),

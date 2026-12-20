@@ -105,7 +105,7 @@
 # since protocol 41), and says what it was told. **What must hold** besides:
 # both givings held, B told at least 180 let slip, and its clocks'
 # difference, first known, within 12 steps of her law's, as the lost scene's.
-# Not taking them off, it was -179 (docs/status/
+# Not taking them off, it was -180 (docs/status/
 # 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
 #
 # **What must hold**: no wreck; the server said her law to B once

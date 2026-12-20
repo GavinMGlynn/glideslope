@@ -76,7 +76,7 @@
 # server_stovl_join.cmake builds it: the server lets at least 180 slip as it
 # gives B her aircraft on A's key, and B takes off what it says it let slip
 # while it held her (since protocol 41). Its clocks' difference, first
-# known, within 12 steps of her law's, as the lost scene's; -180 not taking
+# known, within 12 steps of her law's, as the lost scene's; -179 not taking
 # them off (docs/status/
 # 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
 #
