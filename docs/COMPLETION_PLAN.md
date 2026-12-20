@@ -2211,12 +2211,15 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       The window's count reads a server behind but not slipping during her
       building as slow, by up to 30 steps (about 41 m at 165 m/s).
       *Verification: the S.23 giving scene beside 40 busy loops, 11 runs within -12 to +7, asserted on every run; red as now.*
-- [x] **glideslope_cli counts a join's round trip on its own wall's steps,
-      not the server's**: on a `--test-pace` server it and the window
-      disagree. Now it counts at the server's pace, as the window does.
-      *Verification: glideslope_cli joining an S.23 on a server at 0.6, flight
-      held 8 s, first words placed 0 steps off (within -12 to +7); red as
-      now: -394.* Done 2026-12-21 (docs/status).
+- [ ] **glideslope_cli counts a join's round trip on its own wall's steps,
+      not the server's**: it now counts at the server's pace (PR #580), placed
+      0 steps off here, red -394 - but the pace is read over 8 s and the
+      count is a trip of about 1,000 steps less 579, so 1% of pace is 10
+      steps: -168 on CI's Ubuntu debug, -18 to -39 here beside 8 busy loops.
+      Open: a pace measured over the asking-to-word span, or a bound that
+      holds loaded. *Verification: glideslope_cli joining an S.23 on a server
+      at 0.6, flight held 8 s, first words within -12 to +7 on every run
+      beside busy loops; red as now (-394).*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: its first word in the loop began
       her again, throwing away what was flown before it; the round trip is
