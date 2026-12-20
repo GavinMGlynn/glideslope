@@ -11,9 +11,6 @@ made, and the bound there is stated.
   held clocks' difference (the owner's choice, 2026-11-22). Their error is
   the steps of the slip times her speed, and is now bounded, not removed:
   6.15 m at worst here, after a slip of 9 steps.
-- **Not measured on top of #574** (protocol 41), which had not merged when
-  this was measured. #574 changes only how a join under her law counts what
-  was let slip, not where later words are placed.
 - **Other clients beside a long giving.** The server still reads nothing
   while it gives an aircraft. With more than one player, a hold as long as
   `--timeout` is still refused: the 512-datagram cap on a pass can
@@ -63,7 +60,16 @@ slips and both worsts to figures.txt.
 | 5 | 0 | 0 | 0.007 m | 0.007 m | 1 |
 | 6 | 0 | 0 | 0.016 m | 0.016 m | 0 |
 
-Run 1 fails the old 5.6 m and passes the stated 11.0 m. Quiet: join and
+Run 1 fails the old 5.6 m and passes the stated 11.0 m.
+
+**Again on top of #574** (protocol 41, rebased onto main 79d2441e).
+Quiet: all 13 tests of both scripts and of the window's F-35B joins are
+green, #574's held-giving F-35B scene among them (no slip said, 4 mm).
+Beside 40 busy loops, six of six of each are green. The rejoin's worst was
+1.257, 0.012, 3.273, 0.632, 4.292 and 1.323 m. One slip was said after her
+law (2 steps, run 3), and the rest's worst was 0.799 m. The S.23 was given
+once in every run with nobody let go, and was placed 6, 1, 4, 26, 3 and -16
+steps off. Quiet: join and
 rejoin each said no slip, the worst 6 and 4 mm.
 
 **Not needed: web searches.** The cause was found in the server's own logs
