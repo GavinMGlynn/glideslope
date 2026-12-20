@@ -14,7 +14,8 @@ held her since it heard her initiation by their own clock since they sent it
 flown, behind real time past the 420 it catches up - flies none of them, and
 an input sent now is due where its clock is, the wall's less what it let
 slip. The clients counted those as owed and flew them: with a giving held
-600 steps, 180 let slip, -179 (glideslope_cli) and -180 (the window). The
+600 steps, 180 let slip, -180 (glideslope_cli) and -179 (the window) as
+measured here (the plan's text, from 2026-12-17, had them -179 and -180). The
 client cannot tell a slip from a step flown on its own; the round-trip count
 tried on 2026-12-17 had the opposite error beside load (docs/status/
 2026-12-17-the-windows-join-on-her-levers-counts-her-levers-round-trip.md).
@@ -39,7 +40,9 @@ tried on 2026-12-17 had the opposite error beside load (docs/status/
   her`). A count that is not a join's - glideslope_cli's take-back on a law
   told, the window's adopt_to_now - passes 0: it starts from an input the
   client sent on a clock paced by the server's words, which is not this
-  count's clock, and nothing has measured it there.
+  count's clock, and nothing has measured it there. Both count from a known
+  input, so a slip after it is flown too: a Phase 12a tail item names them
+  (review of #574).
 - **`--test-hold-giving` also holds a join on a key that already has an
   aircraft** (as #558's dropped attempt had it), so that a join under her
   law, which is on A's key, can be held.
@@ -47,11 +50,12 @@ tried on 2026-12-17 had the opposite error beside load (docs/status/
 ## Tests
 
 - `a_join_under_her_law_flies_none_of_the_steps_the_server_let_slip` (unit):
-  on a stated clock, 96 cases walked and counted - slips 0, 1, 12, 180, 600,
-  2,358, four flown counts, four round trips - each owed exactly the round
-  trip; one short of saturated counted, saturated nothing. **Seen red** with
-  the slip term taken out of steps_owed_on_law: every case with a slip
-  failed.
+  kept minimal, the scenes below being the evidence: five cases with their
+  figures written out on a stated clock (quiet; the giving held, 180 let
+  slip; more let slip than passed unflown; one short of saturated;
+  saturated), counted against the five stated; reworked after review of
+  #574 (a walk whose count could not fail). **Seen red** with the slip term
+  taken out of steps_owed_on_law: `the giving held, 180 let slip: owed 204`.
 - `a_client_joining_an_f35b_mid_bank_whose_giving_is_held_five_seconds_flies_none_of_the_steps_the_server_let_slip`
   and `the_client_with_the_window_joining_an_f35b_mid_bank_whose_giving_is_held_five_seconds_flies_none_of_the_steps_the_server_let_slip`
   (server_stovl_join.cmake and client_stovl_join.cmake, the lost scene with

@@ -2238,6 +2238,14 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       from her initiation.
       *Verification: an F-35B join with the giving held 600 steps, her
       clocks' difference within 12 of her law's; red as now.*
+- [ ] **A take-back on her law told flies the steps let slip after its
+      input**: glideslope_cli's take-back count and the window's count
+      when it begins her again on her law told both start from an input
+      they sent, and do not yet take off the steps the server says it let
+      slip since (protocol 41).
+      *Verification: an F-35B taken back on her law with steps let slip
+      after her last input, her clocks' difference within 12 of her law's
+      on both clients; red without the slip taken off.*
 - [x] **A levers request answered after it was sent again counts short**:
       each `WATCH` is numbered and her levers say which they answer
       (protocol 38); glideslope_cli counts from that one.

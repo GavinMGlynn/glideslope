@@ -1343,50 +1343,44 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
 
 // **A join under her law flies none of the steps the server let slip**
 // (frontend::steps_owed_on_law, net::OwnMotion::slipped_into_input, since
-// protocol 41). Built on a stated clock, in steps of the wall's: her client
-// sends its initiation at its step `began`; it reaches the server `out`
-// later, which holds her on her law from there, flies `into` steps of it and
-// lets `slipped` slip - due, never flown - and says so in the word her
-// client begins on, read `back` after it was sent. An input sent now reaches
-// the server `out` on, at its step due then: the wall's, less what it let
-// slip. So the steps owed are `out + back` - the round trip, no slip in
-// them - whatever was let slip. Every slip from none to a giving's 600 and
-// past, every flown count, and each round trip of a relay from none to
-// 600 ms each way, walked; and its edges, the count one short of saturated
-// and saturated. Counted without the slip, as before protocol 41, a giving
-// held 600 steps with 180 let slip flew 180 steps too many (docs/status/
-// 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
+// protocol 41). **Kept minimal: the evidence is the two scenes** that join
+// an F-35B with her giving held 600 steps (server_stovl_join.cmake and
+// client_stovl_join.cmake, GIVING), red at -180 and -179 without the slip.
+// Here each case's figures are written out on a stated clock - her client's
+// initiation sent at step 1000 of its own, a relay of 12 steps each way, so
+// a round trip of 24 owed - not worked out by the sum under test:
+//   quiet:    flown 420, none let slip, now 1000 + 12 + 420 + 12 = 1444;
+//   giving:   held 600, 420 caught up, 180 let slip, then flown on to 900 in
+//             all: now 1000 + 12 + 900 + 180 + 12 = 2104 - 204 counted
+//             without the slip;
+//   too much: 30 let slip where only 10 had passed unflown: none owed;
+//   one short of saturated, 65,534 let slip, counted; saturated, nothing.
 GLIDESLOPE_TEST(a_join_under_her_law_flies_none_of_the_steps_the_server_let_slip) {
     using glideslope::frontend::steps_owed_on_law;
     constexpr long long most = 480;
-    constexpr long long began = -300;
-    std::size_t cases = 0;
-    std::size_t walked = 0;
-    for (const long long slipped : {0LL, 1LL, 12LL, 180LL, 600LL, 2358LL}) {
-        for (const long long into : {0LL, 1LL, 420LL, 4000LL}) {
-            for (const long long trip : {0LL, 12LL, 24LL, 144LL}) {
-                ++cases;
-                const long long out = trip / 2;
-                const long long back = trip - out;
-                const long long now = began + out + into + slipped + back;
-                const auto owed =
-                    steps_owed_on_law(now, began, static_cast<std::uint16_t>(into),
-                                      static_cast<std::uint16_t>(slipped), most);
-                check(owed == trip, "let slip " + std::to_string(slipped) + ", flown " +
-                                        std::to_string(into) + ", a round trip of " +
-                                        std::to_string(trip) + ": owed " +
-                                        (owed ? std::to_string(*owed) : "nothing") +
-                                        ", not the round trip");
-                ++walked;
-            }
-        }
+    struct Case {
+        const char* what;
+        long long now;
+        std::uint16_t into;
+        std::uint16_t slipped;
+        std::optional<long long> owed;
+    };
+    const std::vector<Case> cases{
+        {"quiet", 1444, 420, 0, 24},
+        {"the giving held, 180 let slip", 2104, 900, 180, 24},
+        {"more let slip than passed unflown", 1100, 90, 30, 0},
+        {"one short of saturated", 1000 + 12 + 0 + 65534 + 12, 0, 65534, 24},
+        {"saturated", 1000 + 12 + 0 + 65535 + 12, 0, 65535, std::nullopt},
+    };
+    std::size_t checked = 0;
+    for (const Case& c : cases) {
+        const auto owed = steps_owed_on_law(c.now, 1000, c.into, c.slipped, most);
+        check(owed == c.owed, std::string(c.what) + ": owed " +
+                                  (owed ? std::to_string(*owed) : "nothing"));
+        ++checked;
     }
-    check(cases == 6 * 4 * 4 && walked == cases,
-          "walked " + std::to_string(walked) + " of " + std::to_string(cases) + " cases");
-    check(steps_owed_on_law(1000 + 65534 + 24, 1000, 0, 65534, most) == 24,
-          "one short of saturated, the slip still counted");
-    check(!steps_owed_on_law(1000 + 65535 + 24, 1000, 0, 65535, most).has_value(),
-          "a saturated slip says nothing: the steps owed are unknown");
+    check(checked == 5, "the five cases written out were checked, not " +
+                            std::to_string(checked));
 }
 
 // **A join's first words are placed within -12 to +7 steps when her client
