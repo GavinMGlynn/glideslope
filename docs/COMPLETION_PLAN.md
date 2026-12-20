@@ -1903,13 +1903,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       zoomed out of speed too.** *Verification: pulled full back at every loading,
       height and speed, gear up and down, within a degree past it; stall still
       measured.* Done 2026-12-20 (docs/status).
-- [ ] **Away 6 s before joining, the window client is put right 23 m while
-      it learns the clocks' difference**: on CI's macOS release (run
-      50525106329, 2026-12-20) the on-server window test's client, its
-      session kept for the frame loop 6.1 s, began 12 steps off and was put
-      right 23.5 m against the 20 m it may hide; 1.4 m once the difference
-      was known. First seen in 60 runs. *Verification: that client, held
-      6 s before joining, is never put right 20 m or more.*
+- [x] **Away 6 s before joining, the window client is put right 23 m while
+      it learns the clocks' difference**: her steps owed were counted at
+      joining and flown from a word read seconds later; now counted from
+      that word, as glideslope_cli counts them. *Verification: that client,
+      held 6 s before joining, is never put right 20 m or more.* Done
+      2026-12-20 (docs/status).
 - [x] **A heavy F-35B's server holds a STOVL law from her first step, her
       client's prediction only from selection**: not reproduced on today's
       code - both ends make her law on her selecting input; the likeliest

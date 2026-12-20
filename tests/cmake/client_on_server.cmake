@@ -89,6 +89,16 @@ set(_slow)
 if(DEFINED SLOW_FRAMES)
     set(_slow --slow-frames ${SLOW_FRAMES})
 endif()
+# **Her levers read late at joining**, with `-DLEVERS_READ_LATE=<ms>`: the
+# client reads nothing until that long after it first asked for them
+# (`--test-levers-read-late`), as a machine busy as it joins does - her
+# levers' round trip at joining that much long. On CI's macOS release it was
+# 11 steps where the word she was begun on 6.1 s later owed about none, and
+# she was put right 23.5 m (run 50525106329). The steps owed are counted
+# from the word begun on, so the same bound holds.
+if(DEFINED LEVERS_READ_LATE)
+    list(APPEND _slow --test-levers-read-late ${LEVERS_READ_LATE})
+endif()
 # **Words placed past the steps flown, built** for EVERY_WORD: each held
 # frame stops twelve ticks - more than two words' 4.8 steps - short of the
 # newest word it has placed, plus the lead its prediction has on the
@@ -131,18 +141,26 @@ if(OTHER_PLAYER)
         --aircraft pa28 --after-ready "${_ready}" --until-exists "${_shot}"
         --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
 endif()
+# How long the client stands still after joining: five seconds, or
+# `-DSLOW_START=<s>`.
+set(_slow_start 5)
+if(DEFINED SLOW_START)
+    set(_slow_start ${SLOW_START})
+endif()
 execute_process(
     # Until the client has gone.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}" ${_pace}
     ${_other_player}
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
-            --shot "${_shot}" --shot-at ${_shot_at} --view behind --aircraft ${_aircraft} --slow-start 5
+            --shot "${_shot}" --shot-at ${_shot_at} --view behind --aircraft ${_aircraft}
+            --slow-start ${_slow_start}
             ${_slow} --after-ready "${_ready}" --server 127.0.0.1 ${PORT} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
 # What the client said, kept for reading after a run.
 file(WRITE "${WORK}/said.txt" "${_out}")
+file(WRITE "${WORK}/said-err.txt" "${_err}")
 # The window client's is the last.
 list(GET _rcs -1 _rc)
 
@@ -357,6 +375,39 @@ endif()
 set(_which "")
 if(_out MATCHES "(the worst while its clocks' difference was learnt [0-9.]+ m, and once it was known [0-9.]+ m)")
     set(_which "; ${CMAKE_MATCH_1}")
+endif()
+# **The situation asserted built**: away from its session as long as it was
+# held, and, read late, her levers' round trip at joining as long as the
+# hold - less a step's rounding - with the steps owed counted from the word
+# she was begun on, not from it.
+if(DEFINED SLOW_START)
+    if(NOT _out MATCHES "built its flight; away from its session ([0-9]+)\\.([0-9]) s")
+        message(FATAL_ERROR "the client did not say how long it was away:\n${_out}")
+    endif()
+    math(EXPR _away_ds "${CMAKE_MATCH_1} * 10 + ${CMAKE_MATCH_2}")
+    string(REGEX REPLACE "\\..*" "" _held_s "${SLOW_START}")
+    math(EXPR _held_ds "${_held_s} * 10")
+    if(_away_ds LESS _held_ds)
+        message(FATAL_ERROR "away ${_away_ds} tenths of a second, less than the ${SLOW_START} s "
+                            "it was held:\n${_out}")
+    endif()
+    string(APPEND _which "; away ${_away_ds} tenths of a second before joining")
+endif()
+if(DEFINED LEVERS_READ_LATE)
+    if(NOT _out MATCHES "joined: counted from the word begun on, the server reading her asking (-?[0-9]+) steps from it; her levers' round trip at joining ([0-9]+) steps")
+        message(FATAL_ERROR "her steps owed were not counted from the word begun on:\n${_out}")
+    endif()
+    set(_trip "${CMAKE_MATCH_2}")
+    math(EXPR _least_trip "${LEVERS_READ_LATE} * 120 / 1000 - 1")
+    if(_trip LESS _least_trip)
+        message(FATAL_ERROR "her levers' round trip at joining was ${_trip} steps, under the "
+                            "${_least_trip} her levers read ${LEVERS_READ_LATE} ms late make:\n${_out}")
+    endif()
+    if(NOT _out MATCHES "joined: begun on the word at [0-9.]+ s, ([0-9]+) steps flown on")
+        message(FATAL_ERROR "the client did not say what it flew on at joining:\n${_out}")
+    endif()
+    string(APPEND _which "; her round trip at joining ${_trip} steps, ${CMAKE_MATCH_1} flown on "
+           "from the word begun on")
 endif()
 message(STATUS "the client flew aircraft ${_mine} on the server, and drew the AI "
                "${_away} m away; ${_corrections} corrections in ${_frames} frames from "

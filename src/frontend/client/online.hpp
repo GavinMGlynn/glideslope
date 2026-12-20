@@ -258,6 +258,10 @@ public:
     // as from a server that could not write or queue hers: her levers are
     // then known only when asked.
     void given_unsaid() { given_unsaid_ = true; }
+    // **For a test, nothing read at joining until `s` after her levers were
+    // first asked** (`--test-levers-read-late MS`), as a machine busy as it
+    // joins reads them: her levers' round trip at joining is that much long.
+    void levers_read_late(double s) { levers_read_late_s_ = s; }
     // **For a test, a pilot whose controls keep changing** (`--test-pilot`):
     // each input sent is frontend::test_pilot's, as glideslope_cli's are, in
     // place of the stick - so that how many steps of each input are flown
@@ -542,6 +546,15 @@ private:
     // on. Under her law, none: her law's step is begun on before the loop
     // (client main), and the first word does not begin her again.
     std::optional<long long> join_round_trip_;
+    // **Her own levers still watched from joining until she is begun on the
+    // first word heard since** (`hear`), so that that word says where the
+    // server read her asking, as glideslope_cli watches them until her
+    // prediction begins (levers_still_watched). Watched no longer from
+    // joining, the round trip counted then was flown on from a word read
+    // seconds later: a macOS runner, its join's round trip 11 steps where
+    // the word begun on owed about none, was put right 23.5 m (docs/status/
+    // 2026-12-20-away-6-s-before-joining-the-window-counts-from-the-word-begun-on.md).
+    bool join_watching_ = false;
     // When, on this client's clock, the word that said her levers at joining
     // was read: the span from there to the word her prediction is begun again
     // on is her flight's building, said with it for a test to hold.
@@ -659,6 +672,12 @@ private:
         std::optional<net::Watched> levers;
         // Why it is begun again: taken back, or its prediction let go of.
         bool let_go = false;
+        // **Joining, where it says the server read her asking**: when this
+        // join sent the asking its watched levers answer, on this client's
+        // clock, and the word's `asked_due_on` (net::Watched, since protocol
+        // 40). None where it answers none of this join's askings.
+        std::optional<double> join_asked_s;
+        std::int16_t asked_due_on = 0;
     };
     // Now only a word to put it where the server says (`hear`): the first
     // since joining, or since it was taken back.
@@ -738,6 +757,7 @@ private:
     bool levers_unsaid_ = false;
     unsigned levers_unsaid_asks_ = 0;
     bool given_unsaid_ = false;
+    double levers_read_late_s_ = 0.0;
     bool test_pilot_ = false;
     std::optional<double> test_pilot_gear_;
     // The newest update's time on the session's clock, and the old
@@ -833,7 +853,17 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                     double asked_s = local_s();
                     double heard_s = local_s();
                     unsigned asks = 1;
+                    const double first_asked_s = asked_s;
                     while (local_s() - heard_s < give_up_after_s && !joined->levers) {
+                        // For a test, nothing read until a while after the
+                        // first asking (`levers_read_late`): the session
+                        // polled, so that the asking leaves and the words
+                        // after it arrive, and none of them taken.
+                        if (local_s() - first_asked_s < levers_read_late_s_) {
+                            poll_here(local_s());
+                            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                            continue;
+                        }
                         poll_here(local_s());
                         for (net::StatePacket& state : session_.take_states()) {
                             heard_s = local_s();
@@ -923,7 +953,15 @@ std::optional<Joined> Online::join(double give_up_after_s, Clock local_s,
                             step_of(joined->levers_asked_s), step_of(joined->levers_read_s), 0,
                             static_cast<long long>(sim::most_owed_at_a_join));
                     }
-                    send_watch(net::no_aircraft);
+                    // **Still watching her own until she is begun**, where
+                    // her round trip is counted from the word begun on
+                    // (`hear`). Under her law none is counted, and nothing
+                    // is watched from here.
+                    if (join_round_trip_) {
+                        join_watching_ = true;
+                    } else {
+                        send_watch(net::no_aircraft);
+                    }
                     givens_used_ = session_.told().given_states_heard();
                     return joined;
                 }
