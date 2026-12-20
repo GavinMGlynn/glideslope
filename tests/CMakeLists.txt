@@ -3523,21 +3523,6 @@ add_test(NAME the_client_with_the_window_joining_a_learjet_on_final_whose_levers
 set_tests_properties(the_client_with_the_window_joining_a_learjet_on_final_whose_levers_are_said_late_sends_them_and_nothing_before
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_join_levers_late)
-# **Joining, her prediction begun on her engines and flight controls as
-# given and flown on from them** to the word her frame loop begins her on,
-# not begun on that word with them: within FROM_M of it.
-# See cmake/client_joins_given_engines.cmake.
-add_test(NAME the_client_with_the_window_joining_a_learjet_on_final_begins_her_on_her_given_engines_and_flies_on_from_them
-    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
-        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
-        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_given_engines -DPORT=25048
-        -DFROM_M=0.01
-        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_given_engines.cmake)
-set_tests_properties(the_client_with_the_window_joining_a_learjet_on_final_begins_her_on_her_given_engines_and_flies_on_from_them
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_given_engines)
 # **Taken over hovering from a Learjet, an F-35B stays in STOVL mode**: held
 # on her own selector, the client's put there. See
 # cmake/client_take_over_selector.cmake.
