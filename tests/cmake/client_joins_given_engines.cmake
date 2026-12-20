@@ -25,8 +25,9 @@
 # **Not tested**: either way she is begun on the word instead - flown on to
 # it more than 0.1 m from it (the server flew her otherwise: other levers,
 # air, ground or an input), or her given state after the word or more than
-# a minute before it. No scene builds either. This one asserts the first is
-# not said.
+# a join may owe before it (sim::most_owed_at_a_join, 1,920 steps). No scene
+# asserts either's message; every lesson join, 2,956 steps or more on, takes
+# the second (client_every_lesson.cmake). This one asserts neither is said.
 #
 # **What must hold**: the client says she was begun on her given state,
 # more than nought steps before the word, and flown on to it on her held

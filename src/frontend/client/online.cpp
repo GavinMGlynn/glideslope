@@ -474,10 +474,15 @@ void Online::hear(Flight& flight) {
             since_given = static_cast<long long>(word.server_steps) -
                           static_cast<long long>(began_steps);
         }
-        // **Not after this word, nor more than a minute before it**: begun
-        // on the word, as before, and said.
+        // **Not after this word, nor further before it than a join may owe**
+        // (sim::most_owed_at_a_join, 1,920 steps): begun on the word, as
+        // before, and said. A lesson's join, its screen read before her
+        // first input, came 2,956 to 6,772 steps on; flown on from her given
+        // state, she was 0.6 to 6.6 m from the word, begun on it after all,
+        // and on CI four Mosquito lessons wrecked in their demonstration
+        // (run 50542959613).
         const bool on_given = given && since_given >= 0 &&
-                              since_given <= 60 * static_cast<long long>(sim::steps_per_second);
+                              since_given <= static_cast<long long>(sim::most_owed_at_a_join);
         if (given && !on_given) {
             std::printf("glideslope: joined: her given state %lld steps before the word she is "
                         "begun on; begun on the word's motion\n",
@@ -526,9 +531,11 @@ void Online::hear(Flight& flight) {
                     // **Further off, the server flew her otherwise** between
                     // the two words - other levers, air, ground or an input;
                     // not steps let slip, which its clock does not count:
-                    // begun on the word, with the engines flown on to it.
+                    // begun on the word, as before - her given state put
+                    // back on her, her tanks with it, not what flying on
+                    // left.
                     if (!(from_m <= most_flown_on_from_given_m)) {
-                        (void)flight.adopt_to_now(word.motion, word.law);
+                        (void)flight.adopt_to_now(word.motion, word.law, given);
                         flight.place_join_from(static_cast<std::int64_t>(word.server_steps));
                         std::printf("glideslope: joined: not the server's flight; begun on the "
                                     "word's motion\n");
