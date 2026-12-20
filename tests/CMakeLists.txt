@@ -490,6 +490,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_local_velocity_becomes_the_same_velocity_in_the_earths_frame
     a_state_packet_written_and_read_back_is_the_same_packet
     a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
+    a_join_under_her_law_flies_none_of_the_steps_the_server_let_slip
     a_joins_first_words_are_placed_within_the_bound_counted_from_her_levers_asked_and_not_from_her_stay_or_initiation
     a_joins_round_trip_is_counted_from_the_asking_its_answer_answers_and_not_from_the_newest_sent
     a_joins_count_on_her_levers_is_made_again_from_every_word_each_from_its_own_asking
@@ -4018,6 +4019,19 @@ add_test(NAME a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_st
 set_tests_properties(a_client_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_still_begins_on_the_servers_law_state
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_lost)
+# **And with B's giving held 600 steps** (5 s), the lost scene's datagrams
+# lost too: the server lets at least 180 steps slip, and B takes off what it
+# says it let slip while it held her (since protocol 41). See
+# cmake/server_stovl_join.cmake, GIVING.
+add_test(NAME a_client_joining_an_f35b_mid_bank_whose_giving_is_held_five_seconds_flies_none_of_the_steps_the_server_let_slip
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_giving -DPORT=25058 -DSCENE=lost
+        -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_join.cmake)
+set_tests_properties(a_client_joining_an_f35b_mid_bank_whose_giving_is_held_five_seconds_flies_none_of_the_steps_the_server_let_slip
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_giving)
 # **And joining again, seen from a new port**: a forged refusal believed,
 # her client joins a new session on her key while her law flies her, and
 # counts the steps owed there from that join's initiation.
@@ -4095,6 +4109,19 @@ add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first
 set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_with_the_first_datagrams_lost_flies_her_on_the_servers_held_levers_and_pitch
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_lost)
+# **And the same with the window, B's giving held 600 steps**. See
+# cmake/client_stovl_join.cmake, GIVING.
+add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_whose_giving_is_held_five_seconds_flies_none_of_the_steps_the_server_let_slip
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DAIRCLIENT=$<TARGET_FILE:glideslope_cli>
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_giving -DPORT=25048 -DSCENE=lost
+        -DGIVING=600 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_stovl_join.cmake)
+set_tests_properties(the_client_with_the_window_joining_an_f35b_mid_bank_whose_giving_is_held_five_seconds_flies_none_of_the_steps_the_server_let_slip
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_stovl_join_giving)
 # **And told nothing of what the server holds her on** (`GIVEN_STATE`
 # unsaid): it says it flew no steps owed. See cmake/client_stovl_join.cmake.
 add_test(NAME the_client_with_the_window_joining_an_f35b_mid_bank_told_nothing_of_what_the_server_holds_her_on_says_it_flew_no_steps_owed

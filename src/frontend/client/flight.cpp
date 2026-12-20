@@ -391,7 +391,7 @@ std::size_t Flight::adopt_to_now(const sim::Motion& motion,
     }
     const auto size = static_cast<long long>(gone_by_.size());
     const std::optional<long long> owed = frontend::steps_owed_on_law(
-        size, began - gone_by_.begin(), law->motion.steps_into_input, size);
+        size, began - gone_by_.begin(), law->motion.steps_into_input, 0, size);
     const auto flown = static_cast<std::size_t>(owed.value_or(0));
     for (std::size_t i = gone_by_.size() - flown; i < gone_by_.size(); ++i) {
         const std::uint64_t step = prediction_->steps();

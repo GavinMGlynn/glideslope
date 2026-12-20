@@ -72,6 +72,14 @@
 #              that input. B joins at the same loading. Her selector worked
 #              out from `LAW_STATE` is off; the server holds it on.
 #
+# **And with B's giving held 600 steps** (`-DGIVING=600`), as
+# server_stovl_join.cmake builds it: the server lets at least 180 slip as it
+# gives B her aircraft on A's key, and B takes off what it says it let slip
+# while it held her (since protocol 41). Its clocks' difference, first
+# known, within 12 steps of her law's, as the lost scene's; -180 not taking
+# them off (docs/status/
+# 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
+#
 # In both, as in the lost scene, B's first input and the steps owed it
 # flew must be the server's held line whole - levers, brakes and selector
 # - and her pitch within half a degree over at least 600 updates.
@@ -115,6 +123,10 @@ port_lock_hold(${_relay})
 set(_player "e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26")
 set(_lose)
 set(_b_extra)
+set(_giving)
+if(DEFINED GIVING)
+    set(_giving --test-hold-giving ${GIVING} --test-say-slipped)
+endif()
 set(_shot_at 120)
 set(_loading --loading vertical_landing)
 set(_a_does --stovl-bank-at 2100 --leave-once-bank-held)
@@ -147,11 +159,22 @@ execute_process(
             ${_a_does} --no-goodbye --done "${_gone}"
             --heard "${_heard_a}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
-            --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
+            --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}" ${_giving}
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900 ${_lose}
     RESULT_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
+# **The giving held up, for A's join and for B's on her key**: counted, not
+# believed.
+if(DEFINED GIVING)
+    string(REGEX MATCHALL "held the giving of a player's aircraft up for ${GIVING} steps"
+           _held_givings "${_out}${_err}")
+    list(LENGTH _held_givings _givings)
+    if(NOT _givings EQUAL 2)
+        message(FATAL_ERROR "the server said ${_givings} givings held up for ${GIVING} steps, "
+                            "not A's and B's:\n${_err}")
+    endif()
+endif()
 if(NOT EXISTS "${_shot}")
     if(_err MATCHES "no GPU|could not|device")
         glideslope_cannot_draw("${_err}")
@@ -321,6 +344,20 @@ endif()
 # (docs/status/2026-12-15-the-window-counts-the-steps-owed-at-a-join-from-its-initiation.md).
 # Counted from its first copy, lost, not the copy the server heard, it was
 # some 30 steps from it (2026-12-16).
+# **And what B was told the server let slip while it held her**: at least
+# the 180 a giving held 600 steps, past the 420 caught up, lets slip.
+if(DEFINED GIVING)
+    if(NOT _said MATCHES "glideslope: stovl: joined under her law, the server said ([0-9]+) steps let slip while it held her")
+        message(FATAL_ERROR "B did not say what the server let slip while it held her:\n${_said}")
+    endif()
+    set(_told_slipped "${CMAKE_MATCH_1}")
+    message(STATUS "the giving held ${GIVING} steps twice; B was told ${_told_slipped} let slip")
+    if(_told_slipped LESS 180)
+        message(FATAL_ERROR "B was told ${_told_slipped} steps let slip while the server held "
+                            "her, not the 180 or more a hold of ${GIVING} lets slip: the scene "
+                            "does not test counting them:\n${_said}")
+    endif()
+endif()
 if(SCENE STREQUAL "lost")
     if(NOT _said MATCHES "glideslope: stovl: its clocks' difference, first known, (-?[0-9]+) steps from the law's")
         message(FATAL_ERROR "B did not say its clocks' difference from her law's step:\n${_said}")

@@ -76,6 +76,7 @@ void write_own_motion(Writer& w, const OwnMotion& m) {
         w.f32(v);
     }
     w.u16(m.steps_into_input);
+    w.u16(m.slipped_into_input);
     w.f32(m.stovl_height_asked_ft);
     // Its flag, and the value - nought when there is none, so that what
     // is read writes back to the same bytes.
@@ -107,6 +108,7 @@ bool read_own_motion(Reader& r, OwnMotion& m) {
         v = r.f32();
     }
     m.steps_into_input = r.u16();
+    m.slipped_into_input = r.u16();
     m.stovl_height_asked_ft = r.f32();
     const std::uint8_t has_integral = r.u8();
     const float integral = r.f32();

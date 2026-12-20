@@ -201,6 +201,12 @@ Said first, because a transport's limits matter more than its features.
   answer, on its clock, from that update's step (below), so that a client
   joining on her levers beside a server behind real time counts the steps
   it owed then, catches up after, and let slip since.
+  Version `29` is on the same ground, and is the first whose own motion
+  says, beside the steps the server flew her on her newest input, the steps
+  it let slip while it flew them (below, "State updates"), so that a client
+  joining under her law, counting on its own clock from her initiation,
+  does not fly steps the server never flew; so do the own motions in
+  `LAW_STATE` and `GIVEN_STATE`.
 - **It does not authenticate a person.** It authenticates a key. Who holds
   that key is the lobby's business.
 
@@ -211,7 +217,7 @@ Every datagram begins with the same 6 bytes.
 | offset | size | field | value |
 | --- | --- | --- | --- |
 | 0 | 4 | magic | `47 4C 44 53`, the ASCII `GLDS` |
-| 4 | 1 | version | `28` |
+| 4 | 1 | version | `29` |
 | 5 | 1 | type | see below |
 
 The body follows immediately, and what it is depends on the type.
@@ -258,7 +264,7 @@ A reason a client does not know is read as `UNKNOWN`, so `DROPPED`, added
 after the other six, and `WRONG_LAYOUT`, after it, are refused as an unknown
 reason by a client older than each: it still stops that client's attempt.
 
-A `REFUSAL` is always 7 bytes - the envelope, with this version, `28`, and
+A `REFUSAL` is always 7 bytes - the envelope, with this version, `29`, and
 type `04`, then the reason - whatever the datagram it answers said its version
 was. The server sends one:
 
@@ -1294,7 +1300,7 @@ arrives**, and draws her from the updates meanwhile.
 | `u8` | her number, as the state update's |
 | `f64` | the simulation's clock at that step, seconds |
 | `u32` | the newest input sequence from this client the server has applied |
-| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the last of the told values: 109 bytes |
+| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the last of the told values: 111 bytes |
 | `u8` | the law's stage: `00` wing-borne, `01` converting, `02` jet-borne, `03` hovering |
 | `u8` | flags: `01` a wing-borne autopilot flies her; `02` the law has been asked which way to go; `04` it was last asked for a hover (only with `02`); `08` the lever is latched at the selection; `10` the hover law follows (exactly when the stage is `03`); `20` that hover law is flying a ground speed asked (only with `10`); `40` the selector is held as it was when she was taken back or over; `80` while it is, she is held in STOVL mode - her law was last asked for a hover, or not yet asked, at the take-back - and not, converting back (only with `40`) |
 | `f64` | the height above the ground the law is asked to hold, feet |
@@ -1328,7 +1334,7 @@ arrives**, and draws her from the updates meanwhile.
 | `f64` x31 | in order: the most it may climb, holding a speed, ft/min; her airspeed a step ago, knots; that airspeed's smoothed trend, knots a second; what a turn may still spend, knots; the bank asked, degrees; its bank integral, degrees; the most bank she sustains, degrees, never under `0`; her energy at the turn's start, feet; her energy a step ago, feet; its smoothed rate, ft/min; the pitch asked, degrees; the speed asked raised for a nose at its stop, knots; its speed-on-elevator integral, degrees; the sink added while the speed came too slowly, ft/min; how long it has unloaded the wing, seconds; the angle of attack's smoothed trend, degrees a second; the lift coefficient's smoothed trend, a second; the angle of attack a step ago, degrees; the lift coefficient a step ago; the greatest lift coefficient seen; the angle of attack it came at, degrees; the flaps and gear it was seen with, as the flaps' degrees and ten times the gear's position (0 up, 1 down); its elevator trim; its aileron trim; its rudder integral; the yaw rate's slow part, degrees a second; its throttle integral; how much of the engaging offsets is left, 1 to 0; the aileron's offset; the elevator's; the rudder's |
 | `u16` | its flags: `0001` its climb loop is still to be seeded; `0002` it holds the speed, not the height; `0004` it took that up early, before the throttle's stop; `0008` the turn has spent what it may; `0010` the nose is at its highest pitch; `0020` the speed was on the elevator a step ago; `0040` it is unloading the wing; `0080` that unloading was released; `0100` a stall's entry is past the lift's peak; `0200` the wing was seen to stall; `0400` it is still to take its first step |
 
-It is 405 bytes, 461 hovering, and 655 with a wing-borne autopilot - which a
+It is 407 bytes, 463 hovering, and 657 with a wing-borne autopilot - which a
 client makes on the law's last controls and puts these on, and whose commands
 are then the server's, bit for bit, on the same aircraft. **It does not say**
 the controls the law does not move (the mixture, the
@@ -1403,7 +1409,7 @@ another.
 | `u16` | how many this part carries |
 | | in the first part alone: |
 | `u32` | the newest input sequence from this client the server has applied |
-| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the last of the told values: 109 bytes |
+| | her own motion, every field as "State updates" writes it after its `01` flag, from her position to the last of the told values: 111 bytes |
 | `u8` | how many engines, at most 8 engines; and each: |
 | `u8` | flags: `01` it has an N1; `02` an N2; `04` a manifold pressure; `08` a phase |
 | `u8` | its phase as JSBSim numbers a turbine's or turboprop's: `0` off, `1` running, `2` spinning up, `3` starting, and a turbine's `4` stalled, `5` seized, `6` trim, a turboprop's `4` trim; `00` without the flag `08`. A client refuses a phase its model's engine has none of: past `04` for a turboprop, any for a piston |
@@ -1900,6 +1906,7 @@ prediction can be put right (see "Predicting your own aircraft" below):
 | `f32` x3 | its velocity relative to the Earth along its own axes - forward, right, down - metres a second |
 | `f32` x3 | its rotation rates about those axes - roll, pitch, yaw - radians a second |
 | `u16` | how many steps of 1/120 s the server had flown it on the newest input it had applied, when it took this motion - or, its client having taken it back or taken it over with its own flown by the AI, since it let the newest one go - from `0000`, the input applied and not yet flown, to `FFFF`, which is that many or more |
+| `u16` | how many steps the server let slip while it flew those: steps that came due on its clock, behind real time past what it would catch up, and that it never flew - counted from the same input, or the same input let go, as the steps before it, from `0000` to `FFFF`, which is that many or more (since `29`) |
 | `f32` | the height above the ground beneath her that her STOVL transition law is asked to hold, feet, when it took this motion - or exactly -1 when no such law flies her lift system (since `0D`) |
 | `u8` | `01` if her STOVL law's wing-borne autopilot's pitch integral follows, `00` only when no wing-borne autopilot is flying her: no law, or a law flying her jet-borne, hovering, or converting back from jet-borne (since `0D`) |
 | `f32` | that pitch integral, degrees - or `00 00 00 00`, every bit nought, when the flag before it is `00` (since `0D`) |
@@ -1915,6 +1922,19 @@ other than `00` or `01`, a speed capture's past `03`, a count of values past
 counted, or a height asked below nought other than exactly -1, or a pitch
 integral with a height of -1, or anything but nought after a `00` pitch
 integral flag or in a slot past the count, makes the packet unreadable.
+
+**The steps let slip** (since `29`) are what a client counting on its own
+clock cannot tell from steps flown. A client joining under her law counts
+the steps the server has held her since it heard her initiation by the time
+since it sent it, and the server flies none of those it lets slip: an input
+sent now is due where the server's clock is, the wall's less what it let
+slip. With a giving held 600 steps and 180 of them let slip, both clients
+flew 179 and 180 steps more than the server had. So a client takes them off
+its count. **What it does not claim**: steps let slip after this motion
+was taken are not in it - a client counting from an older word is that much
+long - nor is a server's delay in reading the input. A server catching up
+flies what it owes, and catching up is not slipping. A client that does not
+join under her law may read it and need not use it.
 
 **The height asked, the pitch integral and the speed capture are what a predicting client
 cannot work out for itself.** In STOVL mode the pilot's stick asks a height,
@@ -2044,7 +2064,7 @@ the server's to hand out.
 **20 aircraft is the most one can hold**, which is the four players
 `--players` allows and the sixteen AI aircraft `--ai` allows. A packet that
 full, with the client's own motion and a watched aircraft's controls, is
-1,159 bytes, and 1,189 with the
+1,161 bytes, and 1,191 with the
 envelope and the sealing in front of it, inside the 1,232 a datagram holds; a test fills one to its limits and
 holds it to that. Each aircraft's four surfaces would not have fitted
 twenty times beside its velocity's three `f32`s: 1,273 bytes sealed.

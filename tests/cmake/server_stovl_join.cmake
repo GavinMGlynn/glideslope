@@ -95,6 +95,19 @@
 # past its 5.6 m (20.1 and 9.0 m), a bound of the join scene's this scene
 # shares and the plan's item names.
 #
+# **And with B's giving held 600 steps** (`-DGIVING=600`, the server's
+# `--test-hold-giving`, `--test-say-slipped` saying what it let slip): the
+# server is held up 5 s as it gives B her aircraft on A's key (and as it
+# gave A hers), and owing more than the 420 steps it catches up, lets at
+# least 180 slip. B counts the steps owed at her join on its own clock from
+# her initiation, which counts those as flown; it takes off what the server
+# says it let slip while it held her (net::OwnMotion::slipped_into_input,
+# since protocol 41), and says what it was told. **What must hold** besides:
+# both givings held, B told at least 180 let slip, and its clocks'
+# difference, first known, within 12 steps of her law's, as the lost scene's.
+# Not taking them off, it was -179 (docs/status/
+# 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
+#
 # **What must hold**: no wreck; the server said her law to B once
 # (`aircraft N's STOVL law told to its client`), B heard it and began its
 # prediction on it - jet-borne with the 20 degrees of bank held - and from
@@ -179,6 +192,10 @@ port_lock_hold(${_relay})
 set(_player "e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26")
 set(_b_flies --predict --stovl-land --stovl-level --until-compared 750 --heard "${_heard_b}")
 set(_lose)
+set(_giving)
+if(DEFINED GIVING)
+    set(_giving --test-hold-giving ${GIVING} --test-say-slipped)
+endif()
 if(SCENE STREQUAL "lost")
     # **The first sealed datagrams from the server lost on their way to B**:
     # its first updates, and the law told with them, sent again by the
@@ -218,7 +235,7 @@ execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" ${_b}
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" ${_a}
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
-            --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
+            --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}" ${_giving}
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900 ${_lose}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -229,6 +246,28 @@ if(_rcs)
 endif()
 if(_out MATCHES "is a wreck" OR _err MATCHES "is a wreck")
     message(FATAL_ERROR "an aircraft was a wreck:\n${_out}\n${_err}")
+endif()
+# **The giving held up, for A's join and for B's on her key**: counted, not
+# believed; and what B was told the server let slip while it held her, at
+# least the 180 a hold of 600 steps past the 420 caught up must let slip.
+if(DEFINED GIVING)
+    string(REGEX MATCHALL "held the giving of a player's aircraft up for ${GIVING} steps"
+           _held_givings "${_out}${_err}")
+    list(LENGTH _held_givings _givings)
+    if(NOT _givings EQUAL 2)
+        message(FATAL_ERROR "the server said ${_givings} givings held up for ${GIVING} steps, "
+                            "not A's and B's:\n${_err}")
+    endif()
+    if(NOT _err MATCHES "glideslope_cli: joined under her law, the server said ([0-9]+) steps let slip while it held her")
+        message(FATAL_ERROR "B did not say what the server let slip while it held her:\n${_err}")
+    endif()
+    set(_told_slipped "${CMAKE_MATCH_1}")
+    message(STATUS "the giving held ${GIVING} steps twice; B was told ${_told_slipped} let slip")
+    if(_told_slipped LESS 180)
+        message(FATAL_ERROR "B was told ${_told_slipped} steps let slip while the server held "
+                            "her, not the 180 or more a hold of ${GIVING} lets slip: the scene "
+                            "does not test counting them:\n${_err}")
+    endif()
 endif()
 if(SCENE STREQUAL "lost" AND NOT "${_out}${_err}" MATCHES "impair: 6 of the first 6 sealed datagrams from the server dropped")
     message(FATAL_ERROR "the relay did not drop the first six sealed datagrams:\n${_out}\n${_err}")

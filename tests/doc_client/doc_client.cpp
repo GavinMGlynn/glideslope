@@ -110,11 +110,13 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // and the watched controls to say the one they answer, and on 2026-12-18 to
 // 27, when the own motion came to tell values of her
 // flight controls, which this client skips, and on 2026-12-18 to 28, when
-// the watched controls came to say where the server read that asking: the
-// document gives the envelope's version as `28`. A test
+// the watched controls came to say where the server read that asking, and
+// on 2026-12-20 to 29, when the own motion came to say the steps the server
+// let slip, which this client skips: the
+// document gives the envelope's version as `29`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x28;
+constexpr std::uint8_t kVersion = 0x29;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -658,6 +660,9 @@ std::optional<StateUpdate> read_state(std::span<const std::uint8_t> pt) {
         for (int j = 0; j < 10; ++j) static_cast<void>(r.f32());  // attitude, velocity, rates
         // Added when TRANSPORT.md added it (2026-09-27): how many steps into
         // its newest input the server had flown it.
+        static_cast<void>(r.u16());
+        // And, added on 2026-12-20 (version 29), the steps it let slip
+        // while it flew them.
         static_cast<void>(r.u16());
         // Added when TRANSPORT.md added it (2026-10-15, version 0D): the
         // height her STOVL law holds. The client does not predict.
