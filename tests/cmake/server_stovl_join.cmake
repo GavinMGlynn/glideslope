@@ -3,7 +3,7 @@
 #
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
-#         -DWORK=<scratch> -DPORT=<a port> -DSCENE=join
+#         -DWORK=<scratch> -DPORT=<a port> -DSCENE=join [-DSLIPPED=ON]
 #         -P server_stovl_join.cmake
 #
 # **Built, not hoped for.** The server and plan of server_stovl_at_once.cmake.
@@ -193,6 +193,12 @@ set(_player "e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26")
 set(_b_flies --predict --stovl-land --stovl-level --until-compared 750 --heard "${_heard_b}")
 set(_lose)
 set(_giving)
+# **SLIPPED, a server letting steps slip once she is flying** (see the
+# worst's bound below).
+set(_slipping)
+if(SLIPPED)
+    set(_slipping --test-slip 8 100 --test-slip-past-joins)
+endif()
 if(DEFINED GIVING)
     set(_giving --test-hold-giving ${GIVING})
 endif()
@@ -236,7 +242,7 @@ execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" ${_a}
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --players 2 --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}" ${_giving}
-            --test-say-slipped
+            --test-say-slipped ${_slipping}
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 900 ${_lose}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -494,36 +500,65 @@ endif()
 if(_compared LESS 750)
     message(FATAL_ERROR "only ${_compared} updates were compared:\n${_said}")
 endif()
-# **The worst within 5.6 m, but where the server let steps slip as she
-# was compared** - a busy machine's server too slow to catch up what it
-# owes (`--test-say-slipped` says each, `let N steps slip at T s`, on its
-# clock). Her client places the words after a slip by a figure held until
-# ten of its window are below it (sim::ClockDifference, the owner's choice,
-# 2026-11-22), so they are placed up to the slip's steps off, and their
-# error is that many steps' travel (frontend::AfterASlip): beside 40 busy
-# loops 20.1 and 9.0 m in two of six rejoin runs, the rest's worst 0.064 m.
-# So, the server having said a slip after the law she began on: the words
-# her client counts as after a slip within 5.6 m and 0.6 m (a step's travel
-# at 140 kt, over her most) for every step of the largest slip said since,
-# and every other word within 5.6 m as always (docs/status/
-# 2026-12-20-a-joiner-is-not-let-go-for-the-servers-own-giving.md). Without
-# a slip said, nothing is excused.
-string(REGEX MATCHALL "let [0-9]+ steps? slip at [0-9.]+ s" _slips "${_err}")
+# **The worst within 5.6 m, but for the words after a slip the server
+# says.** A server on a busy machine too slow to catch up lets steps slip,
+# and says each pass's (`--test-say-slipped`: `let N steps slip at T s`,
+# on its clock; a slip a test built is in that line too, and said apart
+# before it as `let N held-up steps slip at T s`, so only the first is
+# summed). Her
+# client places the words after a slip by a figure held until ten of its
+# window are below it (sim::ClockDifference, the owner's choice,
+# 2026-11-22). The figure can trail more than one slip at once (it moved 28
+# steps at once beside 40 busy loops), so those words may be off by every
+# step let slip since her law, and their error is that many steps' travel
+# (frontend::AfterASlip). **The bound**: where the server says a slip
+# after the law she began on, the words her client counts as after a slip
+# are held within 5.6 m plus her most travel in a step - which her client
+# measures from the server's own words, so wind, scene and speed are all
+# in it (0.76 to 0.86 m measured, some 180 kt over the ground: the 0.6 m
+# of 140 kt it once took was short) - times the sum of the steps said let
+# slip since. Every other word is held within 5.6 m. With no slip said,
+# every word is held within 5.6 m.
+#
+# **Built in every run of SLIPPED** (`-DSLIPPED=ON`, the join scene): every
+# 8 s on its clock the server runs nothing for 25, 50, 75 and then 100
+# steps' time in turn and lets them go (`--test-slip 8 100`). It does so
+# only once B has flown her ten seconds past her join, and never while a
+# client is joining or quiet (`--test-slip-past-joins`). Before that, slips
+# moved A's bank before she left and the count of a join's steps owed (a
+# 100-step slip in the rejoin's join placed her 98 steps off), which are
+# not this bound's. Slips of 5 to 20 steps left the words after them 2.0
+# to 2.6 m off on a quiet machine, inside the 5.6 m alone, so nothing
+# beyond it was tested; slips of up to 100 put them some 57 m off. The
+# built slips are counted, not believed: at least one after her law. Seen
+# red with her travel held to 0.1 m a step (docs/status/
+# 2026-12-20-a-joiner-is-not-let-go-for-the-servers-own-giving.md).
 string(REGEX MATCH "at ([0-9]+)\\.([0-9][0-9][0-9])" _ "${_law_told}")
 math(EXPR _law_ms "${CMAKE_MATCH_1} * 1000 + ${CMAKE_MATCH_2}")
-set(_most_slip 0)
-set(_slips_since 0)
-foreach(_slip IN LISTS _slips)
-    string(REGEX MATCH "let ([0-9]+) steps? slip at ([0-9]+)\\.([0-9][0-9][0-9])" _ "${_slip}")
-    set(_n "${CMAKE_MATCH_1}")
-    math(EXPR _at_ms "${CMAKE_MATCH_2} * 1000 + ${CMAKE_MATCH_3}")
-    if(_at_ms GREATER _law_ms)
-        math(EXPR _slips_since "${_slips_since} + 1")
-        if(_n GREATER _most_slip)
-            set(_most_slip "${_n}")
+# The steps a slip let go and its moment, in milliseconds of the server's
+# clock, for each line of the kind given.
+function(_slips_after_law regex out_n out_steps)
+    string(REGEX MATCHALL "${regex} slip at [0-9.]+ s" _lines "${_err}")
+    set(_n 0)
+    set(_steps 0)
+    foreach(_line IN LISTS _lines)
+        string(REGEX MATCH "let ([0-9]+) [^\n]* slip at ([0-9]+)\\.([0-9][0-9][0-9])" _ "${_line}")
+        set(_k "${CMAKE_MATCH_1}")
+        math(EXPR _at_ms "${CMAKE_MATCH_2} * 1000 + ${CMAKE_MATCH_3}")
+        if(_at_ms GREATER _law_ms)
+            math(EXPR _n "${_n} + 1")
+            math(EXPR _steps "${_steps} + ${_k}")
         endif()
-    endif()
-endforeach()
+    endforeach()
+    set(${out_n} ${_n} PARENT_SCOPE)
+    set(${out_steps} ${_steps} PARENT_SCOPE)
+endfunction()
+_slips_after_law("let [0-9]+ steps?" _slips_since _slipped_since)
+_slips_after_law("let [0-9]+ held-up steps" _built_since _built_steps)
+if(SLIPPED AND _built_since LESS 1)
+    message(FATAL_ERROR "the server let none of its built slips go after her law at "
+                        "${_law_ms} ms:\n${_err}")
+endif()
 if(NOT _said MATCHES "after a slip: [0-9]+ seen, ([0-9]+) updates compared after them, [^\n]*, the worst ([0-9]+)\\.([0-9][0-9][0-9]) m; the rest: ([0-9]+) updates, the worst ([0-9]+)\\.([0-9][0-9][0-9]) m")
     message(FATAL_ERROR "B did not say its words after a slip and the rest:\n${_said}")
 endif()
@@ -531,31 +566,37 @@ set(_after_n "${CMAKE_MATCH_1}")
 math(EXPR _after_mm "${CMAKE_MATCH_2} * 1000 + ${CMAKE_MATCH_3}")
 set(_rest_n "${CMAKE_MATCH_4}")
 math(EXPR _rest_mm "${CMAKE_MATCH_5} * 1000 + ${CMAKE_MATCH_6}")
-file(APPEND "${WORK}/figures.txt"
-     "figure (${_which}): ${_slips_since} slips said after her law, the largest ${_most_slip} "
-     "steps; ${_after_n} words after a slip, the worst ${_after_mm} mm; the rest ${_rest_n}, "
-     "the worst ${_rest_mm} mm\n")
-message(STATUS "${SCENE}: ${_slips_since} slips said after her law, the largest ${_most_slip} "
-               "steps; ${_after_n} words after a slip, the worst ${_after_mm} mm; the rest "
-               "${_rest_n}, the worst ${_rest_mm} mm")
-if(_slips_since EQUAL 0)
-    if(_worst_mm GREATER 5600)
-        message(FATAL_ERROR "the worst prediction error was ${_worst} m, over 5.6 m, and the "
-                            "server said no slip after her law:\n${_said}")
-    endif()
-else()
-    math(EXPR _after_bound_mm "5600 + 600 * ${_most_slip}")
-    if(_rest_mm GREATER 5600)
-        message(FATAL_ERROR "the worst prediction error outside the words after a slip was "
-                            "${_rest_mm} mm, over 5.6 m:\n${_said}")
-    endif()
-    if(_after_mm GREATER _after_bound_mm)
-        message(FATAL_ERROR "the worst prediction error after a slip was ${_after_mm} mm, over "
-                            "the ${_after_bound_mm} mm of the largest slip said since her law "
-                            "(${_most_slip} steps):\n${_said}")
-    endif()
+if(NOT _said MATCHES "her travel in a step, from the server's words compared: at most ([0-9]+)\\.([0-9][0-9][0-9]) m")
+    message(FATAL_ERROR "B did not say her travel in a step:\n${_said}")
 endif()
-if(_p95_mm GREATER 3400)
+math(EXPR _travel_mm "${CMAKE_MATCH_1} * 1000 + ${CMAKE_MATCH_2}")
+math(EXPR _after_bound_mm "5600 + ${_travel_mm} * ${_slipped_since}")
+file(APPEND "${WORK}/figures.txt"
+     "figure (${_which}): ${_slips_since} slips said after her law (${_built_since} built), "
+     "${_slipped_since} steps in all; her travel ${_travel_mm} mm a step; ${_after_n} words "
+     "after a slip, the worst ${_after_mm} mm of ${_after_bound_mm}; the rest ${_rest_n}, the "
+     "worst ${_rest_mm} mm\n")
+message(STATUS "${SCENE}: ${_slips_since} slips said after her law (${_built_since} built), "
+               "${_slipped_since} steps in all; her travel ${_travel_mm} mm a step; "
+               "${_after_n} words after a slip, the worst ${_after_mm} mm of "
+               "${_after_bound_mm}; the rest ${_rest_n}, the worst ${_rest_mm} mm")
+if(_slips_since EQUAL 0 AND _worst_mm GREATER 5600)
+    message(FATAL_ERROR "the worst prediction error was ${_worst} m, over 5.6 m, and the "
+                        "server said no slip after her law:\n${_said}")
+endif()
+if(_rest_mm GREATER 5600)
+    message(FATAL_ERROR "the worst prediction error outside the words after a slip was "
+                        "${_rest_mm} mm, over 5.6 m:\n${_said}")
+endif()
+if(_after_mm GREATER _after_bound_mm)
+    message(FATAL_ERROR "the worst prediction error after a slip was ${_after_mm} mm, over "
+                        "the ${_after_bound_mm} mm of the ${_slipped_since} steps let slip "
+                        "since her law at ${_travel_mm} mm a step:\n${_said}")
+endif()
+# **Not in SLIPPED**: its built slips make two words in three words after
+# a slip (500 of 750 beside 40 busy loops), each held by the bound above,
+# and its 95th percentile is theirs: 1.4 m quiet, 5.0 m beside load.
+if(NOT SLIPPED AND _p95_mm GREATER 3400)
     message(FATAL_ERROR "the 95th percentile was ${_p95_mm} mm, over 3.4 m:\n${_said}")
 endif()
 # **The lost scene's median, measured** (2026-10-29): see the header.

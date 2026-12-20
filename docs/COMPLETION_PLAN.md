@@ -2270,9 +2270,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [x] **The F-35B rejoin scene's worst prediction error beside load**: the
       S.23's joiner is no longer let go for the server's own giving (silence
       counted from her answer); the F-35B's words after a slip the server says
-      are held to 5.6 m plus 0.6 m a step of the slip, the rest to 5.6 m.
-      *Verification: both scenes green in six runs beside 40 busy loops, the
-      bounds stated.*
+      (built in every run) are held to 5.6 m plus her travel for every step
+      let slip, the rest to 5.6 m. *Verification: both scenes green in six
+      runs beside 40 busy loops, or the bounds measured and stated.*
 - [x] **The window's join counts only answers to askings it sent**: an
       answer numbered 0 or with a number it never sent is not taken, and it
       waits for a numbered one, where it once counted from the newest asking

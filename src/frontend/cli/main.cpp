@@ -3347,6 +3347,29 @@ public:
                     worst_error_at_s_ = local_s;
                 }
                 ++compared_;
+                // **Her travel in a step, from the server's words alone**:
+                // between two words compared, the distance the server says
+                // she moved over the steps between them, at most - her
+                // speed over the ground in metres a step, wind and all,
+                // which a word placed a step off is off by. Words whose
+                // steps are more than twelve apart are not a speed.
+                {
+                    const std::uint64_t word_step =
+                        glideslope::frontend::server_steps_of(state.simulation_time_s);
+                    if (last_word_step_ && word_step > *last_word_step_ &&
+                        word_step - *last_word_step_ <= 12) {
+                        const double moved = std::hypot(
+                            m.location_ecef_m[0] - last_word_where_[0],
+                            m.location_ecef_m[1] - last_word_where_[1],
+                            m.location_ecef_m[2] - last_word_where_[2]);
+                        most_step_travel_m_ = std::max(
+                            most_step_travel_m_,
+                            moved / static_cast<double>(word_step - *last_word_step_));
+                    }
+                    last_word_step_ = word_step;
+                    last_word_where_ = {m.location_ecef_m[0], m.location_ecef_m[1],
+                                        m.location_ecef_m[2]};
+                }
                 // Joined: in the pass it is put right in, it is the word
                 // put right from or one superseded (`joined words:`).
                 if (word.joined) {
@@ -4303,6 +4326,10 @@ public:
                       compared_, worst_error_m_, joining_.size(), worst_error_at_s_);
         lines.emplace_back(line);
         lines.emplace_back(after_a_slip_.said());
+        std::snprintf(line, sizeof line,
+                      "her travel in a step, from the server's words compared: at most %.3f m",
+                      most_step_travel_m_);
+        lines.emplace_back(line);
         if (air_flown_.steps() > 0) {
             lines.emplace_back(air_flown_.said());
         }
@@ -4769,6 +4796,8 @@ private:
         worst_error_m_ = 0.0;
         worst_error_at_s_ = 0.0;
         after_a_slip_ = {};
+        most_step_travel_m_ = 0.0;
+        last_word_step_.reset();
         worst_pitch_error_deg_ = 0.0;
         worst_pitch_placed_deg_ = 0.0;
         worst_pitch_steps_off_ = 0.0;
@@ -5838,6 +5867,10 @@ private:
     std::size_t steps_arriving_ = 0;
     double worst_arriving_mps_ = 0.0;
     double worst_error_at_s_ = 0.0;
+    // Her most travel in a step, from consecutive words compared.
+    double most_step_travel_m_ = 0.0;
+    std::optional<std::uint64_t> last_word_step_;
+    std::array<double, 3> last_word_where_{};
     std::size_t corrections_ = 0;
     std::size_t snapped_ = 0;
     double worst_correction_m_ = 0.0;

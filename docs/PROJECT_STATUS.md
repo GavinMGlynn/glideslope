@@ -298,8 +298,9 @@ right from a word older than one it already has, and in a run whose server
 slips 5 to 20 steps every 8 s the words within 4 s after each slip it says it
 made are held to 28 m, the rest to 5.6 m: twenty of twenty, idle and loaded;
 the plain run keeps 5.6 m on every word (2026-11-25); the F-35B join
-scenes hold the words after a slip their server says to 5.6 m and 0.6 m a
-step of it (6.2 m at worst in six loaded rejoins), and a joining client's
+scenes hold the words after a slip their server says to 5.6 m plus her
+own measured travel in a step for every step let slip since her law, with
+slips of up to 100 steps built in one scene (43 m at worst there), and a joining client's
 silence is counted from her answer, so a giving that takes longer than the
 timeout no longer lets her go and gives her the aircraft twice (2026-12-20). A client whose
 controls' layout - their names and order - is not its server's is refused
