@@ -305,6 +305,8 @@ std::optional<std::vector<std::uint8_t>> write_state(const StatePacket& state) {
     w.u8(static_cast<std::uint8_t>(Inside::state));
     w.f64(state.simulation_time_s);
     w.u32(state.last_input_applied);
+    w.u16(state.steps_owed);
+    w.u16(state.round_trip_steps);
     w.u8(state.your_aircraft);
     w.u8(static_cast<std::uint8_t>(state.aircraft.size()));
     for (const AircraftState& a : state.aircraft) {
@@ -741,6 +743,8 @@ std::optional<StatePacket> read_state(std::span<const std::uint8_t> body) {
     StatePacket out;
     out.simulation_time_s = r.f64();
     out.last_input_applied = r.u32();
+    out.steps_owed = r.u16();
+    out.round_trip_steps = r.u16();
     out.your_aircraft = r.u8();
     const std::uint8_t count = r.u8();
     if (!r.ok() || count > most_aircraft_in_a_state) {

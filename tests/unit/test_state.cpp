@@ -119,6 +119,34 @@ GLIDESLOPE_TEST(a_state_packet_written_and_read_back_is_the_same_packet) {
           "twenty-one aircraft is refused");
 }
 
+// **A state update says the steps the server owed and the round trip in its
+// head** (since protocol 42, docs/TRANSPORT.md "State updates"): after the
+// input applied, each a `u16`, least byte first, and read back as written -
+// none measured, `FFFF`, too.
+GLIDESLOPE_TEST(a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied) {
+    std::size_t walked = 0;
+    for (const std::uint16_t trip : {std::uint16_t{0x0056}, glideslope::net::no_round_trip}) {
+        StatePacket sent = a_packet(1);
+        sent.last_input_applied = 7;
+        sent.steps_owed = 0x1234;
+        sent.round_trip_steps = trip;
+        const auto bytes = write_state(sent);
+        check(bytes.has_value(), "it can be written");
+        check((*bytes)[13] == 0x34 && (*bytes)[14] == 0x12,
+              "the steps owed follow the input applied, least first");
+        check((*bytes)[15] == static_cast<std::uint8_t>(trip & 0xFF) &&
+                  (*bytes)[16] == static_cast<std::uint8_t>(trip >> 8),
+              "and the round trip them");
+        const auto back = read_state(all_of(*bytes));
+        check(back && back->steps_owed == 0x1234 && back->round_trip_steps == trip,
+              "and both read back as written");
+        ++walked;
+    }
+    check(walked == 2, "a round trip and none: both walked");
+    check(StatePacket{}.round_trip_steps == glideslope::net::no_round_trip,
+          "a packet says none measured until it is set");
+}
+
 // **A packet filled to its limits fits in one datagram**, with the envelope
 // and the sealing in front of it. If it did not, the server would silently
 // stop being able to say where everybody is on a full session.

@@ -112,11 +112,13 @@ constexpr std::array<std::uint8_t, 4> kMagic{0x47, 0x4C, 0x44, 0x53};
 // flight controls, which this client skips, and on 2026-12-18 to 28, when
 // the watched controls came to say where the server read that asking, and
 // on 2026-12-20 to 29, when the own motion came to say the steps the server
-// let slip, which this client skips: the
-// document gives the envelope's version as `29`. A test
+// let slip, which this client skips, and on 2026-12-21 to 2A, when the
+// state update came to say the steps the server owed and the round trip,
+// which this client skips: the
+// document gives the envelope's version as `2A`. A test
 // reads this line to keep the two together
 // (the_protocol_version_moves_with_the_collision_ground).
-constexpr std::uint8_t kVersion = 0x29;
+constexpr std::uint8_t kVersion = 0x2A;
 // The controls in an input frame, and the fingerprint of their layout - the
 // document's, for the twenty-one it names - which the initiation's payload
 // says first.
@@ -623,6 +625,11 @@ std::optional<StateUpdate> read_state(std::span<const std::uint8_t> pt) {
     if (r.u8() != kKindState) return std::nullopt;
     u.clock = r.f64();
     u.applied = r.u32();
+    // Added on 2026-12-21 (version 2A): the steps the server owed as it
+    // sent this, and this client's round trip as it measured it. This
+    // client does not predict.
+    static_cast<void>(r.u16());
+    static_cast<void>(r.u16());
     u.your_aircraft = r.u8();
     const std::uint8_t count = r.u8();
     if (count > 20) return std::nullopt;

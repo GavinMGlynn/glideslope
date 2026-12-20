@@ -35,17 +35,20 @@ off is 25 to 35 steps in 9 of the 12 runs: the relay's round trip (24 steps)
 and up to 11 more. The three outside it: -6, where the server let 76 steps
 slip between the word she began on and the one that placed her (its clock
 lost 104 on the wall's); and 46 and 61, not yet explained. So a count of
-`owed + round trip` at her word, in place of every input since her stay
-began, would have placed her 0 to +11 steps off in those nine, and -36, +16
-and +31 in the other three. That would still be out of the item's 6 steps in
-3 runs of 12.
+`owed + round trip` at her word (the relay's 24 steps), in place of every
+input since her stay began, would have placed her +1 to +11 steps off in
+those nine, and -30, +22 and +37 in the other three. That would still be out
+of the item's 6 steps in 5 runs of 12: those three, and run 1 none (+8) and
+run 3 held (+11). (Corrected from the review of #579: first written as 0 to
++11, -36, +16 and +31, and 3 of 12.)
 
 **Why the count is wrong now.** Quiet, she begins on her first word, and her
 inputs since her stay began are the round trip. Beside the loops she begins
 seconds later (the word she began on 2.0 to 5.4 s into the session, her
 model not yet built), and flies every input she sent after the one the word
 says applied - in most runs none was, and that is all of them, 163 to 324
-steps - while the server's word says nothing of how many steps it will fly
+steps; run 6 held, begun on a word with her 45th input applied, flew 27 and
+was placed -2 - while the server's word says nothing of how many steps it will fly
 before an input sent now is flown: its backlog. In 3 of the 6 runs traced
 with the server's own lines, the first of her inputs it flew - sent as her
 stay began - was flown 6, 25 and 111 steps after the word she began on: read
@@ -54,8 +57,10 @@ that word either.
 
 **The choice, by measurement.** Beginning her count on a word sent after
 her model is built does not help: the backlog is at whatever word she begins
-on (0 to 321 steps in these runs), and in runs with none owed she was still
--153 to -306 off from flying all her inputs since her stay began. The
+on (0 to 321 steps in these runs). Four runs had none owed: three of them
+(runs 1 to 3 without the giving held) were still -153 to -306 off from flying
+all her inputs since her stay began; the fourth, run 6 held, was -2, having
+flown only 27. The
 server's backlog at the word, told to her (a new field, protocol 42), with
 her count `owed + her round trip`, removes the hundreds of steps. A plain
 client still needs its round trip in steps from somewhere (the session's

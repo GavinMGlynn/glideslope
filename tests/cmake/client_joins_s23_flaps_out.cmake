@@ -78,7 +78,11 @@
 # or not. The scene says where her first words were placed and asserts her
 # catch-up at least the relay's trip less six steps, 18 (24 measured, as
 # before this was looked at: the plan's "a round trip behind" did not hold
-# here). Seen red with none of those inputs flown: none caught up. Asking
+# here). Seen red with none of those inputs flown: none caught up. And it
+# holds her first words within 6 steps of the word she began on, counted
+# from what the server owed at that word and her round trip (protocol 42,
+# below): 0 to +3 beside 40 busy loops in six runs, -1 and 0 quiet; seen red
+# with 20 steps too many counted, -21. Asking
 # for no levers, she begins her flaps where her model has them, so the
 # flaps are not held here: that is the levers' scenes' to hold.
 #
@@ -526,13 +530,26 @@ if(PLAIN)
         message(FATAL_ERROR "her prediction began catching up ${_caught_up} steps, not the "
                             "${_need} its round trip less six makes:\n${_said}")
     endif()
-    # **Her first words' placement is said, not held to 6 steps**: quiet it
-    # was 0 or -1 in every run; beside 40 busy loops on 20 threads it was
-    # 19, -137, -1, -209, -1 and 64 steps, and with the giving held 4, 4, 51,
-    # -307, 2 and -247 (2026-12-17) - a client late to begin, catching up
-    # hundreds of steps, placed past it (docs/status/
-    # 2026-12-17-the-command-line-client-counts-its-joins-from-the-asking-answered.md).
-    message(STATUS "plain: her first words placed ${_placed} steps from the word she began on")
+    # **Counted from what the server owed at her word and her round trip**
+    # (since protocol 42): she begins on a word seconds after her first
+    # beside a loaded machine, and the server says what it owed as it sent
+    # it and her round trip as its pings measured it. Every join here is
+    # counted so - the client says the word's two figures - and her first
+    # words are held to -6..+6 steps from the word she began
+    # on, the bound as measured beside 40 busy loops (docs/status/
+    # 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
+    # Before, counted as every input since her stay began, she was placed
+    # -306 to +182 steps off under that load.
+    if(NOT _said MATCHES "begun on a word owing ([0-9]+) steps, her round trip ([0-9]+) steps")
+        message(FATAL_ERROR "the client did not count her join from what the server owed at "
+                            "her word and her round trip:\n${_said}")
+    endif()
+    message(STATUS "plain: begun on a word owing ${CMAKE_MATCH_1} steps, her round trip "
+                   "${CMAKE_MATCH_2}; her first words placed ${_placed} steps from it")
+    if(_placed LESS -6 OR _placed GREATER 6)
+        message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
+                            "began on, outside -6..+6:\n${_said}")
+    endif()
     # Her flaps are the levers' scenes' to hold (above).
     return()
 endif()
