@@ -4,7 +4,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
 #         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DGIVING=<steps>]
-#         [-DAFTER=<s>] [-DDELAY=<ms>] [-DPLAIN=1]
+#         [-DAFTER=<s>] [-DDELAY=<ms>] [-DPLAIN=1] [-DTIMEOUT=<s>]
 #         -P client_joins_s23_flaps_out.cmake
 #
 # **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
@@ -47,6 +47,18 @@
 # (the relay's round trip), giving held or not; counted from her initiation,
 # 526 steps too far on, the server having let the held giving slip.
 
+# **With TIMEOUT, a giving held past the server's `--timeout`** (30 s
+# unless given; with GIVING, and one player, `--players 1`, the only way
+# the server takes a hold that long): the server reads nothing while it
+# gives her the aircraft, so that silence is its own. Counted from her
+# initiation, a giving as long as the timeout let her go in the pass that
+# admitted her - beside 40 busy loops her terrain took 27 s in a debug build,
+# and the giving was held twice in 3 of 12 runs, her client let go and
+# joining again. Counted from her answer, she is not let go: the scene
+# fails on any client let go for silence, and on the giving held more than
+# once (docs/status/
+# 2026-12-20-a-joiner-is-not-let-go-for-the-servers-own-giving.md).
+#
 # **With DELAY, a relay slower than a second's round trip** (`--delay` each
 # way, 100 ms unless given): at 600 ms her first asking for her levers is
 # answered 1.2 s after it went, after she has asked again (once a second),
@@ -159,6 +171,20 @@ set(_giving --test-say-owed)
 if(DEFINED GIVING)
     list(APPEND _giving --test-hold-giving ${GIVING} --test-say-slipped)
 endif()
+set(_timeout 30)
+if(DEFINED TIMEOUT)
+    # Built, not hoped for: the hold is past the timeout.
+    if(NOT DEFINED GIVING)
+        message(FATAL_ERROR "TIMEOUT is a giving held past it, and there is none without GIVING")
+    endif()
+    math(EXPR _held_ms "${GIVING} * 1000 / 120")
+    math(EXPR _timeout_ms "${TIMEOUT} * 1000")
+    if(NOT _held_ms GREATER _timeout_ms)
+        message(FATAL_ERROR "the giving is held ${_held_ms} ms, not past the ${TIMEOUT} s timeout")
+    endif()
+    set(_timeout ${TIMEOUT})
+    list(APPEND _giving --players 1)
+endif()
 # **WINDOW, the client with the window** (`--headless`, drawing offscreen),
 # joined as a person joins: it flies 30 s (its tick 3,600) and says where
 # her first words were placed, as glideslope_cli says it.
@@ -180,7 +206,7 @@ if(WINDOW)
                 --connect-wait 120 --after-ready "${_ready}" --shot "${_shot}" --shot-at 3600
                 --stdout "${_heard}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
-                --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
+                --data "${DATA}" --timeout ${_timeout} --store "${_store}" --ready-file "${_ready}"
                 --players-on-final YSSY/16R ${_slip} ${_giving}
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0
                 --loss 0 --seed 1 --until-input-ends --seconds 900
@@ -192,7 +218,7 @@ else()
                 --aircraft short_s23 ${_flies} --until-held ${_held_s}
                 --heard "${_heard}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
-                --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
+                --data "${DATA}" --timeout ${_timeout} --store "${_store}" --ready-file "${_ready}"
                 --players-on-final YSSY/16R ${_slip} ${_giving}
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${DELAY} --jitter 0
                 --loss 0 --seed 1 --until-input-ends --seconds 900
@@ -292,6 +318,12 @@ if(SLIPPING)
     set(_join_slip "${CMAKE_MATCH_1}")
     message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
                    "${CMAKE_MATCH_2} s on its clock")
+endif()
+# **Nobody let go for a silence**: with TIMEOUT, the server's own, as it
+# gave her the aircraft.
+if("${_out}${_err}" MATCHES "let go [^\n]* after [0-9.]+ s of silence")
+    message(FATAL_ERROR "a client was let go for silence (${CMAKE_MATCH_0}), the "
+                        "${_timeout} s timeout:\n${_err}")
 endif()
 # **The giving held up, once, for her one join**: counted, not believed.
 if(DEFINED GIVING)
