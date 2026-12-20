@@ -2267,12 +2267,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       +49 off; she begins 1.7 to 2.9 s late, and the server's backlog at
       her word, told to no plain client, is the likely term. *Verification: such a join, giving held 600 steps and none,
       within 6 steps beside 40 busy loops in 6 runs.*
-- [ ] **The F-35B rejoin scene's worst prediction error beside load**: her
-      first words held within 12 steps in six loaded runs, but her worst
-      error passed the join scene's 5.6 m in two (20.1 and 9.0 m); and the
-      S.23's held giving was held two or three times under load, the client
-      let go and joining again. *Verification: both scenes green in six
-      runs beside 40 busy loops, or the bounds measured and stated.*
+- [x] **The F-35B rejoin scene's worst prediction error beside load**: the
+      S.23's joiner is no longer let go for the server's own giving (silence
+      counted from her answer); the F-35B's words after a slip the server says
+      are held to 5.6 m plus 0.6 m a step of the slip, the rest to 5.6 m.
+      *Verification: both scenes green in six runs beside 40 busy loops, the
+      bounds stated.*
 - [x] **The window's join counts only answers to askings it sent**: an
       answer numbered 0 or with a number it never sent is not taken, and it
       waits for a numbered one, where it once counted from the newest asking
