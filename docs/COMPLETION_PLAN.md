@@ -2251,10 +2251,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       `--predict`): quiet, its inputs since its stay began are the round
       trip, placed 0 and -1 steps off. **Missing**: beside 40 busy loops it
       was placed up to 307 steps off, begun late with hundreds of steps to
-      catch up, so the 6 is not held. Not the slip (measured 2026-12-21):
-      what slipped was before her word, and runs with none were +182 and
-      +49 off; she begins 1.7 to 2.9 s late, and the server's backlog at
-      her word, told to no plain client, is the likely term. *Verification: such a join, giving held 600 steps and none,
+      catch up, so the 6 is not held. Measured 2026-12-21: the server's
+      backlog at her word, told to no plain client, less her catch-up is
+      her placing to within a round trip and 1 to 11 steps in 9 of 12
+      runs; counting it (protocol 42) would leave 3 of 12 still past 6. *Verification: such a join, giving held 600 steps and none,
       within 6 steps beside 40 busy loops in 6 runs.*
 - [x] **The F-35B rejoin scene's worst prediction error beside load**: the
       S.23's joiner is no longer let go for the server's own giving (silence
