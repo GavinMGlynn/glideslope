@@ -2259,7 +2259,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       was placed up to 307 steps off, begun late with hundreds of steps to
       catch up, so the 6 is not held. Not the slip (measured 2026-12-21):
       what slipped was before her word, and runs with none were +182 and
-      +49 off; she begins 1.7 to 2.5 s late, and the server's backlog at
+      +49 off; she begins 1.7 to 2.9 s late, and the server's backlog at
       her word, told to no plain client, is the likely term. *Verification: such a join, giving held 600 steps and none,
       within 6 steps beside 40 busy loops in 6 runs.*
 - [ ] **The F-35B rejoin scene's worst prediction error beside load**: her
