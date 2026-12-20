@@ -10,18 +10,21 @@ and it is not the cause.
 `client_joins_s23_flaps_out.cmake` beside 40 busy loops, three runs each, with
 diagnostic lines in `glideslope_cli` since taken out):
 - Placed, giving not held: -280, -306 and -153 steps from the word she began
-  on (300, 312 and 214 steps caught up).
+  on (312, 300 and 214 steps caught up).
 - Placed, giving held 600 steps: +182, +49 and -277.
 - Two of the held-giving runs had nothing slip after the server's start, and
   were still +182 and +49 off.
 - Where steps slipped (385 to 392), they slipped before the word she began
-  on, not after it; input 0's field said so. Taking them off the count would
-  leave her about +86 to +238 off.
+  on; input 0's field said so. Taking them off the count would leave her
+  about +86 to +238 off. One run (giving not held, -306) let 1,393 slip at
+  1.34 s, also before her start, and 7 after it (at 4.925 and 4.958 s, her
+  start at 4.04 s): too few to place her 306 steps off.
 
-**What the traces show instead.** She begins 1.7 to 2.5 s after the first
-word with her, because her model is not yet built (45 to 74 starts refused).
+**What the traces show instead.** She begins 1.7 to 2.9 s after the first
+word with her, because her model is not yet built (43 to 73 starts refused).
 By then the server is behind or catching up: with the giving held its clock
-runs 437 to 487 steps ahead of hers. A plain client is told nothing of what
+ran 437 to 487 steps ahead of hers in two runs (+182 and +49) and 51 to 102
+in the third (-277). A plain client is told nothing of what
 the server owes at that word, and that backlog is the likely missing term.
 Not yet shown: the backlog at her word set against each run's placing.
 
