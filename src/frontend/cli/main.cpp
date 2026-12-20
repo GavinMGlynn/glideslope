@@ -3095,9 +3095,12 @@ public:
                 levers_told_s_ = state.simulation_time_s;
                 // Where the server was, and when, as her levers were read:
                 // the pace it flies at is measured from here (join_pace).
-                levers_read_ = {static_cast<long long>(glideslope::frontend::server_steps_of(
-                                    state.simulation_time_s)),
-                                since_began()};
+                levers_read_s_ = since_began();
+                levers_first_trip_ =
+                    wall_step(since_began()) -
+                    glideslope::frontend::asked_step_answered(levers_asked_steps_,
+                                                             state.watched->asking)
+                        .value_or(wall_step(since_began()));
                 // **The round trip they took**: from the asking they answer -
                 // by its number, which they carry (since protocol 38), not
                 // the newest sent before they came - to now, on the clock
@@ -3119,14 +3122,17 @@ public:
             // between the two words said in the later one.
             if (levers_ && !prediction_ && state.watched &&
                 state.watched->aircraft == state.your_aircraft) {
-                // **In the server's steps** (frontend::join_pace): a server
-                // run slower than real time (`--test-pace`) flies fewer in
-                // the same round trip.
-                const double pace = glideslope::frontend::join_pace(
-                    levers_read_.first, levers_read_.second,
-                    static_cast<long long>(glideslope::frontend::server_steps_of(
-                        state.simulation_time_s)),
-                    since_began());
+                // **In the server's steps**, at the pace the word says the
+                // server flew over the asking's own span
+                // (frontend::join_pace_over_asking): a server run slower
+                // than real time (`--test-pace`) flies fewer in the same
+                // round trip.
+                const auto asked_at = glideslope::frontend::asked_step_answered(
+                    levers_asked_steps_, state.watched->asking);
+                const double pace = glideslope::frontend::join_pace_over_asking(
+                    state.watched->asked_due_on,
+                    wall_step(since_began()) - asked_at.value_or(wall_step(since_began())),
+                    levers_first_trip_);
                 levers_count_.word(levers_asked_steps_, state.watched->asking,
                                    wall_step(since_began()),
                                    state.watched->asked_due_on,
@@ -3137,7 +3143,7 @@ public:
             if (!prediction_) {
                 const auto model = models_.find(state.your_aircraft);
                 if (model != models_.end() && (!wants_levers() || levers_) &&
-                    (!levers_ || since_began() - levers_read_.second >= begin_held_s_)) {
+                    (!levers_ || since_began() - levers_read_s_ >= begin_held_s_)) {
                     // **A law flying her already**: not predicted until the
                     // server's `LAW_STATE` says the whole of it, and begun
                     // from that (law_told); drawn from the updates meanwhile.
@@ -5639,10 +5645,11 @@ private:
     // Her count on her levers, from the newest word read
     // (frontend::JoinLeversCount).
     glideslope::frontend::JoinLeversCount levers_count_;
-    // The server's step and this machine's clock as her levers were first
-    // read: the pace the server flies at over her flight's building is
-    // measured from them (frontend::join_pace).
-    std::pair<long long, double> levers_read_{0, 0.0};
+    // When her levers were first read, and the round trip of the asking they
+    // answered, in this machine's steps: the span the pace is measured over
+    // is the asking's, less this (frontend::join_pace_over_asking).
+    double levers_read_s_ = 0.0;
+    long long levers_first_trip_ = 0;
     // For a test (`--test-begin-held S`): her prediction is not begun until
     // S seconds after her levers were first read, as the window's is held
     // building her flight; the words go on being read and counted.
