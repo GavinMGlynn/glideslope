@@ -4032,7 +4032,7 @@ add_test(NAME a_client_joining_an_f35b_mid_bank_on_a_server_letting_steps_slip_h
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_slipped -DPORT=25110 -DSCENE=join
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_stovl_join_slipped -DPORT=24951 -DSCENE=join
         -DSLIPPED=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_join.cmake)
 set_tests_properties(a_client_joining_an_f35b_mid_bank_on_a_server_letting_steps_slip_holds_the_words_after_each_slip_to_her_travel_in_the_steps_let_slip
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
