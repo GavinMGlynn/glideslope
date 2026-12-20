@@ -300,16 +300,17 @@ GLIDESLOPE_TEST(a_state_packet_refuses_a_nan_and_an_infinity_in_every_field) {
                 if (field <= 12) {
                     at += (field - 10) * 8;
                 } else if (field == 23) {
-                    // Past the ten floats and the steps into the input.
-                    at += 3 * 8 + 10 * 4 + 2;
+                    // Past the ten floats, the steps into the input and
+                    // the steps let slip (since version 41).
+                    at += 3 * 8 + 10 * 4 + 2 + 2;
                     is_float = true;
                 } else if (field == 24) {
                     // Past the height asked and the pitch integral's flag.
-                    at += 3 * 8 + 10 * 4 + 2 + 4 + 1;
+                    at += 3 * 8 + 10 * 4 + 2 + 2 + 4 + 1;
                     is_float = true;
                 } else if (field >= 25) {
                     // Past the pitch integral and the speed held's flags.
-                    at += 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4 + 1 + (field - 25) * 4;
+                    at += 3 * 8 + 10 * 4 + 2 + 2 + 4 + 1 + 4 + 1 + (field - 25) * 4;
                     is_float = true;
                 } else {
                     at += 3 * 8 + (field - 13) * 4;
@@ -357,6 +358,7 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_clients_own_motion) {
     m.uvw_mps = {55.0F, 1.5F, -2.0F};
     m.pqr_radps = {0.01F, -0.02F, 0.03F};
     m.steps_into_input = 0x1234;
+    m.slipped_into_input = 0x5678;
     m.stovl_height_asked_ft = 1.5F; // 3F C0 00 00
     s.yours = m;
     const auto with = write_state(s);
@@ -369,8 +371,11 @@ GLIDESLOPE_TEST(a_state_packet_carries_the_clients_own_motion) {
     // integral's flag and value, nought with none (since version 13); and
     // last the speed held, nought with none (since version 32) - just before
     // the watched controls' flag.
-    check((*with)[with->size() - told_bytes - 21] == 0x34 && (*with)[with->size() - told_bytes - 20] == 0x12,
+    check((*with)[with->size() - told_bytes - 23] == 0x34 && (*with)[with->size() - told_bytes - 22] == 0x12,
           "the steps into the input follow the rates, least first");
+    // Then the steps let slip while it flew them (since version 41).
+    check((*with)[with->size() - told_bytes - 21] == 0x78 && (*with)[with->size() - told_bytes - 20] == 0x56,
+          "the steps let slip follow them, least first");
     check((*with)[with->size() - told_bytes - 19] == 0x00 && (*with)[with->size() - told_bytes - 18] == 0x00 &&
               (*with)[with->size() - told_bytes - 17] == 0xC0 && (*with)[with->size() - told_bytes - 16] == 0x3F,
           "the height asked follows them, an f32, least first");
@@ -865,7 +870,7 @@ glideslope::net::LawState law_converting() {
 
 // **A `LAW_STATE` is read exactly as written, or refused** (docs/TRANSPORT.md,
 // `LAW_STATE`): jet-borne, hovering and converting on a wing-borne autopilot,
-// each read back equal, at 405, 461 and 655 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
+// each read back equal, at 407, 463 and 657 bytes, and held selected (`80`). Then every refusal the document names, each built: a stage past
 // `03`; `80` without `40` (every bit of the flags is a flag); `04`
 // without `02`; `20` without `10`; a hover law where she is jet-borne and
 // none where she hovers; a value after an unset lever or selector flag
@@ -890,7 +895,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         LawState got;
         check(glideslope::net::read(b, got) && got == m,
               std::string(hovering ? "hovering" : "jet-borne") + " reads back as written");
-        check(b.size() == (hovering ? 461u : 405u),
+        check(b.size() == (hovering ? 463u : 407u),
               "its size is " + std::to_string(b.size()));
     }
     const LawState converting = law_converting();
@@ -899,7 +904,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         LawState got;
         check(glideslope::net::read(conv, got) && got == converting,
               "converting reads back as written, its autopilot with it");
-        check(conv.size() == 655u, "its size converting is " + std::to_string(conv.size()));
+        check(conv.size() == 657u, "its size converting is " + std::to_string(conv.size()));
         // Each flag alone, so that none is read as another.
         for (std::size_t i = 0; i < LawState::autopilot_flags; ++i) {
             LawState one = converting;
@@ -915,9 +920,9 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     }
     const std::vector<std::uint8_t> jet = bytes(law_example(false));
     const std::vector<std::uint8_t> hover = bytes(law_example(true));
-    constexpr std::size_t stage_at = 123;
-    constexpr std::size_t flags_at = 124;
-    constexpr std::size_t numbers_at = 125;
+    constexpr std::size_t stage_at = 125;
+    constexpr std::size_t flags_at = 126;
+    constexpr std::size_t numbers_at = 127;
     std::size_t cases = 0;
     const auto refuse = [&](std::vector<std::uint8_t> b, const std::string& what) {
         check(refused(std::move(b)), what + " is refused");
@@ -994,7 +999,7 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
         check(!glideslope::net::write_law_state(m).has_value(), "no law is not written");
         auto b = jet;
         const float minus_one = -1.0F;
-        std::memcpy(&b[80], &minus_one, 4);
+        std::memcpy(&b[82], &minus_one, 4);
         refuse(b, "a height asked of -1");
     }
     // The autopilot's part: after the law's 35 numbers, its 31 and its flags.
@@ -1058,11 +1063,12 @@ GLIDESLOPE_TEST(a_law_states_every_number_is_read_exactly_or_refused) {
     const std::vector<std::uint8_t> withi = bytes(with_integral);
     std::vector<std::size_t> f32_at;
     for (std::size_t i = 0; i < 10; ++i) f32_at.push_back(38 + 4 * i);
-    f32_at.push_back(80);
-    f32_at.push_back(85);
-    f32_at.push_back(90);
-    f32_at.push_back(94);
-    for (std::size_t i = 0; i < glideslope::net::most_told; ++i) f32_at.push_back(99 + 4 * i);
+    // Past the steps into the input and the steps let slip (since 41).
+    f32_at.push_back(82);
+    f32_at.push_back(87);
+    f32_at.push_back(92);
+    f32_at.push_back(96);
+    for (std::size_t i = 0; i < glideslope::net::most_told; ++i) f32_at.push_back(101 + 4 * i);
     for (const std::size_t at : f32_at) {
         for (const std::uint32_t bits : {0x7FC00000u, 0x7F800000u}) {
             auto b = withi;
@@ -1323,7 +1329,7 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
     using glideslope::frontend::steps_owed_on_law;
     constexpr long long most = 480;
     const auto owed = [](std::uint16_t into, long long now) {
-        return steps_owed_on_law(now, 1000, into, most);
+        return steps_owed_on_law(now, 1000, into, 0, most);
     };
     check(owed(0, 1024) == 24, "24 steps on from the input's own step");
     check(owed(10, 1024) == 14, "as far into it as the server had flown, less");
@@ -1333,6 +1339,54 @@ GLIDESLOPE_TEST(a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_
     check(!owed(65535, 1000 + 65535 + 24).has_value(),
           "a saturated count says nothing: caught up from it, the steps owed are unknown");
     check(!owed(65535, 1000 + 200000).has_value(), "nor when the AI flew her far longer");
+}
+
+// **A join under her law flies none of the steps the server let slip**
+// (frontend::steps_owed_on_law, net::OwnMotion::slipped_into_input, since
+// protocol 41). Built on a stated clock, in steps of the wall's: her client
+// sends its initiation at its step `began`; it reaches the server `out`
+// later, which holds her on her law from there, flies `into` steps of it and
+// lets `slipped` slip - due, never flown - and says so in the word her
+// client begins on, read `back` after it was sent. An input sent now reaches
+// the server `out` on, at its step due then: the wall's, less what it let
+// slip. So the steps owed are `out + back` - the round trip, no slip in
+// them - whatever was let slip. Every slip from none to a giving's 600 and
+// past, every flown count, and each round trip of a relay from none to
+// 600 ms each way, walked; and its edges, the count one short of saturated
+// and saturated. Counted without the slip, as before protocol 41, a giving
+// held 600 steps with 180 let slip flew 180 steps too many (docs/status/
+// 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
+GLIDESLOPE_TEST(a_join_under_her_law_flies_none_of_the_steps_the_server_let_slip) {
+    using glideslope::frontend::steps_owed_on_law;
+    constexpr long long most = 480;
+    constexpr long long began = -300;
+    std::size_t cases = 0;
+    std::size_t walked = 0;
+    for (const long long slipped : {0LL, 1LL, 12LL, 180LL, 600LL, 2358LL}) {
+        for (const long long into : {0LL, 1LL, 420LL, 4000LL}) {
+            for (const long long trip : {0LL, 12LL, 24LL, 144LL}) {
+                ++cases;
+                const long long out = trip / 2;
+                const long long back = trip - out;
+                const long long now = began + out + into + slipped + back;
+                const auto owed =
+                    steps_owed_on_law(now, began, static_cast<std::uint16_t>(into),
+                                      static_cast<std::uint16_t>(slipped), most);
+                check(owed == trip, "let slip " + std::to_string(slipped) + ", flown " +
+                                        std::to_string(into) + ", a round trip of " +
+                                        std::to_string(trip) + ": owed " +
+                                        (owed ? std::to_string(*owed) : "nothing") +
+                                        ", not the round trip");
+                ++walked;
+            }
+        }
+    }
+    check(cases == 6 * 4 * 4 && walked == cases,
+          "walked " + std::to_string(walked) + " of " + std::to_string(cases) + " cases");
+    check(steps_owed_on_law(1000 + 65534 + 24, 1000, 0, 65534, most) == 24,
+          "one short of saturated, the slip still counted");
+    check(!steps_owed_on_law(1000 + 65535 + 24, 1000, 0, 65535, most).has_value(),
+          "a saturated slip says nothing: the steps owed are unknown");
 }
 
 // **A join's first words are placed within -12 to +7 steps when her client

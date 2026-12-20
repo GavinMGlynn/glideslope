@@ -181,12 +181,28 @@ inline sim::Controller::LawState law_heard(const net::LawState& m) {
 // that - counted from an input from before the AI had flown her 546 s, a
 // prediction caught up from it flew up to `most` steps more than the server
 // had (the review of #502).
+//
+// **Less what the server let slip while it flew them**, `slipped_into`
+// (net::OwnMotion::slipped_into_input, since protocol 41): steps that came
+// due on its clock and were never flown, which a client's clock, counting
+// from her initiation, counts as flown. Joining under her law with a giving
+// held 600 steps, 180 of them let slip, both clients flew 179 and 180 steps
+// too many (docs/status/
+// 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md). A
+// count that is not a join's passes 0: its start is an input this client
+// sent on a clock paced by the server's words, which is not this count's
+// clock, and nothing has measured it. Nothing when it is saturated, as the
+// steps.
 inline std::optional<long long> steps_owed_on_law(long long now_step, long long began_step,
-                                                  std::uint16_t steps_into, long long most) {
-    if (steps_into == std::numeric_limits<std::uint16_t>::max()) {
+                                                  std::uint16_t steps_into,
+                                                  std::uint16_t slipped_into, long long most) {
+    if (steps_into == std::numeric_limits<std::uint16_t>::max() ||
+        slipped_into == std::numeric_limits<std::uint16_t>::max()) {
         return std::nullopt;
     }
-    return std::clamp(now_step - (began_step + static_cast<long long>(steps_into)), 0LL, most);
+    return std::clamp(now_step - (began_step + static_cast<long long>(steps_into) +
+                                  static_cast<long long>(slipped_into)),
+                      0LL, most);
 }
 
 // **The steps a prediction begun on her levers flies at a join** (glideslope_cli's

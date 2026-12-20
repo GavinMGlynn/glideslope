@@ -2232,12 +2232,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       after joining is 5 to 11 m where a take-over's is 0.024 mm.
       *Verification: a Learjet joined on final, given her engines, her first
       correction within a take-over's bound in five quiet runs; red as now.*
-- [ ] **A join under her law overshoots when her giving slips**: both
-      clients count her steps owed from her initiation, so steps the
-      server let slip are flown anyway (-179 and -180, 180 let slip).
-      Counting her levers' round trip instead was exact quiet but 342 to
-      920 off beside 40 busy loops, the server catching up after the word;
-      telling the two apart needs the server to say what it let slip.
+- [x] **A join under her law overshoots when her giving slips**: the
+      server now says in every own motion the steps it let slip while it
+      flew her (protocol 41), and both clients take them off their count
+      from her initiation.
       *Verification: an F-35B join with the giving held 600 steps, her
       clocks' difference within 12 of her law's; red as now.*
 - [x] **A levers request answered after it was sent again counts short**:

@@ -5089,14 +5089,23 @@ private:
         if (on_levers_joining) {
             owing = round_trip;
         } else if (on_law_joining) {
+            // **Less what the server says it let slip** while it held her
+            // (net::OwnMotion::slipped_into_input, since protocol 41): this
+            // clock counted those as flown, and a giving held 600 steps, 180
+            // let slip, flew 179 steps too many.
             owing = glideslope::frontend::steps_owed_on_law(
                 stepped_, initiated,
                 static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
+                law->motion.slipped_into_input,
                 static_cast<long long>(glideslope::sim::most_owed_at_a_join));
+            std::fprintf(stderr,
+                         "glideslope_cli: joined under her law, the server said %u steps let "
+                         "slip while it held her\n",
+                         static_cast<unsigned>(law->motion.slipped_into_input));
         } else if (law != nullptr && began == before_.end() && known != input_began_.end()) {
             owing = glideslope::frontend::steps_owed_on_law(
                 stepped_, known->second,
-                static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)),
+                static_cast<std::uint16_t>(std::min<std::size_t>(steps_into, 65535)), 0,
                 static_cast<long long>(glideslope::sim::most_unacknowledged));
         }
         if (owing) {

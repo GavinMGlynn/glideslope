@@ -2377,8 +2377,11 @@ static int run_program(int argc, char** argv) {
                 const auto since_initiated = static_cast<long long>(
                     (seconds_since_start() - initiated_s) *
                     static_cast<double>(glideslope::sim::steps_per_second));
+                // Less what the server says it let slip while it held her
+                // (since protocol 41): this clock counts those as flown.
                 const std::optional<long long> owed = glideslope::frontend::steps_owed_on_law(
                     since_initiated, 0, joined->law->motion.steps_into_input,
+                    joined->law->motion.slipped_into_input,
                     static_cast<long long>(glideslope::sim::most_owed_at_a_join));
                 const auto due = static_cast<std::size_t>(owed.value_or(0));
                 if (due <= flown) {
@@ -2406,6 +2409,9 @@ static int run_program(int argc, char** argv) {
                                                                f.stovl)
                     .c_str(),
                 flying_took_s * 1000.0);
+            std::printf("glideslope: stovl: joined under her law, the server said %u steps let "
+                        "slip while it held her\n",
+                        static_cast<unsigned>(joined->law->motion.slipped_into_input));
             std::fflush(stdout);
         } else if (online && joined && joined->law && flight && flight->predicting()) {
             // **Not told what the server holds her on** (`GIVEN_STATE`

@@ -192,7 +192,10 @@ only an answer to an asking it sent (2026-12-18), her first correction
 after joining said - 5 to 11 m, not yet a take-over's (2026-12-20); the
 command-line client's beside a loaded server counted from where the server
 says it read her asking (protocol 40, 2026-12-18), -1 to 25 steps off where
-it was -8 to 382, still past the plan's -12 to +7 in three of six runs - in every
+it was -8 to 382, still past the plan's -12 to +7 in three of six runs; and
+both clients' join under her law less the steps the server says it let slip
+while it held her (protocol 41, 2026-12-20), 0 to 1 steps off with a giving
+held 600 steps where they flew the 180 let slip, -180 and -179 - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

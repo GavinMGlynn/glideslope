@@ -524,7 +524,8 @@ void print_usage(std::FILE* out) {
         "                     aircraft's levers, before any word with them,\n"
         "                     for tests\n"
         "  --test-hold-giving STEPS  as a joining player is given her aircraft,\n"
-        "                     run nothing for STEPS steps' time more, for tests\n"
+        "                     or joins on a key that has one already, run\n"
+        "                     nothing for STEPS steps' time more, for tests\n"
         "  --test-say-slipped  say each time steps owed are let slip, for tests\n"
         "  --test-say-owed   say the steps owed as each state update is sent,\n"
         "                     for tests\n"
@@ -1355,16 +1356,30 @@ struct Connection {
     // does, and the client places the server's word on its own clock by it
     // (sim::Prediction).
     std::int64_t steps_into_input = 0;
+    // **And how many steps the server let slip while it flew them** (since
+    // protocol 41), which goes back with them: due on its clock, never
+    // flown. A client joining under her law counts the steps owed on its
+    // own clock from her initiation, and without this flew those as well
+    // (glideslope_cli's `start`, the window's join).
+    std::int64_t slipped_into_input = 0;
     // **The newest input heard and let go** - the AI flying her - for a
     // take-back or a take-over to count from (`counted_from_let_go`), and how
     // many steps have been flown since it was let go.
     std::uint32_t newest_let_go = 0;
     std::int64_t steps_since_let_go = 0;
+    std::int64_t slipped_since_let_go = 0;
     void let_go_input(std::uint32_t sequence) {
         if (sequence > newest_let_go) {
             newest_let_go = sequence;
             steps_since_let_go = 0;
+            slipped_since_let_go = 0;
         }
+    }
+    // **Steps let slip**: counted on the input it is flying and the one let
+    // go, as the steps flown are.
+    void let_slip(std::int64_t steps) {
+        slipped_into_input += steps;
+        slipped_since_let_go += steps;
     }
     // The controls last flown from one of its inputs, for `--test-say-controls`.
     std::optional<glideslope::net::ControlList> controls_flown;
@@ -6805,6 +6820,7 @@ void apply_input(Connection& c, Fleet& fleet) {
     if (newest && fleet.fly(c.aircraft, glideslope::sim::Controls::from_list(newest->controls))) {
         c.last_input_applied = newest->sequence;
         c.steps_into_input = 0;
+        c.slipped_into_input = 0;
     } else if (newest) {
         c.let_go_input(newest->sequence);
     }
@@ -6825,6 +6841,7 @@ void counted_from_let_go(Connection& c) {
     if (c.newest_let_go > c.last_input_applied) {
         c.last_input_applied = c.newest_let_go;
         c.steps_into_input = c.steps_since_let_go;
+        c.slipped_into_input = c.slipped_since_let_go;
     }
 }
 
@@ -6839,6 +6856,7 @@ void apply_due(Connection& c, Fleet& fleet, std::int64_t stepped, bool say) {
     } else if (due) {
         c.last_input_applied = due->sequence;
         c.steps_into_input = 0;
+        c.slipped_into_input = 0;
         if (say) {
             if (c.controls_flown && *c.controls_flown != due->controls) {
                 std::printf("a player's controls changed with input %u, flown from step %lld\n",
@@ -7055,8 +7073,27 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             std::find_if(connections.begin(), connections.end(), [&](const auto& other) {
                 return other.second.who == answer->session.theirs;
             });
+        // `--test-hold-giving`: **the giving made slow**, as a debug build
+        // loading her terrain makes it, and said, so that a test counts the
+        // hold it built - and on a key that has an aircraft already, joined
+        // on it again, so that a join under her law is held up as one given
+        // her (docs/status/
+        // 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
+        const auto hold_giving = [&] {
+            if (o.test_hold_giving_steps > 0) {
+                std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
+                    1000.0 * static_cast<double>(o.test_hold_giving_steps) /
+                    static_cast<double>(glideslope::sim::steps_per_second)));
+                std::fprintf(stderr, "held the giving of a player's aircraft up for %lld "
+                                     "steps\n",
+                             static_cast<long long>(o.test_hold_giving_steps));
+            }
+        };
         if (same_key != connections.end()) {
             c.aircraft = same_key->second.aircraft;
+            if (c.aircraft != glideslope::net::no_aircraft) {
+                hold_giving();
+            }
             // **And her place in the turns on final**, if the key is waiting
             // one: a session begun again while she waited would otherwise
             // have no aircraft and no turn to be given one in.
@@ -7078,17 +7115,7 @@ void take(glideslope::platform::UdpSocket& socket, const glideslope::net::KeyPai
             } else {
                 c.aircraft = fleet->give(*slot, asked, unreadable);
                 c.told_later = fleet->take_not_on_final();
-                // `--test-hold-giving`: **the giving made slow**, as a debug
-                // build loading her terrain makes it, and said, so that a
-                // test counts the hold it built.
-                if (o.test_hold_giving_steps > 0) {
-                    std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(
-                        1000.0 * static_cast<double>(o.test_hold_giving_steps) /
-                        static_cast<double>(glideslope::sim::steps_per_second)));
-                    std::fprintf(stderr, "held the giving of a player's aircraft up for %lld "
-                                         "steps\n",
-                                 static_cast<long long>(o.test_hold_giving_steps));
-                }
+                hold_giving();
                 c.slip_at_join = o.test_slip_at_join;
             }
         }
@@ -8153,6 +8180,9 @@ int run(const Options& o) {
                              static_cast<long long>(let), fleet->now_s(),
                              static_cast<long long>(slip_let));
             }
+            for (auto& connection : connections) {
+                connection.second.let_slip(slipped);
+            }
             if (slipped > 0 && o.test_say_slipped) {
                 // On the error stream: a test runs the server in a pipeline,
                 // whose output goes to the next program and is not read.
@@ -8192,6 +8222,9 @@ int run(const Options& o) {
                 const std::int64_t held_let = owed.let_slip(steps);
                 let += held_let;
                 slip_let += held_let;
+                for (auto& connection : connections) {
+                    connection.second.let_slip(let);
+                }
                 std::fprintf(stderr, "let %lld held-up steps slip at %.4f s, %lld in all\n",
                              static_cast<long long>(held_let), fleet->now_s(),
                              static_cast<long long>(slip_let));
@@ -8538,6 +8571,8 @@ int run(const Options& o) {
                 if (packet.yours) {
                     packet.yours->steps_into_input = static_cast<std::uint16_t>(
                         std::min<std::int64_t>(c.steps_into_input, 65535));
+                    packet.yours->slipped_into_input = static_cast<std::uint16_t>(
+                        std::min<std::int64_t>(c.slipped_into_input, 65535));
                 }
                 // **Given her while a law flies her** - joining, joining again
                 // on its key, taking her over or taking her back - her law's

@@ -167,6 +167,15 @@ struct OwnMotion {
     std::array<float, 3> pqr_radps{};
     // Steps of 1/120 s flown on `last_input_applied` when this was taken.
     std::uint16_t steps_into_input = 0;
+    // **And the steps the server let slip while it flew them** (since
+    // version 41): steps that came due on its clock and that it never flew,
+    // behind real time past what it catches up. A client counting the steps
+    // owed at a join on its own clock from her initiation counts these as
+    // flown, and flew them: 179 and 180 steps too far with a giving held 600
+    // steps and 180 let slip (docs/status/
+    // 2026-12-20-the-server-says-what-it-let-slip-and-a-join-counts-it.md).
+    // Saturates at 65,535, as the steps do.
+    std::uint16_t slipped_into_input = 0;
     // **The height above the ground her STOVL transition law is asked to
     // hold**, ft, when this was taken - or `no_stovl_law` when no law flies
     // her lift system (since version 13). Each end seeds it from her height
@@ -231,12 +240,12 @@ inline std::optional<double> stovl_pitch_integral(const OwnMotion& m) {
     return static_cast<double>(*m.stovl_pitch_integral_deg);
 }
 
-// The flag and the motion after it: three doubles, ten floats, the steps,
-// the height asked, the pitch integral's flag and value, and the speed held:
+// The flag and the motion after it: three doubles, ten floats, the steps
+// and the steps let slip, the height asked, the pitch integral's flag and value, and the speed held:
 // its two flags in a byte, and two floats; and the told values' count in a
 // byte, and `most_told` floats, nought past the count.
 inline constexpr std::size_t own_motion_bytes =
-    1 + 3 * 8 + 10 * 4 + 2 + 4 + 1 + 4 + 1 + 2 * 4 + 1 + most_told * 4;
+    1 + 3 * 8 + 10 * 4 + 2 + 2 + 4 + 1 + 4 + 1 + 2 * 4 + 1 + most_told * 4;
 
 // **The controls of the aircraft this client is watching** (`WATCH`), which
 // only its own state update carries: riding along in another aircraft shows
