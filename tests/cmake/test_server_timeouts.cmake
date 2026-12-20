@@ -70,15 +70,18 @@ endforeach()
 # 2026-12-17: client_joins_s23_flaps_out.cmake's server for the client with
 # the window, a long one; 95 and 83 since 2026-12-18:
 # server_lesson_off_step_loop.cmake's server, a long one; 96 and 84 since
-# 2026-12-19: server_stovl_law_both_ends.cmake's server, a long one).
-set(_expect_uses 96)
+# 2026-12-19: server_stovl_law_both_ends.cmake's server, a long one; 99, 84
+# and 15 since 2026-12-20: client_joins_s23_flaps_out.cmake's two servers
+# read as 30 or 4 each, and the dry run of a held giving past a 4 s timeout).
+set(_expect_uses 99)
 set(_expect_long 84)
-set(_expect_short 12)
+set(_expect_short 15)
 set(_expect_nonvalue 4)
 
 # **The named short uses**: "file|value|times|reason".
 set(_short_uses
     "cmake/client_joins_again.cmake|3|2|a client let go for its silence must notice and join again by itself (two servers)"
+    "cmake/client_joins_s23_flaps_out.cmake|4|2|a giving held 5 s past a 4 s timeout must not let its joiner go: the silence is the server's, not hers (SHORT_TIMEOUT, read on both its servers' lines)"
     "cmake/client_kept_while_away.cmake|2|1|a window kept away longer than the timeout must not be let go: the timeout is what it outlasts"
     "cmake/server_behind.cmake|3|1|a server made a quarter of real time must hear every client within the timeout, or let it go: the short one is the situation"
     "cmake/server_initiation_again.cmake|3|1|a silent client waits to be let go for silence, then its initiation is replayed"
@@ -88,6 +91,7 @@ set(_short_uses
     "cmake/server_stale_rejoin.cmake|3|1|a client let go with its updates held joins again against a session the server has let go"
     "cmake/server_timeout.cmake|0.5|1|it pins the timeout itself: a silent client is let go after the time given"
     "CMakeLists.txt|2.5|1|--dry-run on the server's own arguments: parsed, and listens on nothing, so no client waits"
+    "CMakeLists.txt|4|1|--dry-run of a held giving past its timeout with one player: listens on nothing, so no client waits"
     "CMakeLists.txt|0|1|--dry-run refusing a timeout of nothing: listens on nothing, so no client waits")
 
 # **The named non-value occurrences**: "file|text the line holds|what it is".

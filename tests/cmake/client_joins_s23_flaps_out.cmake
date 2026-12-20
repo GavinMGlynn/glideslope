@@ -4,7 +4,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DIMPAIR=<glideslope_impair> -DDATA=<data dir> -DCACHE=<downloads dir>
 #         -DWORK=<scratch> -DPORT=<a port> [-DSLIPPING=1] [-DGIVING=<steps>]
-#         [-DAFTER=<s>] [-DDELAY=<ms>] [-DPLAIN=1] [-DTIMEOUT=<s>]
+#         [-DAFTER=<s>] [-DDELAY=<ms>] [-DPLAIN=1] [-DSHORT_TIMEOUT=ON]
 #         -P client_joins_s23_flaps_out.cmake
 #
 # **With SLIPPING, on a server letting steps slip** (`--test-slip 0.5 200`),
@@ -47,8 +47,8 @@
 # (the relay's round trip), giving held or not; counted from her initiation,
 # 526 steps too far on, the server having let the held giving slip.
 
-# **With TIMEOUT, a giving held past the server's `--timeout`** (30 s
-# unless given; with GIVING, and one player, `--players 1`, the only way
+# **With SHORT_TIMEOUT, a giving held past the server's `--timeout`** (4 s,
+# where it is 30 otherwise; with GIVING, and one player, `--players 1`, the only way
 # the server takes a hold that long): the server reads nothing while it
 # gives her the aircraft, so that silence is its own. Counted from her
 # initiation, a giving as long as the timeout let her go in the pass that
@@ -172,17 +172,17 @@ if(DEFINED GIVING)
     list(APPEND _giving --test-hold-giving ${GIVING} --test-say-slipped)
 endif()
 set(_timeout 30)
-if(DEFINED TIMEOUT)
+if(SHORT_TIMEOUT)
+    set(_timeout 4)
     # Built, not hoped for: the hold is past the timeout.
     if(NOT DEFINED GIVING)
-        message(FATAL_ERROR "TIMEOUT is a giving held past it, and there is none without GIVING")
+        message(FATAL_ERROR "SHORT_TIMEOUT is a giving held past it, and there is none without GIVING")
     endif()
     math(EXPR _held_ms "${GIVING} * 1000 / 120")
-    math(EXPR _timeout_ms "${TIMEOUT} * 1000")
+    math(EXPR _timeout_ms "${_timeout} * 1000")
     if(NOT _held_ms GREATER _timeout_ms)
-        message(FATAL_ERROR "the giving is held ${_held_ms} ms, not past the ${TIMEOUT} s timeout")
+        message(FATAL_ERROR "the giving is held ${_held_ms} ms, not past the ${_timeout} s timeout")
     endif()
-    set(_timeout ${TIMEOUT})
     list(APPEND _giving --players 1)
 endif()
 # **WINDOW, the client with the window** (`--headless`, drawing offscreen),
@@ -319,7 +319,7 @@ if(SLIPPING)
     message(STATUS "the server held a slip of ${CMAKE_MATCH_1} steps at her join, "
                    "${CMAKE_MATCH_2} s on its clock")
 endif()
-# **Nobody let go for a silence**: with TIMEOUT, the server's own, as it
+# **Nobody let go for a silence**: with SHORT_TIMEOUT, the server's own, as it
 # gave her the aircraft.
 if("${_out}${_err}" MATCHES "let go [^\n]* after [0-9.]+ s of silence")
     message(FATAL_ERROR "a client was let go for silence (${CMAKE_MATCH_0}), the "

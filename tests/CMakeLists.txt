@@ -3291,14 +3291,14 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_flaps_out_slipp
 # server lets steps slip after the word she began on - and where the server
 # read her asking said right and counted exactly (the script says why; the
 # plan's -12 to +7 is the rule's, in the unit tests). Same script, GIVING;
-# and the giving held past the server's 4 s timeout (TIMEOUT), she is not
+# and the giving held past the server's 4 s timeout (SHORT_TIMEOUT), she is not
 # let go for the server's own silence.
 add_test(NAME a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving -DPORT=25094
-        -DGIVING=600 -DTIMEOUT=4 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+        -DGIVING=600 -DSHORT_TIMEOUT=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
 set_tests_properties(a_client_joining_a_short_s23_whose_giving_is_held_five_seconds_begins_her_flaps_out_and_says_where_her_first_words_were_placed
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_giving)
