@@ -2278,6 +2278,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       for half a second, and must have heard updates; 280 s is only the most. *Verification: with the
       server stopped six seconds as it admits the client, the three-second
       stay hears no update and is red, and the waiting one is green.*
+- [x] **The systemd test read its held seconds wrongly**: stripping the
+      zeros with a regex read 0.708 s as 78 ms, failing a client held 533 ms
+      (run 50542959613). *Verification: held seconds 0.175, 0.708, 12.034
+      and 280.500 read as their milliseconds, where the old reading gave 78
+      for 0.708; the test green on a local run.* Done 2026-12-20 (docs/status).
 
 ---
 

@@ -141,12 +141,18 @@ endif()
 if(NOT _err MATCHES "my aircraft heard from ([0-9.]+) s to ([0-9.]+) s")
     message(FATAL_ERROR "the client was never given her aircraft:\n${_err}${_out}")
 endif()
-# Printed with three decimals, so without the point they are milliseconds.
+# Printed with three decimals: whole seconds times 1000 plus the decimals,
+# read as "1ddd" less 1000 so a leading zero is no trouble. Not by
+# stripping zeros with a regex: CMake's REGEX REPLACE matches "^" again
+# after each replacement, which read 0.708 as 78 and failed a run held
+# 533 ms as -97 (run 50542959613).
 set(_from "${CMAKE_MATCH_1}")
 set(_to "${CMAKE_MATCH_2}")
 foreach(_v _from _to)
-    string(REPLACE "." "" ${_v} "${${_v}}")
-    string(REGEX REPLACE "^0+([0-9])" "\\1" ${_v} "${${_v}}")
+    if(NOT ${_v} MATCHES "^([0-9]+)\\.([0-9][0-9][0-9])$")
+        message(FATAL_ERROR "the client's held seconds ${${_v}} are not printed to three decimals:\n${_err}")
+    endif()
+    math(EXPR ${_v} "${CMAKE_MATCH_1} * 1000 + 1${CMAKE_MATCH_2} - 1000")
 endforeach()
 math(EXPR _held_ms "${_to} - ${_from}")
 if(_held_ms LESS 500)
