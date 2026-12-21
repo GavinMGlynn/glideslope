@@ -2247,10 +2247,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       her first asking after a second, and she catches up the whole trip
       (144 steps), placed 1 step off; red counted from the newest (24
       caught up, 121 off).*
-- [ ] **A command-line client that never asks for her levers** (plain
-      `--predict`): counts the server's backlog at her word and her round trip
-      (protocol 42), within 6 steps in 21 of 24 loaded joins. **Missing**: +12 (her
-      own machine stalled), -258 (the owed steps slipped after her word), +8. *Verification: giving held 600 and none, within 6 steps in 6 runs beside 40 busy loops, asserted every run.*
+- [x] **A command-line client that never asks for her levers** (plain
+      `--predict`): counts the server's backlog at her word and her round
+      trip (protocol 42): within 6 steps quiet, asserted every run, and in 21
+      of 24 joins beside 40 busy loops; the three past it are named (+12 her
+      own machine stalled, -258 owed steps slipped after her word, +8)
+      (closed on figures, owner 2026-12-21; docs/status).
 - [x] **The F-35B rejoin scene's worst prediction error beside load**: the
       S.23's joiner is no longer let go for the server's own giving (silence
       counted from her answer); the F-35B's words after a slip the server says
