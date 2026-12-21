@@ -939,9 +939,6 @@ void print_usage(std::FILE* out) {
         "                            --test-begin-held S (with --predict --from-held)\n"
         "                            begins the prediction S seconds after her\n"
         "                            levers were read, as a flight slow to build\n"
-        "                            --test-begin-held S (with --predict --from-held)\n"
-        "                            begins the prediction S seconds after her\n"
-        "                            levers were read, as a flight slow to build\n"
         "                            --stopped-once S MS (with --predict) runs\n"
         "                            nothing for MS milliseconds at S seconds on the\n"
         "                            session's clock, as a machine that stops it does,\n"
@@ -3127,12 +3124,9 @@ public:
                 // (frontend::join_pace_over_asking): a server run slower
                 // than real time (`--test-pace`) flies fewer in the same
                 // round trip.
-                const auto asked_at = glideslope::frontend::asked_step_answered(
-                    levers_asked_steps_, state.watched->asking);
-                const double pace = glideslope::frontend::join_pace_over_asking(
-                    state.watched->asked_due_on,
-                    wall_step(since_began()) - asked_at.value_or(wall_step(since_began())),
-                    levers_first_trip_);
+                const double pace = glideslope::frontend::join_pace_answered(
+                    levers_asked_steps_, state.watched->asking, wall_step(since_began()),
+                    state.watched->asked_due_on, levers_first_trip_);
                 levers_count_.word(levers_asked_steps_, state.watched->asking,
                                    wall_step(since_began()),
                                    state.watched->asked_due_on,
@@ -8320,6 +8314,11 @@ static int run_program(int argc, char** argv) {
                 }
                 if (args[i] == "--test-begin-held" && i + 1 < args.size()) {
                     connect_begin_held_s = std::strtod(std::string(args[++i]).c_str(), nullptr);
+                    if (!(connect_begin_held_s >= 0.0)) {
+                        std::fprintf(stderr, "glideslope_cli: --test-begin-held wants seconds, "
+                                             "none or more\n");
+                        return 2;
+                    }
                     continue;
                 }
                 if (args[i] == "--stopped-once" && i + 2 < args.size()) {
@@ -8877,6 +8876,11 @@ static int run_program(int argc, char** argv) {
             }
             if (connect_nan_at_s >= 0.0 && !predict) {
                 std::fprintf(stderr, "glideslope_cli: --test-nan-at needs --predict\n");
+                return 2;
+            }
+            if (connect_begin_held_s > 0.0 && !(predict && connect_from_held)) {
+                std::fprintf(stderr,
+                             "glideslope_cli: --test-begin-held needs --predict --from-held\n");
                 return 2;
             }
             if (connect_air.ground_held_steps > 0 && !predict) {

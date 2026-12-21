@@ -1634,6 +1634,52 @@ GLIDESLOPE_TEST(a_window_join_counted_from_the_word_begun_on_flies_the_servers_s
           "and nothing owed where the server read the asking a slow round trip back");
 }
 
+// **glideslope_cli's join counts at the pace the word says over her asking's
+// own span** (frontend::join_pace_over_asking, join_pace_answered, and the
+// pace given to JoinLeversCount::word): a server at 0.6 flew 576 steps
+// between reading her asking and the word, over a trip of 1,000 of this
+// client's steps less the first answer's 30, so its pace is 576 / 970, and the
+// count is that pace times the trip, less the 576, which is the round trip's
+// own steps: 18 here, however many seconds the flight was held. Counted at
+// pace 1 it was 424 (red, -395 placed in the scene). **Built**: a span under
+// a second (1), a negative span (1), an `asked_due_on` of 0 or more (1), a
+// word that says more flown than the span (clamped to 1), none flown (0), and
+// an asking not sent (1; one answering a number not sent counts from the
+// newest, and none asked at all is 1).
+GLIDESLOPE_TEST(a_clis_join_pace_is_the_steps_the_word_says_flown_over_her_askings_own_span) {
+    using glideslope::frontend::join_pace_answered;
+    using glideslope::frontend::join_pace_over_asking;
+    using glideslope::frontend::JoinLeversCount;
+    constexpr long long most = 1920;
+    const double pace = join_pace_over_asking(-576, 1000, 30);
+    check(std::abs(pace - 576.0 / 970.0) < 1e-12, "576 flown over 970 steps: " + std::to_string(pace));
+    JoinLeversCount paced;
+    const std::map<std::uint16_t, long long> asked{{1, 0}};
+    paced.word(asked, 1, 1000, -576, most, pace);
+    check(paced.owed() == std::optional<long long>(18),
+          "counted at that pace, her round trip's own 18 steps, not " +
+              std::to_string(paced.owed().value_or(-1)));
+    JoinLeversCount unpaced;
+    unpaced.word(asked, 1, 1000, -576, most);
+    check(unpaced.owed() == std::optional<long long>(424),
+          "and counted at 1, the 424 that placed her -395: " +
+              std::to_string(unpaced.owed().value_or(-1)));
+    check(std::abs(join_pace_over_asking(-100, 150, 30) - 100.0 / 120.0) < 1e-12,
+          "a span of exactly a second is measured");
+    check(join_pace_over_asking(-100, 149, 30) == 1.0, "one step under a second, at 1");
+    check(join_pace_over_asking(-576, 20, 30) == 1.0, "a negative span, at 1");
+    check(join_pace_over_asking(0, 1000, 30) == 1.0, "a word saying none flown, at 1");
+    check(join_pace_over_asking(40, 1000, 30) == 1.0, "and one saying the asking read after it, at 1");
+    check(join_pace_over_asking(-2000, 1000, 30) == 1.0, "more flown than the span, clamped to 1");
+    check(join_pace_over_asking(-1, 1000, 30) < 0.002, "and almost none flown, almost 0");
+    check(join_pace_answered({}, 1, 1000, -576, 30) == 1.0, "nothing asked, at 1");
+    check(join_pace_answered(asked, 1, 1000, -576, 30) == pace, "an asking sent, its own span");
+    check(join_pace_answered(asked, 9, 1000, -576, 30) == pace,
+          "one answering a number not sent counts from the newest asking");
+    check(join_pace_answered(asked, 0, 1000, -576, 30) == pace,
+          "and one answering 0 likewise");
+}
+
 // **What a server's word says of where it read her asking**
 // (net::AskingRead, net::Watched::asked_due_on, since protocol 40): the step
 // an input read with it was due at, less what was let slip since, less the

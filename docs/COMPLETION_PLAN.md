@@ -2217,6 +2217,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       an S.23 on a server at 0.6, flight held 8 s, first words placed -2
       quiet and -5 to 0 over 6 runs beside 8 busy loops (within -12 to +7);
       red with the pace at 1: -395.* Done 2026-12-21 (docs/status).
+- [ ] **The window's join measures its pace over the words read, not the
+      asking's span**: Online::hear's `join_pace` has the weakness glideslope_cli's
+      had (1% of pace is ten steps of placing at an 8 s hold). *Verification:
+      the window client joining an S.23 on a server at 0.6, held 8 s, first
+      words within -12 to +7 on 6 runs beside 8 busy loops; red as now.*
 - [ ] **The window's join on her levers places her first words 449 steps
       off with a giving held 600 steps**: its first word in the loop began
       her again, throwing away what was flown before it; the round trip is
