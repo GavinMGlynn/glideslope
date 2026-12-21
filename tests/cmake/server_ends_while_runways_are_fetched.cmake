@@ -26,6 +26,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_cache "${WORK}/cache")
@@ -44,7 +45,7 @@ set(ENV{GLIDESLOPE_CACHE} "${_cache}")
 set(ENV{GLIDESLOPE_RUNWAYS_SOURCE} "http://127.0.0.1:1")
 
 string(TIMESTAMP _began "%s")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1 --seconds 3
             --on-leave ai --hand-over-planner anthropic:claude-haiku-4-5-20251001
             --hand-over-playback "${PLAYBACK}"

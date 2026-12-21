@@ -34,6 +34,8 @@
 # be in the table below, or left out with the reason, and every target in the
 # table must be found.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 # The programs: how each is run so that it writes, and the exit code that is.
@@ -194,7 +196,7 @@ foreach(_target IN LISTS _table)
     if(NOT DEFINED ${_target})
         message(FATAL_ERROR "no -D${_target}=<its file> was given")
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PIPE}" ${_exit_${_target}} "${${_target}}" ${_run_${_target}}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _said ERROR_VARIABLE _said TIMEOUT 60)
     message(STATUS "${_said}")

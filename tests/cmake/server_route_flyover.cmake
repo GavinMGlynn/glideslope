@@ -23,6 +23,7 @@
 # Without the DEM's tiles it reports itself skipped (exit 77).
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 if(DEFINED CACHE)
@@ -46,7 +47,7 @@ file(WRITE "${_route}"
      "waypoint OPERA_HOUSE -33.8568 151.2153 1500 100${_mark}\n"
      "waypoint MANLY -33.7969 151.2880 1500 100\n")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 1 --ai 1 --data "${DATA}" --plan "${_plan}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")

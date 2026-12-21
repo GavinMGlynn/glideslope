@@ -39,6 +39,7 @@
 # above.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -66,7 +67,7 @@ set(_step_limit_s 600)
 function(shoot run out_var)
     set(_shot "${_stem}-${run}.bmp")
     file(REMOVE "${_shot}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                 ${_view} --imagery on
                 --test-imagery-url "${_refused_at}{TileMatrix}/{TileRow}/{TileCol}.jpg"

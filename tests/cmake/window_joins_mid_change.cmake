@@ -48,6 +48,7 @@
 # writes what they said to RESULT_FILE, and stops the stub.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake); the inner
@@ -110,7 +111,7 @@ set(_key "${CMAKE_MATCH_1}")
 set(_plan "${WORK}/towards-ysws.plan")
 file(WRITE "${_plan}" "aircraft 737-300\nstart -33.93176 151.06051 2500 279 250\n"
                       "waypoint WEST -33.880 150.600 2500 250 flyover\n")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 1 --ai 1 --data "${DATA}" --plan "${_plan}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")

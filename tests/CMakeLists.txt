@@ -4675,6 +4675,21 @@ glideslope_configure(glideslope_impair)
 add_executable(glideslope_interpolation_check tools/interpolation_check.cpp)
 glideslope_configure(glideslope_interpolation_check)
 
+# **A test that times out leaves no program of its own behind**: a hung
+# pipeline with a grandchild, at its TIMEOUT, and a hung script's programs,
+# the script ended from outside, are all gone when the call returns - on
+# CMake whose execute_process leaves them running. Every test's script runs
+# its timed programs under the leash (cmake/leash.cmake, tools/leash.cpp),
+# which every test is given as GLIDESLOPE_LEASH, below.
+add_executable(glideslope_leash tools/leash.cpp)
+glideslope_configure(glideslope_leash)
+add_test(NAME a_test_that_times_out_leaves_no_program_of_its_own_behind
+    COMMAND ${CMAKE_COMMAND} -DLEASH=$<TARGET_FILE:glideslope_leash>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/leash_check
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/leash_check.cmake)
+set_tests_properties(a_test_that_times_out_leaves_no_program_of_its_own_behind
+    PROPERTIES TIMEOUT 300)
+
 # **The relay, told to stop when its input ends, fails when it stops for the
 # time instead**: a server still running then is a failure the relay says, now
 # that SIGPIPE no longer kills the server for it. See cmake/impair_gives_up.cmake.
@@ -6876,4 +6891,11 @@ endforeach()
 get_property(_all_tests DIRECTORY PROPERTY TESTS)
 foreach(_t IN LISTS _all_tests)
     set_property(TEST ${_t} APPEND PROPERTY ENVIRONMENT SDL_AUDIO_DRIVER=dummy)
+endforeach()
+# **Every test's timed programs are on the leash** (cmake/leash.cmake): a
+# script's glideslope_execute_process finds glideslope_leash here, and a
+# script it runs inherits it.
+foreach(_t IN LISTS _all_tests)
+    set_property(TEST ${_t} APPEND PROPERTY ENVIRONMENT
+        "GLIDESLOPE_LEASH=$<TARGET_FILE:glideslope_leash>")
 endforeach()

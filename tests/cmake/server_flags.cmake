@@ -19,6 +19,8 @@
 # do its work. The one thing that fails is the parser saying it has never
 # heard of it.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 execute_process(COMMAND "${SERVER}" --help
@@ -171,7 +173,7 @@ foreach(_flag IN LISTS _flags)
     # **Dry first, and again after**: a flag that takes a value takes the
     # second as it, and `--store --dry-run` alone was a server run for real,
     # which ended only for want of its data (2026-12-08).
-    execute_process(COMMAND "${SERVER}" --dry-run "${_flag}" --dry-run
+    glideslope_execute_process(COMMAND "${SERVER}" --dry-run "${_flag}" --dry-run
                     TIMEOUT 60
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc MATCHES "^[0-9]+$")
