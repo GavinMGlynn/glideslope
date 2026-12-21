@@ -14,7 +14,10 @@
 # answer is taken 10 s past the asking on the session's clock, which then
 # stands still, so it never is; the client must say so with its shot - the
 # question out, its clock short of the 10 s, the model's answer come - where
-# before it said nothing of why.
+# before it said nothing of why. The shot waits 20 s of the flight past its
+# tick for the route (`--test-copilot-wait 20`), not the five minutes the
+# other copilot tests wait: the clock stands still some 4 s past the asking,
+# and the answer it waits 10 s for never comes.
 #
 # It needs a GPU driver, and the DEM's tiles; without either it reports
 # itself skipped (exit 77), never passed.
@@ -63,7 +66,7 @@ execute_process(
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0
             --seed 1 --until-input-ends --seconds 900 --cut-after-client-sealed ${CUT}
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
-            --shot "${_shot}" --shot-at 600 --view cockpit
+            --shot "${_shot}" --shot-at 600 --view cockpit --test-copilot-wait 20
             ${_asking} --copilot-playback "${PLAYBACK}"
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -91,7 +94,7 @@ if(_out MATCHES "its copilot answered")
     message(FATAL_ERROR "the client's copilot answered: the cut came after its "
                         "answer was due, not between:\n${_out}")
 endif()
-if(NOT _out MATCHES "the shot drawn [0-9.]+ s past its tick; its copilot's route not yet sent")
+if(NOT _out MATCHES "the shot drawn 20.0 s past its tick; its copilot's route not yet sent")
     message(FATAL_ERROR "the shot did not say the route was not sent:\n${_out}")
 endif()
 string(REGEX REPLACE "\n +" " " _joined "${_out}")

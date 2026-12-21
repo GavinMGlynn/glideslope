@@ -3214,6 +3214,22 @@ foreach(_case IN ITEMS a_word=abc a_number_with_a_word_after_it=700ms nought=0
             -P ${GLIDESLOPE_EXPECT_RUN})
 endforeach()
 
+# **A client told to wait for its copilot's route by something that is not
+# whole seconds from 1 to 300 refuses it**, rather than waiting for nothing
+# and drawing a copilot's shot at once. Walked: a word, a number with a word
+# after it, nought, a negative, and one past five minutes.
+foreach(_case IN ITEMS a_word=abc a_number_with_a_word_after_it=20s nought=0
+                      a_negative=-5 more_than_five_minutes=301)
+    string(REPLACE "=" ";" _case "${_case}")
+    list(GET _case 0 _what)
+    list(GET _case 1 _bad)
+    add_test(NAME the_client_refuses_a_copilot_wait_of_${_what}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> "-DARGS=--test-copilot-wait ${_bad}"
+            -DEXIT=2 "-DSTDERR_MATCHES=--test-copilot-wait wants whole seconds.*not '${_bad}'"
+            -P ${GLIDESLOPE_EXPECT_RUN})
+endforeach()
+
 # **The server flies every aircraft, each over its own terrain.** Two aircraft
 # **AI aircraft keep flying with nobody connected**, and a client joining later
 # finds them mid-flight. See cmake/server_late.cmake for why its own aircraft

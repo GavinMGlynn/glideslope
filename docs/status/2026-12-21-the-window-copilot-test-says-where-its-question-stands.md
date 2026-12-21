@@ -60,11 +60,19 @@ again names which it was: the clock stood (nothing heard of its own
 aircraft), or the model's answer never came.
 
 **Verified.** The two window copilot tests already there pass on linux-debug (60 s, 86 s),
-and `compiles_clean_under_clang` passes. The new test is green here (322 s), and
-was seen red (326 s, "the client did not say where its copilot's question
-stood") with the client's print of it changed so that the line the test
-reads was not printed; reverted. Its CI costs are estimates from the local
-run, 330 to 360 s a preset: it waits the shot's five minutes by design.
+and `compiles_clean_under_clang` passes. The new test is green here (39 s), and
+was seen red ("the client did not say where its copilot's question stood")
+with the client's print of it changed so that the line the test reads was
+not printed; reverted. **Its shot waits 20 s, not five minutes**: a test
+flag, `--test-copilot-wait S` (1 to 300 whole seconds, 300 unless given),
+bounds how long of the flight past its tick the shot waits for its copilot's
+route; the clock stands still some 4 s past the asking, so five minutes was
+waiting for what cannot come. Its refusals are walked
+(`the_client_refuses_a_copilot_wait_of_*`: a word, a number with a word after
+it, nought, a negative, 301), seen red with the bound at 400 (301 taken: the client ran on, opening its window, until stopped).
+The other two window copilot tests do not use it and wait their five
+minutes as before (51 s and 85 s here). CI costs are estimates, dated in
+each table's header.
 
 **The client joins again when its server lets it go**, as the ticked item
 "a client the server has let go cannot come back" has it (`the_client_with_the_window_stalled_past_the_timeout_joins_again_by_itself`

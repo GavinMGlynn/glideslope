@@ -30,6 +30,7 @@
 # 2026-12-19: the F-35B's three converting-back tests (#560's train), counted at 60 s unmeasured, from run 50362362771 where it ran them: linux-debug 22, 93, 485 s; linux-release 2, 7, 22 (Ubuntu's); macos-release 2 and 31, its wing-borne ask estimated at 10 (its shard did not run, linux-release's 7 by her hands-off's ratio); windows-release 3, 27, 42; windows-clang 2, 7, 33; windows-debug and macos-debug estimated, not measured, at 0.4 and 0.3 of linux-debug's, as the S.23's circuit is
 # 2026-12-19: let_go_untrimmed_at_200_kcas_an_f35b_is_back_on_her_path_within_10_s_and_holds_it_a_minute estimated, not measured: at its local share of wing_borne_with_her_stick_centred_trimmed_or_not_an_f35b_holds_her_flight_path_for_a_minute (3.66 s against 9.29 in linux-release here)
 # 2026-12-19: the four tests of an F-35B's STOVL law on both ends of a server at her named loadings estimated, not measured, until a green run measures them: each at the heavy STOVL selector test's figure here times their local linux-debug share of it (67 s against 127), rounded up
+# 2026-12-21: the_client_with_the_window_cut_off_from_its_server_says_its_copilots_clock_stood_short_of_its_answer estimated, not measured: 39 s on a local linux-debug (the shot's wait cut to 20 s, --test-copilot-wait), 40 s here; the five the_client_refuses_a_copilot_wait_of_* 1 s each, as their slow-frames siblings
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 33 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1861,7 +1862,12 @@
 6 the_client_with_the_window_alone_at_her_vertical_landing_loading_flies_her_at_its_weight
 48 the_client_with_the_window_asking_a_server_for_her_vertical_landing_loading_is_told_it_and_flies_her_at_its_weight
 60 the_client_with_the_window_asks_its_copilot_and_the_server_flies_its_route
-340 the_client_with_the_window_cut_off_from_its_server_says_its_copilots_clock_stood_short_of_its_answer
+40 the_client_with_the_window_cut_off_from_its_server_says_its_copilots_clock_stood_short_of_its_answer
+1 the_client_refuses_a_copilot_wait_of_more_than_five_minutes
+1 the_client_refuses_a_copilot_wait_of_a_negative
+1 the_client_refuses_a_copilot_wait_of_nought
+1 the_client_refuses_a_copilot_wait_of_a_number_with_a_word_after_it
+1 the_client_refuses_a_copilot_wait_of_a_word
 53 the_client_with_the_window_at_a_loading_taking_over_an_f35b_loaded_otherwise_flies_her_again_at_that_loading
 51 the_client_with_the_window_away_past_the_servers_timeout_building_its_flight_or_in_a_frame_is_not_let_go
 25 the_client_with_the_window_draws_another_players_ailerons_over_as_she_rolls
