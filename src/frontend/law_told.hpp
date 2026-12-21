@@ -23,6 +23,27 @@
 
 namespace glideslope::frontend {
 
+// **How far a plain join's own count and the server's may differ and hers
+// be flown**: the server's ping is one sample a second with each end's loop
+// in it - 7 steps long on a Windows runner - and some.
+inline constexpr long long plain_agree_steps = 12;
+
+// **Whether a join asking for no levers flies the server's count** - what
+// it owed at the word she begins on and her round trip (since protocol 42)
+// - rather than her own: her inputs since the input the word says applied,
+// `own`. Hers, where the server owed nothing and the two agree within
+// `plain_agree_steps`: begun on her first word, hers is her round trip
+// exactly. The server's otherwise: begun seconds late beside a loaded
+// machine the two differ by hundreds, and where it owed steps hers cannot
+// know them (docs/status/
+// 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
+inline bool plain_join_counts_the_servers(std::size_t own, std::uint16_t owed,
+                                          std::uint16_t round_trip) {
+    const long long server = static_cast<long long>(owed) + static_cast<long long>(round_trip);
+    const long long apart = static_cast<long long>(own) - server;
+    return owed > 0 || apart > plain_agree_steps || -apart > plain_agree_steps;
+}
+
 static_assert(net::most_told == sim::most_told, "the wire tells what a catalogue may name");
 
 // The controls the law last gave her that the wire carries, in its order.

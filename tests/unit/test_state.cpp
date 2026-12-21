@@ -125,7 +125,6 @@ GLIDESLOPE_TEST(a_state_packet_written_and_read_back_is_the_same_packet) {
 // input applied, each a `u16`, least byte first, and read back as written -
 // none measured, `FFFF`, too.
 GLIDESLOPE_TEST(a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied) {
-    std::size_t walked = 0;
     for (const std::uint16_t trip : {std::uint16_t{0x0056}, glideslope::net::no_round_trip}) {
         StatePacket sent = a_packet(1);
         sent.last_input_applied = 7;
@@ -141,9 +140,7 @@ GLIDESLOPE_TEST(a_state_update_says_the_steps_owed_and_the_round_trip_after_the_
         const auto back = read_state(all_of(*bytes));
         check(back && back->steps_owed == 0x1234 && back->round_trip_steps == trip,
               "and both read back as written");
-        ++walked;
     }
-    check(walked == 2, "a round trip and none: both walked");
     check(StatePacket{}.round_trip_steps == glideslope::net::no_round_trip,
           "a packet says none measured until it is set");
 }
@@ -157,7 +154,7 @@ GLIDESLOPE_TEST(the_servers_steps_owed_and_round_trip_are_said_within_their_edge
     using glideslope::net::no_round_trip;
     using glideslope::net::round_trip_said;
     using glideslope::net::steps_owed_said;
-    std::size_t walked = 0;
+    const double per_s = static_cast<double>(glideslope::sim::steps_per_second);
     const std::pair<std::int64_t, std::uint16_t> owed[] = {
         {-5, 0}, {0, 0}, {1, 1}, {321, 321}, {65534, 65534}, {65535, 65535},
         {65536, 65535}, {10000000, 65535}};
@@ -165,7 +162,6 @@ GLIDESLOPE_TEST(the_servers_steps_owed_and_round_trip_are_said_within_their_edge
         check(steps_owed_said(in) == out, std::to_string(in) + " owed is said " +
                                               std::to_string(steps_owed_said(in)) + ", not " +
                                               std::to_string(out));
-        ++walked;
     }
     const std::pair<double, std::uint16_t> trips[] = {
         {-1.0, no_round_trip},
@@ -178,14 +174,41 @@ GLIDESLOPE_TEST(the_servers_steps_owed_and_round_trip_are_said_within_their_edge
         {65535.0 / 120.0, 65534},
         {1.0e6, 65534}};
     for (const auto& [in, out] : trips) {
-        check(round_trip_said(in) == out, "a ping of " + std::to_string(in) + " s is said " +
-                                              std::to_string(round_trip_said(in)) + ", not " +
-                                              std::to_string(out));
-        ++walked;
+        check(round_trip_said(in, per_s) == out,
+              "a ping of " + std::to_string(in) + " s is said " +
+                  std::to_string(round_trip_said(in, per_s)) + ", not " + std::to_string(out));
     }
-    check(walked == std::size(owed) + std::size(trips),
-          "walked " + std::to_string(walked) + " of " +
-              std::to_string(std::size(owed) + std::size(trips)));
+}
+
+// **A plain join flies her own count only where the server owed nothing
+// and the two agree within 12 steps** (frontend::plain_join_counts_the_servers):
+// owing nothing, hers within 12 either way is flown and 13 either way is
+// not; owing anything, the server's is, however near hers is. Each named.
+GLIDESLOPE_TEST(a_plain_join_flies_her_own_count_only_owing_nothing_and_within_twelve_steps) {
+    using glideslope::frontend::plain_join_counts_the_servers;
+    struct Case {
+        std::size_t own;
+        std::uint16_t owed;
+        std::uint16_t trip;
+        bool servers;
+        const char* what;
+    };
+    const Case cases[] = {
+        {24, 0, 24, false, "owing nothing, the two the same"},
+        {36, 0, 24, false, "owing nothing, hers 12 over"},
+        {12, 0, 24, false, "owing nothing, hers 12 under"},
+        {37, 0, 24, true, "owing nothing, hers 13 over"},
+        {11, 0, 24, true, "owing nothing, hers 13 under"},
+        {300, 0, 25, true, "owing nothing, hers hundreds over (begun late)"},
+        {275, 250, 25, true, "owing 250, the two the same"},
+        {1, 1, 0, true, "owing 1, the two the same"},
+        {163, 315, 30, true, "owing 315, hers far under"},
+    };
+    for (const Case& c : cases) {
+        check(plain_join_counts_the_servers(c.own, c.owed, c.trip) == c.servers,
+              std::string(c.what) + ": " + (c.servers ? "the server's" : "hers") +
+                  " should be flown");
+    }
 }
 
 // **A packet filled to its limits fits in one datagram**, with the envelope

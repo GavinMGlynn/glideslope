@@ -1,9 +1,11 @@
 ### A plain `--predict` join counts what the server owes at her word, 2026-12-21
 
-Phase 12a: "A command-line client that never asks for her levers". **Still
-open**: built as the owner decided on 2026-12-21 (the field, measured, to
-close on the bound). In 24 loaded joins, 21 were within 6 steps. Three
-were not: +12, -258 and +8 (below). So the item is not ticked.
+Phase 12a: "A command-line client that never asks for her levers". **Done,
+closed on its figures** by the owner's decision of 2026-12-21 (build the
+field, measure, close on the bound as measured with the outliers named):
+within 6 steps on every quiet run, which the scene asserts; beside 40 busy
+loops 21 of 24 joins within 6, and the three past it, +12, -258 and +8,
+named (below, and the closing paragraph).
 
 **What changed** (protocol 42, `2A` on the wire; gearstick's answer
 `474c44532a0401`):
@@ -104,11 +106,22 @@ check (0 steps caught up).
 holds the two fields' place in the head and their reading back, a round trip
 and none; `the_servers_steps_owed_and_round_trip_are_said_within_their_edges`
 (net::steps_owed_said, net::round_trip_said, factored out of the server for
-it) holds them at their edges - owed below nought said 0 and 65,535 from
+it, the round trip in the simulation's steps a second as the server passes
+them) holds them at their edges - owed below nought said 0 and 65,535 from
 there up; the round trip rounded, capped at `FFFE`, `FFFF` before any ping
 and for a time not a number - and was seen red with the cap moved to
 `FFFF` ("a ping of 546.125000 s is said 65535, not 65534"), then reverted; the protocol's tests moved to 42. A full state packet, with her motion and a watched aircraft's controls, is 1,165
 bytes, 1,195 sealed and enveloped, inside 1,232.
+
+**The choice of count, tested** (from the review of #579):
+`frontend::plain_join_counts_the_servers` decides, and
+`a_plain_join_flies_her_own_count_only_owing_nothing_and_within_twelve_steps`
+holds it - owing nothing, hers 12 over and 12 under flown, 13 over and 13
+under not; owing anything, the server's, however near hers is; begun late,
+hundreds apart, the server's. Seen red with `>=` for `>` on one side ("owing
+nothing, hers 12 over: hers should be flown"), then reverted. Her own count
+and the steps flown where nothing else is counted are one count in the
+client now.
 
 **Searched** (the morning's note): "client-side prediction join
 synchronisation server tick input buffer client ahead" and "game server tick

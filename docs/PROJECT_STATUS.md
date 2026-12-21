@@ -199,10 +199,11 @@ both clients' join under her law less the steps the server says it let slip
 while it held her (protocol 41, 2026-12-20), 0 to 1 steps off with a giving
 held 600 steps where they flew the 180 let slip, -180 and -179; and the
 command-line client asking no levers counted from what the server says it
-owed at her word and her round trip (protocol 42, 2026-12-21), within 6
-steps in 21 of 24 joins beside a loaded machine where it was -306 to
-+182, but +12, -258 and +8 in three: her own machine stalled, the owed steps
-slipped after her word - in every
+owed at her word and her round trip (protocol 42, 2026-12-21): within 6
+steps on every quiet run and in 21 of 24 joins beside a loaded machine,
+where it was -306 to +182, the three past it +12 (her own machine stalled),
+-258 (the owed steps slipped after her word) and +8 (her own count flown
+under load, by a rule since narrowed) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is

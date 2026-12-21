@@ -328,10 +328,10 @@ inline constexpr std::int16_t no_held_trim = gear_fixed;
 // none below nought, and 65,535 for that many or more.
 std::uint16_t steps_owed_said(std::int64_t owed);
 // **And the round trip** (`StatePacket::round_trip_steps`): a ping's
-// seconds in steps of 1/120 s, rounded, to at most `no_round_trip` less one;
+// seconds in the simulation's steps (`steps_per_second`, sim's), rounded, to at most `no_round_trip` less one;
 // `no_round_trip` where none has been measured (below nought, or not a
 // number).
-std::uint16_t round_trip_said(double ping_s);
+std::uint16_t round_trip_said(double ping_s, double steps_per_second);
 
 struct StatePacket {
     // The simulation's clock, seconds since the session began. What the

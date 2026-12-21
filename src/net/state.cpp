@@ -268,11 +268,11 @@ std::uint16_t steps_owed_said(std::int64_t owed) {
     return static_cast<std::uint16_t>(std::clamp<std::int64_t>(owed, 0, 65535));
 }
 
-std::uint16_t round_trip_said(double ping_s) {
+std::uint16_t round_trip_said(double ping_s, double steps_per_second) {
     if (!(ping_s >= 0.0)) {
         return no_round_trip;
     }
-    const double steps = std::round(ping_s * 120.0);
+    const double steps = std::round(ping_s * steps_per_second);
     return steps >= static_cast<double>(no_round_trip - 1)
                ? static_cast<std::uint16_t>(no_round_trip - 1)
                : static_cast<std::uint16_t>(steps);
