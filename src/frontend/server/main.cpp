@@ -8626,7 +8626,8 @@ int run(const Options& o) {
                 // last measured it - what a client joining without asking for
                 // her levers, begun on this word, counts as hers to fly.
                 packet.steps_owed = glideslope::net::steps_owed_said(owed.owed());
-                packet.round_trip_steps = glideslope::net::round_trip_said(c.ping_s);
+                packet.round_trip_steps = glideslope::net::round_trip_said(
+                    c.ping_s, static_cast<double>(glideslope::sim::steps_per_second));
                 // Its own aircraft's motion, which only its own packet carries.
                 packet.yours = c.aircraft != glideslope::net::no_aircraft
                                    ? fleet->motion_of(c.aircraft)
