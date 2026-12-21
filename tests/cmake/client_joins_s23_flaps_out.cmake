@@ -81,7 +81,8 @@
 # here). Seen red with none of those inputs flown: none caught up. And it
 # holds her first words within 6 steps of the word she began on, counted
 # from what the server owed at that word and her round trip (protocol 42,
-# below): 0 to +3 beside 40 busy loops in six runs, -1 and 0 quiet; seen red
+# below): 0 to +3 in 11 of 12 joins beside 40 busy loops and +12 in one, its
+# own machine stalled 292 ms before she was placed; -1 and 0 quiet; seen red
 # with 20 steps too many counted, -21. Asking
 # for no levers, she begins her flaps where her model has them, so the
 # flaps are not held here: that is the levers' scenes' to hold.

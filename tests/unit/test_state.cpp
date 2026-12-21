@@ -20,6 +20,7 @@
 #include <cstring>
 #include <span>
 #include <tuple>
+#include <utility>
 #include <vector>
 #include <filesystem>
 #include <fstream>
@@ -145,6 +146,46 @@ GLIDESLOPE_TEST(a_state_update_says_the_steps_owed_and_the_round_trip_after_the_
     check(walked == 2, "a round trip and none: both walked");
     check(StatePacket{}.round_trip_steps == glideslope::net::no_round_trip,
           "a packet says none measured until it is set");
+}
+
+// **The server's two figures at their edges** (net::steps_owed_said,
+// net::round_trip_said, since protocol 42): the steps owed none below
+// nought and 65,535 from there up; the round trip in rounded steps, at most
+// `FFFE`, and `FFFF` before any ping is answered (the server's -1) or for a
+// time that is not a number. Every case named, all walked.
+GLIDESLOPE_TEST(the_servers_steps_owed_and_round_trip_are_said_within_their_edges) {
+    using glideslope::net::no_round_trip;
+    using glideslope::net::round_trip_said;
+    using glideslope::net::steps_owed_said;
+    std::size_t walked = 0;
+    const std::pair<std::int64_t, std::uint16_t> owed[] = {
+        {-5, 0}, {0, 0}, {1, 1}, {321, 321}, {65534, 65534}, {65535, 65535},
+        {65536, 65535}, {10000000, 65535}};
+    for (const auto& [in, out] : owed) {
+        check(steps_owed_said(in) == out, std::to_string(in) + " owed is said " +
+                                              std::to_string(steps_owed_said(in)) + ", not " +
+                                              std::to_string(out));
+        ++walked;
+    }
+    const std::pair<double, std::uint16_t> trips[] = {
+        {-1.0, no_round_trip},
+        {std::numeric_limits<double>::quiet_NaN(), no_round_trip},
+        {0.0, 0},
+        {0.2, 24},
+        {0.2083, 25},
+        {65533.0 / 120.0, 65533},
+        {65534.0 / 120.0, 65534},
+        {65535.0 / 120.0, 65534},
+        {1.0e6, 65534}};
+    for (const auto& [in, out] : trips) {
+        check(round_trip_said(in) == out, "a ping of " + std::to_string(in) + " s is said " +
+                                              std::to_string(round_trip_said(in)) + ", not " +
+                                              std::to_string(out));
+        ++walked;
+    }
+    check(walked == std::size(owed) + std::size(trips),
+          "walked " + std::to_string(walked) + " of " +
+              std::to_string(std::size(owed) + std::size(trips)));
 }
 
 // **A packet filled to its limits fits in one datagram**, with the envelope
