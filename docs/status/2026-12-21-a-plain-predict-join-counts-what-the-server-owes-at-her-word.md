@@ -123,6 +123,17 @@ nothing, hers 12 over: hers should be flown"), then reverted. Her own count
 and the steps flown where nothing else is counted are one count in the
 client now.
 
+**Begun before her round trip is measured** (from #579's full run: linux-
+and macOS release red). A release build has her model at once and begins
+on her first word, 0.25 to 0.35 s in, before the server's first ping (once
+a second): the word said `FFFF`, and she was counted by neither rule nor
+said by either - placed 0, and the scene stopped at "the client did not say
+how it counted her join". Reproduced in a local linux-release build. Her own
+count is flown there now and said ("her round trip not yet measured"): +1
+and 0 in linux-release, -1 and -1 in linux-debug. The unit test holds it
+(owing nothing and owing 250, no round trip: hers), seen red with the rule
+taken out ("her round trip not yet measured: hers should be flown").
+
 **Searched** (the morning's note): "client-side prediction join
 synchronisation server tick input buffer client ahead" and "game server tick
 backlog catch up client prediction tick offset estimation". Unity Netcode's

@@ -37,8 +37,15 @@ inline constexpr long long plain_agree_steps = 12;
 // machine the two differ by hundreds, and where it owed steps hers cannot
 // know them (docs/status/
 // 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
+// **Hers, too, before the server has measured her round trip**
+// (`net::no_round_trip`): it pings once a second, and a release build begun
+// on her first word, 0.3 s in, had none - her own count is then all there
+// is, and it was counted by neither rule and said by neither (CI, 2026-12-21).
 inline bool plain_join_counts_the_servers(std::size_t own, std::uint16_t owed,
                                           std::uint16_t round_trip) {
+    if (round_trip == net::no_round_trip) {
+        return false;
+    }
     const long long server = static_cast<long long>(owed) + static_cast<long long>(round_trip);
     const long long apart = static_cast<long long>(own) - server;
     return owed > 0 || apart > plain_agree_steps || -apart > plain_agree_steps;

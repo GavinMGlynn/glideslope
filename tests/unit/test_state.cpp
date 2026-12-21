@@ -203,6 +203,9 @@ GLIDESLOPE_TEST(a_plain_join_flies_her_own_count_only_owing_nothing_and_within_t
         {275, 250, 25, true, "owing 250, the two the same"},
         {1, 1, 0, true, "owing 1, the two the same"},
         {163, 315, 30, true, "owing 315, hers far under"},
+        {24, 0, glideslope::net::no_round_trip, false, "her round trip not yet measured"},
+        {300, 250, glideslope::net::no_round_trip, false,
+         "owing 250, her round trip not yet measured"},
     };
     for (const Case& c : cases) {
         check(plain_join_counts_the_servers(c.own, c.owed, c.trip) == c.servers,
