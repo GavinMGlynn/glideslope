@@ -138,9 +138,13 @@ SHOW_IF_HUNG. Both green, with the silence-timeout and skip-or-fail checks.
   outer's deadline, and the outer returns; a call's own TIMEOUT refused; no
   GLIDESLOPE_TEST_TIMEOUT refused. About 50 s.
 - `every_test_is_told_its_own_ctest_timeout_or_the_presets_when_it_has_none`
-  (test_timeouts_given.cmake): reads the CTestTestfile ctest itself reads;
-  "2536 of 2536 tests told their own time limit: 809 their TIMEOUT, 1727 the
-  presets' 900 s".
+  (test_timeouts_given.cmake): reads the CTestTestfile ctest itself reads,
+  each test's block from its add_test to the next; "2537 of 2537 tests told
+  their own time limit: 809 their TIMEOUT, 1728 the presets' 900 s" on Linux,
+  2580 of 2580 on Windows. Its first reading, one line per test, read none
+  on CI's Windows runner, why not known (the file there was not kept),
+  while green here on both; it now reads each block whole, quoted or not, and on a
+  reading that finds too little shows the file's first properties.
 - `every_call_that_runs_programs_together_has_the_tests_time_limit_and_says_what_each_said_if_one_hangs`
   (hung_coverage.cmake): reads every call whole and fails on one that runs
   programs together and is not glideslope_run_programs, or a
