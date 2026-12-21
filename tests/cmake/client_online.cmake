@@ -44,7 +44,7 @@ file(WRITE "${_txt}"
      "# the club's server\n\n127.0.0.1 ${PORT} ${_key}\n")
 set(ENV{GLIDESLOPE_SERVER_TXT} "${_txt}")
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 6 --ai 0 --test-nothing-to-fly --headless
             --timeout 30 --store "${_store}"
     COMMAND "${CLIENT}" connect --online 2

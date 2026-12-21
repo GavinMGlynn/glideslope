@@ -74,7 +74,7 @@ math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
             --players-on-final YSSY/16R

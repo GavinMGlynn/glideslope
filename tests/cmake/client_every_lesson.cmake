@@ -168,7 +168,7 @@ foreach(_row IN LISTS _rows)
     else()
         set(_hand steady)
     endif()
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
                 --aircraft ${_aircraft} --lesson ${_lesson} --quit-once-lesson-over
                 --test-lesson-pilot ${_hand}

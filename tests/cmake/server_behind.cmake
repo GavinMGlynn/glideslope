@@ -54,7 +54,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 # From the key that sorts last to the one that sorts first.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 4 4 --gear up --after 1
             --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 4 4 --gear up --after 2

@@ -41,7 +41,7 @@ set(_key "${CMAKE_MATCH_1}")
 file(WRITE "${_txt}" "# the club's server\n\n127.0.0.1 ${PORT} ${_key}\n")
 set(ENV{GLIDESLOPE_SERVER_TXT} "${_txt}")
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 30 --ai 0 --test-nothing-to-fly --headless
             --timeout 60 --store "${_store}"
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240
@@ -81,7 +81,7 @@ endif()
 # of two minutes it cannot have been let go by: the server stops when
 # everybody who joined has gone, and says when that was on its own clock.
 file(REMOVE "${_shot}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240
             --shot "${_shot}" --shot-at 2 --online
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 0 --test-nothing-to-fly --headless

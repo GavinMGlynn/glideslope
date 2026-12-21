@@ -58,7 +58,7 @@ foreach(_case IN ITEMS let_go kept)
     else()
         set(_keep "")
     endif()
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 2 --after 1 --predict
                 --gear up ${_keep}
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

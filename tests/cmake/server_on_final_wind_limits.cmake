@@ -130,7 +130,7 @@ foreach(_case IN LISTS _cases)
     set(_second OFF)
     if(_expect STREQUAL "out" AND NOT _two_told)
         set(_second ON)
-        glideslope_execute_process(
+        glideslope_run_programs(
             COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300
                     --after-ready "${_ready}" --aircraft ${AIRCRAFT} --predict --from-held
                     --learnt-landing-at 30 --until-answered --heard "${_heard}"
@@ -143,7 +143,7 @@ foreach(_case IN LISTS _cases)
             RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
         port_listened("${_out}" "${_err}")
     else()
-        glideslope_execute_process(
+        glideslope_run_programs(
             COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300
                     --after-ready "${_ready}" --aircraft ${AIRCRAFT} --predict --from-held
                     --learnt-landing-at 30 --until-answered --heard "${_heard}"

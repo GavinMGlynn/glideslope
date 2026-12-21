@@ -136,7 +136,7 @@ endif()
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/stub.result")
 file(REMOVE "${_port_file}" "${_result_file}")
-glideslope_execute_process(COMMAND "${STUB}" 400 "${_port_file}"
+glideslope_run_programs(COMMAND "${STUB}" 400 "${_port_file}"
                 COMMAND "${CMAKE_COMMAND}" -DBASH=${BASH} -DSCRIPT=${SCRIPT} -DCLI=${CLI}
                         -DSTUB=${STUB} -DWORK=${WORK}/inner -DSTUB_PORT_FILE=${_port_file}
                         -DRESULT_FILE=${_result_file} -P "${CMAKE_CURRENT_LIST_FILE}"

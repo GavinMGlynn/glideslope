@@ -57,7 +57,7 @@ set(_two d1b109e3db55e52705b4664f92a64ab2c0a03c0e6d62fb9af829e908a06d48fc)
 set(_heard_one "${WORK}/heard-one.txt")
 set(_heard_two "${WORK}/heard-two.txt")
 file(REMOVE "${_heard_one}" "${_heard_two}")
-glideslope_execute_process(
+glideslope_run_programs(
     # Each stays until it has heard both fly again - waiting for what it is
     # waiting for, with ten minutes only the most it will: thirty seconds of
     # the clock was less than a debug server on CI took to get there.

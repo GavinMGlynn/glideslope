@@ -83,7 +83,7 @@ set(_shown "${WORK}/shown.txt")
 set(_predicting "${WORK}/predicting.txt")
 set(_extra "${WORK}/one-too-many.txt")
 file(REMOVE "${_truth}" "${_shown}" "${_predicting}" "${_extra}")
-glideslope_execute_process(
+glideslope_run_programs(
     # Each program's standard output goes down the pipe to the next, and a
     # write after the next has gone fails without ending the writer
     # (platform/closed_pipes.hpp): the client that leaves last prints what it

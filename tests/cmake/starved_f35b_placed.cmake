@@ -79,7 +79,7 @@ math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_heard "${WORK}/f35b-stopped-sending.txt")
 file(REMOVE "${_heard}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
             --aircraft f35b --predict --from-held --until-held 30
             --slow-steps 2000 --stopped-sending 12 3000 --heard "${_heard}"

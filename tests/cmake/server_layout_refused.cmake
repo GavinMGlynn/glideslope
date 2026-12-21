@@ -76,7 +76,7 @@ list(GET _files 0 _swapped)
 list(GET _files 1 _fewer)
 list(GET _files 2 _more)
 list(GET _files 3 _none)
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --layout swap:1:2
             --after-ready "${_ready}" --heard "${_swapped}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --layout without:20

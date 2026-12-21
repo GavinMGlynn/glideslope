@@ -58,7 +58,7 @@ set(_station -33.9461,151.1772,6)
 set(_west "YSSY 020600Z 27035KT 9999 FEW030 20/10 Q1012")
 math(EXPR _relay "${PORT} + 4")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     # Each writes down the pipe to the next; the window client's are read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"

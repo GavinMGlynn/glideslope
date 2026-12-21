@@ -105,7 +105,7 @@ foreach(AWAY IN LISTS _cases)
     # "cannot reach", then "listening" (run 37596019954, twice).
     set(_ready "${WORK}/flying-${AWAY}")
     file(REMOVE "${_ready}")
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout ${_timeout} --store "${_store}" --ready-file "${_ready}"
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0

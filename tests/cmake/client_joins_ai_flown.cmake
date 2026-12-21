@@ -55,7 +55,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(_player "e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
             --after-ready "${_gone}"
             --server 127.0.0.1 ${_relay} --server-key ${_key} --player-key ${_player}

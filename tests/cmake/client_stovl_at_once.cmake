@@ -62,7 +62,7 @@ file(REMOVE "${_ready}")
 # once); the client last, its own on standard output.
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --plan "${_plan}"
             --ready-file "${_ready}"

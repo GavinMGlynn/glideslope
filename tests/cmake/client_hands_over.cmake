@@ -106,7 +106,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 # The client connects once the server is flying (client.cmake says why).
 set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
-glideslope_execute_process(
+glideslope_run_programs(
     # The server's standard output goes to the relay, which passes it to
     # standard error and stops when it ends; the client's is what is read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

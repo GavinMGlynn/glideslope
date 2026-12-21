@@ -2,7 +2,7 @@
 // deadline, or when whoever ran the leash has gone, all of them end, and the
 // leash returns only once they have.
 //
-//   glideslope_leash [--seconds S] -- PROGRAM [ARGUMENT...]
+//   glideslope_leash [--seconds S] [--keep PATH] [--hang] -- PROGRAM [ARGUMENT...]
 //
 // **Why**: CMake's execute_process TIMEOUT reports a timeout and leaves the
 // programs running. Since CMake 3.28 moved execute_process onto libuv
@@ -30,16 +30,35 @@
 // two seconds later if any of it is still there; the leash returns when none
 // is. Windows' job is terminated at once. Anything left in the group after
 // the program has exited normally is ended the same way.
+//
+// **--keep PATH: what it said, kept** (tests/cmake/leash.cmake's
+// glideslope_run_programs). The program's standard output and standard error
+// pass through the leash to where they were going, and the last 64 KiB of
+// each is written to PATH.out and PATH.err as the leash exits - at its
+// deadline, or on the program's end, and on POSIX told to stop; not when it
+// is killed outright. So a pipeline's first program, whose output is the next one's
+// input, can still be shown when one of them hangs. Where the output was
+// going stops reading (a pipe's reader gone), the leash stops reading the
+// program's too, so the program finds that out as it would have.
+//
+// **--hang: a stand-in that hangs**, for showing a test's hung path
+// (glideslope_run_programs' walk). PROGRAM is not run: in its place a program
+// that says, on both its outputs, that it stands in for PROGRAM, and then
+// waits for ever, until the deadline ends it as it would end PROGRAM.
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -73,9 +92,75 @@ constexpr int timed_out_code = 124;
 using Clock = std::chrono::steady_clock;
 
 int usage() {
-    std::fputs("usage: glideslope_leash [--seconds S] -- PROGRAM [ARGUMENT...]\n", stderr);
+    std::fputs("usage: glideslope_leash [--seconds S] [--keep PATH] [--hang] -- PROGRAM "
+               "[ARGUMENT...]\n",
+               stderr);
     return 2;
 }
+
+// **What the program said, its last 64 KiB of each output**, kept by the
+// pumps (one thread for each output) and written out as the leash exits.
+constexpr std::size_t kept_bytes = 64 * 1024;
+
+struct Kept {
+    std::string text;
+    bool ended = false;
+};
+
+struct Keeping {
+    std::string path;  // empty: nothing is kept
+    std::mutex lock;
+    std::condition_variable changed;
+    Kept out;
+    Kept err;
+};
+
+Keeping keeping;
+
+void keep(Kept& kept, const char* bytes, std::size_t count) {
+    const std::lock_guard<std::mutex> hold(keeping.lock);
+    kept.text.append(bytes, count);
+    if (kept.text.size() > 2 * kept_bytes) {
+        kept.text.erase(0, kept.text.size() - kept_bytes);
+    }
+}
+
+void ended(Kept& kept) {
+    {
+        const std::lock_guard<std::mutex> hold(keeping.lock);
+        kept.ended = true;
+    }
+    keeping.changed.notify_all();
+}
+
+// Once both outputs have ended, or two seconds: an output whose far end has
+// stopped reading, or that something outside the group still holds, is
+// written as far as it got.
+void write_kept() {
+    if (keeping.path.empty()) {
+        return;
+    }
+    std::unique_lock<std::mutex> hold(keeping.lock);
+    keeping.changed.wait_for(hold, std::chrono::seconds(2),
+                             [] { return keeping.out.ended && keeping.err.ended; });
+    for (const auto& [kept, ending] : {std::pair<const Kept*, const char*>{&keeping.out, ".out"},
+                                       std::pair<const Kept*, const char*>{&keeping.err, ".err"}}) {
+        const std::string name = keeping.path + ending;
+        std::FILE* file = std::fopen(name.c_str(), "wb");
+        if (file == nullptr) {
+            std::fprintf(stderr, "glideslope_leash: cannot keep %s\n", name.c_str());
+            continue;
+        }
+        const std::size_t from =
+            kept->text.size() > kept_bytes ? kept->text.size() - kept_bytes : 0;
+        std::fwrite(kept->text.data() + from, 1, kept->text.size() - from, file);
+        std::fclose(file);
+    }
+}
+
+constexpr const char* stand_in_says =
+    "glideslope_leash: standing in for %s, which hangs: nothing is run, and nothing ends "
+    "until the deadline\n";
 
 std::optional<double> seconds_from(std::string_view text) {
     std::string copy(text);
@@ -134,8 +219,74 @@ void wait_for_empty(HANDLE job) {
     }
 }
 
-int run(std::optional<double> seconds, int first, int argc, wchar_t** argv) {
+// Copy one output of the program on to where it was going, and keep it.
+void pump(HANDLE from, HANDLE to, Kept& kept) {
+    char bytes[4096];
+    for (;;) {
+        DWORD count = 0;
+        if (!ReadFile(from, bytes, static_cast<DWORD>(sizeof bytes), &count, nullptr) ||
+            count == 0) {
+            break;
+        }
+        keep(kept, bytes, count);
+        DWORD offset = 0;
+        bool forwarding = true;
+        while (offset < count) {
+            DWORD wrote = 0;
+            if (!WriteFile(to, bytes + offset, count - offset, &wrote, nullptr) || wrote == 0) {
+                forwarding = false;
+                break;
+            }
+            offset += wrote;
+        }
+        if (!forwarding) {
+            // Its reader has gone: the program finds that out at its next write.
+            break;
+        }
+    }
+    CloseHandle(from);
+    ended(kept);
+}
+
+// A pipe whose write end the program inherits, and whose read end the leash keeps.
+bool output_pipe(HANDLE& read_end, HANDLE& write_end) {
+    SECURITY_ATTRIBUTES inherit{};
+    inherit.nLength = static_cast<DWORD>(sizeof inherit);
+    inherit.bInheritHandle = TRUE;
+    if (!CreatePipe(&read_end, &write_end, &inherit, 0)) {
+        return false;
+    }
+    return SetHandleInformation(read_end, HANDLE_FLAG_INHERIT, 0) != 0;
+}
+
+int be_hung(const wchar_t* program) {
+    std::string name;
+    for (const wchar_t* c = program; *c != L'\0'; ++c) {
+        name += *c < 128 ? static_cast<char>(*c) : '?';
+    }
+    for (std::FILE* out : {stdout, stderr}) {
+        std::fprintf(out, stand_in_says, name.c_str());
+        std::fflush(out);
+    }
+    for (;;) {
+        Sleep(INFINITE);
+    }
+}
+
+int run(std::optional<double> seconds, bool hang, int first, int argc, wchar_t** argv) {
     std::wstring line = glideslope::test_tools::command_line(first, argc, argv);
+    if (hang) {
+        // Itself, as the stand-in: --be-hung PROGRAM.
+        wchar_t self[32768];
+        const DWORD length = GetModuleFileNameW(nullptr, self, 32768);
+        if (length == 0 || length >= 32768) {
+            std::fprintf(stderr, "glideslope_leash: cannot find itself (%lu)\n", GetLastError());
+            return 127;
+        }
+        wchar_t be_hung_flag[] = L"--be-hung";
+        wchar_t* stand_in[] = {self, be_hung_flag, argv[first]};
+        line = glideslope::test_tools::command_line(0, 3, stand_in);
+    }
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     if (job == nullptr) {
         std::fprintf(stderr, "glideslope_leash: cannot make a job (%lu)\n", GetLastError());
@@ -158,12 +309,32 @@ int run(std::optional<double> seconds, int first, int argc, wchar_t** argv) {
     startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
     startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    HANDLE out_read = nullptr;
+    HANDLE out_write = nullptr;
+    HANDLE err_read = nullptr;
+    HANDLE err_write = nullptr;
+    if (!keeping.path.empty()) {
+        if (!output_pipe(out_read, out_write) || !output_pipe(err_read, err_write)) {
+            std::fprintf(stderr, "glideslope_leash: cannot make a pipe (%lu)\n", GetLastError());
+            return 127;
+        }
+        startup.hStdOutput = out_write;
+        startup.hStdError = err_write;
+    }
     PROCESS_INFORMATION child{};
     if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED, nullptr,
                         nullptr, &startup, &child)) {
         std::fprintf(stderr, "glideslope_leash: cannot run %ls (%lu)\n", argv[first],
                      GetLastError());
         return 127;
+    }
+    if (!keeping.path.empty()) {
+        CloseHandle(out_write);
+        CloseHandle(err_write);
+        std::thread(pump, out_read, GetStdHandle(STD_OUTPUT_HANDLE), std::ref(keeping.out))
+            .detach();
+        std::thread(pump, err_read, GetStdHandle(STD_ERROR_HANDLE), std::ref(keeping.err))
+            .detach();
     }
     if (!AssignProcessToJobObject(job, child.hProcess)) {
         std::fprintf(stderr, "glideslope_leash: cannot put %ls in its job (%lu)\n", argv[first],
@@ -187,11 +358,13 @@ int run(std::optional<double> seconds, int first, int argc, wchar_t** argv) {
         GetExitCodeProcess(child.hProcess, &code);
         TerminateJobObject(job, 1);
         wait_for_empty(job);
+        write_kept();
         return static_cast<int>(code);
     }
     TerminateJobObject(job, timed_out_code);
     WaitForSingleObject(child.hProcess, 5000);
     wait_for_empty(job);
+    write_kept();
     if (woke == WAIT_TIMEOUT) {
         std::fprintf(stderr, "glideslope_leash: %ls timed out after %g s; it and all it started "
                              "are ended\n",
@@ -262,7 +435,45 @@ void end_group(pid_t group, bool& reaped, int& status) {
     }
 }
 
+// Copy one output of the program on to where it was going, and keep it.
+void pump(int from, int to, Kept& kept) {
+    // The signals are the main thread's to wake on.
+    sigset_t all;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, nullptr);
+    char bytes[4096];
+    for (;;) {
+        const ssize_t count = read(from, bytes, sizeof bytes);
+        if (count < 0 && errno == EINTR) {
+            continue;
+        }
+        if (count <= 0) {
+            break;
+        }
+        const auto size = static_cast<std::size_t>(count);
+        keep(kept, bytes, size);
+        std::size_t offset = 0;
+        while (offset < size) {
+            const ssize_t wrote = write(to, bytes + offset, size - offset);
+            if (wrote < 0 && errno == EINTR) {
+                continue;
+            }
+            if (wrote <= 0) {
+                break;
+            }
+            offset += static_cast<std::size_t>(wrote);
+        }
+        if (offset < size) {
+            // Its reader has gone: the program finds that out at its next write.
+            break;
+        }
+    }
+    close(from);
+    ended(kept);
+}
+
 [[noreturn]] void exit_as(int status) {
+    write_kept();
     if (WIFSIGNALED(status)) {
         const int sig = WTERMSIG(status);
         std::signal(sig, SIG_DFL);
@@ -276,12 +487,31 @@ void end_group(pid_t group, bool& reaped, int& status) {
     std::_Exit(WIFEXITED(status) ? WEXITSTATUS(status) : 1);
 }
 
-int run(std::optional<double> seconds, int first, int argc, char** argv) {
+int run(std::optional<double> seconds, bool hang, int first, int argc, char** argv) {
     (void)argc;
     const pid_t parent = getppid();
     if (pipe(wake) != 0) {
         std::perror("glideslope_leash: pipe");
         return 127;
+    }
+    // The program's outputs, when they are kept: pipes to the pumps.
+    int out[2] = {-1, -1};
+    int err[2] = {-1, -1};
+    struct sigaction pipe_was{};
+    if (!keeping.path.empty()) {
+        if (pipe(out) != 0 || pipe(err) != 0) {
+            std::perror("glideslope_leash: pipe");
+            return 127;
+        }
+        for (const int fd : {out[0], out[1], err[0], err[1]}) {
+            fcntl(fd, F_SETFD, FD_CLOEXEC);
+        }
+        // A reader gone is a pump's write failing, not the leash's end; the
+        // program is given back what it had.
+        struct sigaction ignore{};
+        ignore.sa_handler = SIG_IGN;
+        sigemptyset(&ignore.sa_mask);
+        sigaction(SIGPIPE, &ignore, &pipe_was);
     }
     for (const int fd : wake) {
         fcntl(fd, F_SETFD, FD_CLOEXEC);
@@ -320,12 +550,38 @@ int run(std::optional<double> seconds, int first, int argc, char** argv) {
         if (getppid() != leash) {
             _exit(1);
         }
+        if (out[1] != -1) {
+            sigaction(SIGPIPE, &pipe_was, nullptr);
+            if (dup2(out[1], STDOUT_FILENO) < 0 || dup2(err[1], STDERR_FILENO) < 0) {
+                _exit(127);
+            }
+        }
+        if (hang) {
+            char said[4096];
+            const int length = std::snprintf(said, sizeof said, stand_in_says, argv[first]);
+            const auto size =
+                std::min(sizeof said - 1, static_cast<std::size_t>(std::max(length, 0)));
+            for (const int fd : {STDOUT_FILENO, STDERR_FILENO}) {
+                if (write(fd, said, size) < 0) {
+                    // Nowhere to say it: it hangs all the same.
+                }
+            }
+            for (;;) {
+                pause();
+            }
+        }
         execvp(argv[first], argv + first);
         std::fprintf(stderr, "glideslope_leash: cannot run %s: %s\n", argv[first],
                      std::strerror(errno));
         _exit(127);
     }
     setpgid(child, child);
+    if (out[1] != -1) {
+        close(out[1]);
+        close(err[1]);
+        std::thread(pump, out[0], STDOUT_FILENO, std::ref(keeping.out)).detach();
+        std::thread(pump, err[0], STDERR_FILENO, std::ref(keeping.err)).detach();
+    }
 
     std::optional<Clock::time_point> deadline;
     if (seconds) {
@@ -346,6 +602,7 @@ int run(std::optional<double> seconds, int first, int argc, char** argv) {
         if (told_to_stop != 0 || getppid() != parent) {
             const int sig = told_to_stop != 0 ? static_cast<int>(told_to_stop) : SIGTERM;
             end_group(child, reaped, status);
+            write_kept();
             std::signal(sig, SIG_DFL);
             raise(sig);
             return 128 + sig;
@@ -357,6 +614,7 @@ int run(std::optional<double> seconds, int first, int argc, char** argv) {
             const auto now = Clock::now();
             if (now >= *deadline) {
                 end_group(child, reaped, status);
+                write_kept();
                 std::fprintf(stderr,
                              "glideslope_leash: %s timed out after %g s; it and all it started "
                              "are ended\n",
@@ -390,7 +648,13 @@ int main(int argc, char** argv) {
     using Arg = std::string_view;
     auto narrow = [](Arg a) { return std::string(a); };
 #endif
+#ifdef _WIN32
+    if (argc == 3 && narrow(argv[1]) == "--be-hung") {
+        return be_hung(argv[2]);
+    }
+#endif
     std::optional<double> seconds;
+    bool hang = false;
     int i = 1;
     for (; i < argc; ++i) {
         const Arg arg = argv[i];
@@ -405,10 +669,21 @@ int main(int argc, char** argv) {
             }
             continue;
         }
+        if (narrow(arg) == "--keep" && i + 1 < argc) {
+            keeping.path = narrow(argv[++i]);
+            if (keeping.path.empty()) {
+                return usage();
+            }
+            continue;
+        }
+        if (narrow(arg) == "--hang") {
+            hang = true;
+            continue;
+        }
         return usage();
     }
     if (i >= argc) {
         return usage();
     }
-    return run(seconds, i, argc, argv);
+    return run(seconds, hang, i, argc, argv);
 }

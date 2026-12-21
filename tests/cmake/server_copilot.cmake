@@ -198,7 +198,7 @@ if(FOR STREQUAL "another")
                 "${_key}" 40 --fly --gear up)
     set(_players --players 2)
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     ${_other}
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 1260 --after 1
             --predict --gear up --copilot-at 5 ${_asking} --heard "${_heard}"

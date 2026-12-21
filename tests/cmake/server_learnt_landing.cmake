@@ -64,7 +64,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-glideslope_execute_process(
+glideslope_run_programs(
     # Each writes down the pipe to the next; the server, last, to here.
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1
             --learnt-landing-at 1 --until-landed --heard "${_first}"

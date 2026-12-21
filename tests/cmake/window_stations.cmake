@@ -158,7 +158,7 @@ file(WRITE "${_forecast}" "${_text}")
 set(_port_file "${WORK}/stub-${DRIVER}.port")
 set(_result_file "${WORK}/result-${DRIVER}.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${STUB}" 404 "${_port_file}"
             /api/data/metar "${METAR_FILE}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=${PROGRAM}" "-DDRIVER=${DRIVER}" "-DCACHE=${CACHE}"

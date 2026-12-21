@@ -28,7 +28,7 @@ file(MAKE_DIRECTORY "${_dir}")
 set(_cache "${_dir}/cache.sqlite")
 
 # One execute_process with three commands runs all three at once.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${TOOL}" hold "${_cache}" "${_dir}" a b
     COMMAND "${TOOL}" write "${_cache}" "${_dir}" a ${COUNT}
     COMMAND "${TOOL}" write "${_cache}" "${_dir}" b ${COUNT}

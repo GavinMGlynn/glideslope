@@ -41,7 +41,7 @@ set(_key "${CMAKE_MATCH_1}")
 # The client leaves without saying so (`--no-goodbye`): said, the server lets
 # it go at once, and the last pass - drawn after - showed slot 0 empty (Windows
 # debug on CI, 2026-09-27, once a client said goodbye at all).
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 3 --no-goodbye
     COMMAND "${SERVER}" --port ${PORT} --seconds 4 --ai 0 --test-nothing-to-fly --plain
             --timeout 30 --store "${_store}"

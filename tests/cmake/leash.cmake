@@ -31,8 +31,58 @@
 #
 # The leash is GLIDESLOPE_LEASH, which tests/CMakeLists.txt gives every test;
 # a script run by a script inherits it.
+#
+# ---------------------------------------------------------------------------
+#
+#   glideslope_run_programs(COMMAND ... [COMMAND ...] [SHOW_IF_HUNG FILE...] ...)
+#
+# **Every call that runs programs together** - a client|server pipeline, a
+# server that runs until its clients have gone (`--until-empty`), a stub and
+# the script it serves - is this, not glideslope_execute_process
+# (hung_coverage.cmake reads every script for it). It takes execute_process's
+# arguments but TIMEOUT, and two things are its own.
+#
+# **Its time limit is the test's own**: what is left of the test's ctest
+# TIMEOUT (GLIDESLOPE_TEST_TIMEOUT, which tests/CMakeLists.txt gives every
+# test) since its script began, less GLIDESLOPE_HUNG_MARGIN_S to say so, and
+# 10 s more for each level of a script run by a script, so that the innermost
+# says first. That is never shorter than a slow machine needs, since ctest
+# ends the test there anyway; what it buys is the test's saying why. A call
+# cannot set a TIMEOUT of its own: anything shorter is a guess at a machine's
+# speed (CLAUDE.md: nothing gives up on a slow machine sooner than it needs).
+#
+# **A hang fails the test, saying HUNG and what every program said**: at its
+# deadline every program and all they started are ended (the leash), and the
+# script fails with each program's exit state and the last 64 KiB of each
+# one's standard output and standard error, kept by its leash (`--keep`) -
+# a pipeline's first program too, whose output was the next one's input -
+# and any SHOW_IF_HUNG file (a client's `--heard`). A call whose programs
+# end returns as glideslope_execute_process does, and is read as before.
+#
+# **The hung walk** (tools/hung_walk.py): GLIDESLOPE_HUNG_WALK=K makes the
+# K-th call of this in a script at depth GLIDESLOPE_HUNG_WALK_DEPTH (0, the
+# test's own script, unless set) run its last program as the leash's
+# stand-in that hangs (`--hang`), with a deadline of
+# GLIDESLOPE_HUNG_WALK_SECONDS (20 unless set), so that each call's hung path
+# is shown on the real script, quickly. The calls before it run as always.
 
 include_guard(GLOBAL)
+
+# When the test's script began, for glideslope_run_programs' budget: the
+# outermost script's time, which a script it runs inherits, with its depth.
+if("$ENV{GLIDESLOPE_TEST_BEGAN}" STREQUAL "")
+    string(TIMESTAMP _gl_now "%s")
+    set(ENV{GLIDESLOPE_TEST_BEGAN} "${_gl_now}")
+    set(ENV{GLIDESLOPE_TEST_DEPTH} 0)
+else()
+    set(_gl_depth "$ENV{GLIDESLOPE_TEST_DEPTH}")
+    if(NOT _gl_depth MATCHES "^[0-9]+$")
+        set(_gl_depth 0)
+    endif()
+    math(EXPR _gl_depth "${_gl_depth} + 1")
+    set(ENV{GLIDESLOPE_TEST_DEPTH} ${_gl_depth})
+endif()
+set(GLIDESLOPE_HUNG_MARGIN_S 15)
 # A script run with -P has no policies set; the function keeps these, which
 # read a quoted "COMMAND" as a string, not a keyword (CMP0054).
 cmake_policy(PUSH)
@@ -61,7 +111,23 @@ function(glideslope_execute_process)
     if(NOT _gl_seconds STREQUAL "")
         string(APPEND _gl_prefix " --seconds [==[${_gl_seconds}]==]")
     endif()
-    string(APPEND _gl_prefix " --")
+    # glideslope_run_programs' own: each program's outputs kept, in
+    # LEASH_KEEP's directory as 1, 2, ..., and the last one a stand-in that
+    # hangs (LEASH_HANG_LAST).
+    set(_gl_keep "")
+    set(_gl_hang_last FALSE)
+    set(_gl_commands 0)
+    foreach(_gl_i RANGE 0 ${_gl_last})
+        if("${ARGV${_gl_i}}" STREQUAL "COMMAND")
+            math(EXPR _gl_commands "${_gl_commands} + 1")
+        elseif("${ARGV${_gl_i}}" STREQUAL "LEASH_KEEP")
+            math(EXPR _gl_next "${_gl_i} + 1")
+            set(_gl_keep "${ARGV${_gl_next}}")
+        elseif("${ARGV${_gl_i}}" STREQUAL "LEASH_HANG_LAST")
+            set(_gl_hang_last TRUE)
+        endif()
+    endforeach()
+    set(_gl_command 0)
 
     set(_gl_code "execute_process(")
     set(_gl_result "")
@@ -84,9 +150,18 @@ function(glideslope_execute_process)
             continue()
         endif()
         if(_gl_arg STREQUAL "COMMAND")
-            string(APPEND _gl_code "\n  COMMAND ${_gl_prefix}")
-        elseif(_gl_arg MATCHES "^(TIMEOUT|RESULT_VARIABLE|RESULTS_VARIABLE)$")
+            math(EXPR _gl_command "${_gl_command} + 1")
+            set(_gl_this "${_gl_prefix}")
+            if(NOT _gl_keep STREQUAL "")
+                string(APPEND _gl_this " --keep [==[${_gl_keep}/${_gl_command}]==]")
+            endif()
+            if(_gl_hang_last AND _gl_command EQUAL _gl_commands)
+                string(APPEND _gl_this " --hang")
+            endif()
+            string(APPEND _gl_code "\n  COMMAND ${_gl_this} --")
+        elseif(_gl_arg MATCHES "^(TIMEOUT|RESULT_VARIABLE|RESULTS_VARIABLE|LEASH_KEEP)$")
             set(_gl_skip "${_gl_arg}")
+        elseif(_gl_arg STREQUAL "LEASH_HANG_LAST")
         else()
             if(_gl_arg MATCHES "^(OUTPUT_VARIABLE|ERROR_VARIABLE)$")
                 math(EXPR _gl_next "${_gl_i} + 1")
@@ -134,5 +209,187 @@ function(glideslope_execute_process)
     foreach(_gl_out IN LISTS _gl_outputs)
         set(${_gl_out} "${${_gl_out}}" PARENT_SCOPE)
     endforeach()
+endfunction()
+
+function(glideslope_run_programs)
+    set(_rp_timeout "$ENV{GLIDESLOPE_TEST_TIMEOUT}")
+    if(NOT _rp_timeout MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "glideslope_run_programs needs GLIDESLOPE_TEST_TIMEOUT, the test's "
+                            "ctest TIMEOUT in seconds, which tests/CMakeLists.txt gives every "
+                            "test ('${_rp_timeout}')")
+    endif()
+    set(_rp_began "$ENV{GLIDESLOPE_TEST_BEGAN}")
+    set(_rp_depth "$ENV{GLIDESLOPE_TEST_DEPTH}")
+    string(TIMESTAMP _rp_now "%s")
+    math(EXPR _rp_margin "${GLIDESLOPE_HUNG_MARGIN_S} + 10 * ${_rp_depth}")
+    math(EXPR _rp_spent "${_rp_now} - ${_rp_began}")
+    math(EXPR _rp_left "${_rp_timeout} - ${_rp_margin} - ${_rp_spent}")
+    get_property(_rp_n GLOBAL PROPERTY GLIDESLOPE_RUN_PROGRAMS_CALLS)
+    if(_rp_n STREQUAL "")
+        set(_rp_n 0)
+    endif()
+    math(EXPR _rp_n "${_rp_n} + 1")
+    set_property(GLOBAL PROPERTY GLIDESLOPE_RUN_PROGRAMS_CALLS ${_rp_n})
+
+    # The arguments, as given but for its own; and what the report needs.
+    set(_rp_code "glideslope_execute_process(")
+    set(_rp_vars "")
+    set(_rp_results "")
+    set(_rp_show "")
+    set(_rp_programs "")
+    set(_rp_skip "")
+    set(_rp_in_show FALSE)
+    set(_rp_after_command FALSE)
+    math(EXPR _rp_last "${ARGC} - 1")
+    foreach(_rp_i RANGE 0 ${_rp_last})
+        set(_rp_arg "${ARGV${_rp_i}}")
+        string(FIND "${_rp_arg}" "]==]" _rp_closes)
+        if(NOT _rp_closes EQUAL -1)
+            message(FATAL_ERROR "glideslope_run_programs cannot pass an argument with ]==] in it")
+        endif()
+        if(_rp_after_command)
+            get_filename_component(_rp_name "${_rp_arg}" NAME)
+            list(APPEND _rp_programs "${_rp_name}")
+            set(_rp_after_command FALSE)
+        endif()
+        if(NOT _rp_skip STREQUAL "")
+            if(_rp_skip STREQUAL "RESULTS_VARIABLE")
+                set(_rp_results "${_rp_arg}")
+            else()
+                list(APPEND _rp_vars "${_rp_arg}")
+                string(APPEND _rp_code " ${_rp_skip} [==[${_rp_arg}]==]")
+            endif()
+            set(_rp_skip "")
+            continue()
+        endif()
+        if(_rp_arg STREQUAL "TIMEOUT")
+            message(FATAL_ERROR "glideslope_run_programs takes no TIMEOUT: its limit is what is "
+                                "left of the test's own (leash.cmake says why)")
+        elseif(_rp_arg MATCHES "^(LEASH_KEEP|LEASH_HANG_LAST)$")
+            message(FATAL_ERROR "glideslope_run_programs: ${_rp_arg} is its own")
+        elseif(_rp_arg STREQUAL "SHOW_IF_HUNG")
+            set(_rp_in_show TRUE)
+            continue()
+        elseif(_rp_arg MATCHES "^(RESULT_VARIABLE|RESULTS_VARIABLE|OUTPUT_VARIABLE|ERROR_VARIABLE)$")
+            set(_rp_in_show FALSE)
+            set(_rp_skip "${_rp_arg}")
+            continue()
+        elseif(_rp_arg STREQUAL "COMMAND")
+            set(_rp_in_show FALSE)
+            set(_rp_after_command TRUE)
+        elseif(_rp_in_show AND _rp_arg MATCHES "^[A-Z_]+$")
+            set(_rp_in_show FALSE)
+        endif()
+        if(_rp_in_show)
+            list(APPEND _rp_show "${_rp_arg}")
+            continue()
+        endif()
+        string(APPEND _rp_code " [==[${_rp_arg}]==]")
+    endforeach()
+    list(LENGTH _rp_programs _rp_count)
+    if(_rp_count EQUAL 0)
+        message(FATAL_ERROR "glideslope_run_programs: no COMMAND")
+    endif()
+
+    set(_rp_walked FALSE)
+    set(_rp_walk_depth "$ENV{GLIDESLOPE_HUNG_WALK_DEPTH}")
+    if(_rp_walk_depth STREQUAL "")
+        set(_rp_walk_depth 0)
+    endif()
+    if("$ENV{GLIDESLOPE_HUNG_WALK}" STREQUAL "${_rp_n}" AND _rp_depth EQUAL _rp_walk_depth)
+        set(_rp_walked TRUE)
+        set(_rp_walk_s "$ENV{GLIDESLOPE_HUNG_WALK_SECONDS}")
+        if(NOT _rp_walk_s MATCHES "^[0-9]+$")
+            set(_rp_walk_s 20)
+        endif()
+        if(_rp_walk_s LESS _rp_left)
+            set(_rp_left ${_rp_walk_s})
+        endif()
+    endif()
+    string(CONCAT _rp_said "this test's ${_rp_timeout} s ctest TIMEOUT, less ${_rp_margin} s "
+           "to say so and the ${_rp_spent} s its script had run")
+    if(_rp_left LESS 1)
+        message(FATAL_ERROR "HUNG before it began: no time is left of ${_rp_said}, for "
+                            "${_rp_programs} (call ${_rp_n} of glideslope_run_programs)")
+    endif()
+
+    # Where each program's leash keeps what it said: beside the leash, in
+    # the build, by a name nobody else's call has.
+    get_filename_component(_rp_kept "$ENV{GLIDESLOPE_LEASH}" DIRECTORY)
+    string(RANDOM LENGTH 16 ALPHABET "0123456789abcdef" _rp_id)
+    set(_rp_kept "${_rp_kept}/leash-kept/${_rp_id}")
+    file(MAKE_DIRECTORY "${_rp_kept}")
+    string(APPEND _rp_code " RESULTS_VARIABLE _rp_rcs TIMEOUT ${_rp_left} "
+                           "LEASH_KEEP [==[${_rp_kept}]==]")
+    if(_rp_walked)
+        string(APPEND _rp_code " LEASH_HANG_LAST")
+    endif()
+    string(APPEND _rp_code ")")
+    cmake_language(EVAL CODE "${_rp_code}")
+
+    if(NOT _rp_rcs MATCHES "timeout")
+        file(REMOVE_RECURSE "${_rp_kept}")
+        foreach(_rp_var IN LISTS _rp_vars)
+            set(${_rp_var} "${${_rp_var}}" PARENT_SCOPE)
+        endforeach()
+        if(NOT _rp_results STREQUAL "")
+            set(${_rp_results} "${_rp_rcs}" PARENT_SCOPE)
+        endif()
+        return()
+    endif()
+
+    # What each said, verbatim on standard error (a FATAL_ERROR's text is
+    # wrapped and indented), and then the failure, which names it.
+    string(REPLACE ";" ", " _rp_named "${_rp_programs}")
+    string(CONCAT _rp_headline "HUNG: ${_rp_count} program(s) run together (${_rp_named}) did "
+           "not all end within ${_rp_left} s, what was left of ${_rp_said}. The leash has "
+           "ended every one, and all they started (exit states ${_rp_rcs}).")
+    if(_rp_walked)
+        string(APPEND _rp_headline " (The hung walk: program ${_rp_count} is the leash's "
+                                   "stand-in, which hangs.)")
+    endif()
+    set(_rp_report "${_rp_headline}\n")
+    set(_rp_i 0)
+    foreach(_rp_name IN LISTS _rp_programs)
+        list(GET _rp_rcs ${_rp_i} _rp_rc)
+        math(EXPR _rp_i "${_rp_i} + 1")
+        string(APPEND _rp_report "--- program ${_rp_i} of ${_rp_count}, ${_rp_name}: "
+                                 "exit state ${_rp_rc} ---\n")
+        foreach(_rp_stream out err)
+            if(_rp_stream STREQUAL "out")
+                set(_rp_what "standard output")
+            else()
+                set(_rp_what "standard error")
+            endif()
+            set(_rp_file "${_rp_kept}/${_rp_i}.${_rp_stream}")
+            if(EXISTS "${_rp_file}")
+                file(READ "${_rp_file}" _rp_text)
+                if(_rp_text STREQUAL "")
+                    set(_rp_text "(nothing)\n")
+                endif()
+            else()
+                set(_rp_text "(its leash kept nothing: it was killed outright)\n")
+            endif()
+            if(NOT _rp_text MATCHES "\n$")
+                string(APPEND _rp_text "\n")
+            endif()
+            string(APPEND _rp_report "--- its ${_rp_what}, the last 64 KiB ---\n${_rp_text}")
+        endforeach()
+    endforeach()
+    foreach(_rp_file IN LISTS _rp_show)
+        if(EXISTS "${_rp_file}")
+            file(READ "${_rp_file}" _rp_text)
+        else()
+            set(_rp_text "(not written)\n")
+        endif()
+        if(NOT _rp_text MATCHES "\n$")
+            string(APPEND _rp_text "\n")
+        endif()
+        string(APPEND _rp_report "--- ${_rp_file} ---\n${_rp_text}")
+    endforeach()
+    file(REMOVE_RECURSE "${_rp_kept}")
+    message(NOTICE "${_rp_report}--- end of what they said ---")
+    message(FATAL_ERROR "${_rp_headline} What each program said is above, from \"HUNG\" to "
+                        "\"end of what they said\".")
 endfunction()
 cmake_policy(POP)

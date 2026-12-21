@@ -43,7 +43,7 @@ port_lock_hold(${_relay})
 # that its first copy is not lost to a server not yet there; the server's
 # standard output goes to the relay, which passes it to standard error and
 # stops when it ends.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 2 --after-ready "${_ready}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 120 --until-empty --ai 0 --test-nothing-to-fly
             --headless --timeout 30 --store "${_store}" --ready-file "${_ready}"

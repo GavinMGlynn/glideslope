@@ -63,7 +63,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 5 --fly --gear up --after 1
     # Until the client has gone - dropped, here - rather than for a fixed
     # time, which on a slow runner ended before the client had joined.

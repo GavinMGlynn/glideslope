@@ -181,7 +181,7 @@ if(SWAP STREQUAL "again")
     # **Joining again, a command-line client keeps the server running** across
     # the gap between the window client's two sessions, until its shot exists.
     # The keeper's key's public half begins f661fe1f (see server_slots.cmake).
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${KEEPER}" connect "127.0.0.1:${PORT}" "${_key}" 300
                 --after-ready "${_ready}" --until-exists "${_shot}"
                 --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
@@ -193,7 +193,7 @@ if(SWAP STREQUAL "again")
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 else()
-    glideslope_execute_process(
+    glideslope_run_programs(
         # The server's standard output goes to the relay, which passes it to
         # standard error and stops when it ends; the client's is what is read.
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

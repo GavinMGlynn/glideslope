@@ -1,6 +1,7 @@
 # leash_coverage.cmake - every program a test's script runs is on the leash:
-# every execute_process in tests/cmake is glideslope_execute_process
-# (leash.cmake), but for the exemptions named below, each with its reason.
+# every execute_process in tests/cmake is glideslope_execute_process or
+# glideslope_run_programs (leash.cmake), but for the exemptions named below,
+# each with its reason.
 #
 #   cmake -DSCRIPTS=<tests/cmake> -P leash_coverage.cmake
 #
@@ -8,8 +9,8 @@
 # script ended from outside, holding their ports (leash.cmake says why). One
 # plain call is one test that can leave them.
 #
-# **How a call is read**: a line whose first word is execute_process( or
-# glideslope_execute_process(, comment lines aside - every call in these
+# **How a call is read**: a line whose first word is execute_process(,
+# glideslope_execute_process( or glideslope_run_programs(, comment lines aside - every call in these
 # scripts begins its line. The text "execute_process(" elsewhere on a line
 # is in a string (the scripts that read others' calls, and leash.cmake's own
 # making of one), and is no call.
@@ -36,7 +37,7 @@ foreach(_path IN LISTS _scripts)
     # "[" in one splits or joins them), so each kind of call is counted in
     # the text.
     file(READ "${_path}" _text)
-    string(REGEX MATCHALL "(^|\n)[ \t]*glideslope_execute_process[ \t]*\\(" _l "${_text}")
+    string(REGEX MATCHALL "(^|\n)[ \t]*glideslope_(execute_process|run_programs)[ \t]*\\(" _l "${_text}")
     string(REGEX MATCHALL "(^|\n)[ \t]*execute_process[ \t]*\\(" _p "${_text}")
     list(LENGTH _l _nl)
     list(LENGTH _p _np)
@@ -50,11 +51,11 @@ foreach(_path IN LISTS _scripts)
     # again), is an unknown command.
     if(_nl GREATER 0)
         string(FIND "${_text}" "include(\"\${CMAKE_CURRENT_LIST_DIR}/leash.cmake\")" _inc)
-        string(REGEX MATCH "(^|\n)[ \t]*glideslope_execute_process[ \t]*\\(" _first "${_text}")
+        string(REGEX MATCH "(^|\n)[ \t]*glideslope_(execute_process|run_programs)[ \t]*\\(" _first "${_text}")
         string(FIND "${_text}" "${_first}" _call)
         if(_inc EQUAL -1 OR _inc GREATER _call)
             string(APPEND _problems "\n  ${_name}: leash.cmake is not included before its "
-                                    "first glideslope_execute_process")
+                                    "first glideslope_execute_process or glideslope_run_programs")
         endif()
     endif()
     if(_np GREATER 0)

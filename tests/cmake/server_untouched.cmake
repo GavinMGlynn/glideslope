@@ -58,7 +58,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --aircraft f35b
             --until-held 30 --after-ready "${_ready}" --heard "${_f35b}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --aircraft c172p

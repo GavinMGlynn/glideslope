@@ -70,7 +70,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     # Each writes down the pipe to the next; the window client's are read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"

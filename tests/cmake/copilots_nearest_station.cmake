@@ -113,7 +113,7 @@ set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 set(_heard "${WORK}/heard.txt")
 file(REMOVE "${_port_file}" "${_result_file}" "${_heard}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${STUB}" 404 "${_port_file}" /api/data/metar "${_metars}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DDATA=${DATA}"
             "-DCACHE=${CACHE}" "-DRECORDINGS=${RECORDINGS}" "-DSTUB_PORT_FILE=${_port_file}"

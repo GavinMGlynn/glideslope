@@ -61,7 +61,7 @@ set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0

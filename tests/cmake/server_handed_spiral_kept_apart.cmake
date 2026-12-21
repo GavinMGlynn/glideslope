@@ -65,7 +65,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # Two simulated minutes of the hand-over - the recovery and long after it;
 # the client stays at most ten minutes waiting for them.
 set(_handed 14400)
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1 --fly --gear up
             --hand-over-at 2 --heard "${_heard}" --until-exists "${_stopped}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --ai 2 --headless

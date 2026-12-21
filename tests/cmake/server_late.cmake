@@ -68,7 +68,7 @@ file(REMOVE "${_ready}")
 # server's lines are read from the one and the client's from the other.
 math(EXPR _relay "${PORT} + 12")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 2 --headless
             --data "${DATA}" --store "${_store}" --ready-file "${_ready}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0

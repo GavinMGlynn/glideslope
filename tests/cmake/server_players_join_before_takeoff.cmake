@@ -54,7 +54,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 # The clients first and the server last, so that what the server prints is
 # what comes out of the pipeline; it stops once both have gone.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 20
             --heard "${_heard_a}"
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 20

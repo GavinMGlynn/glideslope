@@ -57,7 +57,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 # The key whose public half begins 11fc7622 (see server_slots.cmake).
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 8 --fly --gear up
             --first-from-elsewhere --after-ready "${_ready}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2

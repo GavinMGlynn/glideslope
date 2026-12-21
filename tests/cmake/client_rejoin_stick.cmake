@@ -80,7 +80,7 @@ if(PILOT STREQUAL "test_pilot")
     set(_pilot --test-pilot)
 endif()
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CMAKE_COMMAND}" -DSERVER=${SERVER} -DPORT=${PORT} -DDATA=${DATA}
             -DSTORE=${_store} -DREADY=${_ready} -DMODE=restart -DON_FINAL=YSSY/16R
             -P "${CMAKE_CURRENT_LIST_DIR}/server_started_again.cmake"

@@ -58,7 +58,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 set(_ai 2)
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 5 --ai ${_ai} --headless
             --data "${DATA}" --timeout 30 --store "${_store}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 3

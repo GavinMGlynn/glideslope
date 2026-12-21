@@ -44,7 +44,7 @@ if(MODE STREQUAL "restart")
         RESULT_VARIABLE _first OUTPUT_VARIABLE _said ERROR_VARIABLE _said)
     port_listened("${_said}")
     message(NOTICE "${_said}")
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${STORE}" ${_on_final}
         RESULT_VARIABLE _second OUTPUT_VARIABLE _said ERROR_VARIABLE _said)
@@ -54,7 +54,7 @@ if(MODE STREQUAL "restart")
         message(FATAL_ERROR "the servers exited ${_first} and ${_second}")
     endif()
 elseif(MODE STREQUAL "lost")
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${STORE}" --ready-file "${READY}"
                 --drop-once-flown --lose-goodbyes

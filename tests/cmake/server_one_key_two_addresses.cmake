@@ -58,7 +58,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 # Both clients hold the key whose public half begins 11fc7622.
 set(_secret 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --gear up
             --after-ready "${_ready}" --heard "${_first}" --until-exists "${_second_done}"
             --key ${_secret}

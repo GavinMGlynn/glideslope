@@ -58,7 +58,7 @@ file(REMOVE "${_ready}")
 # The client's words to a file, the server's down the pipe: both are read.
 set(_said "${WORK}/said.txt")
 file(REMOVE "${_said}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 640x480 --aircraft c172p
             --lesson light-aircraft-turns --shot-lesson "${_prefix}" --test-lesson-pilot well
             --test-lesson-states fighter-turns --stdout "${_said}"

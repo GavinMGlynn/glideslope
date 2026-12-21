@@ -120,7 +120,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 # loaded runner took longer than that to build its terrain (client.cmake).
 set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
             ${_server_take_over}

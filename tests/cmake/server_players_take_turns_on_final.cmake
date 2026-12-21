@@ -236,7 +236,7 @@ if(_how STREQUAL "window")
     # The order it heard them in was left to the machine until 2026-11-14,
     # and on a slow runner (CI run 43513776356) the reason came first in a
     # poll of its own, and was said first.
-    glideslope_execute_process(
+    glideslope_run_programs(
         ${_commands}
         COMMAND "${SERVER}" --port ${PORT} --seconds 1800 --until-empty --ai 1 --headless
                 --data "${DATA}" --store "${_store}" --timeout 30 --ready-file "${_ready}"
@@ -293,7 +293,7 @@ else()
             --metar-then 90 "YSSY 111201Z 00000KT 9999 FEW030 20/10 Q1015"
             --weather-blend 1 --changed-file "${WORK}/changed" --station -33.9461,151.1772)
     endif()
-    glideslope_execute_process(
+    glideslope_run_programs(
         ${_commands}
         COMMAND "${SERVER}" --port ${PORT} --seconds 1800 --until-empty --ai 1 --headless
                 --data "${DATA}" --store "${_store}" --timeout 30 --ready-file "${_ready}"

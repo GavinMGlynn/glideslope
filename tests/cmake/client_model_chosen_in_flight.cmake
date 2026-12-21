@@ -76,7 +76,7 @@ math(EXPR _last "${PRESSES} - 1")
 list(GET _choices ${_last} _chosen)
 
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300

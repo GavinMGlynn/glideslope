@@ -72,7 +72,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # The server is last, so that its words after the client has gone - what it
 # says as it lets the session go - are on standard output; the client says
 # what came of its flood on standard error.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --fly --gear up --flood
             --after-ready "${_ready}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2

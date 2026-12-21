@@ -174,7 +174,7 @@ set(_stopped)
 if(CASE STREQUAL "SERVER")
     set(_stopped --test-stopped-once 0 8000)
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}" ${_plan} ${_stopped}
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
