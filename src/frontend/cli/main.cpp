@@ -5180,9 +5180,11 @@ private:
             plain_word_ ? static_cast<long long>(plain_word_->owed) +
                               static_cast<long long>(plain_word_->round_trip)
                         : 0;
-        const bool plain_first = law == nullptr && !wants_levers() && !plain_joined_ &&
-                                 plain_word_ &&
-                                 plain_word_->round_trip != glideslope::net::no_round_trip;
+        // Every first plain join is counted by one of the two, and says
+        // which (below): the server's where the rule says, hers otherwise -
+        // a round trip not yet measured too.
+        const bool plain_first =
+            law == nullptr && !wants_levers() && !plain_joined_ && plain_word_.has_value();
         const bool on_plain_joining =
             plain_first && glideslope::frontend::plain_join_counts_the_servers(
                                own_count, plain_word_->owed, plain_word_->round_trip);
@@ -5282,6 +5284,12 @@ private:
                           "; begun on a word owing %u steps, her round trip %u steps",
                           static_cast<unsigned>(plain_word_->owed),
                           static_cast<unsigned>(plain_word_->round_trip));
+            begun += line;
+        } else if (on_plain_first &&
+                   plain_word_->round_trip == glideslope::net::no_round_trip) {
+            std::snprintf(line, sizeof line,
+                          "; her own count, %zu steps, her round trip not yet measured",
+                          own_count);
             begun += line;
         } else if (on_plain_first) {
             std::snprintf(line, sizeof line,

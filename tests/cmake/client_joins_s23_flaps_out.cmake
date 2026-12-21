@@ -554,6 +554,11 @@ if(PLAIN)
         message(STATUS "plain: her own count, ${CMAKE_MATCH_1} steps, within 12 of the "
                        "server's ${CMAKE_MATCH_2}; her first words placed ${_placed} steps "
                        "from it")
+    elseif(_said MATCHES "her own count, ([0-9]+) steps, her round trip not yet measured")
+        # Begun before the server's first ping (once a second): a release
+        # build's first word, 0.3 s in.
+        message(STATUS "plain: her own count, ${CMAKE_MATCH_1} steps, her round trip not yet "
+                       "measured; her first words placed ${_placed} steps from it")
     else()
         message(FATAL_ERROR "the client did not say how it counted her join:\n${_said}")
     endif()
