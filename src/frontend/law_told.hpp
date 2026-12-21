@@ -335,6 +335,20 @@ inline std::optional<double> join_levers_asked_s(const std::optional<net::Watche
     return found->second;
 }
 
+// **The pace for the word read now at `now_step`**, answering asking
+// `answering` of `asked` (asked_step_answered, so one answering a number not
+// sent counts from the newest): join_pace_over_asking over that asking's own
+// trip. 1 where nothing was asked.
+inline double join_pace_answered(const std::map<std::uint16_t, long long>& asked,
+                                 std::uint16_t answering, long long now_step,
+                                 long long asked_due_on, long long first_trip) {
+    const auto from = asked_step_answered(asked, answering);
+    if (!from) {
+        return 1.0;
+    }
+    return join_pace_over_asking(asked_due_on, now_step - *from, first_trip);
+}
+
 // **A join's count on her levers, made again from every word read until
 // she begins** (glideslope_cli): each word from its own asking - the one its
 // watched controls answer (net::Watched::asking), looked up in `asked` -
