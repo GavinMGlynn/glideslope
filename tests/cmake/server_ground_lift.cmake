@@ -74,7 +74,7 @@ math(EXPR _relay_lift "${PORT} + 4")
 port_lock_hold(${_relay_lift})
 math(EXPR _relay_liftless "${PORT} + 6")
 port_lock_hold(${_relay_liftless})
-glideslope_execute_process(
+glideslope_run_programs(
     # Each writes down the pipe to the next (server_impaired.cmake says how).
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_lift}" "${_key}" 25 --after 1
             --predict --gear up --heard "${_lift}"

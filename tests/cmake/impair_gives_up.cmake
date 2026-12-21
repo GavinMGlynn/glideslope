@@ -23,7 +23,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
 cmake_minimum_required(VERSION 3.28)
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${HOLD}"
     COMMAND "${IMPAIR}" 0 "127.0.0.1:9" --delay 0 --jitter 0 --loss 0 --seed 1
             --until-input-ends --seconds 1
@@ -33,7 +33,7 @@ if(NOT _rcs STREQUAL "0;1" OR NOT _out MATCHES "gave up after 1 s with its input
                         "0;1:\n${_out}${_err}")
 endif()
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CMAKE_COMMAND}" -E true
     COMMAND "${IMPAIR}" 0 "127.0.0.1:9" --delay 0 --jitter 0 --loss 0 --seed 1
             --until-input-ends --seconds 600

@@ -76,7 +76,7 @@ if(DEFINED ANSWER)
         set(_metar /api/data/metar "${METAR_FILE}")
     endif()
     # Both at once: the stub, and this script's inner half beside it.
-    glideslope_execute_process(COMMAND "${STUB}" "${ANSWER}" "${_port_file}" ${_metar}
+    glideslope_run_programs(COMMAND "${STUB}" "${ANSWER}" "${_port_file}" ${_metar}
                     COMMAND "${CMAKE_COMMAND}"
                             "-DPROGRAM=${PROGRAM}" "-DCHECK=${CHECK}" "-DCLI=${CLI}"
                             "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"

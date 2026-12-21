@@ -50,7 +50,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-glideslope_execute_process(
+glideslope_run_programs(
     # Until the client has gone, which is when the server has applied its
     # last input: a fixed eight seconds stopped a debug server on CI with a
     # third of them still unread.

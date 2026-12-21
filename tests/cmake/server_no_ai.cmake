@@ -44,7 +44,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --until-rolled 1 0
             --gear up --after-ready "${_ready}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 0 --headless

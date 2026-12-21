@@ -62,7 +62,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 # The server is last, so its words are on standard output.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300
             --after-ready "${_ready}" --until-exists "${_done}" --heard "${_other}"
             --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26

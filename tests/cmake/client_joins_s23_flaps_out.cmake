@@ -218,7 +218,7 @@ if(WINDOW)
     file(REMOVE "${_shot}")
     # The addresses are written in the commands, where test_ports.cmake
     # reads them: so a command of its own for each client.
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
                 --aircraft short_s23 --server 127.0.0.1 ${_relay} --server-key ${_key}
                 --connect-wait 120 --after-ready "${_ready}" --shot "${_shot}" --shot-at 3600
@@ -231,7 +231,7 @@ if(WINDOW)
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 else()
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after ${AFTER}
                 --aircraft short_s23 ${_flies} --until-held ${_held_s}
                 --heard "${_heard}"

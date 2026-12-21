@@ -113,7 +113,7 @@ file(MAKE_DIRECTORY "${WORK}")
 set(_port_file "${_stem}.port")
 set(_result_file "${_stem}.result")
 file(REMOVE "${_port_file}" "${_result_file}")
-glideslope_execute_process(COMMAND "${STALL}" quota "${_port_file}"
+glideslope_run_programs(COMMAND "${STALL}" quota "${_port_file}"
                 COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=${PROGRAM}" "-DSTALL=${STALL}"
                         "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
                         "-DWAY=${WAY}"

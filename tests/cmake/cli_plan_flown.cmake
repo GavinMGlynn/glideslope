@@ -68,7 +68,7 @@ if(DEFINED COMMAND)
     if(DEFINED MODEL)
         list(APPEND _how --model "${MODEL}")
     endif()
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLI}" --data "${DATA}" plan ${AIRCRAFT} YSSY "${COMMAND}" --provider ${PROVIDER}
                 ${_how} --out "${PLAN}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _planned ERROR_VARIABLE _err)

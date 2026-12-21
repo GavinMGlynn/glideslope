@@ -71,7 +71,7 @@ set(_taker "${WORK}/taker.txt")
 set(_other "${WORK}/other.txt")
 set(_third "${WORK}/third.txt")
 file(REMOVE "${_taker}" "${_other}" "${_third}")
-glideslope_execute_process(
+glideslope_run_programs(
     # Each writes down the pipe to the next (server_impaired.cmake says how).
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 22 --after 2
             --predict --gear up --watch-ai --take-over-at 14 --heard "${_taker}"
@@ -176,7 +176,7 @@ endif()
 # **A server that forbids it refuses.**
 set(_forbidden "${WORK}/forbidden.txt")
 file(REMOVE "${_forbidden}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 8 --after 1 --predict --gear up
             --take-over-at 3 --heard "${_forbidden}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

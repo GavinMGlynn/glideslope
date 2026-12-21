@@ -121,7 +121,7 @@ if(DEFINED STUB AND NOT DEFINED WEATHER_SERVICE)
     endif()
     # Both at once: the stub, and this script's inner half beside it. Any
     # other request - none is expected - is answered 404, a failure.
-    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" "-DEXITED=${_exited_file}"
+    glideslope_run_programs(COMMAND "${CMAKE_COMMAND}" "-DEXITED=${_exited_file}"
                             -P "${CMAKE_CURRENT_LIST_DIR}/run_then_say_exited.cmake" --
                             "${STUB}" 404 "${_port_file}"
                             /api/data/metar "${_metar}" /v1/forecast "${_forecast}"

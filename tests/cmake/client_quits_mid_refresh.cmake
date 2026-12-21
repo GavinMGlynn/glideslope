@@ -99,7 +99,7 @@ if(DEFINED STUB_PORT_FILE)
             set(_quit_at 610)
             set(_held --quit-once "${ANSWERED_FILE}")
         endif()
-        glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}"
+        glideslope_run_programs(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}"
                                 --size 320x240 --screen flight --weather YSSY --weather-refresh 5
                                 --autopilot --imagery off
                                 --shot-at 700 --quit-at ${_quit_at} ${_held}
@@ -175,7 +175,7 @@ string(REPLACE "@TIMES@" "[${_times}]" _text "${_text}")
 file(WRITE "${_forecast}" "${_text}")
 
 # Both at once: the stub, and this script's inner half beside it.
-glideslope_execute_process(COMMAND "${STUB}" --files-for 4 --answered "${_answered_file}"
+glideslope_run_programs(COMMAND "${STUB}" --files-for 4 --answered "${_answered_file}"
                         ${_stub_case} "${_port_file}"
                         /api/data/metar "${METAR_FILE}" /v1/forecast "${_forecast}"
                 COMMAND "${CMAKE_COMMAND}"

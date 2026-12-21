@@ -148,7 +148,7 @@ set(_slow_start 5)
 if(DEFINED SLOW_START)
     set(_slow_start ${SLOW_START})
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     # Until the client has gone.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}" ${_pace}

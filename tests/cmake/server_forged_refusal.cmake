@@ -80,7 +80,7 @@ port_lock_hold(${_relay})
 # silent long enough that the server let it go before the forger's hold had
 # ended, and the client went back to a session already gone (2026-10-01).
 # Its silence counts from what the client sends, which the relay never holds.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0

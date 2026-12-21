@@ -167,7 +167,7 @@ endif()
 
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 900 --after 1
             --aircraft f35b --predict --stovl-land --until-compared 3000
             --heard "${_heard}" ${_tracked}

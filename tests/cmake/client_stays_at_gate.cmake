@@ -136,7 +136,7 @@ foreach(_aircraft IN LISTS _gated)
     # in milliseconds, and its verdict is in its own output whether or not
     # the client has heard it by then. The shot is never reached; the
     # headless client needs one named.
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
                 --players-on-final YSSY/16R

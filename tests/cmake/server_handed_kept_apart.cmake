@@ -114,7 +114,7 @@ if(DEFINED COPILOT)
 else()
     set(_handing --hand-over-at 2)
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1
             ${_handing} --heard "${_heard}" --until-exists "${_stopped}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 ${_ai} --headless

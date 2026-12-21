@@ -61,7 +61,7 @@ else()
     message(FATAL_ERROR "CASE is 'said' or 'forged', not '${CASE}'")
 endif()
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" ${_stay} ${_flags}
             --heard "${_heard}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 0 --test-nothing-to-fly --headless

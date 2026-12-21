@@ -99,7 +99,7 @@ function(given case who)
     endif()
     # The client first and the server last, so that what the server prints
     # is what comes out of the pipeline.
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" ${_client}
         COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}" ${_server} ${_planner}

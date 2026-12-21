@@ -4695,6 +4695,17 @@ set_tests_properties(a_test_that_times_out_leaves_no_program_of_its_own_behind
 add_test(NAME every_program_a_tests_script_runs_is_on_the_leash_but_for_the_named_exemptions
     COMMAND ${CMAKE_COMMAND} -DSCRIPTS=${CMAKE_CURRENT_SOURCE_DIR}/cmake
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/leash_coverage.cmake)
+# **A hang says what every program said**: each call that runs programs
+# together is glideslope_run_programs (cmake/leash.cmake), with the test's own
+# time limit; on it the test fails saying HUNG, with each program's outputs.
+add_test(NAME a_call_whose_programs_hang_fails_saying_hung_with_what_every_program_said
+    COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/hung_report_check
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/hung_report_check.cmake)
+set_tests_properties(a_call_whose_programs_hang_fails_saying_hung_with_what_every_program_said
+    PROPERTIES TIMEOUT 300)
+add_test(NAME every_call_that_runs_programs_together_has_the_tests_time_limit_and_says_what_each_said_if_one_hangs
+    COMMAND ${CMAKE_COMMAND} -DSCRIPTS=${CMAKE_CURRENT_SOURCE_DIR}/cmake
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/hung_coverage.cmake)
 
 # **The relay, told to stop when its input ends, fails when it stops for the
 # time instead**: a server still running then is a failure the relay says, now
@@ -6904,4 +6915,30 @@ endforeach()
 foreach(_t IN LISTS _all_tests)
     set_property(TEST ${_t} APPEND PROPERTY ENVIRONMENT
         "GLIDESLOPE_LEASH=$<TARGET_FILE:glideslope_leash>")
+endforeach()
+# **Every test knows its own time limit**, its TIMEOUT or the presets' (read
+# from CMakePresets.json, so the two cannot drift): glideslope_run_programs
+# (cmake/leash.cmake) fails a hung call with every program's output before
+# ctest ends the test there and keeps nothing it would have said.
+file(READ "${PROJECT_SOURCE_DIR}/CMakePresets.json" _presets)
+string(JSON _test_presets LENGTH "${_presets}" testPresets)
+set(_preset_timeout "")
+math(EXPR _last_preset "${_test_presets} - 1")
+foreach(_i RANGE 0 ${_last_preset})
+    string(JSON _name GET "${_presets}" testPresets ${_i} name)
+    if(_name STREQUAL "test-base")
+        string(JSON _preset_timeout GET "${_presets}" testPresets ${_i} execution timeout)
+    endif()
+endforeach()
+if(NOT _preset_timeout MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "CMakePresets.json's test-base has no execution timeout to give the "
+                        "tests ('${_preset_timeout}')")
+endif()
+foreach(_t IN LISTS _all_tests)
+    get_test_property(${_t} TIMEOUT _timeout)
+    if(NOT _timeout OR _timeout STREQUAL "NOTFOUND")
+        set(_timeout ${_preset_timeout})
+    endif()
+    string(REGEX REPLACE "\\..*$" "" _timeout "${_timeout}")
+    set_property(TEST ${_t} APPEND PROPERTY ENVIRONMENT "GLIDESLOPE_TEST_TIMEOUT=${_timeout}")
 endforeach()

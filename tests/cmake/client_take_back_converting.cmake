@@ -81,7 +81,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-glideslope_execute_process(
+glideslope_run_programs(
     # The server's standard output goes to the relay, which passes it to
     # standard error and stops when it ends; the client's is what is read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless

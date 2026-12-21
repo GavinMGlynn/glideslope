@@ -69,7 +69,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 if(MODE STREQUAL "lost")
     # The shot is a bound, not a wait: dropped, the client stops long before.
     # The keeper's key's public half begins f661fe1f (see server_slots.cmake).
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${KEEPER}" connect "127.0.0.1:${PORT}" "${_key}" 300
                 --after-ready "${_ready}" --until-exists "${_gone}"
                 --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
@@ -82,7 +82,7 @@ if(MODE STREQUAL "lost")
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 elseif(MODE STREQUAL "restart")
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CMAKE_COMMAND}" -DSERVER=${SERVER} -DPORT=${PORT} -DDATA=${DATA}
                 -DSTORE=${_store} -DREADY=${_ready} -DMODE=restart
                 -P "${CMAKE_CURRENT_LIST_DIR}/server_started_again.cmake"

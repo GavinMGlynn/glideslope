@@ -22,7 +22,7 @@ set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_stub}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 # The client first and the server last, so that what the server prints
 # is what comes out of the pipeline; the client's own words in HEARD.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${KEY}" 20 --after 1
             --fly --gear up --heard "${HEARD}"
             --copilot c172p "fly to Manly at 3,000 ft, then orbit over Manly beach"

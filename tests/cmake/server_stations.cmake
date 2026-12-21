@@ -69,7 +69,7 @@ if(DEFINED STUB_PORT_FILE)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
     set(_heard "${WORK}/heard.txt")
     file(REMOVE "${_heard}")
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${KEY}" ${SECONDS} --after 1 --predict
                 --from-held
                 --heard "${_heard}"
@@ -167,7 +167,7 @@ endif()
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${STUB}" ${_stub_case} "${_port_file}"
             /api/data/metar "${METAR_FILE}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DDATA=${DATA}"

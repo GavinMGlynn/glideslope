@@ -238,7 +238,7 @@ else()
 endif()
 # The addresses are written in the commands, not in set(): test_ports.cmake
 # reads every port a script derives, and a set() naming one it cannot.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" ${_b}
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" ${_a}
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless

@@ -87,7 +87,7 @@ endif()
 if(SPEND)
     list(APPEND _slow --spend-requests-first)
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 900 --after 1
             --aircraft f35b --predict --stovl-land --stovl-at-once --until-compared 3000
             --heard "${_heard}" ${_slow}

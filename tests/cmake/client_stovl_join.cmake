@@ -150,7 +150,7 @@ elseif(DEFINED SCENE AND NOT SCENE STREQUAL "join")
     message(FATAL_ERROR "SCENE is join, lost, braked, heavy or unsaid, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, where test_ports.cmake reads them.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
             --aircraft f35b ${_loading} --after-ready "${_gone}"
             --server 127.0.0.1 ${_relay} --server-key ${_key} --player-key ${_player}

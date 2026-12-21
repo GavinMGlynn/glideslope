@@ -90,7 +90,7 @@ set(_said_file "${WORK}/gusts.txt")
 file(REMOVE "${_said_file}")
 math(EXPR _relay "${PORT} + 4")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 25
             --after-ready "${_ready}" --predict --gear up --heard "${_said_file}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

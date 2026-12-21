@@ -84,7 +84,7 @@ if(DEFINED STUB_PORT_FILE)
     port_lock_hold(${_relay_fetching})
     math(EXPR _relay_liftless "${PORT} + 6")
     port_lock_hold(${_relay_liftless})
-    glideslope_execute_process(
+    glideslope_run_programs(
         # Each writes down the pipe to the next (server_impaired.cmake says
         # how). The first client alone has the empty cache and the stand-in.
         COMMAND "${CMAKE_COMMAND}" -E env "GLIDESLOPE_CACHE=${EMPTY_CACHE}"
@@ -160,7 +160,7 @@ file(MD5 "${_tile_file}" _md5)
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${STUB}" --etag "${_md5}" 404 "${_port_file}" "/${_tile}/${_tile}.tif" "${_tile_file}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DIMPAIR=${IMPAIR}"
             "-DDATA=${DATA}" "-DCACHE=${CACHE}" "-DEMPTY_CACHE=${_empty}" "-DWORK=${WORK}"

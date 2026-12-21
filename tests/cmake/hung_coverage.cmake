@@ -1,0 +1,127 @@
+# hung_coverage.cmake - every call in a test's script that runs programs
+# together has the test's own time limit, and fails saying what each one said
+# when one hangs: every such call is glideslope_run_programs (leash.cmake),
+# and none sets a TIMEOUT of its own, but for the exemptions named below.
+#
+#   cmake -DSCRIPTS=<tests/cmake> -P hung_coverage.cmake
+#
+# **Why**: a call with no time limit that hangs runs into ctest's, and ctest
+# keeps nothing a killed test printed - a run on CI sat out its 900 s with an
+# empty log (docs/status/2026-12-04-...). glideslope_run_programs fails it
+# first, with every program's output.
+#
+# **Programs run together** is a call with more than one COMMAND (a
+# pipeline: a client and its server, a stub and the script it serves), or one
+# that names `--until-empty` (a server that waits for clients). A call that
+# runs one program and ends is not one; it keeps glideslope_execute_process.
+#
+# **How a call is read**: from its first word, glideslope_execute_process( or
+# glideslope_run_programs( at the start of a line, to its closing
+# parenthesis, a parenthesis inside it at most one deep; COMMAND counted as a
+# word of its own. A script whose calls are not all read that way fails
+# this, as unread.
+
+cmake_minimum_required(VERSION 3.28)
+
+# The exemptions: script, and why its programs run together keep
+# glideslope_execute_process.
+set(_exempt leash_check.cmake)
+set(_why_leash_check.cmake
+    "its pipeline is the leash's own timeout under test, with a TIMEOUT it must reach")
+
+file(GLOB _scripts "${SCRIPTS}/*.cmake")
+list(LENGTH _scripts _script_count)
+set(_problems "")
+set(_together 0)
+set(_scripts_together 0)
+set(_alone 0)
+set(_exempt_calls 0)
+set(_exempt_seen "")
+set(_call "(^|\n)[ \t]*(glideslope_execute_process|glideslope_run_programs)[ \t]*\\(")
+foreach(_path IN LISTS _scripts)
+    get_filename_component(_name "${_path}" NAME)
+    if(_name STREQUAL "leash.cmake")
+        continue()  # their definitions, not calls
+    endif()
+    file(READ "${_path}" _text)
+    string(REGEX MATCHALL "${_call}" _starts "${_text}")
+    list(LENGTH _starts _start_count)
+    if(_start_count EQUAL 0)
+        continue()
+    endif()
+    # Each call whole. A ";" in a call would split the list MATCHALL makes,
+    # so they are read as another character first.
+    string(REPLACE ";" "<semicolon>" _text "${_text}")
+    string(REGEX MATCHALL "${_call}([^()]|\\([^()]*\\))*\\)" _calls "${_text}")
+    list(LENGTH _calls _call_count)
+    if(NOT _call_count EQUAL _start_count)
+        string(APPEND _problems "\n  ${_name}: ${_start_count} calls begin, ${_call_count} "
+                                "read whole - unread")
+        continue()
+    endif()
+    set(_here 0)
+    foreach(_c IN LISTS _calls)
+        # Its words, comments aside.
+        string(REGEX REPLACE "#[^\n]*" "" _words "${_c}")
+        string(REGEX MATCHALL "(^|[ \t\n(])COMMAND[ \t\n]" _commands "${_words}")
+        list(LENGTH _commands _command_count)
+        set(_is_together FALSE)
+        if(_command_count GREATER 1 OR _words MATCHES "--until-empty")
+            set(_is_together TRUE)
+        endif()
+        set(_is_run_programs FALSE)
+        if(_words MATCHES "glideslope_run_programs[ \t]*\\(")
+            set(_is_run_programs TRUE)
+        endif()
+        if(_is_run_programs AND _words MATCHES "[ \t\n(]TIMEOUT[ \t\n)]")
+            string(APPEND _problems "\n  ${_name}: a glideslope_run_programs call sets a "
+                                    "TIMEOUT: its limit is the test's own")
+        endif()
+        if(_is_together)
+            math(EXPR _here "${_here} + 1")
+            if(_name IN_LIST _exempt)
+                math(EXPR _exempt_calls "${_exempt_calls} + 1")
+                list(APPEND _exempt_seen "${_name}")
+            elseif(NOT _is_run_programs)
+                string(APPEND _problems "\n  ${_name}: a call that runs programs together "
+                                        "(${_command_count} COMMAND) is "
+                                        "glideslope_execute_process, with no time limit "
+                                        "that says what they said - make it "
+                                        "glideslope_run_programs, or exempt it here with "
+                                        "its reason")
+            else()
+                math(EXPR _together "${_together} + 1")
+            endif()
+        elseif(_is_run_programs)
+            math(EXPR _together "${_together} + 1")
+        else()
+            math(EXPR _alone "${_alone} + 1")
+        endif()
+    endforeach()
+    if(_here GREATER 0)
+        math(EXPR _scripts_together "${_scripts_together} + 1")
+    endif()
+endforeach()
+foreach(_name IN LISTS _exempt)
+    if(NOT _name IN_LIST _exempt_seen)
+        string(APPEND _problems "\n  ${_name} is exempt but runs no programs together: take "
+                                "it out")
+    endif()
+endforeach()
+# A reading that finds too little is broken, not clean: on 2026-12-22 there
+# were 133 such calls in 118 scripts.
+if(_script_count LESS 200 OR _together LESS 130 OR _scripts_together LESS 115)
+    message(FATAL_ERROR "read only ${_script_count} scripts, ${_scripts_together} running "
+                        "programs together in ${_together} calls: the reading is broken, "
+                        "not the scripts")
+endif()
+if(_problems)
+    message(FATAL_ERROR "not every call that runs programs together fails saying what they "
+                        "said when one hangs:${_problems}")
+endif()
+foreach(_name IN LISTS _exempt)
+    message(STATUS "exempt: ${_name}, because ${_why_${_name}}")
+endforeach()
+message(STATUS "${_script_count} scripts read: ${_scripts_together} run programs together, "
+               "in ${_together} calls of glideslope_run_programs and ${_exempt_calls} exempt "
+               "above; ${_alone} calls run one program each")

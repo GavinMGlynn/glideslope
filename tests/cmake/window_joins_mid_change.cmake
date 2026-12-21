@@ -67,7 +67,7 @@ if(DEFINED STUB_PORT_FILE)
     # is what is read here.
     set(_client_said "${WORK}/client-said.txt")
     file(REMOVE "${_client_said}")
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x200
                 --imagery off --shot "${WORK}/joined.bmp" --shot-at 999999 --quit-at 600
                 --stdout "${_client_said}" --after-ready "${LOOKED_AFTER}"
@@ -221,7 +221,7 @@ set(_port_file "${WORK}/stub.port")
 set(_looked_after "${WORK}/looked-after-d")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}" "${_looked_after}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${STUB}" --stall --answered "${_looked_after}" 200 "${_port_file}"
             ${_answers} /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DDATA=${DATA}"

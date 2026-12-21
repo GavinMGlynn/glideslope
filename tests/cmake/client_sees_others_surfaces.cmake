@@ -68,7 +68,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 set(_ready "${WORK}/flying")
 set(_done "${WORK}/done")
 file(REMOVE "${_ready}" "${_done}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --players 2
             --headless --data "${DATA}" --timeout 30 --store "${_store}"
             --ready-file "${_ready}"

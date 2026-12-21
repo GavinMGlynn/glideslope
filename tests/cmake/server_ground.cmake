@@ -87,7 +87,7 @@ endif()
 if(NOT DEFINED OTHER_AFTER)
     set(OTHER_AFTER 0)
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --data "${_other}" connect "127.0.0.1:${PORT}" "${_key}" 60
             --after ${OTHER_AFTER} --after-ready "${_told}" --heard "${_refused}"
             --done "${_done}"

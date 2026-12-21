@@ -122,7 +122,7 @@ if(UNPACED)
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 280 --after 1
             --predict --gear up --until-engine-compared 300 --heard "${_heard}" ${_unpaced}
             --track "${WORK}/track.txt" --trap-nan

@@ -178,7 +178,7 @@ foreach(_id IN LISTS AIRCRAFT)
         elseif(DEFINED SERVER_HELD)
             message(FATAL_ERROR "SERVER_HELD is unevenly or not given, not '${SERVER_HELD}'")
         endif()
-        glideslope_execute_process(
+        glideslope_run_programs(
             COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
                     --aircraft ${_id} --predict --from-held ${_nudge} --until-held 30
                     --heard "${_heard}"

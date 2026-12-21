@@ -72,7 +72,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 set(_secret 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
 set(_timeout_s 60)
 math(EXPR _timeout_steps "${_timeout_s} * 120")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --fly --gear up --no-goodbye
             --after-ready "${_ready}" --heard "${_first}" --done "${_first_done}"
             --key ${_secret}

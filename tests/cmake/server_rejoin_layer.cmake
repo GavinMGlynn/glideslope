@@ -60,7 +60,7 @@ set(_a_gone "${WORK}/a-gone.txt")
 set(_b_in "${WORK}/b-in.txt")
 set(_c_in "${WORK}/c-in.txt")
 file(REMOVE "${_ready}" "${_a_in}" "${_a_gone}" "${_b_in}" "${_c_in}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300
             --after-ready "${_ready}" --told-file "${_a_in}" --until-exists "${_b_in}"
             --done "${_a_gone}"

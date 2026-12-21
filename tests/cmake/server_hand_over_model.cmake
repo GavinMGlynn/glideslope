@@ -89,16 +89,11 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # **A hung program is a failure that says so.** ctest's limit (900 s) kills a
 # test and keeps nothing it printed: a run on CI sat there with an empty log
 # (run 47295869748). Each program is bounded by its own `--seconds` - 300 and
-# 400 - and a pipeline that outlasts them by this much has a program that did
-# not keep its bound, so it is killed here, below ctest's limit, and what both
-# said so far is printed. (Plain execute_process's TIMEOUT left a timed-out
-# pipeline's programs running on this machine's CMake, and one held the
-# machine's build lock for half an hour; glideslope_execute_process ends them
-# and all they started before it returns - leash.cmake.)
-# **One time budget for the whole script**: the pipelines get what is left of
-# HAND_OVER_DEADLINE_S (840, under ctest's 900) since it began, none of them
-# less than the server's legitimate 400 s and a margin - so the refused case's
-# two pipelines and a slow warm-up cannot together outlast ctest.
+# 400 - and a pipeline that outlasts what is left of the test's limit has one
+# that did not keep it: glideslope_run_programs (leash.cmake) fails it with
+# HUNG, both programs' outputs and what the client heard.
+# **No hand-over begun without time for it**: the refused case runs two, and
+# each needs the server's legitimate 400 s and a margin.
 if(NOT DEFINED HAND_OVER_DEADLINE_S)
     set(HAND_OVER_DEADLINE_S 840)
 endif()
@@ -129,29 +124,16 @@ function(hand_over what)
                             "earlier hand-overs took the rest)\n--- the last hand-over's client lines ---\n${_said}\n"
                             "--- its server's output ---\n${_served}\n--- standard error ---\n${_err}")
     endif()
-    set(HAND_OVER_TIMEOUT_S ${_left_s})
     # The client first and the server last, so that what the server prints
     # is what comes out of the pipeline.
-    glideslope_execute_process(
+    glideslope_run_programs(
         COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300 --after 1
                 --predict --gear up ${_asking} --heard "${_heard}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}"
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _served ERROR_VARIABLE _err
-        TIMEOUT ${HAND_OVER_TIMEOUT_S})
+        SHOW_IF_HUNG "${_heard}")
     port_listened("${_served}" "${_err}")
-    if(_rcs MATCHES "timeout")
-        set(_said_so_far "(the client wrote no heard file)")
-        if(EXISTS "${_heard}")
-            file(READ "${_heard}" _said_so_far)
-        endif()
-        message(FATAL_ERROR "HUNG (both programs are ended, by the leash - leash.cmake): "
-                            "the client or the server was still running after "
-                            "${HAND_OVER_TIMEOUT_S} s, though they are bound to 300 s and 400 s "
-                            "(exit states ${_rcs}).\n--- what the client heard ---\n"
-                            "${_said_so_far}\n--- the server's output so far ---\n${_served}\n"
-                            "--- standard error of both ---\n${_err}")
-    endif()
     if(NOT EXISTS "${_heard}")
         message(FATAL_ERROR "the client heard nothing (exit codes ${_rcs}):\n${_served}\n${_err}")
     endif()

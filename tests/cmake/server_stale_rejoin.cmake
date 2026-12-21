@@ -78,7 +78,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # without it the server stopped as it let the first client go.
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300
             --after-ready "${_ready}" --until-exists "${_done}"
             --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26

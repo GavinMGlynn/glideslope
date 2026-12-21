@@ -36,7 +36,7 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
 set(_party "${CMAKE_CURRENT_LIST_DIR}/port_lock_party.cmake")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CMAKE_COMMAND}" -DPORT=1 -DROLE=holder -DWORK=${WORK} -P "${_party}"
     COMMAND "${CMAKE_COMMAND}" -DPORT=1 -DROLE=waiter -DWORK=${WORK} -P "${_party}"
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

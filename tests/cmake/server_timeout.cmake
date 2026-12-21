@@ -49,7 +49,7 @@ set(_key "${CMAKE_MATCH_1}")
 # connects at the start is let go with two seconds to spare - wide enough that
 # a slow machine does not fail this, short enough that a server which never
 # let anybody go cannot pass it.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 3 --ai 0 --test-nothing-to-fly --headless
             --timeout 0.5 --store "${_store}"

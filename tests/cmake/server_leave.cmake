@@ -75,7 +75,7 @@ foreach(_what IN LISTS _settings)
             set(_timeout 1)
             set(_let_go "let go [^\n]+ of silence\n")
         endif()
-        glideslope_execute_process(
+        glideslope_run_programs(
             COMMAND "${CLIENT}" connect "127.0.0.1:${_port}" "${_key}" 2 ${_quiet}
             COMMAND "${SERVER}" --port ${_port} --seconds 7 --ai 1 --headless
                     --data "${DATA}" --timeout ${_timeout} --on-leave ${_what}

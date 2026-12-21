@@ -58,7 +58,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 set(_c_in "${WORK}/c-in.txt")
 file(REMOVE "${_c_in}")
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 120
             --until-exists "${_c_in}"
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 120 --after 1

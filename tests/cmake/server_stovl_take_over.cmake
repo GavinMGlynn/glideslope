@@ -137,7 +137,7 @@ else()
                         "converting_back_selector_on or converting_back_selector_off, not "
                         "'${SCENE}'")
 endif()
-glideslope_execute_process(
+glideslope_run_programs(
     # The address here, not in set(): test_ports.cmake reads the ports.
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" ${_flies}
     COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless

@@ -56,7 +56,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 120 --after 1
             --predict --gear up --until-compared 500 --heard "${_heard}" --test-nan-at 10
             --trap-nan --track "${WORK}/track.txt"

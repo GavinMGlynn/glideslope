@@ -69,7 +69,7 @@ math(EXPR _relay_before "${PORT} + 4")
 port_lock_hold(${_relay_before})
 math(EXPR _relay_during "${PORT} + 6")
 port_lock_hold(${_relay_during})
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_before}" "${_key}" 25
             --after-ready "${_ready}" --predict --gear up --heard "${_before}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_during}" "${_key}" 25

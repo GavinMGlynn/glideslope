@@ -70,7 +70,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # what it did on standard error. The server stops when the client has gone,
 # with a timeout of two minutes it cannot have been let go by: a client that
 # says goodbye as the document says is let go for it.
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${DOC_CLIENT}" "127.0.0.1:${PORT}" "${_key}" 8
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 120 --store "${_store}"

@@ -47,7 +47,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 
-glideslope_execute_process(
+glideslope_run_programs(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300 --aircraft c172p
             --lesson light-aircraft-take-off --quit-once-lesson-over --test-lesson-pilot steady
             --shot-lesson "${_prefix}" --stdout "${_said}"
