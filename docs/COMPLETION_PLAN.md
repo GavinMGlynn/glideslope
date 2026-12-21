@@ -3090,10 +3090,13 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
 - [ ] **Multi-process test scripts without a time limit** - eight with none
       at all, 77 more to check (listed in the 2026-12-04 status file).
       *Verification: every one fails with both outputs on a hung program.*
-- [ ] **A timed-out `execute_process` leaves its programs running** on this
+- [x] **A timed-out `execute_process` leaves its programs running** on this
       CMake, holding their ports and, once, the heavy lock for half an hour.
       *Verification: a test that times out leaves no program of its own
-      behind, shown with a hung one, on Linux and Windows.*
+      behind, shown with a hung one, on Linux and Windows.* Done 2026-12-21.
+- [ ] **A test ended by ctest's timeout leaves its untimed programs running**:
+      the 400 calls with no TIMEOUT are not yet on the leash. *Verification:
+      every script's programs run on it, counted against the total.*
 - [ ] **A month of clean nightly runs.** Each of these needs only runs
       watched or counted, no code, and each is owed the count named; one that
       fails in the month has its cause found and fixed under its own item:
