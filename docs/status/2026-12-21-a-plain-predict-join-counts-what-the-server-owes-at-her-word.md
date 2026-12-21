@@ -1,8 +1,9 @@
 ### A plain `--predict` join counts what the server owes at her word, 2026-12-21
 
-Phase 12a: "A command-line client that never asks for her levers". **Done**:
-ticked on the bound as measured, with the owner's decision of 2026-12-21
-(build the field, measure, close on the bound and name the outliers).
+Phase 12a: "A command-line client that never asks for her levers". **Still
+open**: built as the owner decided on 2026-12-21 (the field, measured, to
+close on the bound), and 11 of 12 loaded joins were within 6 steps; the
+twelfth, +12, was not, so the item is not ticked (below).
 
 **What changed** (protocol 42, `2A` on the wire; gearstick's answer
 `474c44532a0401`):
@@ -16,7 +17,9 @@ ticked on the bound as measured, with the owner's decision of 2026-12-21
   flown - in place of every input since her stay began. Quiet the two
   counts agree (owed 0, the round trip 24 or 25). A prediction begun again
   (a take-back) counts as before; a server that has measured no round trip
-  yet leaves her counted as before.
+  yet leaves her counted as before. The count is held to
+  `sim::most_owed_at_a_join` at most, as the levers' and the law's are (from
+  the review of #579): past it the steps are not kept to fly.
 - The scene (`client_joins_s23_flaps_out.cmake`, PLAIN) now asserts, on
   every run, that the client counted so and that her first words are
   placed within 6 steps of the word she began on.
@@ -31,12 +34,29 @@ ticked on the bound as measured, with the owner's decision of 2026-12-21
 | loaded 2 | held 600 | 167 | 25 | +3 |
 | loaded 3 | none | 231 | 25 | +1 |
 | loaded 3 | held 600 | 267 | 25 | +1 |
+| loaded 4 | none | 0 | 25 | **+12** |
+| loaded 4 | held 600 | 270 | 26 | +1 |
+| loaded 5 | none | 205 | 25 | +3 |
+| loaded 5 | held 600 | 289 | 26 | +1 |
+| loaded 6 | none | 346 | 26 | +1 |
+| loaded 6 | held 600 | 298 | 27 | +1 |
 | quiet | none | 0 | 25 | -1 |
 | quiet | held 600 | 0 | 24 | 0 |
 
-Beside 40 busy loops, 0 to +3 in six runs of six, where the same scene
-counted the old way was placed -306 to +182 (twelve runs, the morning's
-note). The bound the scene holds is the item's own 6 steps.
+Beside 40 busy loops, six scene runs of both joins - twelve joins: 0 to +3
+in eleven, and +12 in one (run 4, no giving), where the same scene counted
+the old way was placed -306 to +182 (the morning's note). The bound the
+scene holds is the item's own 6 steps, so run 4 was red. (Corrected from
+the review of #579: first written "six runs of six" for three scene runs.)
+
+**The +12, named.** Begun at 2.018 s on a word owing nothing, 25 steps
+caught up - the count was right for that word, and the server let nothing
+slip all run. Its own machine stalled 292 ms at 3.5 s, between the word she
+began on and the word that first placed her (4.883 s): her inputs went out
+late by the stall, the server flew them later, and her clocks' difference,
+first known, came 12 steps behind. Neither figure in the word can see a
+stall of the client's own after it; that is the missing part. Not fixed
+here.
 
 **Outliers, named.** The morning's twelve uncounted runs, put through the
 same sum with the relay's 24 steps, left three far out: -30 (76 steps let
@@ -45,9 +65,9 @@ slip between her word and the one that placed her), +22 and +37
 server's own ping round trip (25 or 26 under load, 24 or 25 quiet) stands in
 for the relay's 24 and takes up the steps the loaded server is late reading.
 A run that let steps slip after her word would be placed that much lower:
-the own motion's `slipped_into_input` says only what slipped before it. Six
-runs is the sample; a slip after her word is the named way for a run to
-fail this bound.
+the own motion's `slipped_into_input` says only what slipped before it; and
+a stall of the client's own machine before she is first placed puts her
+later, as run 4's did.
 
 **Seen red**: with 20 steps too many counted (a deliberate bug), quiet, the
 scene failed at the new assertion: placed -21, "outside -6..+6". Reverted.
@@ -57,7 +77,12 @@ check (0 steps caught up).
 **Also**: the unit test
 `a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied`
 holds the two fields' place in the head and their reading back, a round trip
-and none; the protocol's tests moved to 42. A full state packet, with her motion and a watched aircraft's controls, is 1,165
+and none; `the_servers_steps_owed_and_round_trip_are_said_within_their_edges`
+(net::steps_owed_said, net::round_trip_said, factored out of the server for
+it) holds them at their edges - owed below nought said 0 and 65,535 from
+there up; the round trip rounded, capped at `FFFE`, `FFFF` before any ping
+and for a time not a number - and was seen red with the cap moved to
+`FFFF` ("a ping of 546.125000 s is said 65535, not 65534"), then reverted; the protocol's tests moved to 42. A full state packet, with her motion and a watched aircraft's controls, is 1,165
 bytes, 1,195 sealed and enveloped, inside 1,232.
 
 **Searched** (the morning's note): "client-side prediction join
@@ -66,5 +91,5 @@ backlog catch up client prediction tick offset estimation". Unity Netcode's
 time synchronisation, and the gamedev.net threads 696756 and 704579, where
 the server reports how early or late inputs arrive.
 
-Traces: `scratchpad/plain-predict-backlog-at-word/` (`fixed-*`, `quiet-*`,
-`bug2-*`).
+Traces: `scratchpad/plain-predict-backlog-at-word/` (`fixed-*` runs 1-3,
+`more-*` runs 4-6, `quiet-*`, `bug2-*`).

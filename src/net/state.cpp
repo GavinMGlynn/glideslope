@@ -264,6 +264,20 @@ std::int16_t velocity_on_the_wire(float mps) {
         std::lround(static_cast<double>(mps) * velocity_steps_per_mps), -32768L, 32767L));
 }
 
+std::uint16_t steps_owed_said(std::int64_t owed) {
+    return static_cast<std::uint16_t>(std::clamp<std::int64_t>(owed, 0, 65535));
+}
+
+std::uint16_t round_trip_said(double ping_s) {
+    if (!(ping_s >= 0.0)) {
+        return no_round_trip;
+    }
+    const double steps = std::round(ping_s * 120.0);
+    return steps >= static_cast<double>(no_round_trip - 1)
+               ? static_cast<std::uint16_t>(no_round_trip - 1)
+               : static_cast<std::uint16_t>(steps);
+}
+
 std::size_t state_bytes(std::size_t count, bool with_yours, bool with_watched) {
     // The flags that say whether this client's motion follows, and the
     // watched aircraft's controls, are always there.

@@ -5168,8 +5168,11 @@ private:
         if (on_levers_joining) {
             owing = round_trip;
         } else if (on_plain_joining) {
-            owing = static_cast<long long>(plain_word_->owed) +
-                    static_cast<long long>(plain_word_->round_trip);
+            // To at most sim::most_owed_at_a_join, as the levers' and the
+            // law's counts are: past it the steps are not kept to fly.
+            owing = std::min(static_cast<long long>(plain_word_->owed) +
+                                 static_cast<long long>(plain_word_->round_trip),
+                             static_cast<long long>(glideslope::sim::most_owed_at_a_join));
         } else if (on_law_joining) {
             // **Less what the server says it let slip** while it held her
             // (net::OwnMotion::slipped_into_input, since protocol 41): this
