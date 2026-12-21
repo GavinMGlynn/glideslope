@@ -227,13 +227,14 @@ message(STATUS "chatty: ${_length} bytes, the hung program first, every program'
 math(EXPR _cases "${_cases} + 1")
 
 # nested: a script's call run by a script's call says first, 10 s sooner.
-# The test's limit is 40 s: the inner call has 15 s, the outer 25 s.
+# The test's limit is 40 s: the inner call has 15 s, the outer 25 s (less
+# what the scripts took to start, a second or two on Windows).
 run_child(outer 40)
 if(_rc EQUAL 0)
     message(FATAL_ERROR "nested: the script did not fail:\n${_said}")
 endif()
 expect(nested "the inner call's HUNG, 25 s less its limit"
-       "did[ \t\n]+not[ \t\n]+all[ \t\n]+end[ \t\n]+within[ \t\n]+15[ \t\n]+s,[ \t\n]+what[ \t\n]+was[ \t\n]+left[ \t\n]+of[ \t\n]+this[ \t\n]+test's[ \t\n]+40[ \t\n]+s[ \t\n]+ctest[ \t\n]+TIMEOUT,[ \t\n]+less[ \t\n]+25[ \t\n]+s")
+       "did[ \t\n]+not[ \t\n]+all[ \t\n]+end[ \t\n]+within[ \t\n]+1[345][ \t\n]+s,[ \t\n]+what[ \t\n]+was[ \t\n]+left[ \t\n]+of[ \t\n]+this[ \t\n]+test's[ \t\n]+40[ \t\n]+s[ \t\n]+ctest[ \t\n]+TIMEOUT,[ \t\n]+less[ \t\n]+25[ \t\n]+s")
 expect(nested "the outer call's return, its own deadline not reached"
        "outer: its inner script ended 1, before the outer call's own deadline")
 expect(nested "the inner call's HUNG" "HUNG: 2 program\\(s\\) run together")
