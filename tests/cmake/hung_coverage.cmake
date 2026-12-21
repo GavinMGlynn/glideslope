@@ -29,6 +29,12 @@ set(_exempt leash_check.cmake)
 set(_why_leash_check.cmake
     "its pipeline is the leash's own timeout under test, with a TIMEOUT it must reach")
 
+# And the one call that sets a TIMEOUT of its own, to be refused.
+set(_timeout_exempt hung_report_check.cmake)
+set(_why_timeout_hung_report_check.cmake
+    "its timeout case shows a call's own TIMEOUT refused")
+set(_timeout_exempt_seen "")
+
 file(GLOB _scripts "${SCRIPTS}/*.cmake")
 list(LENGTH _scripts _script_count)
 set(_problems "")
@@ -73,7 +79,10 @@ foreach(_path IN LISTS _scripts)
         if(_words MATCHES "glideslope_run_programs[ \t]*\\(")
             set(_is_run_programs TRUE)
         endif()
-        if(_is_run_programs AND _words MATCHES "[ \t\n(]TIMEOUT[ \t\n)]")
+        if(_is_run_programs AND _words MATCHES "[ \t\n(]TIMEOUT[ \t\n)]"
+           AND _name IN_LIST _timeout_exempt AND NOT _name IN_LIST _timeout_exempt_seen)
+            list(APPEND _timeout_exempt_seen "${_name}")
+        elseif(_is_run_programs AND _words MATCHES "[ \t\n(]TIMEOUT[ \t\n)]")
             string(APPEND _problems "\n  ${_name}: a glideslope_run_programs call sets a "
                                     "TIMEOUT: its limit is the test's own")
         endif()
@@ -108,6 +117,11 @@ foreach(_name IN LISTS _exempt)
                                 "it out")
     endif()
 endforeach()
+foreach(_name IN LISTS _timeout_exempt)
+    if(NOT _name IN_LIST _timeout_exempt_seen)
+        string(APPEND _problems "\n  ${_name} may set one TIMEOUT but sets none: take it out")
+    endif()
+endforeach()
 # A reading that finds too little is broken, not clean: on 2026-12-22 there
 # were 133 such calls in 118 scripts.
 if(_script_count LESS 200 OR _together LESS 130 OR _scripts_together LESS 115)
@@ -121,6 +135,9 @@ if(_problems)
 endif()
 foreach(_name IN LISTS _exempt)
     message(STATUS "exempt: ${_name}, because ${_why_${_name}}")
+endforeach()
+foreach(_name IN LISTS _timeout_exempt)
+    message(STATUS "one TIMEOUT exempt: ${_name}, because ${_why_timeout_${_name}}")
 endforeach()
 message(STATUS "${_script_count} scripts read: ${_scripts_together} run programs together, "
                "in ${_together} calls of glideslope_run_programs and ${_exempt_calls} exempt "
