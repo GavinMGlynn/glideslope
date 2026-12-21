@@ -23,6 +23,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_cache "${WORK}/cache")
@@ -43,7 +44,7 @@ set(ENV{GLIDESLOPE_RUNWAYS_SOURCE} "http://127.0.0.1:1")
 set(_dry "METAR YSSY 140600Z 18005KT 9999 FEW030 M02/M04 Q1012")
 set(_icy "METAR YSSY 140630Z 18005KT 9999 FEW030 M02/M04 Q1012 R16R/790195")
 string(TIMESTAMP _began "%s")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1 --seconds 3
             --metar "${_dry}" --metar-then 0.5 "${_icy}" --weather-blend 0
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 300)

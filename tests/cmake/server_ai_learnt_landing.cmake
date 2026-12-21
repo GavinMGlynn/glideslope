@@ -22,6 +22,7 @@
 # (exit 77), never passed.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 if(DEFINED CACHE)
@@ -30,7 +31,7 @@ endif()
 
 # Each run's ground fetched first, where it starts.
 foreach(_where IN ITEMS "--plan;${DATA}/plans/sydney-arrival.plan" "--ai-on-final;YSSY/16R")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port 0 --seconds 1 --ai 1 --data "${DATA}" ${_where}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
     glideslope_warmed_up("${_rc}" "${_err}")

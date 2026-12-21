@@ -50,6 +50,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 string(TIMESTAMP _began_s "%s")
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -68,7 +69,7 @@ endif()
 set(_store "${WORK}/hand_over.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 120)
 if(_rc STREQUAL "Process terminated due to timeout")
@@ -80,7 +81,7 @@ if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
 endif()
 set(_key "${CMAKE_MATCH_1}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 1 --ai 1 --data "${DATA}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
@@ -133,7 +134,7 @@ function(hand_over what)
     set(HAND_OVER_TIMEOUT_S ${_left_s})
     # The client first and the server last, so that what the server prints
     # is what comes out of the pipeline.
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300 --after 1
                 --predict --gear up ${_asking} --heard "${_heard}"
         COMMAND "${SERVER}" --port ${PORT} --seconds 400 --until-empty --ai 1 --headless

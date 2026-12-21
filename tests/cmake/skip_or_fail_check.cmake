@@ -8,16 +8,18 @@
 # limit and asked to sleep for ten, so the result is the text execute_process
 # itself gives, not one written here to match the function.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 if(DEFINED CASE)
     include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
     if(CASE STREQUAL "warm_ran")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E true
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E true
                         RESULT_VARIABLE _rc ERROR_VARIABLE _err TIMEOUT 60)
         glideslope_warmed_up("${_rc}" "${_err}")
     elseif(CASE MATCHES "^warm_timed_out")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 10
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 10
                         RESULT_VARIABLE _rc ERROR_VARIABLE _err TIMEOUT 1)
         glideslope_warmed_up("${_rc}" "${_err}")
     elseif(CASE MATCHES "^warm_not_downloaded")

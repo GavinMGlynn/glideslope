@@ -72,6 +72,7 @@
 # set.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_eye "-39.33,174.155,1500")
@@ -130,7 +131,7 @@ file(REMOVE "${_shot}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
+glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
                         --screen terrain --at "${_eye}" --toward "${_summit}"
                         --imagery ${_imagery} ${_refuse}
                         --shot "${_shot}"
@@ -229,7 +230,7 @@ if(REFUSE_IMAGERY)
     endif()
     set(_deepest "${CMAKE_MATCH_1}")
     set(_bare "${WORK}/terrain-imagery-refused-bare-${DRIVER}.bmp")
-    execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
+    glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
                             --screen terrain --at "${_eye}" --toward "${_summit}"
                             --imagery off --shot "${_bare}"
                     RESULT_VARIABLE _bare_rc OUTPUT_VARIABLE _bare_out ERROR_VARIABLE _bare_err
@@ -271,7 +272,7 @@ else()
     endif()
 endif()
 
-execute_process(COMMAND "${CHECK}" "${_shot}" "${WORK}/${_name}-reference.bmp"
+glideslope_execute_process(COMMAND "${CHECK}" "${_shot}" "${WORK}/${_name}-reference.bmp"
                         "${WORK}/${_name}-difference.bmp" "${_eye}" "${_summit}"
                         "${CACHE}" "${DATA}" ${_check_imagery}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err

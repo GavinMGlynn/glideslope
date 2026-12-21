@@ -26,6 +26,7 @@
 # (exit 77), never passed.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -50,7 +51,7 @@ set(_key "${CMAKE_MATCH_1}")
 # The server needs its terrain before it can fly anything, and on a cold cache
 # that is a download. One run first, alone, so the tiles are there before the
 # client is waiting on them.
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 1 --ai 2 --data "${DATA}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err
     TIMEOUT 300)

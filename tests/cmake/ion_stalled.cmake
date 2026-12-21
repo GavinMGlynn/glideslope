@@ -37,6 +37,7 @@
 # stops the stand-in.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 # The shot's own wait for a streamed provider is 45 s (TerrainTiles::update);
@@ -67,7 +68,7 @@ if(DEFINED STALL_PORT_FILE)
     set(_verdict "")
     if(HOW STREQUAL "itself")
         string(TIMESTAMP _t0 "%s")
-        execute_process(COMMAND ${_run} RESULT_VARIABLE _rc OUTPUT_VARIABLE _out
+        glideslope_execute_process(COMMAND ${_run} RESULT_VARIABLE _rc OUTPUT_VARIABLE _out
                         ERROR_VARIABLE _err TIMEOUT ${RUN_LIMIT_S})
         string(TIMESTAMP _t1 "%s")
         math(EXPR _took "${_t1} - ${_t0}")
