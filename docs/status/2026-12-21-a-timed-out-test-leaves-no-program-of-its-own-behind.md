@@ -45,9 +45,9 @@ file or directory" (no script reads that). tests/CMakeLists.txt gives every
 test GLIDESLOPE_LEASH, the leash's path; a script run by a script inherits
 it.
 
-**Converted: every call, timed or not** - 511 calls in 190 scripts are on
-the leash (110 of them have a TIMEOUT, and two are leash_check.cmake's own),
-so a script ended from outside takes its programs with it too. Of the 191
+**Converted: every call, timed or not** - 514 calls in 191 scripts are on
+the leash (111 of them have a TIMEOUT, and two are leash_check.cmake's own),
+so a script ended from outside takes its programs with it too. Of the 192
 scripts in tests/cmake with a call, two keep three plain ones, each named
 with its reason by the coverage test:
 leash_check.cmake (its ctest and its orphan must not be on a leash of their
@@ -89,7 +89,7 @@ timeout's text as execute_process's own.
   its include of leash.cmake (server_planner_stations.cmake's did, in the
   branch it runs itself again by: "Unknown CMake command", its stub left
   waiting, until this rule and the include moved up in eight scripts); it
-  says "514 calls in 191 of 215 scripts read: 511 on the leash,
+  says "517 calls in 192 of 216 scripts read: 514 on the leash,
   3 plain in the exemptions above", and fails if it reads fewer than 200
   scripts or 500 calls.
 
