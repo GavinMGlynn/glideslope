@@ -4703,6 +4703,10 @@ add_test(NAME a_call_whose_programs_hang_fails_saying_hung_with_what_every_progr
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/hung_report_check.cmake)
 set_tests_properties(a_call_whose_programs_hang_fails_saying_hung_with_what_every_program_said
     PROPERTIES TIMEOUT 300)
+add_test(NAME every_test_is_told_its_own_ctest_timeout_or_the_presets_when_it_has_none
+    COMMAND ${CMAKE_COMMAND} -DTESTFILE=${CMAKE_CURRENT_BINARY_DIR}/CTestTestfile.cmake
+        -DPRESETS=${PROJECT_SOURCE_DIR}/CMakePresets.json
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_timeouts_given.cmake)
 add_test(NAME every_call_that_runs_programs_together_has_the_tests_time_limit_and_says_what_each_said_if_one_hangs
     COMMAND ${CMAKE_COMMAND} -DSCRIPTS=${CMAKE_CURRENT_SOURCE_DIR}/cmake
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/hung_coverage.cmake)

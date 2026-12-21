@@ -158,6 +158,16 @@ void write_kept() {
     }
 }
 
+// **Out, at once, once the outputs are written**: the pumps are detached and
+// may still be in keep(), so the leash never returns from main or calls
+// exit() after they have started - either would destroy `keeping` under
+// them. Its own streams are flushed first.
+[[noreturn]] void leave(int code) {
+    std::fflush(stdout);
+    std::fflush(stderr);
+    std::_Exit(code);
+}
+
 constexpr const char* stand_in_says =
     "glideslope_leash: standing in for %s, which hangs: nothing is run, and nothing ends "
     "until the deadline\n";
@@ -359,7 +369,7 @@ int run(std::optional<double> seconds, bool hang, int first, int argc, wchar_t**
         TerminateJobObject(job, 1);
         wait_for_empty(job);
         write_kept();
-        return static_cast<int>(code);
+        leave(static_cast<int>(code));
     }
     TerminateJobObject(job, timed_out_code);
     WaitForSingleObject(child.hProcess, 5000);
@@ -369,9 +379,9 @@ int run(std::optional<double> seconds, bool hang, int first, int argc, wchar_t**
         std::fprintf(stderr, "glideslope_leash: %ls timed out after %g s; it and all it started "
                              "are ended\n",
                      argv[first], *seconds);
-        return timed_out_code;
+        leave(timed_out_code);
     }
-    return 1;
+    leave(1);
 }
 
 #else
@@ -605,7 +615,7 @@ int run(std::optional<double> seconds, bool hang, int first, int argc, char** ar
             write_kept();
             std::signal(sig, SIG_DFL);
             raise(sig);
-            return 128 + sig;
+            leave(128 + sig);
         }
         // A look at least every tenth of a second, for a parent gone with no
         // signal to say so (macOS); sooner for the deadline or a signal.
@@ -619,7 +629,7 @@ int run(std::optional<double> seconds, bool hang, int first, int argc, char** ar
                              "glideslope_leash: %s timed out after %g s; it and all it started "
                              "are ended\n",
                              argv[first], *seconds);
-                return timed_out_code;
+                leave(timed_out_code);
             }
             const auto left =
                 std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - now).count();

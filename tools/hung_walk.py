@@ -120,8 +120,8 @@ def judge(said, script, report, rc):
     n = int(head.group(1))
     for i in range(1, n + 1):
         block = re.search(r"--- program %d of %d, [^\n]*: exit state [^\n]* ---\n"
-                          r"--- its standard output, the last 64 KiB ---\n(.*?)"
-                          r"--- its standard error, the last 64 KiB ---\n" % (i, n), said, re.S)
+                          r"--- its standard output, the last \d+ KiB ---\n(.*?)"
+                          r"--- its standard error, the last \d+ KiB ---\n" % (i, n), said, re.S)
         if not block:
             return None, "program %d of %d's outputs not said" % (i, n)
     if "standing in for" not in said:

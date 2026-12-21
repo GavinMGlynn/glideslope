@@ -21,6 +21,14 @@
 #   hangs; the call fails with HUNG and the stand-in's words.
 # - `ends`: two programs that end: it returns their results and the last
 #   one's output, as glideslope_execute_process would.
+# - `chatty`: the same, the programs saying 150 KiB on three of their four
+#   outputs (the first's standard output is the second's input): the
+#   report stays under 120 KiB, the hung program first, and every
+#   program's last words in it (ctest's JUnit file keeps a failed test's
+#   first 300 KiB).
+# - `nested`: a call whose program is a script whose own call hangs: the
+#   inner call says HUNG at 15 s of a 40 s limit, 10 s before the outer
+#   call's deadline, and the outer returns.
 # - `timeout`: a TIMEOUT of a call's own is refused.
 # - `unread`: no time limit given (GLIDESLOPE_TEST_TIMEOUT unset) is refused.
 
@@ -36,6 +44,37 @@ if(CHILD STREQUAL "say")
         glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 600)
     endif()
     return()
+endif()
+if(CHILD STREQUAL "chatter")
+    string(REPEAT "${WHO} chatters on, line after line, to fill its share of the report.\n"
+           2500 _chatter)
+    # The first's standard output is the second's input, which nothing
+    # reads: a pipe's worth would stop it, so it chatters on one output.
+    if(QUIET_OUT)
+        set(_chatter_out "")
+    else()
+        set(_chatter_out "${_chatter}")
+    endif()
+    message(STATUS "${_chatter_out}${WHO}'s last words on its standard output")
+    message(NOTICE "${_chatter}${WHO}'s last words on its standard error")
+    if(HANG)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 600)
+    endif()
+    return()
+endif()
+if(CHILD STREQUAL "chatty")
+    glideslope_run_programs(
+        COMMAND "${CMAKE_COMMAND}" -DCHILD=chatter -DWHO=first -DQUIET_OUT=TRUE -P "${_me}"
+        COMMAND "${CMAKE_COMMAND}" -DCHILD=chatter -DWHO=second -DHANG=TRUE -P "${_me}"
+        RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    message(FATAL_ERROR "the chatty hung call returned (${_rc})")
+endif()
+if(CHILD STREQUAL "outer")
+    glideslope_run_programs(
+        COMMAND "${CMAKE_COMMAND}" -DCHILD=hang -DWORK=${WORK} -P "${_me}"
+        RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    message(FATAL_ERROR "outer: its inner script ended ${_rcs}, before the outer call's "
+                        "own deadline\n${_out}${_err}")
 endif()
 if(CHILD STREQUAL "hang")
     glideslope_run_programs(
@@ -77,9 +116,13 @@ file(WRITE "${WORK}/shown.txt" "the shown file's own words\n")
 
 # Each child is the outermost script of a test whose limit is 30 s.
 function(run_child case)
+    set(_limit 30)
+    if(ARGC GREATER 1)
+        set(_limit ${ARGV1})
+    endif()
     set(ENV{GLIDESLOPE_TEST_BEGAN} "")
     set(ENV{GLIDESLOPE_TEST_DEPTH} "")
-    set(ENV{GLIDESLOPE_TEST_TIMEOUT} 30)
+    set(ENV{GLIDESLOPE_TEST_TIMEOUT} ${_limit})
     string(TIMESTAMP _began "%s")
     glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -DCHILD=${case} -DWORK=${WORK} -P "${_me}"
@@ -111,16 +154,16 @@ expect(hang "HUNG" "HUNG: 2 program\\(s\\) run together")
 expect(hang "the first program's exit, 0"
        "--- program 1 of 2, cmake[^:\n]*: exit state 0 ---")
 expect(hang "the first program's standard output"
-       "program 1 of 2[^\n]*\n--- its standard output, the last 64 KiB ---\n[^\n]*first says this on its standard output\n--- its standard error")
+       "program 1 of 2[^\n]*\n--- its standard output, the last [0-9]+ KiB ---\n[^\n]*first says this on its standard output\n--- its standard error")
 expect(hang "the first program's standard error"
-       "program 1 of 2[^\n]*\n[^\n]*\n[^\n]*\n--- its standard error, the last 64 KiB ---\nfirst says this on its standard error")
+       "program 1 of 2[^\n]*\n[^\n]*\n[^\n]*\n--- its standard error, the last [0-9]+ KiB ---\nfirst says this on its standard error")
 expect(hang "the second program's timeout"
        "--- program 2 of 2, cmake[^:\n]*: exit state Process terminated due to timeout ---")
 expect(hang "the second program's standard output"
-       "program 2 of 2[^\n]*\n--- its standard output, the last 64 KiB ---\n[^\n]*second says this on its standard output\n")
+       "program 2 of 2[^\n]*\n--- its standard output, the last [0-9]+ KiB ---\n[^\n]*second says this on its standard output\n")
 expect(hang "the second program's standard error"
-       "--- its standard error, the last 64 KiB ---\nsecond says this on its standard error")
-expect(hang "the shown file" "shown.txt ---\nthe shown file's own words")
+       "--- its standard error, the last [0-9]+ KiB ---\nsecond says this on its standard error")
+expect(hang "the shown file" "shown.txt, the last [0-9]+ KiB ---\nthe shown file's own words")
 message(STATUS "hang: failed after ${_took} s, saying HUNG and both programs' four lines")
 math(EXPR _cases "${_cases} + 1")
 
@@ -136,9 +179,9 @@ endif()
 expect(walk "HUNG" "HUNG: 2 program\\(s\\) run together[^\n]*within 3 s")
 expect(walk "the walk" "program 2 is the leash's stand-in")
 expect(walk "the first program's standard output"
-       "program 1 of 2[^\n]*: exit state 0 ---\n--- its standard output, the last 64 KiB ---\n[^\n]*first says this on its standard output")
+       "program 1 of 2[^\n]*: exit state 0 ---\n--- its standard output, the last [0-9]+ KiB ---\n[^\n]*first says this on its standard output")
 expect(walk "the stand-in's words on its standard output"
-       "program 2 of 2[^\n]*timeout ---\n--- its standard output, the last 64 KiB ---\nglideslope_leash: standing in for [^\n]*cmake")
+       "program 2 of 2[^\n]*timeout ---\n--- its standard output, the last [0-9]+ KiB ---\nglideslope_leash: standing in for [^\n]*cmake")
 message(STATUS "walk: failed after ${_took} s, the stand-in hung and said so")
 math(EXPR _cases "${_cases} + 1")
 
@@ -156,6 +199,50 @@ if(_said MATCHES "HUNG")
     message(FATAL_ERROR "ends: said HUNG:\n${_said}")
 endif()
 message(STATUS "ends: returned as glideslope_execute_process does")
+math(EXPR _cases "${_cases} + 1")
+
+# chatty: ctest keeps only the first 300 KiB of a failed test's output in
+# its JUnit file, so a report of four 150 KiB outputs is cut to its share,
+# the hung program's first.
+run_child(chatty)
+if(_rc EQUAL 0)
+    message(FATAL_ERROR "chatty: the script did not fail")
+endif()
+string(LENGTH "${_said}" _length)
+if(_length GREATER 122880)
+    message(FATAL_ERROR "chatty: its output is ${_length} bytes, over the 120 KiB that keeps "
+                        "it whole under ctest's 300 KiB cut")
+endif()
+expect(chatty "HUNG" "HUNG: 2 program\\(s\\) run together")
+expect(chatty "the hung program before the one that ended"
+       "--- program 2 of 2, [^\n]*timeout ---\n.*--- program 1 of 2, [^\n]*exit state 0 ---")
+foreach(_who first second)
+    expect(chatty "${_who}'s last words on its standard output"
+           "${_who}'s last words on its standard output")
+    expect(chatty "${_who}'s last words on its standard error"
+           "${_who}'s last words on its standard error")
+endforeach()
+expect(chatty "the end of the report" "--- end of what they said ---")
+message(STATUS "chatty: ${_length} bytes, the hung program first, every program's last words")
+math(EXPR _cases "${_cases} + 1")
+
+# nested: a script's call run by a script's call says first, 10 s sooner.
+# The test's limit is 40 s: the inner call has 15 s, the outer 25 s.
+run_child(outer 40)
+if(_rc EQUAL 0)
+    message(FATAL_ERROR "nested: the script did not fail:\n${_said}")
+endif()
+expect(nested "the inner call's HUNG, 25 s less its limit"
+       "HUNG: 2 program\\(s\\) run together[^.]*within 15 s,[ \t\n]+what[ \t\n]+was[ \t\n]+left[ \t\n]+of[ \t\n]+this[ \t\n]+test's[ \t\n]+40[ \t\n]+s[ \t\n]+ctest[ \t\n]+TIMEOUT,[ \t\n]+less[ \t\n]+25[ \t\n]+s")
+expect(nested "the outer call's return, its own deadline not reached"
+       "outer: its inner script ended 1, before the outer call's own deadline")
+if(_said MATCHES "HUNG: 1 program")
+    message(FATAL_ERROR "nested: the outer call hung too, so the inner did not say first:\n${_said}")
+endif()
+if(_took GREATER 23)
+    message(FATAL_ERROR "nested: it took ${_took} s, not the inner call's 15 s and a margin")
+endif()
+message(STATUS "nested: the inner call said HUNG after ${_took} s, the outer returned")
 math(EXPR _cases "${_cases} + 1")
 
 # timeout
@@ -176,7 +263,7 @@ if(_rc EQUAL 0 OR NOT "${_out}${_err}" MATCHES "needs GLIDESLOPE_TEST_TIMEOUT")
 endif()
 math(EXPR _cases "${_cases} + 1")
 
-if(NOT _cases EQUAL 5)
-    message(FATAL_ERROR "${_cases} of the 5 cases were run")
+if(NOT _cases EQUAL 7)
+    message(FATAL_ERROR "${_cases} of the 7 cases were run")
 endif()
-message(STATUS "all ${_cases} cases: hang, walk, ends, timeout, unread")
+message(STATUS "all ${_cases} cases: hang, walk, ends, chatty, nested, timeout, unread")

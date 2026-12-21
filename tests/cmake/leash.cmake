@@ -50,6 +50,13 @@
 # ends the test there anyway; what it buys is the test's saying why. A call
 # cannot set a TIMEOUT of its own: anything shorter is a guess at a machine's
 # speed (CLAUDE.md: nothing gives up on a slow machine sooner than it needs).
+# A test with no TIMEOUT of its own is given the presets' (900 s). Under
+# plain `ctest`, with no preset, ctest's own default for such a test is
+# 1500 s (or its --timeout): the call still ends at the presets' 900 s less
+# the margin, so the test fails saying HUNG sooner than ctest would have
+# ended it, never later. A test's own TIMEOUT is the same either way.
+# Its earlier work having used the whole budget, a call fails "no time
+# left", which is not a hang and does not say HUNG.
 #
 # **A hang fails the test, saying HUNG and what every program said**: at its
 # deadline every program and all they started are ended (the leash), and the
@@ -213,6 +220,17 @@ function(glideslope_execute_process)
     endforeach()
 endfunction()
 
+# The last BYTES of FILE, in OUT.
+function(_glideslope_tail file bytes out)
+    file(SIZE "${file}" _size)
+    set(_from 0)
+    if(_size GREATER bytes)
+        math(EXPR _from "${_size} - ${bytes}")
+    endif()
+    file(READ "${file}" _text OFFSET ${_from})
+    set(${out} "${_text}" PARENT_SCOPE)
+endfunction()
+
 function(glideslope_run_programs)
     set(_rp_timeout "$ENV{GLIDESLOPE_TEST_TIMEOUT}")
     if(NOT _rp_timeout MATCHES "^[0-9]+$")
@@ -310,9 +328,11 @@ function(glideslope_run_programs)
     endif()
     string(CONCAT _rp_said "this test's ${_rp_timeout} s ctest TIMEOUT, less ${_rp_margin} s "
            "to say so and the ${_rp_spent} s its script had run")
+    string(REPLACE ";" ", " _rp_named "${_rp_programs}")
     if(_rp_left LESS 1)
-        message(FATAL_ERROR "HUNG before it began: no time is left of ${_rp_said}, for "
-                            "${_rp_programs} (call ${_rp_n} of glideslope_run_programs)")
+        message(FATAL_ERROR "no time left to run ${_rp_named} (call ${_rp_n} of "
+                            "glideslope_run_programs): nothing has hung here, but the "
+                            "script's earlier work used all of ${_rp_said}")
     endif()
 
     # Where each program's leash keeps what it said: beside the leash, in
@@ -342,7 +362,6 @@ function(glideslope_run_programs)
 
     # What each said, verbatim on standard error (a FATAL_ERROR's text is
     # wrapped and indented), and then the failure, which names it.
-    string(REPLACE ";" ", " _rp_named "${_rp_programs}")
     string(CONCAT _rp_headline "HUNG: ${_rp_count} program(s) run together (${_rp_named}) did "
            "not all end within ${_rp_left} s, what was left of ${_rp_said}. The leash has "
            "ended every one, and all they started (exit states ${_rp_rcs}).")
@@ -350,10 +369,37 @@ function(glideslope_run_programs)
         string(APPEND _rp_headline " (The hung walk: program ${_rp_count} is the leash's "
                                    "stand-in, which hangs.)")
     endif()
+    # **The report is kept under 96 KiB**: ctest keeps only the first
+    # 300 KiB of a failed test's output in its JUnit file and dashboard
+    # (--test-output-size-failed, 307200 bytes; its console output with
+    # --output-on-failure is whole), so each program's two outputs, and each
+    # shown file, get an equal share of it, at most the 64 KiB kept and at
+    # least 2 KiB - the last of each. And the programs that did not end come
+    # first: theirs is the part a cut would lose.
     set(_rp_report "${_rp_headline}\n")
-    set(_rp_i 0)
-    foreach(_rp_name IN LISTS _rp_programs)
+    list(LENGTH _rp_show _rp_shown)
+    math(EXPR _rp_share "98304 / (2 * ${_rp_count} + ${_rp_shown})")
+    if(_rp_share GREATER 65536)
+        set(_rp_share 65536)
+    elseif(_rp_share LESS 2048)
+        set(_rp_share 2048)
+    endif()
+    math(EXPR _rp_share_kib "${_rp_share} / 1024")
+    set(_rp_order "")
+    set(_rp_ended "")
+    math(EXPR _rp_last_i "${_rp_count} - 1")
+    foreach(_rp_i RANGE 0 ${_rp_last_i})
         list(GET _rp_rcs ${_rp_i} _rp_rc)
+        if(_rp_rc MATCHES "timeout")
+            list(APPEND _rp_order ${_rp_i})
+        else()
+            list(APPEND _rp_ended ${_rp_i})
+        endif()
+    endforeach()
+    list(APPEND _rp_order ${_rp_ended})
+    foreach(_rp_i IN LISTS _rp_order)
+        list(GET _rp_rcs ${_rp_i} _rp_rc)
+        list(GET _rp_programs ${_rp_i} _rp_name)
         math(EXPR _rp_i "${_rp_i} + 1")
         string(APPEND _rp_report "--- program ${_rp_i} of ${_rp_count}, ${_rp_name}: "
                                  "exit state ${_rp_rc} ---\n")
@@ -365,7 +411,7 @@ function(glideslope_run_programs)
             endif()
             set(_rp_file "${_rp_kept}/${_rp_i}.${_rp_stream}")
             if(EXISTS "${_rp_file}")
-                file(READ "${_rp_file}" _rp_text)
+                _glideslope_tail("${_rp_file}" ${_rp_share} _rp_text)
                 if(_rp_text STREQUAL "")
                     set(_rp_text "(nothing)\n")
                 endif()
@@ -375,19 +421,21 @@ function(glideslope_run_programs)
             if(NOT _rp_text MATCHES "\n$")
                 string(APPEND _rp_text "\n")
             endif()
-            string(APPEND _rp_report "--- its ${_rp_what}, the last 64 KiB ---\n${_rp_text}")
+            string(APPEND _rp_report "--- its ${_rp_what}, the last ${_rp_share_kib} KiB ---\n"
+                                     "${_rp_text}")
         endforeach()
     endforeach()
     foreach(_rp_file IN LISTS _rp_show)
         if(EXISTS "${_rp_file}")
-            file(READ "${_rp_file}" _rp_text)
+            _glideslope_tail("${_rp_file}" ${_rp_share} _rp_text)
         else()
             set(_rp_text "(not written)\n")
         endif()
         if(NOT _rp_text MATCHES "\n$")
             string(APPEND _rp_text "\n")
         endif()
-        string(APPEND _rp_report "--- ${_rp_file} ---\n${_rp_text}")
+        string(APPEND _rp_report "--- ${_rp_file}, the last ${_rp_share_kib} KiB ---\n"
+                                 "${_rp_text}")
     endforeach()
     file(REMOVE_RECURSE "${_rp_kept}")
     # The walk reads the report as it was said, however a script that ran
