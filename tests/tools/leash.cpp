@@ -54,6 +54,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -146,15 +147,14 @@ void write_kept() {
     for (const auto& [kept, ending] : {std::pair<const Kept*, const char*>{&keeping.out, ".out"},
                                        std::pair<const Kept*, const char*>{&keeping.err, ".err"}}) {
         const std::string name = keeping.path + ending;
-        std::FILE* file = std::fopen(name.c_str(), "wb");
-        if (file == nullptr) {
-            std::fprintf(stderr, "glideslope_leash: cannot keep %s\n", name.c_str());
-            continue;
-        }
+        std::ofstream file(name, std::ios::binary | std::ios::trunc);
         const std::size_t from =
             kept->text.size() > kept_bytes ? kept->text.size() - kept_bytes : 0;
-        std::fwrite(kept->text.data() + from, 1, kept->text.size() - from, file);
-        std::fclose(file);
+        file.write(kept->text.data() + from,
+                   static_cast<std::streamsize>(kept->text.size() - from));
+        if (!file) {
+            std::fprintf(stderr, "glideslope_leash: cannot keep %s\n", name.c_str());
+        }
     }
 }
 
