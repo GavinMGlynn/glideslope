@@ -2210,7 +2210,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       quiet and -5 to 0 over 6 runs beside 8 busy loops (within -12 to +7);
       red with the pace at 1: -395.* Done 2026-12-21 (docs/status).
 - [x] **The window's join measures its pace over the words read, not the
-      asking's span**: it measures its pace as glideslope_cli did before #580,
+      asking's span**: it measures its pace as #580's first try did,
       about 10 steps of placing for 1% of pace at an 8 s hold. Held 6 s at
       full pace it is -1 to +2 steps off (#576); on a slowed server, not
       measured (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).

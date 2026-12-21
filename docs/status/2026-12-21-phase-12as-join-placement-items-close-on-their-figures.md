@@ -25,10 +25,10 @@ named):
   notes). The window reads a server behind but not slipping during her
   building as slow, by up to 30 steps, about 41 m at 165 m/s (#576's note).
   Not held to the item's -12 to +7.
-- **The window's pace over the words read.** glideslope_cli measured its pace
-  this way before #580 and was -394 on a 0.6 server with the pace ignored, -39
-  to -18 beside 8 busy loops with it; #580 moved the cli to the asking's span
-  (-5 to 0). The window still measures over the words read. It is not measured
+- **The window's pace over the words read.** #580's first try measured
+  glideslope_cli's pace this way: -394 on a 0.6 server with the pace ignored,
+  -39 to -18 beside 8 busy loops with it, and -168 on CI's Ubuntu debug. Over
+  the asking's span, as #580 landed, -5 to 0. The window still measures over the words read. It is not measured
   on a slowed server, and real servers run at full pace.
 - **The window's 449 steps with the giving held 600.** Fixed in its own
   change: the round trip is flown from the word that began her again, -2 to 3
