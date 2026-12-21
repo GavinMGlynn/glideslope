@@ -50,7 +50,6 @@
 
 cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
-string(TIMESTAMP _began_s "%s")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -93,10 +92,13 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # that did not keep it: glideslope_run_programs (leash.cmake) fails it with
 # HUNG, both programs' outputs and what the client heard.
 # **No hand-over begun without time for it**: the refused case runs two, and
-# each needs the server's legitimate 400 s and a margin.
+# each needs the server's legitimate 400 s and a margin. Its budget is the
+# one glideslope_run_programs gives its calls: the test's own limit less the
+# margin, from when the test's script began.
 if(NOT DEFINED HAND_OVER_DEADLINE_S)
-    set(HAND_OVER_DEADLINE_S 840)
+    math(EXPR HAND_OVER_DEADLINE_S "$ENV{GLIDESLOPE_TEST_TIMEOUT} - ${GLIDESLOPE_HUNG_MARGIN_S}")
 endif()
+set(_began_s "$ENV{GLIDESLOPE_TEST_BEGAN}")
 if(NOT DEFINED HAND_OVER_MIN_S)
     set(HAND_OVER_MIN_S 420)
 endif()

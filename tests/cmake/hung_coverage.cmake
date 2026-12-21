@@ -86,8 +86,10 @@ foreach(_path IN LISTS _scripts)
             string(APPEND _problems "\n  ${_name}: a glideslope_run_programs call sets a "
                                     "TIMEOUT: its limit is the test's own")
         endif()
-        if(_is_together)
+        if(_is_run_programs)
             math(EXPR _here "${_here} + 1")
+        endif()
+        if(_is_together)
             if(_name IN_LIST _exempt)
                 math(EXPR _exempt_calls "${_exempt_calls} + 1")
                 list(APPEND _exempt_seen "${_name}")
@@ -122,12 +124,25 @@ foreach(_name IN LISTS _timeout_exempt)
         string(APPEND _problems "\n  ${_name} may set one TIMEOUT but sets none: take it out")
     endif()
 endforeach()
-# A reading that finds too little is broken, not clean: on 2026-12-22 there
-# were 133 such calls in 118 scripts.
-if(_script_count LESS 200 OR _together LESS 130 OR _scripts_together LESS 115)
-    message(FATAL_ERROR "read only ${_script_count} scripts, ${_scripts_together} running "
-                        "programs together in ${_together} calls: the reading is broken, "
-                        "not the scripts")
+# **The figures, exactly**: the calls of glideslope_run_programs are the
+# tests' 132, in 117 scripts, and hung_report_check.cmake's own 7 (its
+# cases, each a child script of its own). A call added or taken away moves
+# these, and they are moved here with it, so that a reading that finds too
+# little or too much is never taken for clean.
+set(_want_scripts 219)
+set(_want_calls 139)
+set(_want_call_scripts 118)
+set(_want_exempt 1)
+set(_want_alone 385)
+if(NOT _script_count EQUAL _want_scripts OR NOT _together EQUAL _want_calls
+   OR NOT _scripts_together EQUAL _want_call_scripts OR NOT _exempt_calls EQUAL _want_exempt
+   OR NOT _alone EQUAL _want_alone)
+    string(APPEND _problems
+           "\n  read ${_script_count} scripts, ${_together} calls of glideslope_run_programs in "
+           "${_scripts_together} of them, ${_exempt_calls} exempt and ${_alone} that run one "
+           "program; the figures here are ${_want_scripts}, ${_want_calls} in "
+           "${_want_call_scripts}, ${_want_exempt} and ${_want_alone} - a call added or taken "
+           "away moves them, and they move with it")
 endif()
 if(_problems)
     message(FATAL_ERROR "not every call that runs programs together fails saying what they "
@@ -139,6 +154,9 @@ endforeach()
 foreach(_name IN LISTS _timeout_exempt)
     message(STATUS "one TIMEOUT exempt: ${_name}, because ${_why_timeout_${_name}}")
 endforeach()
-message(STATUS "${_script_count} scripts read: ${_scripts_together} run programs together, "
-               "in ${_together} calls of glideslope_run_programs and ${_exempt_calls} exempt "
-               "above; ${_alone} calls run one program each")
+math(EXPR _tests_calls "${_together} - 7")
+math(EXPR _tests_scripts "${_scripts_together} - 1")
+message(STATUS "${_script_count} of ${_want_scripts} scripts read: ${_together} calls of "
+               "glideslope_run_programs in ${_scripts_together} scripts - the tests' "
+               "${_tests_calls} in ${_tests_scripts} and hung_report_check.cmake's own 7 - and "
+               "${_exempt_calls} exempt above; ${_alone} calls run one program each")
