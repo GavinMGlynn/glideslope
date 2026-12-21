@@ -39,7 +39,7 @@ set(_heard_a "${WORK}/heard-a.txt")
 set(_heard_b "${WORK}/heard-b.txt")
 file(REMOVE "${_store}" "${_heard_a}" "${_heard_b}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -54,7 +54,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 # The clients first and the server last, so that what the server prints is
 # what comes out of the pipeline; it stops once both have gone.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 20
             --heard "${_heard_a}"
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 20

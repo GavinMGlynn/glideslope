@@ -106,7 +106,7 @@ list(LENGTH _first _stored)
 if(_stored EQUAL 0)
     message(FATAL_ERROR "the first shot asked for no imagery, so nothing can go stale")
 endif()
-execute_process(COMMAND "${TOOL}" stale "${_cesium}" ${_first}
+glideslope_execute_process(COMMAND "${TOOL}" stale "${_cesium}" ${_first}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the stale tiles were not stored:\n${_out}\n${_err}")

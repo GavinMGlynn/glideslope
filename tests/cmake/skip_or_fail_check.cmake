@@ -5,8 +5,9 @@
 #   cmake -P skip_or_fail_check.cmake
 #
 # The warm-up that times out is a real one: a process given a one-second
-# limit and asked to sleep for ten, so the result is the text execute_process
-# itself gives, not one written here to match the function.
+# limit and asked to sleep for ten, so the result is the text a timed-out
+# glideslope_execute_process gives (leash.cmake), not one written here to
+# match the function.
 
 include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
@@ -64,7 +65,7 @@ foreach(_row IN LISTS _cases)
     if(_n GREATER 4)
         list(GET _f 4 _said)
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -E env --unset=GLIDESLOPE_REQUIRE_NETWORK
                 --unset=GLIDESLOPE_REQUIRE_WINDOW
                 "GLIDESLOPE_REQUIRE_NETWORK=${_network}" "GLIDESLOPE_REQUIRE_WINDOW=${_window}"

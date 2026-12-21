@@ -14,12 +14,20 @@
 #
 # **It takes execute_process's arguments, exactly**: each COMMAND runs under
 # glideslope_leash, with the TIMEOUT as the leash's deadline, and CMake's own
-# TIMEOUT is kept 30 s later only as a backstop. The variables it is given
+# TIMEOUT is kept 31 s later only as a backstop. The variables it is given
 # are set in the caller's scope as execute_process sets them, and a command
 # ended at its deadline reads "Process terminated due to timeout", as
 # CMake's own timeout reads - in RESULT_VARIABLE, and in its RESULTS_VARIABLE
 # place. A call with no TIMEOUT still has its programs ended when the script
 # itself is ended (ctest's timeout).
+#
+# **Where it differs from execute_process**: the leash says its deadline by
+# exiting 124, so a program that itself exits 124 reads as timed out too.
+# None of this project's programs exits 124, and the leash also says
+# "glideslope_leash: ... timed out" on standard error, where a test's own
+# message shows it. And a program that cannot be started exits 127 with the
+# leash's reason on standard error, where execute_process would have said
+# "No such file or directory"; no script reads that text.
 #
 # The leash is GLIDESLOPE_LEASH, which tests/CMakeLists.txt gives every test;
 # a script run by a script inherits it.

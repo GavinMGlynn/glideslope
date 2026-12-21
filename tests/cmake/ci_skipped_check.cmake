@@ -16,6 +16,8 @@
 # Each test says a word of its own, which is what is looked for. The check
 # fails if it judged fewer than seven.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 set(_project "${WORK}/project")
@@ -56,10 +58,10 @@ file(WRITE "${_build}/CTestTestfile.cmake" "${_testfile}")
 
 # ctest exits non-zero here - a test fails, and one is not run - which is
 # the point; the report is what is judged.
-execute_process(COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${_build}"
+glideslope_execute_process(COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${_build}"
                         --output-junit "${WORK}/junit.xml"
                 OUTPUT_QUIET ERROR_QUIET)
-execute_process(COMMAND "${CMAKE_COMMAND}" -DJUNIT=${WORK}/junit.xml -DLINES=5 -P "${TOOL}"
+glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -DJUNIT=${WORK}/junit.xml -DLINES=5 -P "${TOOL}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 set(_said "${_out}${_err}")
 message(STATUS "the tool said:\n${_said}")

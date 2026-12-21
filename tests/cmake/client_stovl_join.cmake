@@ -108,7 +108,7 @@ file(REMOVE "${_store}" "${_heard_a}" "${_gone}" "${_shot}" "${_said_b}" "${WORK
 file(WRITE "${_plan}" "aircraft c172p\n"
                       "start -33.9461 151.1772 200 270 100\n"
                       "waypoint NORTH -33.5000 151.1772 1500 100\n")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -150,7 +150,7 @@ elseif(DEFINED SCENE AND NOT SCENE STREQUAL "join")
     message(FATAL_ERROR "SCENE is join, lost, braked, heavy or unsaid, not '${SCENE}'")
 endif()
 # The addresses are written in the commands, where test_ports.cmake reads them.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240 --screen flight
             --aircraft f35b ${_loading} --after-ready "${_gone}"
             --server 127.0.0.1 ${_relay} --server-key ${_key} --player-key ${_player}

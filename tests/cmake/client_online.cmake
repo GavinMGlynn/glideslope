@@ -24,13 +24,14 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
 # build's run of this test on the same port waits for it.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 set(_store "${WORK}/online.sqlite")
 set(_txt "${WORK}/server.txt")
 file(REMOVE "${_store}" "${_txt}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -43,7 +44,7 @@ file(WRITE "${_txt}"
      "# the club's server\n\n127.0.0.1 ${PORT} ${_key}\n")
 set(ENV{GLIDESLOPE_SERVER_TXT} "${_txt}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 6 --ai 0 --test-nothing-to-fly --headless
             --timeout 30 --store "${_store}"
     COMMAND "${CLIENT}" connect --online 2
@@ -77,7 +78,7 @@ endif()
 # **And a client with no server.txt says so rather than connecting to
 # nothing.** The environment names a file that is not there.
 set(ENV{GLIDESLOPE_SERVER_TXT} "${WORK}/there-is-no-such-file.txt")
-execute_process(COMMAND "${CLIENT}" connect --online 1
+glideslope_execute_process(COMMAND "${CLIENT}" connect --online 1
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(_rc EQUAL 0)
     message(FATAL_ERROR "--online succeeded with no server.txt at all")

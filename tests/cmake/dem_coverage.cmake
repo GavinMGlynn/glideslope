@@ -7,6 +7,8 @@
 # Needs Python 3 and the fetched tile lists. Without either the test reports
 # itself skipped (exit 77); in CI, GLIDESLOPE_REQUIRE_NETWORK makes missing
 # lists a failure.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 if(NOT PYTHON)
     message(STATUS "no Python 3 found; cannot run tools/make_dem_coverage.py --check")
     cmake_language(EXIT 77)
@@ -18,7 +20,7 @@ if(NOT EXISTS "${LISTS}/copernicus-dem-30m-tileList.txt")
     message(STATUS "the tile lists were not fetched")
     cmake_language(EXIT 77)
 endif()
-execute_process(COMMAND "${PYTHON}" "${ROOT}/tools/make_dem_coverage.py" --lists "${LISTS}" --check
+glideslope_execute_process(COMMAND "${PYTHON}" "${ROOT}/tools/make_dem_coverage.py" --lists "${LISTS}" --check
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 message(STATUS "${_out}")
 if(NOT _rc EQUAL 0)

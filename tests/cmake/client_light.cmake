@@ -28,6 +28,7 @@
 # one driver's, and every platform's are wanted.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -42,7 +43,7 @@ set(_banked_at 90)
 function(shoot name at)
     set(_shot "${WORK}/light-${DRIVER}-${name}.bmp")
     file(REMOVE "${_shot}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                 --screen flight --aircraft c172p --view above --imagery off
                 --at "-31.0,129.0,400" --attitude "0,0,90"
@@ -80,7 +81,7 @@ if(NOT banked_MADE EQUAL 1)
                         "where once is all her light needs")
 endif()
 
-execute_process(COMMAND "${CHECK}" "${WORK}/light-${DRIVER}-level.bmp"
+glideslope_execute_process(COMMAND "${CHECK}" "${WORK}/light-${DRIVER}-level.bmp"
                         "${WORK}/light-${DRIVER}-level_without.bmp"
                         "${WORK}/light-${DRIVER}-banked.bmp"
                         "${WORK}/light-${DRIVER}-banked_without.bmp"

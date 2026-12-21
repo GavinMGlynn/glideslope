@@ -46,7 +46,7 @@ set(_f35b "${WORK}/f35b.txt")
 set(_c172p "${WORK}/c172p.txt")
 file(REMOVE "${_store}" "${_ready}" "${_f35b}" "${_c172p}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -58,7 +58,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --aircraft f35b
             --until-held 30 --after-ready "${_ready}" --heard "${_f35b}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --aircraft c172p

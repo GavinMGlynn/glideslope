@@ -28,6 +28,7 @@
 # (client.cmake).
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
 if(DEFINED RECORD AND NOT "$ENV{GLIDESLOPE_LIVE_MODEL}" STREQUAL "1")
     message(STATUS "${PROVIDER} is not asked: a live model call costs money, and is made only "
@@ -57,7 +58,7 @@ endif()
 
 if(DEFINED RECORD)
     file(REMOVE "${RECORD}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLI}" --data "${DATA}" plan ${_aircraft} ${_airport} "${_task}"
                 --provider ${PROVIDER} --model ${MODEL} --record "${RECORD}"
                 --out "${WORK}/planned.plan"
@@ -74,7 +75,7 @@ if(DEFINED RECORD)
     set(PLAYBACK "${RECORD}")
 endif()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1
             --ai-planner "1=${PROVIDER}:${MODEL}" --ai-playback "1=${PLAYBACK}"
             --ai-task "${TASK}" --steps ${STEPS}

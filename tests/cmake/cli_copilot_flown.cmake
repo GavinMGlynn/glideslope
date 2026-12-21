@@ -42,6 +42,7 @@
 # flight flown again a little differently on another machine still plays.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
 if(NOT DEFINED PLAYBACK AND NOT "$ENV{GLIDESLOPE_LIVE_MODEL}" STREQUAL "1")
     message(STATUS "${PROVIDER} is not asked: a live model call costs money, and is made only "
@@ -78,7 +79,7 @@ endif()
 if(DEFINED MODEL)
     list(APPEND _how --model "${MODEL}")
 endif()
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLI}" --data "${DATA}" fly-copilot c172p ${_flight} --provider ${PROVIDER} ${_how}
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}" "cannot download|no network")

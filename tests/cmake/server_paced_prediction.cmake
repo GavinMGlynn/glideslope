@@ -122,7 +122,7 @@ endif()
 set(_store "${WORK}/paced.sqlite")
 set(_heard "${WORK}/heard.txt")
 file(REMOVE "${_store}" "${_heard}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -177,7 +177,7 @@ if(STOPPED)
 endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 280 --after 1
             --predict --gear up --until-compared 600 --heard "${_heard}" ${_unpaced}
             --track "${WORK}/track.txt"

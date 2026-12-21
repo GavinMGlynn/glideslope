@@ -72,6 +72,7 @@
 # and stops the stub.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_said "glideslope: quitting at tick")
@@ -80,7 +81,7 @@ set(_began "glideslope: fetching the weather again")
 # The inner half: the stub is listening, or about to be.
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _port LIMIT_COUNT 1)
     if(NOT DEFINED ANSWERED_FILE)
@@ -98,7 +99,7 @@ if(DEFINED STUB_PORT_FILE)
             set(_quit_at 610)
             set(_held --quit-once "${ANSWERED_FILE}")
         endif()
-        execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}"
+        glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}"
                                 --size 320x240 --screen flight --weather YSSY --weather-refresh 5
                                 --autopilot --imagery off
                                 --shot-at 700 --quit-at ${_quit_at} ${_held}
@@ -174,7 +175,7 @@ string(REPLACE "@TIMES@" "[${_times}]" _text "${_text}")
 file(WRITE "${_forecast}" "${_text}")
 
 # Both at once: the stub, and this script's inner half beside it.
-execute_process(COMMAND "${STUB}" --files-for 4 --answered "${_answered_file}"
+glideslope_execute_process(COMMAND "${STUB}" --files-for 4 --answered "${_answered_file}"
                         ${_stub_case} "${_port_file}"
                         /api/data/metar "${METAR_FILE}" /v1/forecast "${_forecast}"
                 COMMAND "${CMAKE_COMMAND}"

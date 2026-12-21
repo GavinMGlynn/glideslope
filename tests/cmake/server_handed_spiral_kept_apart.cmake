@@ -49,7 +49,7 @@ set(_heard "${WORK}/heard.txt")
 set(_stopped "${WORK}/stopped.txt")
 file(REMOVE "${_store}" "${_heard}" "${_stopped}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -65,7 +65,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # Two simulated minutes of the hand-over - the recovery and long after it;
 # the client stays at most ten minutes waiting for them.
 set(_handed 14400)
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 600 --after 1 --fly --gear up
             --hand-over-at 2 --heard "${_heard}" --until-exists "${_stopped}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 900 --ai 2 --headless

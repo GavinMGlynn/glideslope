@@ -25,6 +25,7 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
 # build's run of this test on the same port waits for it.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 set(_store "${WORK}/timeout.sqlite")
@@ -33,7 +34,7 @@ file(REMOVE "${_store}")
 # The key first: the client is given the server's public half out of band, and
 # the store is how the same server comes back with the same key. One short run
 # to mint it and write it down.
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
@@ -48,7 +49,7 @@ set(_key "${CMAKE_MATCH_1}")
 # connects at the start is let go with two seconds to spare - wide enough that
 # a slow machine does not fail this, short enough that a server which never
 # let anybody go cannot pass it.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 3 --ai 0 --test-nothing-to-fly --headless
             --timeout 0.5 --store "${_store}"

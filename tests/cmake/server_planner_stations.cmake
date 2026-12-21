@@ -29,15 +29,16 @@
 # to RESULT_FILE, and stops the stub.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _stub LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_stub}")
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1
                 --ai-planner 1=openai:gpt-5.4-mini-2026-03-17
                 --ai-playback "1=${RECORDINGS}/cbd-orbit-openai.jsonl"
@@ -112,7 +113,7 @@ file(WRITE "${_forecast}" "${_text}")
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${STUB}" 404 "${_port_file}" /api/data/metar "${_metars}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DDATA=${DATA}" "-DCACHE=${CACHE}"
             "-DRECORDINGS=${RECORDINGS}" "-DSTUB_PORT_FILE=${_port_file}"

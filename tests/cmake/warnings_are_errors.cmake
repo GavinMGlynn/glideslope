@@ -17,6 +17,7 @@
 # throughout the standard library headers - so the probe is not built there.
 
 # The build's compiler, or the same by name where its path is not here.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/this_machines_tool.cmake")
 this_machines_tool(CXX)
 
@@ -39,7 +40,7 @@ set(_excluded 0)
 foreach(_type IN LISTS _build_types)
     set(_bin "${WORK}/${_type}")
     file(REMOVE_RECURSE "${_bin}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -S "${ROOT}/tests/warnings" -B "${_bin}"
                 -G "${GENERATOR}" "-DCMAKE_CXX_COMPILER=${CXX}"
                 "-DCMAKE_BUILD_TYPE=${_type}" "-DGLIDESLOPE_ROOT=${ROOT}"
@@ -55,7 +56,7 @@ foreach(_type IN LISTS _build_types)
             continue()
         endif()
 
-        execute_process(
+        glideslope_execute_process(
             COMMAND "${CMAKE_COMMAND}" --build "${_bin}" --target probe_${_probe}
             RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
         set(_all "${_out}${_err}")

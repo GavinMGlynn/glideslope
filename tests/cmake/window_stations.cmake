@@ -39,17 +39,19 @@
 # waits for the stub's port, flies her against it, writes what she said to
 # RESULT_FILE, and stops the stub.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _stub LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_stub}")
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
     set(ENV{LSAN_OPTIONS} "exitcode=0")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                 --screen flight --weather around --restation 10000 --plan "${PLAN}"
                 --imagery off --shot-at 54100 --quit-at 54000
@@ -156,7 +158,7 @@ file(WRITE "${_forecast}" "${_text}")
 set(_port_file "${WORK}/stub-${DRIVER}.port")
 set(_result_file "${WORK}/result-${DRIVER}.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${STUB}" 404 "${_port_file}"
             /api/data/metar "${METAR_FILE}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=${PROGRAM}" "-DDRIVER=${DRIVER}" "-DCACHE=${CACHE}"

@@ -31,6 +31,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -46,7 +47,7 @@ set(ENV{APPDATA} "${WORK}/no-config")
 set(_walked 0)
 
 # ---- planned: one aircraft by each model, from its recording ----
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 2
             --ai-planner 1=openai:gpt-5.4-mini-2026-03-17
             --ai-playback "1=${RECORDINGS}/cbd-orbit-openai.jsonl"
@@ -174,7 +175,7 @@ foreach(_case "anthropic:Anthropic" "openai:OpenAI")
     string(REPLACE ":" ";" _case "${_case}")
     list(GET _case 0 _provider)
     list(GET _case 1 _name)
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1
                 --ai-planner 1=${_provider} --steps 120
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

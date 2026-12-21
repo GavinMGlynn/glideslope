@@ -33,6 +33,8 @@
 # Where clang is not installed this reports itself skipped - skipped, never
 # passed.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 find_program(_clang NAMES clang++ clang++-19 clang++-18 clang++-17)
@@ -146,7 +148,7 @@ foreach(_i RANGE ${_last})
         list(APPEND _keep "${_arg}")
     endforeach()
 
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${_clang}" ${_keep} -fsyntax-only -Wunused-const-variable
         WORKING_DIRECTORY "${_directory}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

@@ -40,7 +40,7 @@ endif()
 set(_store "${WORK}/state.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -58,7 +58,7 @@ glideslope_execute_process(
 glideslope_warmed_up("${_rc}" "${_err}")
 
 set(_ai 2)
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 5 --ai ${_ai} --headless
             --data "${DATA}" --timeout 30 --store "${_store}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 3

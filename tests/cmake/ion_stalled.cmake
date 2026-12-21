@@ -51,7 +51,7 @@ set(_stem "${WORK}/ion-stalled-${DRIVER}-${HOW}")
 
 if(DEFINED STALL_PORT_FILE)
     while(NOT EXISTS "${STALL_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STALL_PORT_FILE}" _port LIMIT_COUNT 1)
     set(_cache "${_stem}.sqlite")
@@ -110,7 +110,7 @@ done
 now=$(date +%s)
 echo "gone $((now - from)) $(cat "$ended")"
 ]=])
-        execute_process(COMMAND sh -c "${_script}" sh "${_stem}.pid" "${_stem}.ended"
+        glideslope_execute_process(COMMAND sh -c "${_script}" sh "${_stem}.pid" "${_stem}.ended"
                                 "${STALL_PORT_FILE}.stalled" "${_stem}.out" "${_stem}.err"
                                 ${TERM_LIMIT_S} ${_run}
                         OUTPUT_VARIABLE _said ERROR_VARIABLE _shell_err
@@ -154,7 +154,7 @@ echo "gone $((now - from)) $(cat "$ended")"
     # Leaks in the sanitized build are judged as every client test's are.
     if(_verdict MATCHES "^ENDED")
         glideslope_judge_leaks("${_err}")
-        execute_process(COMMAND "${STALL}" write "${_cache}" RESULT_VARIABLE _wrc
+        glideslope_execute_process(COMMAND "${STALL}" write "${_cache}" RESULT_VARIABLE _wrc
                         OUTPUT_VARIABLE _wout ERROR_VARIABLE _werr
                         OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_STRIP_TRAILING_WHITESPACE)
         if(_wrc EQUAL 0)
@@ -172,7 +172,7 @@ file(MAKE_DIRECTORY "${WORK}")
 set(_port_file "${_stem}.port")
 set(_result_file "${_stem}.result")
 file(REMOVE "${_port_file}" "${_port_file}.stalled" "${_result_file}")
-execute_process(COMMAND "${STALL}" serve "${_port_file}"
+glideslope_execute_process(COMMAND "${STALL}" serve "${_port_file}"
                 COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=${PROGRAM}" "-DSTALL=${STALL}"
                         "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
                         "-DHOW=${HOW}" "-DSTALL_PORT_FILE=${_port_file}"

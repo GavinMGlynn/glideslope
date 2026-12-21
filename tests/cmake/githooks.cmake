@@ -9,6 +9,8 @@
 # document beside it - and a plain commit, which must go through. Every case is
 # counted, and the count is held to the number of cases.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 # **Git's own environment, cleared first.** Run from a git hook - pre-push
@@ -28,7 +30,7 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/docs")
 
 function(git)
-    execute_process(COMMAND git ${ARGN} WORKING_DIRECTORY "${WORK}"
+    glideslope_execute_process(COMMAND git ${ARGN} WORKING_DIRECTORY "${WORK}"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     set(GIT_RC ${_rc} PARENT_SCOPE)
     set(GIT_ERR "${_err}" PARENT_SCOPE)
@@ -36,7 +38,7 @@ endfunction()
 
 git(init -q -b main)
 # **And this is the scratch repository**, before anything is written to it.
-execute_process(COMMAND git rev-parse --absolute-git-dir WORKING_DIRECTORY "${WORK}"
+glideslope_execute_process(COMMAND git rev-parse --absolute-git-dir WORKING_DIRECTORY "${WORK}"
                 OUTPUT_VARIABLE _git_dir OUTPUT_STRIP_TRAILING_WHITESPACE)
 file(REAL_PATH "${WORK}/.git" _scratch_git)
 file(REAL_PATH "${_git_dir}" _git_dir)
@@ -131,7 +133,7 @@ expect(accepted "a plain commit")
 
 # **Every commit that went through went into the scratch repository**: the
 # first, and the five let through.
-execute_process(COMMAND git rev-list --count HEAD WORKING_DIRECTORY "${WORK}"
+glideslope_execute_process(COMMAND git rev-list --count HEAD WORKING_DIRECTORY "${WORK}"
                 OUTPUT_VARIABLE _commits OUTPUT_STRIP_TRAILING_WHITESPACE)
 if(NOT _commits EQUAL 5)
     message(FATAL_ERROR "the scratch repository holds ${_commits} commits, not the 5 let through")

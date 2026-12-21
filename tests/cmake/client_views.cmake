@@ -37,6 +37,7 @@
 # the aeroplane alone. The imagery has its own tests.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -60,7 +61,7 @@ function(shoot view with shot said)
     set(_shot "${WORK}/view-${DRIVER}-${view}-${with}.bmp")
     set(_said "${WORK}/view-${DRIVER}-${view}-${with}.txt")
     file(REMOVE "${_shot}" "${_said}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
                 --screen flight --aircraft ${_aircraft} --view ${view}
                 --draw-aircraft ${with} --imagery off --trace
@@ -143,7 +144,7 @@ foreach(_view IN ITEMS ${VIEW})
         continue()
     endif()
 
-    execute_process(COMMAND "${CHECK}" "${_with}" "${_without}" "${_with_said}"
+    glideslope_execute_process(COMMAND "${CHECK}" "${_with}" "${_without}" "${_with_said}"
                             "${MODELS}/${_aircraft}.mesh"
                             "${MODELS}/alignment.txt" ${_tolerance}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

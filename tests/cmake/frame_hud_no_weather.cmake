@@ -29,6 +29,8 @@
 # the stub: it waits for the stub's port, runs the HUD test against it, keeps
 # what that did in RESULT_FILE, and stops the stub.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 set(_case "")
@@ -36,7 +38,7 @@ if(DEFINED FLYING)
     set(_case "-DFLYING=${FLYING}")
 endif()
 function(run_frame_hud service rc_var said_var)
-    execute_process(COMMAND "${CMAKE_COMMAND}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}"
                             "-DPROGRAM=${PROGRAM}" "-DCHECK=${CHECK}" "-DCLI=${CLI}"
                             "-DDRIVER=${DRIVER}" "-DWORK=${WORK}/no-weather" "-DCACHE=${CACHE}"
                             "-DFLY=${FLY}" ${_case} "-DWEATHER_SERVICE=${service}"
@@ -50,7 +52,7 @@ endfunction()
 # The inner half: the stub is listening, or about to be.
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _port LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_REQUIRE_NETWORK} 1)
@@ -74,7 +76,7 @@ if(DEFINED ANSWER)
         set(_metar /api/data/metar "${METAR_FILE}")
     endif()
     # Both at once: the stub, and this script's inner half beside it.
-    execute_process(COMMAND "${STUB}" "${ANSWER}" "${_port_file}" ${_metar}
+    glideslope_execute_process(COMMAND "${STUB}" "${ANSWER}" "${_port_file}" ${_metar}
                     COMMAND "${CMAKE_COMMAND}"
                             "-DPROGRAM=${PROGRAM}" "-DCHECK=${CHECK}" "-DCLI=${CLI}"
                             "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"

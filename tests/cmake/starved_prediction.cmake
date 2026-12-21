@@ -58,7 +58,7 @@ endif()
 set(_store "${WORK}/starved.sqlite")
 set(_heard "${WORK}/heard.txt")
 file(REMOVE "${_store}" "${_heard}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -73,7 +73,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 string(TIMESTAMP _began "%s")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 120 --after 1
             --predict --gear up --until-compared 400 --heard "${_heard}" --slow-steps ${SLOW_US}
             --track "${WORK}/track.txt"

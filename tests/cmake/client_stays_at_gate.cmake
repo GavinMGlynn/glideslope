@@ -89,23 +89,23 @@ file(REMOVE "${_store}")
 
 # **A distance out said** (`@MILES`), as the server reads it: one it
 # takes, and one it refuses; and none said.
-execute_process(COMMAND "${SERVER}" --dry-run --players-on-final YSSY/16R@2.35
+glideslope_execute_process(COMMAND "${SERVER}" --dry-run --players-on-final YSSY/16R@2.35
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0 OR NOT _out MATCHES "on final  YSSY/16R, the first 2\\.35 miles out\n")
     message(FATAL_ERROR "the server did not read 2.35 miles out:\n${_out}${_err}")
 endif()
-execute_process(COMMAND "${SERVER}" --dry-run --players-on-final YSSY/16R@0.2
+glideslope_execute_process(COMMAND "${SERVER}" --dry-run --players-on-final YSSY/16R@0.2
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(_rc EQUAL 0 OR NOT _err MATCHES "wants its miles out from 0\\.5 to 10")
     message(FATAL_ERROR "the server took 0.2 miles out:\n${_out}${_err}")
 endif()
-execute_process(COMMAND "${SERVER}" --dry-run --players-on-final YSSY/16R
+glideslope_execute_process(COMMAND "${SERVER}" --dry-run --players-on-final YSSY/16R
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0 OR NOT _out MATCHES "on final  YSSY/16R, the first where her gate holds her 30 s\n")
     message(FATAL_ERROR "the server did not say its own start:\n${_out}${_err}")
 endif()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -136,7 +136,7 @@ foreach(_aircraft IN LISTS _gated)
     # in milliseconds, and its verdict is in its own output whether or not
     # the client has heard it by then. The shot is never reached; the
     # headless client needs one named.
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 900 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
                 --players-on-final YSSY/16R

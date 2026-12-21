@@ -17,6 +17,7 @@
 # GLIDESLOPE_REQUIRE_NETWORK is set.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -26,7 +27,7 @@ file(REMOVE "${_shot}" "${_trace}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
+glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
                         --screen flight --aircraft a320 --at -33.9461,151.1772,11000
                         --imagery off --shot-at 600 --shot "${_shot}" --trace
                 RESULT_VARIABLE _rc OUTPUT_FILE "${_trace}" ERROR_VARIABLE _err)
@@ -46,7 +47,7 @@ if(CMAKE_MATCH_1 LESS 40 OR CMAKE_MATCH_2 LESS 18000)
                         "HUD would show neither its Mach number nor its flight level")
 endif()
 
-execute_process(COMMAND "${CHECK}" "${_shot}" "${_trace}" 600 dem
+glideslope_execute_process(COMMAND "${CHECK}" "${_shot}" "${_trace}" 600 dem
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 message(STATUS "${_out}")
 if(NOT _rc EQUAL 0)

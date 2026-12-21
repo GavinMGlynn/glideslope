@@ -14,6 +14,8 @@
 # per cent over what she used,
 # rounded up to 100 ft, for the drift between machines.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 if(NOT DEFINED PROGRAM OR NOT DEFINED AIRCRAFT OR NOT DEFINED FIGURES)
     message(FATAL_ERROR "measured_landing.cmake needs PROGRAM, AIRCRAFT and FIGURES")
 endif()
@@ -27,7 +29,7 @@ set(_ft "${CMAKE_MATCH_1}")
 math(EXPR _figure_m "${_ft} * 3048 / 10000")
 math(EXPR _least_m "${_figure_m} * 9 / 10")
 
-execute_process(COMMAND "${PROGRAM}" land "${AIRCRAFT}"
+glideslope_execute_process(COMMAND "${PROGRAM}" land "${AIRCRAFT}"
                 RESULT_VARIABLE _exit
                 OUTPUT_VARIABLE _out
                 ERROR_VARIABLE  _err)

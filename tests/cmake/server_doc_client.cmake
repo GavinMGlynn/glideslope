@@ -52,7 +52,7 @@ endif()
 set(_store "${WORK}/doc_client.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -70,7 +70,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # what it did on standard error. The server stops when the client has gone,
 # with a timeout of two minutes it cannot have been let go by: a client that
 # says goodbye as the document says is let go for it.
-execute_process(
+glideslope_execute_process(
     COMMAND "${DOC_CLIENT}" "127.0.0.1:${PORT}" "${_key}" 8
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 120 --store "${_store}"

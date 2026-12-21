@@ -10,11 +10,13 @@
 # Needs Python 3. Without it the test reports itself skipped (exit 77), never
 # passed, and a script that exits 77 itself - because what it reads has not
 # been fetched - is skipped the same way.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 if(NOT PYTHON)
     message(STATUS "no Python 3 found; cannot run ${SCRIPT} --check")
     cmake_language(EXIT 77)
 endif()
-execute_process(COMMAND "${PYTHON}" "${ROOT}/${SCRIPT}" --check ${ARGS}
+glideslope_execute_process(COMMAND "${PYTHON}" "${ROOT}/${SCRIPT}" --check ${ARGS}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(_rc EQUAL 77)
     message(STATUS "${_out}${_err}")

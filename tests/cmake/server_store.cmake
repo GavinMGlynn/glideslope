@@ -16,6 +16,8 @@
 #
 # It needs nothing from the network and no data, so it never skips.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 file(REMOVE "${WORK}/kept.sqlite" "${WORK}/other.sqlite")
@@ -23,7 +25,7 @@ file(REMOVE "${WORK}/kept.sqlite" "${WORK}/other.sqlite")
 # Starts the server for a moment and gives back the key it printed and where
 # it said the key came from.
 function(start_server _key _whence)
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly ${ARGN}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
@@ -111,7 +113,7 @@ math(EXPR _ways "${_ways} + 1")
 
 # A store that cannot be opened stops the server rather than letting it run
 # with nowhere to keep the key.
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${WORK}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(_rc EQUAL 0)

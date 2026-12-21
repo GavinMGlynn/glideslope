@@ -22,6 +22,7 @@
 # itself skipped - skipped, never passed.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 if(NOT DEFINED AGAINST)
     set(AGAINST flown)
 endif()
@@ -31,7 +32,7 @@ file(MAKE_DIRECTORY "${WORK}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 64x48
             --screen terrain --terrain ${PROVIDER}
             --at 39.9,-104.7,3000 --toward 39.89,-104.69,1622

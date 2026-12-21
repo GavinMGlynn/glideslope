@@ -9,6 +9,7 @@
 # detecting the compiler.
 
 # The build's compiler, or the same by name where its path is not here.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/this_machines_tool.cmake")
 this_machines_tool(CXX)
 
@@ -24,7 +25,7 @@ set(_walked 0)
 file(REMOVE_RECURSE "${WORK}")
 
 foreach(_case IN LISTS _refused _accepted)
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -S "${GLIDESLOPE_ROOT}/tests/layering_link"
                 -B "${WORK}" -G "${GENERATOR}" "-DCMAKE_CXX_COMPILER=${CXX}"
                 "-DGLIDESLOPE_ROOT=${GLIDESLOPE_ROOT}" "-DCASE=${_case}"

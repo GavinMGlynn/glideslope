@@ -48,7 +48,7 @@ set(_store "${WORK}/copilot.sqlite")
 set(_shot "${WORK}/copilot.bmp")
 file(REMOVE "${_store}" "${_shot}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -72,7 +72,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 # The client connects once the server is flying (client.cmake says why).
 set(_ready "${WORK}/flying")
 file(REMOVE "${_ready}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300

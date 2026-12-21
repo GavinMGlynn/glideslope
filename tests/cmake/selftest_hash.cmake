@@ -12,8 +12,10 @@
 # bad-log         a log with a command the selftest does not know is refused,
 #                 naming the file and the line
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 function(selftest out_var)
-    execute_process(COMMAND "${PROGRAM}" ${ARGN} RESULT_VARIABLE _rc OUTPUT_VARIABLE _out
+    glideslope_execute_process(COMMAND "${PROGRAM}" ${ARGN} RESULT_VARIABLE _rc OUTPUT_VARIABLE _out
                     ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "${PROGRAM} ${ARGN} exited ${_rc}\n${_out}${_err}")
@@ -67,7 +69,7 @@ elseif(CASE STREQUAL "bad-log")
         message(FATAL_ERROR "could not find the line to break in the selftest log")
     endif()
     file(WRITE "${WORK}/data/selftest/c172p.log" "${_bad}")
-    execute_process(COMMAND "${PROGRAM}" --data "${WORK}/data" selftest
+    glideslope_execute_process(COMMAND "${PROGRAM}" --data "${WORK}/data" selftest
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 1 OR NOT _err MATCHES "c172p\\.log:[0-9]+: unknown command barrel_roll")
         message(FATAL_ERROR "the broken log was not refused with its line (exit ${_rc}):\n${_out}${_err}")

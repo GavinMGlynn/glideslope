@@ -10,6 +10,8 @@
 # count, and each lesson in it, against the union of the pieces, with
 # nothing dropped, nothing twice and no piece outside the list.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 foreach(_v CLI DATA PIECES)
@@ -18,7 +20,7 @@ foreach(_v CLI DATA PIECES)
     endif()
 endforeach()
 
-execute_process(COMMAND "${CLI}" --data "${DATA}" lessons
+glideslope_execute_process(COMMAND "${CLI}" --data "${DATA}" lessons
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _list ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0 OR NOT _list MATCHES "\n([0-9]+) lessons\n")
     message(FATAL_ERROR "glideslope_cli lessons did not list them (${_rc}):\n${_list}${_err}")

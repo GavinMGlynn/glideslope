@@ -61,7 +61,7 @@ set(_shot "${WORK}/rejoin_stick.bmp")
 set(_ready "${WORK}/ready.txt")
 file(REMOVE "${_store}" "${_shot}" "${_ready}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -80,7 +80,7 @@ if(PILOT STREQUAL "test_pilot")
     set(_pilot --test-pilot)
 endif()
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CMAKE_COMMAND}" -DSERVER=${SERVER} -DPORT=${PORT} -DDATA=${DATA}
             -DSTORE=${_store} -DREADY=${_ready} -DMODE=restart -DON_FINAL=YSSY/16R
             -P "${CMAKE_CURRENT_LIST_DIR}/server_started_again.cmake"

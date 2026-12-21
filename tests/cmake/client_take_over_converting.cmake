@@ -71,7 +71,7 @@ file(WRITE "${_plan}" "aircraft f35b\n"
                       "start -34.0780 151.0772 1000 0 240\n"
                       "waypoint W -33.9700 151.0772 1000 240\n"
                       "land_vertically PAD -33.8900 151.0772 600\n")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -87,7 +87,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-execute_process(
+glideslope_execute_process(
     # The server's standard output goes to the relay, which passes it to
     # standard error and stops when it ends; the client's is what is read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 1200 --until-empty --ai 1 --headless

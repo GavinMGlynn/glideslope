@@ -72,7 +72,7 @@ file(REMOVE "${_store}" "${_heard}")
 file(WRITE "${_plan}" "aircraft c172p\n"
                       "start -33.9461 151.1772 200 270 100\n"
                       "waypoint NORTH -33.5000 151.1772 1500 100\n")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -92,7 +92,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # file.
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 1500 --after 1
             --aircraft f35b --loading vertical_landing --predict --stovl-land
             --heard "${_heard}"

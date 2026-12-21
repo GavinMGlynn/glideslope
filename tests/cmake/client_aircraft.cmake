@@ -14,6 +14,7 @@
 # the test is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -25,7 +26,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 function(fly name out last)
     set(_shot "${WORK}/aircraft-${name}-${DRIVER}.bmp")
     file(REMOVE "${_shot}")
-    execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
+    glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                             --screen flight ${ARGN} --shot-at 240 --shot "${_shot}" --trace
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     glideslope_skip_when_not_downloaded("${_rc}" "${_err}")
@@ -84,7 +85,7 @@ endif()
 message(STATUS "the S.23 floats ${CMAKE_MATCH_1} ft above the water at ${CMAKE_MATCH_2} KCAS")
 
 # A landplane is not stood on water: it would ditch.
-execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
+glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                         --screen flight --aircraft c172p --on-ground --at -33.866,151.262,0
                         --shot-at 10 --shot "${WORK}/aircraft-refused-${DRIVER}.bmp"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

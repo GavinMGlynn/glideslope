@@ -56,7 +56,7 @@ set(_ready "${WORK}/ready.txt")
 set(_done "${WORK}/done.txt")
 file(REMOVE "${_store}" "${_ready}" "${_done}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -80,7 +80,7 @@ port_lock_hold(${_relay})
 # silent long enough that the server let it go before the forger's hold had
 # ended, and the client went back to a session already gone (2026-10-01).
 # Its silence counts from what the client sends, which the relay never holds.
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0

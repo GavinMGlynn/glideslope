@@ -23,7 +23,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
 cmake_minimum_required(VERSION 3.28)
 
-execute_process(COMMAND "${SERVER}" --help
+glideslope_execute_process(COMMAND "${SERVER}" --help
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _usage ERROR_VARIABLE _err)
 if(_usage STREQUAL "")
     set(_usage "${_err}")
@@ -156,7 +156,7 @@ foreach(_flag IN LISTS _flags)
     # Two flags print something and stop, and are only themselves: they take
     # no other argument, so they are run alone.
     if(_flag STREQUAL "--help" OR _flag STREQUAL "--version")
-        execute_process(COMMAND "${SERVER}" "${_flag}"
+        glideslope_execute_process(COMMAND "${SERVER}" "${_flag}"
                         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
         if(NOT _rc EQUAL 0)
             message(FATAL_ERROR "${_flag} exited ${_rc}:\n${_err}")

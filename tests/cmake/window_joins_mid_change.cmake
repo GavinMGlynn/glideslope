@@ -57,7 +57,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _stub LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_stub}")
@@ -67,7 +67,7 @@ if(DEFINED STUB_PORT_FILE)
     # is what is read here.
     set(_client_said "${WORK}/client-said.txt")
     file(REMOVE "${_client_said}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x200
                 --imagery off --shot "${WORK}/joined.bmp" --shot-at 999999 --quit-at 600
                 --stdout "${_client_said}" --after-ready "${LOOKED_AFTER}"
@@ -99,7 +99,7 @@ file(MAKE_DIRECTORY "${WORK}")
 set(_store "${WORK}/joins.sqlite")
 file(REMOVE "${_store}" "${WORK}/server-air.txt" "${WORK}/client-air.txt" "${WORK}/joined.bmp")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -221,7 +221,7 @@ set(_port_file "${WORK}/stub.port")
 set(_looked_after "${WORK}/looked-after-d")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}" "${_looked_after}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${STUB}" --stall --answered "${_looked_after}" 200 "${_port_file}"
             ${_answers} /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DDATA=${DATA}"

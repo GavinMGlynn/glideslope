@@ -39,7 +39,7 @@ endif()
 set(_store "${WORK}/leave.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -75,7 +75,7 @@ foreach(_what IN LISTS _settings)
             set(_timeout 1)
             set(_let_go "let go [^\n]+ of silence\n")
         endif()
-        execute_process(
+        glideslope_execute_process(
             COMMAND "${CLIENT}" connect "127.0.0.1:${_port}" "${_key}" 2 ${_quiet}
             COMMAND "${SERVER}" --port ${_port} --seconds 7 --ai 1 --headless
                     --data "${DATA}" --timeout ${_timeout} --on-leave ${_what}

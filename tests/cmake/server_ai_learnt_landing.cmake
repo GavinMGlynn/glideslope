@@ -72,7 +72,7 @@ function(landed_within_limits out n runway run)
 endfunction()
 
 # **A plan that ends in a landing**, and nothing else asked.
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --ai 1 --headless --data "${DATA}"
             --plan "${DATA}/plans/sydney-arrival.plan" --steps 90000
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -85,7 +85,7 @@ endif()
 landed_within_limits("${_out}" "${CMAKE_MATCH_1}" "YSSY_16R" "the arrival plan")
 
 # **Put on final by the operator.**
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --ai 1 --headless --data "${DATA}"
             --ai-on-final YSSY/16R --steps 36000
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

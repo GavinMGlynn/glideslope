@@ -46,6 +46,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake).
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
@@ -56,7 +57,7 @@ file(MAKE_DIRECTORY "${WORK}")
 
 set(_store "${WORK}/copilots_nearest_station.sqlite")
 file(REMOVE "${_store}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -112,7 +113,7 @@ set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 set(_heard "${WORK}/heard.txt")
 file(REMOVE "${_port_file}" "${_result_file}" "${_heard}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${STUB}" 404 "${_port_file}" /api/data/metar "${_metars}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DDATA=${DATA}"
             "-DCACHE=${CACHE}" "-DRECORDINGS=${RECORDINGS}" "-DSTUB_PORT_FILE=${_port_file}"

@@ -34,7 +34,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --ai 2 --headless --data "${DATA}"
             --plan "${DATA}/plans/sydney-arrival.plan" --ai-on-final YSSY/16R
             --steps ${STEPS}

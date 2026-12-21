@@ -11,12 +11,14 @@
 # Windows line endings are folded to "\n" first, so the same expectation holds on
 # every platform.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 if(NOT DEFINED PROGRAM OR NOT DEFINED EXIT)
     message(FATAL_ERROR "expect_run.cmake needs PROGRAM and EXIT")
 endif()
 
 separate_arguments(_args NATIVE_COMMAND "${ARGS}")
-execute_process(COMMAND "${PROGRAM}" ${_args}
+glideslope_execute_process(COMMAND "${PROGRAM}" ${_args}
                 RESULT_VARIABLE _exit
                 OUTPUT_VARIABLE _out
                 ERROR_VARIABLE  _err)
