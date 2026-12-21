@@ -3869,6 +3869,11 @@ static int run_program(int argc, char** argv) {
                                     "sent, %.0f m at the shot\n",
                                     route_to->name.c_str(), route_sent_m, route_now_m);
                     }
+                    // **Not answered, why said**: where its question stands.
+                    if (copilot && copilot_unheard) {
+                        std::printf("glideslope: its copilot at the shot: %s\n",
+                                    copilot->standing().c_str());
+                    }
                 }
                 if (shot_now && await_again) {
                     std::printf("glideslope: the shot drawn %.1f s past its tick; %s\n",

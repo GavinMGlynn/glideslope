@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <future>
 #include <iterator>
@@ -181,6 +182,31 @@ std::string PlayersCopilot::provider() const {
     return provider_;
 }
 
+std::string PlayersCopilot::standing() const {
+    char out[320];
+    if (gone_) {
+        return "gone: its ground could not be had";
+    }
+    if (!asked_at_s_) {
+        return "never asked";
+    }
+    const double since_s = looked_at_s_ ? *looked_at_s_ - *asked_at_s_ : 0.0;
+    if (!helper_->asking()) {
+        std::snprintf(out, sizeof out,
+                      "asked %d, answered %d; nothing out, last asked at %.3f s of the "
+                      "session's clock",
+                      questions_, answers_, *asked_at_s_);
+        return out;
+    }
+    std::snprintf(out, sizeof out,
+                  "a question out since %.3f s of the session's clock, which its own "
+                  "aircraft's newest update heard puts %.3f s on, its answer taken from "
+                  "%.1f s on; the model's answer %s",
+                  *asked_at_s_, since_s, o_.thinking_s,
+                  helper_->settled() ? "has come" : "has not come");
+    return out;
+}
+
 std::vector<std::string> PlayersCopilot::said() {
     return std::exchange(said_, {});
 }
@@ -239,6 +265,7 @@ std::optional<net::CopilotRoute> PlayersCopilot::look(double simulation_s,
                                                       const net::AircraftState& own,
                                                       std::optional<world::WetRunways> wet_runways,
                                                       std::optional<double> weight_lbs) {
+    looked_at_s_ = simulation_s;
     if (gone_) {
         return std::nullopt;
     }
