@@ -227,6 +227,11 @@ struct Options {
     // For a test (`--test-levers-read-late MS`): at joining, nothing read
     // until MS after her levers were first asked (Online::levers_read_late).
     int levers_read_late_ms = 0;
+    // For a test (`--test-copilot-wait S`): how long of the flight past its
+    // tick the shot waits for its copilot's route to be flown, 300 s unless
+    // said - a test whose copilot's clock is cut off waits no five minutes
+    // for what cannot come.
+    int copilot_wait_s = 300;
     // For a test (`--test-pilot`): on a server, every input sent is
     // frontend::test_pilot's, controls that keep changing; and
     // (`--unpaced`) its ticks flown, and its inputs stamped, at this
@@ -498,6 +503,9 @@ void usage(std::FILE* out) {
         "  --test-levers-read-late MS  for a test: at joining, read nothing until\n"
         "                MS milliseconds after her levers were first asked, as a\n"
         "                machine busy as it joins reads them late\n"
+        "  --test-copilot-wait S  for a test: the shot waits S seconds of the\n"
+        "                flight past its tick for its copilot's route, 1 to 300,\n"
+        "                not 300\n"
         "  --test-given-unsaid  for a test: take her given state at a take-over\n"
         "                or joining again as none\n"
         "  --test-pilot  for a test: on a server, send a pilot's controls that\n"
@@ -907,6 +915,19 @@ static int run_program(int argc, char** argv) {
             const auto ms = parse_integer(args[++i]);
             ok = ms && *ms > 0 && *ms <= 1000;
             o.levers_read_late_ms = ok ? static_cast<int>(*ms) : 0;
+        } else if (a == "--test-copilot-wait" && has_value) {
+            // 1 to 300 s, or refused: a word read as nought waited for
+            // nothing, and a copilot's test would pass on its first frame.
+            const std::string text(args[++i]);
+            const auto secs = parse_integer(text);
+            ok = secs && *secs >= 1 && *secs <= 300;
+            o.copilot_wait_s = ok ? static_cast<int>(*secs) : 300;
+            if (!ok) {
+                std::fprintf(stderr,
+                             "glideslope: --test-copilot-wait wants whole seconds, 1 to 300, "
+                             "not '%s'\n",
+                             text.c_str());
+            }
         } else if (a == "--test-given-unsaid") {
             o.given_unsaid = true;
         } else if (a == "--test-pilot") {
@@ -3844,7 +3865,8 @@ static int run_program(int argc, char** argv) {
                 // sent and the server to have given the AI the aircraft**:
                 // events again - the copilot's ground made and the model's
                 // answer taken, which on a slow machine is well past any
-                // tick. Five minutes of the flight past it bound it.
+                // tick. Five minutes of the flight past it bound it, or what
+                // `--test-copilot-wait` says.
                 // Flown, not refused: 200 m nearer its first waypoint than
                 // when it was sent.
                 const bool route_flown = route_to && route_now_m <= route_sent_m - 200.0;
@@ -3852,7 +3874,8 @@ static int run_program(int argc, char** argv) {
                     asked_the_copilot &&
                     (!copilot_route_sent || !online->own_ai_flying() || !route_flown);
                 const bool waited_for_copilot =
-                    ticks >= o.shot_at + 300 * glideslope::sim::steps_per_second;
+                    ticks >= o.shot_at + static_cast<std::int64_t>(o.copilot_wait_s) *
+                                             glideslope::sim::steps_per_second;
                 if (shot_now && copilot_unheard && !waited_for_copilot) {
                     shot_now = false;
                 }
