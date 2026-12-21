@@ -2,9 +2,9 @@
 
 set(GLIDESLOPE_EXPECT_RUN "${CMAKE_CURRENT_SOURCE_DIR}/cmake/expect_run.cmake")
 
-# **The block every fixed test port comes from: 24700 to 25099** (widened
+# **The block every fixed test port comes from: 24700 to 25199** (widened
 # from 24799 on 2026-10-06, from 24899 on 2026-10-08 and from 24999 on
-# 2026-12-01, each time the block was nearly all taken). A fixed
+# 2026-12-01 and from 25099 on 2026-12-21, each time the block was nearly all taken). A fixed
 # port inside the range a system hands out to sockets that ask for none can be
 # taken by a client before its test's server listens on it ("cannot listen on
 # port 47853" on CI, 2026-09-26). Linux hands out 32768 to 60999, macOS and
@@ -18,7 +18,7 @@ set(GLIDESLOPE_EXPECT_RUN "${CMAKE_CURRENT_SOURCE_DIR}/cmake/expect_run.cmake")
 # `netsh int ipv4 show excludedportrange protocol=udp`) can land anywhere,
 # this block included.
 set(GLIDESLOPE_TEST_PORTS_FIRST 24700)
-set(GLIDESLOPE_TEST_PORTS_LAST 25099)
+set(GLIDESLOPE_TEST_PORTS_LAST 25199)
 add_test(NAME every_fixed_test_port_lies_outside_the_ephemeral_ranges_and_no_two_tests_share_one
     COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD=${CMAKE_BINARY_DIR}
         -DCONFIG=$<CONFIG> -DFIRST=${GLIDESLOPE_TEST_PORTS_FIRST}
@@ -3314,7 +3314,7 @@ add_test(NAME a_client_joining_a_short_s23_on_a_server_at_0_6_of_real_time_with_
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_paced -DPORT=24717
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_paced -DPORT=25100
         -DSERVER_PACE=0.6 -DBEGIN_HELD=8 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
 set_tests_properties(a_client_joining_a_short_s23_on_a_server_at_0_6_of_real_time_with_her_flight_held_eight_seconds_counts_her_round_trip_at_the_servers_pace
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
