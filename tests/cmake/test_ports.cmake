@@ -114,6 +114,8 @@ set(_problems "")
 macro(_read_listeners _rl_script)
     get_filename_component(_script_name "${_rl_script}" NAME)
     file(READ "${_rl_script}" _rl_text)
+    # glideslope_run_programs is read as the execute_process it is.
+    string(REPLACE "glideslope_run_programs(" "glideslope_execute_process(" _rl_text "${_rl_text}")
     # The ports it holds: PORT, and each name it gives one derived from it.
     string(REGEX MATCHALL "(set|math)\\(([A-Za-z0-9_]+|EXPR +[A-Za-z0-9_]+) +\"?\\\${PORT}[^)]*\\)"
            _rl_derivations "${_rl_text}")
@@ -337,6 +339,8 @@ foreach(_i RANGE ${_last_index})
     # This script names ${PORT} in its own text, and listens on nothing.
     if(_script AND EXISTS "${_script}" AND NOT _script STREQUAL CMAKE_CURRENT_LIST_FILE)
         file(READ "${_script}" _script_text)
+        # glideslope_run_programs is read as the execute_process it is.
+        string(REPLACE "glideslope_run_programs(" "glideslope_execute_process(" _script_text "${_script_text}")
     endif()
     string(FIND "${_script_text}" "\${PORT}" _uses_port)
     if(NOT _uses_port EQUAL -1)

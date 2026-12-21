@@ -3087,9 +3087,11 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
       ctest's limit, and a server no longer waits on its runways' fetch to
       stop. *Verification: a hung server turns it red with both outputs; a
       server stopped mid-fetch ends within 20 s.* Done 2026-12-04.
-- [ ] **Multi-process test scripts without a time limit** - eight with none
-      at all, 77 more to check (listed in the 2026-12-04 status file).
+- [x] **Multi-process test scripts without a time limit** - every call that
+      runs programs together (133, in 118 scripts) now has the test's own
+      limit and on a hang fails saying HUNG, with each program's output.
       *Verification: every one fails with both outputs on a hung program.*
+      Done 2026-12-22.
 - [x] **A timed-out `execute_process` leaves its programs running** on this
       CMake, holding their ports and, once, the heavy lock for half an hour.
       *Verification: a test that times out leaves no program of its own
