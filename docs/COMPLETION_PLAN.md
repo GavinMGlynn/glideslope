@@ -2196,13 +2196,15 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       the slip held at her join plus twelve or more, quiet and beside 40
       busy loops; red with the slip said but not held.*
 - [x] **A join's giving is counted before her client's clock begins**: both
-      clients count her levers' round trip, not the giving: glideslope_cli
-      -4 to 0 steps, the window -2 to 3 quiet. *Verification: a join whose
-      giving takes seconds placed within those steps* (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
-- [x] **Beside a loaded machine, a join's first words are placed past the bound**:
-      measured, not removed: 0 to 25 steps off beside 40 busy loops with
-      nothing slipped, to -274 with 93 to 388 slipped, and the window up to
-      30 steps behind a server catching up. The next correction puts her right (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
+      clients count her levers' round trip, not the giving: glideslope_cli -4
+      to 0 steps, the window -2 to 3 quiet. *Verification: a join whose giving
+      takes seconds placed within those steps* (closed on figures, owner
+      2026-12-21; docs/status).
+- [x] **Beside a loaded machine, a join's first words are placed past the
+      bound**: measured, not removed: 0 to 25 steps off beside 40 busy loops
+      with nothing slipped, to -274 with 93 to 388 slipped, and the window up
+      to 30 steps behind a server catching up. The next correction puts her
+      right (closed on figures, owner 2026-12-21; docs/status).
 - [x] **glideslope_cli counts a join's round trip on its own wall's steps,
       not the server's**: it now counts at the server's pace, measured over
       the asking's own span (PR #580). *Verification: glideslope_cli joining
@@ -2210,22 +2212,24 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       quiet and -5 to 0 over 6 runs beside 8 busy loops (within -12 to +7);
       red with the pace at 1: -395.* Done 2026-12-21 (docs/status).
 - [x] **The window's join measures its pace over the words read, not the
-      asking's span**: it measures its pace as #580's first try did,
-      about 10 steps of placing for 1% of pace at an 8 s hold. Held 6 s at
-      full pace it is -1 to +2 steps off (#576); on a slowed server, not
-      measured (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
-- [x] **The window's join on her levers places her first words 449 steps
-      off with a giving held 600 steps**: fixed - the round trip is now flown
-      from the word that began her again, -2 to 3 steps off quiet; beside 40
-      busy loops with the giving held, -25 to 21 (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
+      asking's span**: as #580's first try did, -168 on CI and -39 to -18
+      beside 8 busy loops on a 0.6 server; not measured on the window, and
+      real servers run at full pace (closed on figures, owner 2026-12-21;
+      docs/status).
+- [x] **The window's join on her levers places her first words 449 steps off
+      with a giving held 600 steps**: fixed - the round trip is now flown from
+      the word that began her again, -2 to 3 steps off quiet; beside 40 busy
+      loops with the giving held, -25 to 21 (closed on figures, owner
+      2026-12-21; docs/status).
 - [x] **The window, begun again on her first word in the loop, keeps the
       engines and flight controls of the word she joined on**: not kept; tried
       and taken out (2026-12-20, 0.6 to 6.6 m off when given within 0.18 s of
-      her appearing). Her first correction puts her right (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
-- [x] **A window join's first words are placed while her clocks'
-      difference is learnt**: her first correction after joining is 5 to 11 m
-      (a take-over's is 0.024 mm), once, within the 20 m the window may hide
-      (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
+      her appearing). Her first correction puts her right (closed on figures,
+      owner 2026-12-21; docs/status).
+- [x] **A window join's first words are placed while her clocks' difference is
+      learnt**: her first correction after joining is 5 to 11 m (a take-over's
+      is 0.024 mm), once, within the 20 m the window may hide (closed on
+      figures, owner 2026-12-21; docs/status).
 - [x] **A join under her law overshoots when her giving slips**: the
       server now says in every own motion the steps it let slip while it
       flew her (protocol 41), and both clients take them off their count
@@ -2233,8 +2237,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       *Verification: an F-35B join with the giving held 600 steps, her
       clocks' difference within 12 of her law's; red as now.*
 - [x] **A take-back on her law told flies the steps let slip after its
-      input**: not taken off; a take-back flies the steps let slip after its
-      input (protocol 41 says them) until her next correction (closed on its figures, owner 2026-12-21; docs/status/2026-12-21-phase-12as-join-placement-items-close-on-their-figures.md).
+      input**: not taken off and not measured; protocol 41 says them, and her
+      next correction puts her right (closed on figures, owner 2026-12-21;
+      docs/status).
 - [x] **A levers request answered after it was sent again counts short**:
       each `WATCH` is numbered and her levers say which they answer
       (protocol 38); glideslope_cli counts from that one.
