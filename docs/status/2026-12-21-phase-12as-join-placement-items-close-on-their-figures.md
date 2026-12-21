@@ -19,7 +19,8 @@ named):
 - **A join's giving counted before her client's clock begins.** Both clients
   count her levers' round trip from the word she begins on: glideslope_cli -4
   to 0 steps (#557), the window -2 to 3 quiet. #576 counts the window from
-  that word's own asking: -1 to +2 held 6 s before joining.
+  that word's own asking: 0 to 1 step off held 6 s before joining (1, 0, 0 on
+  its final code; -1 on its first push).
 - **Beside a loaded machine.** Beside 40 busy loops, 0 to 25 steps off with
   nothing slipped after her word, to -274 with 93 to 388 slipped (protocol 40
   notes). The window reads a server behind but not slipping during her
@@ -50,4 +51,5 @@ nightly tests and the engine-stop test.
 
 **Verification.** Docs only: the figures are the measured ones in the status
 files of #557, #574, #576, #578, #579 and #580 and the protocol-40 notes, as
-quoted.
+quoted; the -168 and -39 to -18 are from #580's earlier commits (c73238b5,
+84203666), before its pace moved to the asking's span.
