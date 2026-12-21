@@ -171,6 +171,16 @@ public:
     }
     std::string provider() const;
 
+    // **Where its question stands, said** - for a run whose copilot was
+    // asked and never answered (the window copilot test, CI job
+    // 113139076125): asked when on the session's clock, how far that clock
+    // has gone since, by the newest update of its own aircraft heard, and
+    // whether the model's answer has come. Its answer is taken only once
+    // that clock is `thinking_s` past the asking, so a client that hears
+    // nothing more of its own aircraft never takes one: said here, not left
+    // to be guessed from a silence.
+    std::string standing() const;
+
 private:
     struct Ground;
     // Worked out on the question's thread: see above.
@@ -200,6 +210,8 @@ private:
     bool routine_out_ = false;
     std::optional<double> asked_at_s_;
     std::optional<double> answered_at_s_;
+    // The session's clock at the newest look, for `standing`.
+    std::optional<double> looked_at_s_;
     std::vector<sim::Waypoint> route_;
     std::vector<std::string> said_;
     int questions_ = 0;

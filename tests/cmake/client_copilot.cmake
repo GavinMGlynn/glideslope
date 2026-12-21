@@ -92,7 +92,17 @@ if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the client exited ${_rc}:\n${_out}\n${_err}")
 endif()
 if(NOT _out MATCHES "the shot drawn [0-9.]+ s past its tick; its copilot's route sent, and the server says the AI has it")
-    message(FATAL_ERROR "the shot was drawn before the copilot's route was flown:\n${_out}")
+    # **Where its question stood, first**: on CI once (job 113139076125)
+    # the copilot was asked and nothing followed for five minutes, and the
+    # client said nothing of why. Its answer is taken on the session's
+    # clock, read from the updates of its own aircraft, and that run's
+    # client heard none past the first; the client now says so.
+    set(_standing "")
+    if(_out MATCHES "glideslope: its copilot at the shot: ([^\n]*)")
+        set(_standing "its copilot at the shot: ${CMAKE_MATCH_1}\n")
+    endif()
+    message(FATAL_ERROR "the shot was drawn before the copilot's route was flown:\n"
+                        "${_standing}${_out}")
 endif()
 # **Flown, not refused**: the server says nothing back of a route it refuses,
 # and the AI has the aircraft either way once it was handed over - so the
