@@ -22,7 +22,7 @@ meanwhile; the cli's analogue of the window's `--slow-start`.
 **The test.**
 `a_client_joining_a_short_s23_on_a_server_at_0_6_of_real_time_with_her_flight_held_eight_seconds_counts_her_round_trip_at_the_servers_pace`
 (client_joins_s23_flaps_out.cmake, `-DSERVER_PACE=0.6 -DBEGIN_HELD=8`, port
-24717) asserts her first words are placed within -12 to +7 steps. Seen red
+25100) asserts her first words are placed within -12 to +7 steps. Seen red
 with the count left at pace 1 (a deliberate bug, since reverted): placed -394
 steps, 409 caught up. With the fix: placed 0, 14 caught up. Linux debug,
 under the heavy lock, no display. Its cost in tests/ci_costs is estimated
