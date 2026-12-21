@@ -20,6 +20,7 @@
 # as it was before 2026-10-06, a hundredth of the frame a degree of pitch,
 # was 35 pixels off at 15 degrees down: seen to fail so.
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -41,7 +42,7 @@ foreach(_pitch IN LISTS _pitches)
     set(_shot "${WORK}/${_name}.bmp")
     set(_said "${WORK}/${_name}.txt")
     file(REMOVE "${_shot}" "${_said}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
                 --screen flight --aircraft c172p --imagery off --at "${_eye}"
                 --attitude "${_pitch},${BANK},90" --shot "${_shot}"
@@ -51,7 +52,7 @@ foreach(_pitch IN LISTS _pitches)
         message(FATAL_ERROR "glideslope at pitch ${_pitch}, bank ${BANK} exited ${_rc}\n${_err}")
     endif()
     glideslope_judge_leaks("${_err}")
-    execute_process(COMMAND "${CHECK}" "${_shot}" "${_said}" ${_tolerance}
+    glideslope_execute_process(COMMAND "${CHECK}" "${_shot}" "${_said}" ${_tolerance}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     message(STATUS "pitch ${_pitch}, bank ${BANK}: ${_out}${_err}")
     if(NOT _rc EQUAL 0)

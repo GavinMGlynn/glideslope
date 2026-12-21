@@ -55,6 +55,7 @@
 # Taranaki shots run frame_terrain.cmake with the same driver, one with the
 # imagery draped and one without, so they shared a file - and when ctest ran
 # them at the same moment on macOS, one was refused with "database is locked".
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 if(DEFINED CACHE)
     get_filename_component(_who "${CMAKE_SCRIPT_MODE_FILE}" NAME_WE)
     set(_imagery "")
@@ -231,7 +232,7 @@ endfunction()
 function(glideslope_client out)
     # Leaks are judged below rather than by LeakSanitizer's exit code.
     set(ENV{LSAN_OPTIONS} "exitcode=0")
-    execute_process(COMMAND "${PROGRAM}" ${ARGN}
+    glideslope_execute_process(COMMAND "${PROGRAM}" ${ARGN}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "glideslope ${ARGN} exited ${_rc}\n${_out}${_err}")

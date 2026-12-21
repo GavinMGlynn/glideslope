@@ -17,6 +17,7 @@
 # allowed    one tree full of lines that look close to violations and are not,
 #            which the check must accept
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${GLIDESLOPE_ROOT}/cmake/Layering.cmake")
 set(_runner "${GLIDESLOPE_ROOT}/tests/cmake/run_layering.cmake")
 set(_failures "")
@@ -28,7 +29,7 @@ function(layering_case label relpath include_line expect)
     set(_tree "${WORK}/${_walked}")
     file(REMOVE_RECURSE "${_tree}")
     file(WRITE "${_tree}/src/sim/${relpath}" "${_content}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" "-DGLIDESLOPE_ROOT=${GLIDESLOPE_ROOT}"
                 "-DROOT=${_tree}" -P "${_runner}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

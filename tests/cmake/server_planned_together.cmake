@@ -22,11 +22,12 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 2 --ai-spacing 0
             --ai-planner 1=openai:gpt-5.4-mini-2026-03-17
             --ai-playback "1=${RECORDINGS}/16r-cbd-orbit-openai.jsonl"

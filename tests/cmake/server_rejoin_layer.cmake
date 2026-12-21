@@ -41,7 +41,7 @@ endif()
 set(_store "${WORK}/rejoin-layer.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -60,7 +60,7 @@ set(_a_gone "${WORK}/a-gone.txt")
 set(_b_in "${WORK}/b-in.txt")
 set(_c_in "${WORK}/c-in.txt")
 file(REMOVE "${_ready}" "${_a_in}" "${_a_gone}" "${_b_in}" "${_c_in}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" 300
             --after-ready "${_ready}" --told-file "${_a_in}" --until-exists "${_b_in}"
             --done "${_a_gone}"

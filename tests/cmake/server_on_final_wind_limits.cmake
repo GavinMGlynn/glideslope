@@ -44,7 +44,7 @@ if(DEFINED CACHE)
 endif()
 set(_store "${WORK}/limits.sqlite")
 file(REMOVE "${_store}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -130,7 +130,7 @@ foreach(_case IN LISTS _cases)
     set(_second OFF)
     if(_expect STREQUAL "out" AND NOT _two_told)
         set(_second ON)
-        execute_process(
+        glideslope_execute_process(
             COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300
                     --after-ready "${_ready}" --aircraft ${AIRCRAFT} --predict --from-held
                     --learnt-landing-at 30 --until-answered --heard "${_heard}"
@@ -143,7 +143,7 @@ foreach(_case IN LISTS _cases)
             RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
         port_listened("${_out}" "${_err}")
     else()
-        execute_process(
+        glideslope_execute_process(
             COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300
                     --after-ready "${_ready}" --aircraft ${AIRCRAFT} --predict --from-held
                     --learnt-landing-at 30 --until-answered --heard "${_heard}"

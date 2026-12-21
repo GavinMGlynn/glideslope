@@ -60,7 +60,7 @@ set(_shot "${WORK}/again.bmp")
 set(_ready "${WORK}/ready.txt")
 file(REMOVE "${_store}" "${_shot}" "${_ready}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -84,7 +84,7 @@ if(DROP)
     # The shot is a bound, not a wait: dropped, it stops long before; not
     # dropped, it draws its shot a minute of flight in and the test fails
     # saying so.
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 3 --store "${_store}" --drop-once-flown
                 --ready-file "${_ready}"
@@ -97,7 +97,7 @@ if(DROP)
     port_listened("${_out}" "${_err}")
 else()
     # The keeper's key's public half begins f661fe1f (see server_slots.cmake).
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${KEEPER}" connect "127.0.0.1:${PORT}" "${_key}" 300
                 --after-ready "${_ready}" --until-exists "${_shot}"
                 --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26

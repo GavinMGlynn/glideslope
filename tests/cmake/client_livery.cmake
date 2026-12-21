@@ -23,6 +23,7 @@
 # would differ where it lies (client_views.cmake says how that was seen).
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -34,7 +35,7 @@ set(_aircraft c172p)
 function(shoot name)
     set(_shot "${WORK}/livery-${DRIVER}-${name}.bmp")
     file(REMOVE "${_shot}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                 --screen flight --aircraft ${_aircraft} --view behind --imagery off
                 ${ARGN} --shot-at 2 --shot "${_shot}"
@@ -56,7 +57,7 @@ shoot(left --hold-stick -1,0,0)
 shoot(right --hold-stick 1,0,0)
 shoot(without --hold-stick -1,0,0 --draw-aircraft off)
 
-execute_process(COMMAND "${CHECK}" "${WORK}/livery-${DRIVER}-left.bmp"
+glideslope_execute_process(COMMAND "${CHECK}" "${WORK}/livery-${DRIVER}-left.bmp"
                         "${WORK}/livery-${DRIVER}-right.bmp"
                         "${WORK}/livery-${DRIVER}-without.bmp" ${_trim}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

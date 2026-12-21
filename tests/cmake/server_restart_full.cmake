@@ -55,7 +55,7 @@ set(_first_done "${WORK}/first_done.txt")
 set(_second "${WORK}/second.txt")
 file(REMOVE "${_store}" "${_ready}" "${_first}" "${_first_done}" "${_second}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -72,7 +72,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 set(_secret 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
 set(_timeout_s 60)
 math(EXPR _timeout_steps "${_timeout_s} * 120")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --fly --gear up --no-goodbye
             --after-ready "${_ready}" --heard "${_first}" --done "${_first_done}"
             --key ${_secret}

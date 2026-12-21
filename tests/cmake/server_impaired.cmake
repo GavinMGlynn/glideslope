@@ -63,7 +63,7 @@ endif()
 set(_store "${WORK}/impaired.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -83,7 +83,7 @@ set(_shown "${WORK}/shown.txt")
 set(_predicting "${WORK}/predicting.txt")
 set(_extra "${WORK}/one-too-many.txt")
 file(REMOVE "${_truth}" "${_shown}" "${_predicting}" "${_extra}")
-execute_process(
+glideslope_execute_process(
     # Each program's standard output goes down the pipe to the next, and a
     # write after the next has gone fails without ending the writer
     # (platform/closed_pipes.hpp): the client that leaves last prints what it
@@ -370,7 +370,7 @@ endif()
 # the control's fastest rate (tests/tools/interpolation_check.cpp). Held to
 # the half-hundredth, they were 0.0051 to 0.0061 off on CI's macOS, each
 # across 0.29 to 0.33 s without an update, the throttle meeting its stop.
-execute_process(COMMAND "${CHECK}" "${_truth}" "${_shown}" 2 0.005
+glideslope_execute_process(COMMAND "${CHECK}" "${_truth}" "${_shown}" 2 0.005
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _judged)
 message(STATUS "${_judged}")
 if(NOT _rc EQUAL 0)

@@ -19,9 +19,11 @@
 # which must still be an exit of 0; that end is there whenever the relay
 # starts, and the ten minutes it is given only bound a relay that never read.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${HOLD}"
     COMMAND "${IMPAIR}" 0 "127.0.0.1:9" --delay 0 --jitter 0 --loss 0 --seed 1
             --until-input-ends --seconds 1
@@ -31,7 +33,7 @@ if(NOT _rcs STREQUAL "0;1" OR NOT _out MATCHES "gave up after 1 s with its input
                         "0;1:\n${_out}${_err}")
 endif()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${CMAKE_COMMAND}" -E true
     COMMAND "${IMPAIR}" 0 "127.0.0.1:9" --delay 0 --jitter 0 --loss 0 --seed 1
             --until-input-ends --seconds 600

@@ -18,6 +18,7 @@
 # name, with the nine there are.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -27,7 +28,7 @@ file(REMOVE "${_shot}" "${_said}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
             --screen flight --checklist take-off
             --shot-at 300 --shot "${_shot}"
@@ -68,7 +69,7 @@ if(NOT _count EQUAL 8)
             "seven items:\n${_text}")
 endif()
 
-execute_process(COMMAND "${CHECK}" "${_shot}" "${_said}"
+glideslope_execute_process(COMMAND "${CHECK}" "${_shot}" "${_said}"
                 RESULT_VARIABLE _check_rc OUTPUT_VARIABLE _check_out
                 ERROR_VARIABLE _check_err)
 message(STATUS "${_check_out}")
@@ -78,7 +79,7 @@ if(NOT _check_rc EQUAL 0)
 endif()
 
 # **A phase of flight there is none of is refused by name.**
-execute_process(
+glideslope_execute_process(
     COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 64x48
             --screen flight --checklist before-lunch --shot-at 2
             --shot "${WORK}/checklist-none.bmp"

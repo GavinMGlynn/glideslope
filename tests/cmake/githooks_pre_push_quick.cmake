@@ -14,6 +14,8 @@
 # cost data of the build's own (the committed figures stand in), and with no
 # build at all (refused).
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 # The hook is a bash script run from Linux or WSL, and uses ctest
@@ -57,7 +59,7 @@ file(WRITE "${WORK}/CMakePresets.json" [[{
 }]])
 
 function(run what)
-    execute_process(COMMAND ${ARGN} WORKING_DIRECTORY "${WORK}"
+    glideslope_execute_process(COMMAND ${ARGN} WORKING_DIRECTORY "${WORK}"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "${what} failed:\n${_out}${_err}")
@@ -75,10 +77,10 @@ function(run_hook fake expect)
     if(NOT fake STREQUAL "")
         file(MAKE_DIRECTORY "${WORK}/fake")
         file(WRITE "${WORK}/fake/ctest" "#!/bin/sh\n[ \"$1\" = --version ] && echo 'ctest version 4.5.1' && exit 0\necho '${fake}'\n")
-        execute_process(COMMAND chmod +x "${WORK}/fake/ctest")
+        glideslope_execute_process(COMMAND chmod +x "${WORK}/fake/ctest")
         set(_path "${WORK}/fake:${_path}")
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND ${CMAKE_COMMAND} -E env "GLIDESLOPE_PUSH_LOGS=${WORK}" "PATH=${_path}"
                 bash "${HOOKS}/pre-push" origin "https://example.invalid/scratch.git"
         WORKING_DIRECTORY "${WORK}" INPUT_FILE /dev/null
@@ -119,7 +121,7 @@ run_hook("" "taken from tests/ci_costs/linux-debug.txt.*tests passed.* out of ${
 # exited 0 there at once, and every push from a fresh worktree went untested
 # without a word (2026-12-01).
 file(RENAME "${WORK}/build" "${WORK}/build-away")
-execute_process(
+glideslope_execute_process(
     COMMAND ${CMAKE_COMMAND} -E env "GLIDESLOPE_PUSH_LOGS=${WORK}"
             bash "${HOOKS}/pre-push" origin "https://example.invalid/scratch.git"
     WORKING_DIRECTORY "${WORK}" INPUT_FILE /dev/null

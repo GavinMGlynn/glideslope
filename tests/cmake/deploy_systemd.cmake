@@ -23,6 +23,7 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
 # build's run of this test on the same port waits for it.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 find_program(SYSTEMD_RUN systemd-run)
@@ -52,18 +53,18 @@ file(WRITE "${_unit}" "${_text}")
 
 # **The unit itself is valid.** This is what catches a directive misspelt or a
 # setting this systemd does not know.
-execute_process(COMMAND "${SYSTEMD_ANALYZE}" verify "${_unit}"
+glideslope_execute_process(COMMAND "${SYSTEMD_ANALYZE}" verify "${_unit}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the unit does not verify:\n${_err}${_out}")
 endif()
 message(STATUS "the unit verifies")
 
-execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service
+glideslope_execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service
                 RESULT_VARIABLE _ignored ERROR_VARIABLE _ignored2
                 OUTPUT_VARIABLE _ignored3)
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SYSTEMD_RUN}" --user --unit=glideslope-check --collect
             "--property=StandardOutput=file:${_log}"
             "--property=StandardError=file:${WORK}/deploy.err"
@@ -79,14 +80,14 @@ endif()
 # which may fetch the geoid, and how long that takes is the machine's. Two
 # minutes the most, which is a fault to see.
 foreach(_look RANGE 1 480)
-    execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.25)
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.25)
     if(EXISTS "${_log}")
         file(READ "${_log}" _said)
         if(_said MATCHES "listening on port ")
             break()
         endif()
     endif()
-    execute_process(COMMAND "${SYSTEMCTL}" --user is-active --quiet glideslope-check.service
+    glideslope_execute_process(COMMAND "${SYSTEMCTL}" --user is-active --quiet glideslope-check.service
                     RESULT_VARIABLE _ended OUTPUT_QUIET ERROR_QUIET)
     if(NOT _ended EQUAL 0)
         break()
@@ -94,7 +95,7 @@ foreach(_look RANGE 1 480)
 endforeach()
 
 if(NOT EXISTS "${_log}")
-    execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
+    glideslope_execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
     message(STATUS "systemd wrote no output file, so there is no key to read")
     cmake_language(EXIT 77)
 endif()
@@ -107,12 +108,12 @@ if(EXISTS "${WORK}/deploy.err")
 endif()
 port_listened("${_err}" "${_said}" "${_said_err}")
 if(NOT _said MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
-    execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
+    glideslope_execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
     message(FATAL_ERROR "the server under systemd printed no key:\n${_said}")
 endif()
 set(_key "${CMAKE_MATCH_1}")
 if(NOT _said MATCHES "listening on port ${PORT}")
-    execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
+    glideslope_execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
     message(FATAL_ERROR "it is not listening on ${PORT}:\n${_said}")
 endif()
 
@@ -124,10 +125,10 @@ endif()
 # run 50463965398). 280 s is only the most it waits, which a slow machine
 # never reaches. At that ceiling the client leaves with nothing heard, so the
 # held aircraft is asserted below, not just a clean exit.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --until-held 0.5
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
-execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
+glideslope_execute_process(COMMAND "${SYSTEMCTL}" --user stop glideslope-check.service)
 
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "the client could not connect:\n${_err}${_out}")

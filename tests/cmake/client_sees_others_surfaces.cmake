@@ -45,7 +45,7 @@ set(_ridden "${WORK}/surfaces-ridden")
 file(REMOVE "${_store}" "${_shot}" "${_ridden}-moving.bmp" "${_ridden}-still.bmp"
      "${_ridden}-without.bmp")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -68,7 +68,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 set(_ready "${WORK}/flying")
 set(_done "${WORK}/done")
 file(REMOVE "${_ready}" "${_done}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --players 2
             --headless --data "${DATA}" --timeout 30 --store "${_store}"
             --ready-file "${_ready}"
@@ -128,7 +128,7 @@ if(NOT _left LESS -5 OR NOT _right GREATER 5)
                         "left ${_left} and right ${_right} degrees: ${_surfaces}")
 endif()
 
-execute_process(COMMAND "${CHECK}" "${_ridden}-moving.bmp" "${_ridden}-still.bmp"
+glideslope_execute_process(COMMAND "${CHECK}" "${_ridden}-moving.bmp" "${_ridden}-still.bmp"
                         "${_ridden}-without.bmp"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _check_out ERROR_VARIABLE _check_err)
 message(STATUS "${_check_out}${_check_err}")

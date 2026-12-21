@@ -85,7 +85,7 @@ if(NOT SWAP STREQUAL "back" AND NOT SWAP STREQUAL "over")
     message(FATAL_ERROR "SWAP is back or over, not ${SWAP}")
 endif()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -128,7 +128,7 @@ foreach(_entry IN LISTS _aircraft)
     endif()
     set(_heard "${WORK}/heard-${_id}.txt")
     file(REMOVE "${_heard}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 600 --after 1
                 --aircraft ${_id} --predict --from-held ${_swap} --until-held 20
                 --heard "${_heard}"

@@ -16,6 +16,8 @@
 # The build's list is not macOS's: a test macOS alone registers is in the
 # table and not here, and costs nothing to check.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 foreach(_v ROOT BUILD)
     if(NOT DEFINED ${_v})
@@ -29,7 +31,7 @@ if(NOT DEFINED EXEMPT)
     set(EXEMPT ${ROOT}/tests/ci_costs/macos-debug.exempt)
 endif()
 
-execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
+glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
     OUTPUT_VARIABLE _listing RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "ctest -N of ${BUILD} failed (${_rc})")

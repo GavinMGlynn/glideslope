@@ -49,6 +49,8 @@
 # A test that asks for port 0 is given one by the system and needs no block;
 # none of those is counted here.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 foreach(_v CTEST BUILD FIRST LAST)
@@ -68,7 +70,7 @@ set(_config_args "")
 if(CONFIG)
     set(_config_args -C "${CONFIG}")
 endif()
-execute_process(
+glideslope_execute_process(
     COMMAND "${CTEST}" --test-dir "${BUILD}" ${_config_args} --show-only=json-v1
     OUTPUT_VARIABLE _json ERROR_VARIABLE _err RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)

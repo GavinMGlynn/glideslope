@@ -27,6 +27,7 @@
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_station_lat -39.553)
@@ -71,7 +72,7 @@ endfunction()
 
 # Where the broken deck should be: 1,500 ft - 457.2 m - above the station's
 # ground, which the DEM gives.
-execute_process(COMMAND "${CLI}" height ${_station_lat} ${_station_lon}
+glideslope_execute_process(COMMAND "${CLI}" height ${_station_lat} ${_station_lon}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _height ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded(${_rc} "${_err}")
 if(NOT _rc EQUAL 0 OR NOT _height MATCHES "above the WGS84 ellipsoid +([0-9]+\\.[0-9][0-9][0-9]) m")
@@ -82,7 +83,7 @@ math(EXPR _base "${_ground} + 457200")
 metres(${_base} _base_text)
 
 # Where it is thick and where it has gaps.
-execute_process(COMMAND "${CLI}" sky "${_broken}" ${_station_lat} ${_station_lon}
+glideslope_execute_process(COMMAND "${CLI}" sky "${_broken}" ${_station_lat} ${_station_lon}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _sky ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded(${_rc} "${_err}")
 if(NOT _rc EQUAL 0)
@@ -117,7 +118,7 @@ metres(${_inside_up_mm} _inside_up)
 function(shoot name at toward report)
     set(_shot "${WORK}/weather-${name}-${DRIVER}.bmp")
     file(REMOVE "${_shot}")
-    execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
+    glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                             --screen terrain --at "${at}" --toward "${toward}"
                             --imagery off --metar "${report}" ${ARGN}
                             --shot "${_shot}"
@@ -131,7 +132,7 @@ endfunction()
 
 # Holds a shot to what it should show.
 function(judge name)
-    execute_process(COMMAND "${SKY}" "${WORK}/weather-${name}-${DRIVER}.bmp" ${ARGN}
+    glideslope_execute_process(COMMAND "${SKY}" "${WORK}/weather-${name}-${DRIVER}.bmp" ${ARGN}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     message(STATUS "${name}: ${_out}")
     if(NOT _rc EQUAL 0)
@@ -156,7 +157,7 @@ judge(gap sky)
 set(_eye "-39.33,174.155,1100")
 set(_down_the_slope "-39.33636,174.16321,634")
 shoot(mist "${_eye}" "${_down_the_slope}" "${_mist}")
-execute_process(COMMAND "${TERRAIN}" "${WORK}/weather-mist-${DRIVER}.bmp"
+glideslope_execute_process(COMMAND "${TERRAIN}" "${WORK}/weather-mist-${DRIVER}.bmp"
                         "${WORK}/weather-mist-${DRIVER}-reference.bmp"
                         "${WORK}/weather-mist-${DRIVER}-difference.bmp" "${_eye}"
                         "${_down_the_slope}" "${CACHE}" "${DATA}" visibility=3000

@@ -10,17 +10,19 @@
 # moved 400 ft, one sample of the air 1e-8 m/s off, and a platform missing -
 # each must be refused.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
-execute_process(COMMAND "${PROGRAM}" figures c172p OUTPUT_VARIABLE _figures RESULT_VARIABLE _rc)
+glideslope_execute_process(COMMAND "${PROGRAM}" figures c172p OUTPUT_VARIABLE _figures RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "glideslope_cli figures c172p exited ${_rc}")
 endif()
-execute_process(COMMAND "${PROGRAM}" selftest OUTPUT_VARIABLE _selftest RESULT_VARIABLE _rc)
+glideslope_execute_process(COMMAND "${PROGRAM}" selftest OUTPUT_VARIABLE _selftest RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "glideslope_cli selftest exited ${_rc}")
 endif()
-execute_process(COMMAND "${PROGRAM}" air OUTPUT_VARIABLE _air RESULT_VARIABLE _rc)
+glideslope_execute_process(COMMAND "${PROGRAM}" air OUTPUT_VARIABLE _air RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "glideslope_cli air exited ${_rc}")
 endif()
@@ -47,7 +49,7 @@ function(write_platforms dir)
 endfunction()
 
 function(expect label dir want)
-    execute_process(COMMAND "${CMAKE_COMMAND}" "-DDIR=${dir}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" "-DDIR=${dir}"
                             -P "${ROOT}/tests/cmake/cross_platform_flights.cmake"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(want STREQUAL "ACCEPT" AND NOT _rc EQUAL 0)

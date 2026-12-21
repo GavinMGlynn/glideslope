@@ -57,7 +57,7 @@ set(_requests_per_s "${CMAKE_MATCH_1}")
 set(_store "${WORK}/rates.sqlite")
 set(_ready "${WORK}/ready.txt")
 file(REMOVE "${_store}" "${_ready}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -72,7 +72,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # The server is last, so that its words after the client has gone - what it
 # says as it lets the session go - are on standard output; the client says
 # what came of its flood on standard error.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 280 --fly --gear up --flood
             --after-ready "${_ready}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2

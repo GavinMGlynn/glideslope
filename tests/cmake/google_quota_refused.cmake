@@ -31,6 +31,7 @@
 # With STALL_PORT_FILE, this is the inner half, started beside the stand-in.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 if(NOT DEFINED WAY)
@@ -43,7 +44,7 @@ set(_stem "${WORK}/google-quota-${WAY}-${DRIVER}")
 
 if(DEFINED STALL_PORT_FILE)
     while(NOT EXISTS "${STALL_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STALL_PORT_FILE}" _port LIMIT_COUNT 1)
     set(_cache "${_stem}.sqlite")
@@ -67,7 +68,7 @@ if(DEFINED STALL_PORT_FILE)
     set(ENV{XDG_CONFIG_HOME} "${_nowhere}")
     set(ENV{APPDATA} "${_nowhere}")
     set(ENV{HOME} "${_nowhere}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 160x120
                 --screen terrain --terrain google --at -39.0,174.3,4000
                 --toward -39.296,174.064,2518 --shot-at 2 --shot "${_stem}.bmp"
@@ -112,7 +113,7 @@ file(MAKE_DIRECTORY "${WORK}")
 set(_port_file "${_stem}.port")
 set(_result_file "${_stem}.result")
 file(REMOVE "${_port_file}" "${_result_file}")
-execute_process(COMMAND "${STALL}" quota "${_port_file}"
+glideslope_execute_process(COMMAND "${STALL}" quota "${_port_file}"
                 COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=${PROGRAM}" "-DSTALL=${STALL}"
                         "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
                         "-DWAY=${WAY}"

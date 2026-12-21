@@ -31,7 +31,7 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --ai 1 --headless --data "${DATA}" --plan "${PLAN}"
             --ai-on-final YSSY/16R --metar "YSSY 121200Z 00000KT 9999 SKC 35/20 Q1035"
             --steps 12

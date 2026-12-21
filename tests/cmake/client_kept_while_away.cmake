@@ -66,7 +66,7 @@ endif()
 set(_store "${WORK}/away.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -105,7 +105,7 @@ foreach(AWAY IN LISTS _cases)
     # "cannot reach", then "listening" (run 37596019954, twice).
     set(_ready "${WORK}/flying-${AWAY}")
     file(REMOVE "${_ready}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout ${_timeout} --store "${_store}" --ready-file "${_ready}"
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0

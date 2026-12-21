@@ -16,6 +16,7 @@
 # unless GLIDESLOPE_REQUIRE_NETWORK is set.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -25,7 +26,7 @@ file(REMOVE "${_shot}" "${_said}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 1280x720
             --screen flight --show-help --shot-at 300 --shot "${_shot}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -49,7 +50,7 @@ message(STATUS "the help drew ${CMAKE_MATCH_1} lines of ${CMAKE_MATCH_2}")
 # (a line can hold a semicolon, which a CMake list would split).
 file(WRITE "${_said}" "${_out}")
 
-execute_process(COMMAND "${CHECK}" "${_shot}" "${_said}"
+glideslope_execute_process(COMMAND "${CHECK}" "${_shot}" "${_said}"
                 RESULT_VARIABLE _check_rc OUTPUT_VARIABLE _check_out
                 ERROR_VARIABLE _check_err)
 message(STATUS "${_check_out}")

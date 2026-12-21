@@ -23,12 +23,13 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake), and the
 # relay's.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 set(_store "${WORK}/answer_lost.sqlite")
 set(_ready "${WORK}/listening")
 file(REMOVE "${_store}" "${_ready}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -42,7 +43,7 @@ port_lock_hold(${_relay})
 # that its first copy is not lost to a server not yet there; the server's
 # standard output goes to the relay, which passes it to standard error and
 # stops when it ends.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 2 --after-ready "${_ready}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 120 --until-empty --ai 0 --test-nothing-to-fly
             --headless --timeout 30 --store "${_store}" --ready-file "${_ready}"

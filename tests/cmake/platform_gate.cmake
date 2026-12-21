@@ -11,6 +11,7 @@
 # remembering to add it, and the count of cases walked is checked against the
 # size of the table.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${ROOT}/cmake/Platform.cmake")
 set(_runner "${ROOT}/tests/cmake/run_platform.cmake")
 
@@ -21,7 +22,7 @@ set(_walked 0)
 #   expect   ACCEPT or REFUSE
 #   needles  text the combined output must contain
 function(gate_case label expect needles)
-    execute_process(COMMAND "${CMAKE_COMMAND}" "-DROOT=${ROOT}" ${ARGN} -P "${_runner}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" "-DROOT=${ROOT}" ${ARGN} -P "${_runner}"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     set(_all "${_out}${_err}")
     set(_problems "")

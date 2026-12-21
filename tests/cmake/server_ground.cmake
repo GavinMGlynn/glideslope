@@ -26,7 +26,7 @@ endif()
 set(_store "${WORK}/weather.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -87,7 +87,7 @@ endif()
 if(NOT DEFINED OTHER_AFTER)
     set(OTHER_AFTER 0)
 endif()
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --data "${_other}" connect "127.0.0.1:${PORT}" "${_key}" 60
             --after ${OTHER_AFTER} --after-ready "${_told}" --heard "${_refused}"
             --done "${_done}"

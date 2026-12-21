@@ -14,6 +14,8 @@
 # entries each, against each other, reading each back between stores.
 # tests/tools/cache_collision.cpp says how each step waits for the last.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 foreach(_v TOOL WORK COUNT)
     if(NOT DEFINED ${_v})
         message(FATAL_ERROR "cesium_cache_collision.cmake needs -D${_v}")
@@ -26,7 +28,7 @@ file(MAKE_DIRECTORY "${_dir}")
 set(_cache "${_dir}/cache.sqlite")
 
 # One execute_process with three commands runs all three at once.
-execute_process(
+glideslope_execute_process(
     COMMAND "${TOOL}" hold "${_cache}" "${_dir}" a b
     COMMAND "${TOOL}" write "${_cache}" "${_dir}" a ${COUNT}
     COMMAND "${TOOL}" write "${_cache}" "${_dir}" b ${COUNT}
@@ -36,7 +38,7 @@ if(NOT _rcs STREQUAL "0;0;0")
 endif()
 
 foreach(_who a b)
-    execute_process(COMMAND "${TOOL}" count "${_cache}" ${_who} ${COUNT}
+    glideslope_execute_process(COMMAND "${TOOL}" count "${_cache}" ${_who} ${COUNT}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _o ERROR_VARIABLE _e)
     string(APPEND _err "${_e}")
     if(NOT _rc EQUAL 0)

@@ -64,7 +64,7 @@ endif()
 set(_store "${WORK}/hand_over_planner.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -99,7 +99,7 @@ function(given case who)
     endif()
     # The client first and the server last, so that what the server prints
     # is what comes out of the pipeline.
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${_key}" ${_client}
         COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${_store}" ${_server} ${_planner}

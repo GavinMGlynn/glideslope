@@ -23,6 +23,8 @@
 # server's words, the relay's, and a script's run by a script each fail it,
 # naming the port; a program that listened passes.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 foreach(_v WORK)
@@ -34,7 +36,7 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
 set(_party "${CMAKE_CURRENT_LIST_DIR}/port_lock_party.cmake")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CMAKE_COMMAND}" -DPORT=1 -DROLE=holder -DWORK=${WORK} -P "${_party}"
     COMMAND "${CMAKE_COMMAND}" -DPORT=1 -DROLE=waiter -DWORK=${WORK} -P "${_party}"
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -63,7 +65,7 @@ foreach(_case IN ITEMS "glideslope_server: cannot listen on port 7=fails"
                        "glideslope_server: listening on port 7=passes")
     string(REGEX REPLACE "=[a-z]+$" "" _said "${_case}")
     string(REGEX REPLACE "^.*=" "" _expected "${_case}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -DPORT=1 -DROLE=listened "-DSAID=${_said}" -P "${_party}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(_expected STREQUAL "fails")

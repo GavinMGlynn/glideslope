@@ -30,6 +30,7 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
 # build's run of this test on the same port waits for it.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 math(EXPR _relay "${PORT} + 1")
@@ -42,7 +43,7 @@ file(WRITE "${_ask}" "61736b\n")
 file(WRITE "${_last}" "6c61737420776f726473\n")
 
 foreach(_delay IN ITEMS 1000 0)
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CHECK}" --answer ${PORT} "${_last}" 60
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay ${_delay} --jitter 0
                 --loss 0 --seed 1 --until-input-ends --seconds 600
@@ -79,7 +80,7 @@ endforeach()
 # ten; the relay's eight seconds run out between, three seconds after the
 # server has answered and gone. It must exit 1 and say what it still held -
 # taken from the server before or after it saw the server gone, as it happens.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CHECK}" --answer ${PORT} "${_last}" 60
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 5000 --jitter 0
             --loss 0 --seed 1 --until-input-ends --seconds 8

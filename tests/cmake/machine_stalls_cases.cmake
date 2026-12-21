@@ -11,6 +11,8 @@
 # back within them (allowed); and the window client's corrections, the same
 # cap.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 # One stall's line, as glideslope_cli says it.
@@ -88,7 +90,7 @@ set(_refused three over_a_quarter over_at_its_last_word over_at_its_sixtieth
              window_corrections_over_a_quarter)
 set(_covered 0)
 foreach(_case IN LISTS _allowed _refused)
-    execute_process(COMMAND "${CMAKE_COMMAND}" -DCASE=${_case} -P "${CMAKE_CURRENT_LIST_FILE}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -DCASE=${_case} -P "${CMAKE_CURRENT_LIST_FILE}"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _o ERROR_VARIABLE _e)
     if(_case IN_LIST _allowed AND NOT _rc EQUAL 0)
         message(FATAL_ERROR "${_case} was refused:\n${_e}")

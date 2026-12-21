@@ -7,6 +7,7 @@
 # the test runs, and on the PATH ctest runs it with.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/this_machines_tool.cmake")
 
 set(_failures "")
@@ -43,7 +44,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/this_machines_tool_missing.cmake"
      "include(\"${CMAKE_CURRENT_LIST_DIR}/this_machines_tool.cmake\")\n"
      "set(T \"/no/such/toolset/bin/glideslope-no-such-tool-anywhere\")\n"
      "this_machines_tool(T)\n")
-execute_process(COMMAND "${CMAKE_COMMAND}" -P
+glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -P
                         "${CMAKE_CURRENT_BINARY_DIR}/this_machines_tool_missing.cmake"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 math(EXPR _walked "${_walked} + 1")

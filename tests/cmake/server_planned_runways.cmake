@@ -24,6 +24,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_cache "${WORK}/cache")
@@ -44,7 +45,7 @@ file(WRITE "${_cache}/ourairports-runways.csv" "this,is,not,a,runways,file\n")
 set(ENV{GLIDESLOPE_CACHE} "${_cache}")
 set(ENV{GLIDESLOPE_RUNWAYS_SOURCE} "http://127.0.0.1:1")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1
             --ai-planner 1=openai:gpt-5.4-mini-2026-03-17
             --ai-playback "1=${RECORDINGS}/cbd-orbit-openai.jsonl"

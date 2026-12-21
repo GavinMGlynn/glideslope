@@ -14,13 +14,15 @@
 # decoy must hold the one commit it had, its tree, and none of the test's
 # configuration.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 set(_decoy "${WORK}/decoy")
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${_decoy}")
 function(decoy)
-    execute_process(COMMAND git ${ARGN} WORKING_DIRECTORY "${_decoy}"
+    glideslope_execute_process(COMMAND git ${ARGN} WORKING_DIRECTORY "${_decoy}"
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err
                     OUTPUT_STRIP_TRAILING_WHITESPACE)
     set(DECOY_OUT "${_out}" PARENT_SCOPE)
@@ -38,7 +40,7 @@ decoy(rev-parse HEAD)
 set(_head "${DECOY_OUT}")
 
 # As a hook is run: git's variables name the repository being pushed.
-execute_process(
+glideslope_execute_process(
     COMMAND ${CMAKE_COMMAND} -E env "GIT_DIR=${_decoy}/.git" "GIT_WORK_TREE=${_decoy}"
             "GIT_INDEX_FILE=${_decoy}/.git/index"
             ${CMAKE_COMMAND} -DHOOKS=${HOOKS} -DWORK=${WORK}/scratch -P ${TEST}

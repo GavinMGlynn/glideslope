@@ -62,14 +62,14 @@ include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _stub LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_stub}")
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
     set(_heard "${WORK}/heard.txt")
     file(REMOVE "${_heard}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${KEY}" ${SECONDS} --after 1 --predict
                 --from-held
                 --heard "${_heard}"
@@ -95,7 +95,7 @@ file(MAKE_DIRECTORY "${WORK}")
 set(_store "${WORK}/stations.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -167,7 +167,7 @@ endif()
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${STUB}" ${_stub_case} "${_port_file}"
             /api/data/metar "${METAR_FILE}" /v1/forecast "${_forecast}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DDATA=${DATA}"

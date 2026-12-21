@@ -79,7 +79,7 @@ set(_store "${WORK}/every-lesson.sqlite")
 file(REMOVE "${_store}")
 
 # The lessons, and who teaches each.
-execute_process(COMMAND "${CLI}" --data "${DATA}" lessons
+glideslope_execute_process(COMMAND "${CLI}" --data "${DATA}" lessons
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _list ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0 OR NOT _list MATCHES "\n([0-9]+) lessons\n")
     message(FATAL_ERROR "glideslope_cli lessons did not list them (${_rc}):\n${_list}${_err}")
@@ -114,7 +114,7 @@ if(NOT _rows MATCHES "(^|;)${_well_lesson} " OR NOT _rows MATCHES "(^|;)${_badly
                         "${_badly_lesson}, are not both in the list:\n${_rows}")
 endif()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -168,7 +168,7 @@ foreach(_row IN LISTS _rows)
     else()
         set(_hand steady)
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
                 --aircraft ${_aircraft} --lesson ${_lesson} --quit-once-lesson-over
                 --test-lesson-pilot ${_hand}
@@ -235,7 +235,7 @@ foreach(_row IN LISTS _rows)
     if(NOT EXISTS "${_prefix}-handed-over.bmp")
         message(FATAL_ERROR "${_lesson}: the screen was never drawn handed over:\n${_out}")
     endif()
-    execute_process(COMMAND "${CHECK}" "${_prefix}-handed-over.bmp" "${_prefix}-handed-over.txt"
+    glideslope_execute_process(COMMAND "${CHECK}" "${_prefix}-handed-over.bmp" "${_prefix}-handed-over.txt"
                     RESULT_VARIABLE _check_rc OUTPUT_VARIABLE _check_out ERROR_VARIABLE _check_err)
     if(NOT _check_rc EQUAL 0)
         message(FATAL_ERROR "${_lesson}: the screen handed over on the frame is not the one "
@@ -374,7 +374,7 @@ foreach(_row IN LISTS _rows)
     if(NOT EXISTS "${_prefix}-debriefed.bmp")
         message(FATAL_ERROR "${_lesson}: the screen was never drawn with her debrief:\n${_out}")
     endif()
-    execute_process(COMMAND "${CHECK}" "${_prefix}-debriefed.bmp" "${_prefix}-debriefed.txt"
+    glideslope_execute_process(COMMAND "${CHECK}" "${_prefix}-debriefed.bmp" "${_prefix}-debriefed.txt"
                     RESULT_VARIABLE _check_rc OUTPUT_VARIABLE _check_out ERROR_VARIABLE _check_err)
     if(NOT _check_rc EQUAL 0)
         message(FATAL_ERROR "${_lesson}: the screen debriefed on the frame is not the one "

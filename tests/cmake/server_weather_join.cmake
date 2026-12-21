@@ -44,7 +44,7 @@ set(_ready "${WORK}/ready")
 set(_changed "${WORK}/changed")
 file(REMOVE "${_store}" "${_ready}" "${_changed}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -69,7 +69,7 @@ math(EXPR _relay_before "${PORT} + 4")
 port_lock_hold(${_relay_before})
 math(EXPR _relay_during "${PORT} + 6")
 port_lock_hold(${_relay_during})
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_before}" "${_key}" 25
             --after-ready "${_ready}" --predict --gear up --heard "${_before}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_during}" "${_key}" 25

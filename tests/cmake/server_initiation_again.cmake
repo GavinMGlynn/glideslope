@@ -52,7 +52,7 @@ set(_heard "${WORK}/heard.txt")
 set(_ready "${WORK}/ready.txt")
 file(REMOVE "${_store}" "${_heard}" "${_ready}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -67,7 +67,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 
 # The silent client's key: its public half begins 11fc7622 (see
 # server_slots.cmake). The flying one's begins f661fe1f.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 5 --again-when-let-go
             --after-ready "${_ready}" --heard "${_heard}"
             --key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2

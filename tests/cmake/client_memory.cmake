@@ -42,6 +42,7 @@
 # GLIDESLOPE_REQUIRE_NETWORK is set, as frame_terrain.cmake is.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(_frames 10000)
@@ -58,7 +59,7 @@ set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 
 math(EXPR _shot_frame "${_frames} + 1")
-execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 160x120
+glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 160x120
                         --screen terrain --at "-33.95,151.18,1500" --toward "-33.87,151.21,0"
                         --shot-frame ${_shot_frame} --memory-every ${_every}
                         --shot "${_shot}"

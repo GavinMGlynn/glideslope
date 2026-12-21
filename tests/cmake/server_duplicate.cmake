@@ -26,12 +26,13 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
 # build's run of this test on the same port waits for it.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 set(_store "${WORK}/duplicate.sqlite")
 file(REMOVE "${_store}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -42,7 +43,7 @@ set(_key "${CMAKE_MATCH_1}")
 # The client leaves without saying so (`--no-goodbye`), as in
 # server_ping.cmake: said, it is let go at once, and the dashboard's last pass
 # may come after and show no slot taken at all.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 3 --again --no-goodbye
     COMMAND "${SERVER}" --port ${PORT} --seconds 4 --ai 0 --test-nothing-to-fly --plain
             --timeout 30 --store "${_store}"

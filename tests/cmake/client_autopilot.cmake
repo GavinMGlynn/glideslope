@@ -13,6 +13,7 @@
 # test is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 file(MAKE_DIRECTORY "${WORK}")
@@ -21,7 +22,7 @@ file(REMOVE "${_shot}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
+glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 320x240
                         --screen flight --plan sydney-harbour --shot-at 115000
                         --shot "${_shot}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

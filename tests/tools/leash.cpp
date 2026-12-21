@@ -31,7 +31,9 @@
 // is. Windows' job is terminated at once. Anything left in the group after
 // the program has exited normally is ended the same way.
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -48,9 +50,13 @@
 #endif
 #include <windows.h>
 #include <tlhelp32.h>
+
+#include "command_line.hpp"
 #else
 #include <cerrno>
 #include <csignal>
+#include <fcntl.h>
+#include <poll.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -75,40 +81,16 @@ std::optional<double> seconds_from(std::string_view text) {
     std::string copy(text);
     char* end = nullptr;
     const double s = std::strtod(copy.c_str(), &end);
-    if (end == copy.c_str() || *end != '\0' || !(s >= 0.0)) {
+    // Finite, and at most a year: anything longer is a mistake, and the
+    // deadline's arithmetic is only defined for what the clock can hold.
+    if (end == copy.c_str() || *end != '\0' || !std::isfinite(s) || s < 0.0 ||
+        s > 365.0 * 24.0 * 3600.0) {
         return std::nullopt;
     }
     return s;
 }
 
 #ifdef _WIN32
-
-// One argument quoted as CommandLineToArgvW and the CRT read it back.
-void append_quoted(std::wstring& line, const std::wstring& arg) {
-    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos) {
-        line += arg;
-        return;
-    }
-    line += L'"';
-    for (auto it = arg.begin();; ++it) {
-        std::size_t backslashes = 0;
-        while (it != arg.end() && *it == L'\\') {
-            ++it;
-            ++backslashes;
-        }
-        if (it == arg.end()) {
-            line.append(backslashes * 2, L'\\');
-            break;
-        }
-        if (*it == L'"') {
-            line.append(backslashes * 2 + 1, L'\\');
-        } else {
-            line.append(backslashes, L'\\');
-        }
-        line += *it;
-    }
-    line += L'"';
-}
 
 HANDLE open_parent() {
     const DWORD self = GetCurrentProcessId();
@@ -153,13 +135,7 @@ void wait_for_empty(HANDLE job) {
 }
 
 int run(std::optional<double> seconds, int first, int argc, wchar_t** argv) {
-    std::wstring line;
-    for (int i = first; i < argc; ++i) {
-        if (i != first) {
-            line += L' ';
-        }
-        append_quoted(line, argv[i]);
-    }
+    std::wstring line = glideslope::test_tools::command_line(first, argc, argv);
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     if (job == nullptr) {
         std::fprintf(stderr, "glideslope_leash: cannot make a job (%lu)\n", GetLastError());
@@ -228,8 +204,31 @@ int run(std::optional<double> seconds, int first, int argc, wchar_t** argv) {
 #else
 
 volatile std::sig_atomic_t told_to_stop = 0;
+// Written to by the signal handlers, so the wait wakes as soon as the
+// program ends or the leash is told to stop, not at its next look.
+int wake[2] = {-1, -1};
 
-void on_stop(int sig) { told_to_stop = sig; }
+void on_signal(int sig) {
+    const int saved = errno;
+    if (sig != SIGCHLD) {
+        told_to_stop = sig;
+    }
+    const char byte = 1;
+    if (write(wake[1], &byte, 1) < 0) {
+        // Full already: the wait wakes anyway.
+    }
+    errno = saved;
+}
+
+// Until a signal, or ms milliseconds.
+void wait_for_signal(int ms) {
+    pollfd fd{wake[0], POLLIN, 0};
+    if (poll(&fd, 1, ms) > 0) {
+        char drain[64];
+        while (read(wake[0], drain, sizeof drain) > 0) {
+        }
+    }
+}
 
 void nap() {
     timespec ten_ms{0, 10'000'000};
@@ -280,10 +279,19 @@ void end_group(pid_t group, bool& reaped, int& status) {
 int run(std::optional<double> seconds, int first, int argc, char** argv) {
     (void)argc;
     const pid_t parent = getppid();
+    if (pipe(wake) != 0) {
+        std::perror("glideslope_leash: pipe");
+        return 127;
+    }
+    for (const int fd : wake) {
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+        fcntl(fd, F_SETFL, O_NONBLOCK);
+    }
     struct sigaction stop{};
-    stop.sa_handler = on_stop;
+    stop.sa_handler = on_signal;
+    stop.sa_flags = SA_NOCLDSTOP;
     sigemptyset(&stop.sa_mask);
-    for (const int sig : {SIGTERM, SIGINT, SIGHUP}) {
+    for (const int sig : {SIGTERM, SIGINT, SIGHUP, SIGCHLD}) {
         sigaction(sig, &stop, nullptr);
     }
 #ifdef __linux__
@@ -303,7 +311,7 @@ int run(std::optional<double> seconds, int first, int argc, char** argv) {
         struct sigaction plain{};
         plain.sa_handler = SIG_DFL;
         sigemptyset(&plain.sa_mask);
-        for (const int sig : {SIGTERM, SIGINT, SIGHUP}) {
+        for (const int sig : {SIGTERM, SIGINT, SIGHUP, SIGCHLD}) {
             sigaction(sig, &plain, nullptr);
         }
 #ifdef __linux__
@@ -342,15 +350,24 @@ int run(std::optional<double> seconds, int first, int argc, char** argv) {
             raise(sig);
             return 128 + sig;
         }
-        if (deadline && Clock::now() >= *deadline) {
-            end_group(child, reaped, status);
-            std::fprintf(stderr,
-                         "glideslope_leash: %s timed out after %g s; it and all it started are "
-                         "ended\n",
-                         argv[first], *seconds);
-            return timed_out_code;
+        // A look at least every tenth of a second, for a parent gone with no
+        // signal to say so (macOS); sooner for the deadline or a signal.
+        int ms = 100;
+        if (deadline) {
+            const auto now = Clock::now();
+            if (now >= *deadline) {
+                end_group(child, reaped, status);
+                std::fprintf(stderr,
+                             "glideslope_leash: %s timed out after %g s; it and all it started "
+                             "are ended\n",
+                             argv[first], *seconds);
+                return timed_out_code;
+            }
+            const auto left =
+                std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - now).count();
+            ms = static_cast<int>(std::min<long long>(ms, left + 1));
         }
-        nap();
+        wait_for_signal(ms);
     }
 }
 

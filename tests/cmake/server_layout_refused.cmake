@@ -30,6 +30,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 set(_store "${WORK}/layout.sqlite")
@@ -43,7 +44,7 @@ endforeach()
 set(_right "${WORK}/right.txt")
 file(REMOVE "${_store}" "${_ready}" ${_files} "${_right}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -56,7 +57,7 @@ set(_key "${CMAKE_MATCH_1}")
 set(_bad_flags 0)
 foreach(_bad "bogus" "1234567" "123456789" "1234567g" "swap:1:1" "swap:1" "swap:1:21"
              "swap:a:2" "without:21" "without:" "without:-1" "with:")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 1 --layout "${_bad}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _bad_out ERROR_VARIABLE _bad_err)
     if(NOT _rc EQUAL 2 OR NOT _bad_err MATCHES "glideslope_cli: (--layout wants|swap:I:J wants|without:I wants)")
@@ -75,7 +76,7 @@ list(GET _files 0 _swapped)
 list(GET _files 1 _fewer)
 list(GET _files 2 _more)
 list(GET _files 3 _none)
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --layout swap:1:2
             --after-ready "${_ready}" --heard "${_swapped}"
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 4 --layout without:20

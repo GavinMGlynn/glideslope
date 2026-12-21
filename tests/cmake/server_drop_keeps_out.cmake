@@ -51,7 +51,7 @@ set(_staying "${WORK}/staying.txt")
 file(REMOVE "${_store}" "${_ready}" "${_first}" "${_first_done}" "${_again}" "${_again_done}"
      "${_staying}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -67,7 +67,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # The dropped key's public half begins 11fc7622 (see server_slots.cmake); the
 # staying client's, f661fe1f.
 set(_dropped_key 9a47cf83f2e50ebb1bb176f4072fa4ad962b89d8cf09527d1ce6abd308f89ba2)
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 300 --fly --gear up
             --after-ready "${_staying}" --heard "${_first}" --done "${_first_done}"
             --key ${_dropped_key}

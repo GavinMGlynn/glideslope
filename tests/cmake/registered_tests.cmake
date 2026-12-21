@@ -5,13 +5,15 @@
 #         -P registered_tests.cmake
 #
 # A test written and never registered never runs, and nothing would say so.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 file(STRINGS "${REGISTERED_FILE}" REGISTERED)
 list(LENGTH REGISTERED _registered)
 if(_registered EQUAL 0)
     message(FATAL_ERROR "no registered tests read from ${REGISTERED_FILE}")
 endif()
-execute_process(COMMAND "${PROGRAM}" --list RESULT_VARIABLE _rc OUTPUT_VARIABLE _out)
+glideslope_execute_process(COMMAND "${PROGRAM}" --list RESULT_VARIABLE _rc OUTPUT_VARIABLE _out)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "${PROGRAM} --list exited ${_rc}")
 endif()

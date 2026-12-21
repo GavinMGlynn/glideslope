@@ -15,6 +15,8 @@
 # A bad argument or a crash fails whether the network is required or not, so
 # those are not doubled.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 set(_here "${CMAKE_CURRENT_LIST_DIR}")
@@ -58,7 +60,7 @@ foreach(_script server_ai server_flies)
         list(GET _f 0 _stub)
         list(GET _f 1 _network)
         list(GET _f 2 _ends)
-        execute_process(
+        glideslope_execute_process(
             COMMAND "${CMAKE_COMMAND}" -E env --unset=GLIDESLOPE_REQUIRE_NETWORK
                     "GLIDESLOPE_REQUIRE_NETWORK=${_network}"
                     "${CMAKE_COMMAND}" -DSERVER=${_stub} -DDATA=${WORK} -P "${_here}/${_script}.cmake"

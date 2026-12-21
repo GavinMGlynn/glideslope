@@ -9,6 +9,8 @@
 # required to be the one the CLI reports in, so a model written in metres fails
 # loudly rather than comparing feet with metres.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 set(_xml "${DATA}/jsbsim/aircraft/${MODEL}/${MODEL}.xml")
 if(NOT EXISTS "${_xml}")
     message(FATAL_ERROR "no model file at ${_xml}")
@@ -44,7 +46,7 @@ function(expect_figure element unit label)
     set(_checked ${_n} PARENT_SCOPE)
 endfunction()
 
-execute_process(COMMAND "${PROGRAM}" aircraft "${MODEL}"
+glideslope_execute_process(COMMAND "${PROGRAM}" aircraft "${MODEL}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 string(REPLACE "\r\n" "\n" _out "\n${_out}")
 if(NOT _rc EQUAL 0)

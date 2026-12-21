@@ -71,7 +71,7 @@ set(_tile Copernicus_DSM_COG_10_S34_00_E151_00_DEM)
 
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _stub LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -84,7 +84,7 @@ if(DEFINED STUB_PORT_FILE)
     port_lock_hold(${_relay_fetching})
     math(EXPR _relay_liftless "${PORT} + 6")
     port_lock_hold(${_relay_liftless})
-    execute_process(
+    glideslope_execute_process(
         # Each writes down the pipe to the next (server_impaired.cmake says
         # how). The first client alone has the empty cache and the stand-in.
         COMMAND "${CMAKE_COMMAND}" -E env "GLIDESLOPE_CACHE=${EMPTY_CACHE}"
@@ -132,7 +132,7 @@ file(WRITE "${_plan}" "aircraft c172p\n"
                       "start -33.4500 151.2000 1200 0 90\n"
                       "waypoint NORTH -33.3000 151.2000 1200 90\n")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -160,7 +160,7 @@ file(MD5 "${_tile_file}" _md5)
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/result.txt")
 file(REMOVE "${_port_file}" "${_result_file}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${STUB}" --etag "${_md5}" 404 "${_port_file}" "/${_tile}/${_tile}.tif" "${_tile_file}"
     COMMAND "${CMAKE_COMMAND}" "-DSERVER=${SERVER}" "-DCLIENT=${CLIENT}" "-DIMPAIR=${IMPAIR}"
             "-DDATA=${DATA}" "-DCACHE=${CACHE}" "-DEMPTY_CACHE=${_empty}" "-DWORK=${WORK}"

@@ -45,7 +45,7 @@ set(_shot "${WORK}/join_levers_late.bmp")
 set(_ready "${WORK}/flying")
 file(REMOVE "${_store}" "${_shot}" "${_ready}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -62,7 +62,7 @@ glideslope_warmed_up("${_rc}" "${_err}")
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(ENV{LSAN_OPTIONS} "exitcode=0")
-execute_process(
+glideslope_execute_process(
     # The server's standard output goes to the relay, which passes it to
     # standard error and stops when it ends; the client's is what is read.
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 1 --headless

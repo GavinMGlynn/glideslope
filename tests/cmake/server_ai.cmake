@@ -14,6 +14,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 if(DEFINED CACHE)
@@ -36,7 +37,7 @@ foreach(_case IN LISTS _cases)
         set(_args --ai ${_asked})
     endif()
 
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --seconds 1 ${_args}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)

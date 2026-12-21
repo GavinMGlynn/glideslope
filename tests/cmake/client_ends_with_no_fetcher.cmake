@@ -35,6 +35,7 @@
 # never passed.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
@@ -42,7 +43,7 @@ set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 file(MAKE_DIRECTORY "${WORK}")
 set(_store "${WORK}/store.sqlite")
 file(REMOVE "${_store}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -57,7 +58,7 @@ foreach(_case IN ITEMS let_go kept)
     else()
         set(_keep "")
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLIENT}" connect "127.0.0.1:${PORT}" "${_key}" 2 --after 1 --predict
                 --gear up ${_keep}
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

@@ -18,6 +18,7 @@
 # always draws, and its attribution is always there.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/bmp.cmake")
 
@@ -57,7 +58,7 @@ set(ENV{GLIDESLOPE_GOOGLE_MAPS_KEY} "")
 set(ENV{XDG_CONFIG_HOME} "${_nowhere}")
 set(ENV{APPDATA} "${_nowhere}")
 set(ENV{HOME} "${_nowhere}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
             --screen terrain --terrain ${PROVIDER} --at ${_at} --toward ${_toward}
             --shot-at 2 --shot "${WORK}/nokey-${DRIVER}-${PROVIDER}.bmp"
@@ -116,7 +117,7 @@ unset(ENV{GLIDESLOPE_GOOGLE_MAPS_KEY})
 
 set(_shot "${WORK}/provider-${DRIVER}-${PROVIDER}.bmp")
 file(REMOVE "${_shot}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
             --screen terrain --terrain ${PROVIDER} --at ${_at} --toward ${_toward}
             --shot-at 2 --shot "${_shot}"
@@ -254,7 +255,7 @@ if(PROVIDER STREQUAL "google")
 
         set(_one "${WORK}/google-via-${_way}-${DRIVER}.bmp")
         file(REMOVE "${_one}")
-        execute_process(
+        glideslope_execute_process(
             COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
                     --screen terrain --terrain google --at ${_at} --toward ${_toward}
                     --shot-at 2 --shot "${_one}"

@@ -6,6 +6,8 @@
 #         -P port_lock_party.cmake
 #   cmake -DPORT=<port> -DROLE=listened -DSAID=<a program's words> -P port_lock_party.cmake
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 # Waits on a file another party writes: an event, not a time - but said,
@@ -15,7 +17,7 @@ cmake_minimum_required(VERSION 3.28)
 function(wait_for _file)
     string(TIMESTAMP _from "%s")
     while(NOT EXISTS "${_file}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
         string(TIMESTAMP _now "%s")
         math(EXPR _waited "${_now} - ${_from}")
         if(_waited GREATER 240)
@@ -36,7 +38,7 @@ if(ROLE STREQUAL "holder")
     file(WRITE "${WORK}/held-relay" "${_port_lock}")
     message(NOTICE "holder: held ${PORT} and its relay ${_relay}")
     wait_for("${WORK}/go")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -DPORT=${PORT} -DROLE=nested -DWORK=${WORK}
                 -P "${CMAKE_CURRENT_LIST_FILE}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

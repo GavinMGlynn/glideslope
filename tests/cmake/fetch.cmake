@@ -13,6 +13,8 @@
 # exits 77, which ctest reports as skipped - unless GLIDESLOPE_REQUIRE_NETWORK
 # is set in the environment, as CI sets it, where it is a failure.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 file(MAKE_DIRECTORY "${DIR}")
@@ -70,7 +72,7 @@ foreach(_line IN LISTS _lines)
             file(REMOVE "${_path}.part")
             message(STATUS "${_name}: attempt ${_try} of ${_tries} failed: ${_why}")
             if(_try LESS _tries)
-                execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 3)
+                glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 3)
             endif()
         endforeach()
         if(NOT _code EQUAL 0)

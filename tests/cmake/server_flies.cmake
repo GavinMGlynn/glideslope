@@ -20,6 +20,7 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 if(DEFINED CACHE)
@@ -35,7 +36,7 @@ set(_north "39.74,-104.99")   # the mile-high city
 set(_north_low 4500)
 set(_north_high 6500)
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0
             --ai 0 --fly "c172p@${_south}" --fly "c172p@${_north}" --seconds 2
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

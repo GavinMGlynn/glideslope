@@ -34,6 +34,7 @@
 # (glideslope_skip_when_not_downloaded, client.cmake).
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 
 if(DEFINED COMMAND AND NOT DEFINED PLAYBACK AND NOT "$ENV{GLIDESLOPE_LIVE_MODEL}" STREQUAL "1")
     message(STATUS "${PROVIDER} is not asked: a live model call costs money, and is made only "
@@ -67,7 +68,7 @@ if(DEFINED COMMAND)
     if(DEFINED MODEL)
         list(APPEND _how --model "${MODEL}")
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CLI}" --data "${DATA}" plan ${AIRCRAFT} YSSY "${COMMAND}" --provider ${PROVIDER}
                 ${_how} --out "${PLAN}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _planned ERROR_VARIABLE _err)
@@ -81,7 +82,7 @@ if(DEFINED COMMAND)
     message(STATUS "planned:\n${_planned}")
 endif()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLI}" --data "${DATA}" fly-plan "${PLAN}" --orbits 2
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}" "cannot download|no network")

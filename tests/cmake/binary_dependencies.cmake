@@ -12,6 +12,8 @@
 # The lists name each platform's windowing, graphics, input and audio libraries,
 # and SDL itself.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 set(_linux_presentation
     SDL3 libX11 libXext libXrandr libXi libXcursor libXfixes libXss libXtst
     libxkbcommon libwayland libdecor libGL libEGL libGLX libOpenGL libvulkan
@@ -40,7 +42,7 @@ else()
     message(FATAL_ERROR "binary_dependencies.cmake: no reader for ${SYSTEM}")
 endif()
 
-execute_process(COMMAND ${_tool} "${PROGRAM}"
+glideslope_execute_process(COMMAND ${_tool} "${PROGRAM}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0)
     message(FATAL_ERROR

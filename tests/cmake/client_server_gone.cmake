@@ -52,7 +52,7 @@ set(_ready "${WORK}/ready.txt")
 set(_gone "${WORK}/client_gone.txt")
 file(REMOVE "${_store}" "${_shot}" "${_ready}" "${_gone}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -69,7 +69,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 if(MODE STREQUAL "lost")
     # The shot is a bound, not a wait: dropped, the client stops long before.
     # The keeper's key's public half begins f661fe1f (see server_slots.cmake).
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${KEEPER}" connect "127.0.0.1:${PORT}" "${_key}" 300
                 --after-ready "${_ready}" --until-exists "${_gone}"
                 --key e94098d673c95d5361083f2de65d653ab59f17b3141ebca6ee8e6fa488291f26
@@ -82,7 +82,7 @@ if(MODE STREQUAL "lost")
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
 elseif(MODE STREQUAL "restart")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" -DSERVER=${SERVER} -DPORT=${PORT} -DDATA=${DATA}
                 -DSTORE=${_store} -DREADY=${_ready} -DMODE=restart
                 -P "${CMAKE_CURRENT_LIST_DIR}/server_started_again.cmake"

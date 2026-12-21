@@ -70,7 +70,7 @@ set(_store "${WORK}/on-server.sqlite")
 set(_shot "${WORK}/on-server.bmp")
 file(REMOVE "${_store}" "${_shot}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -148,7 +148,7 @@ set(_slow_start 5)
 if(DEFINED SLOW_START)
     set(_slow_start ${SLOW_START})
 endif()
-execute_process(
+glideslope_execute_process(
     # Until the client has gone.
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
             --data "${DATA}" --timeout 30 --store "${_store}" --ready-file "${_ready}" ${_pace}

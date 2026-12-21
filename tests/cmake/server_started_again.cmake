@@ -30,6 +30,7 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
 # build's run of this test on the same port waits for it.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 if(MODE STREQUAL "restart")
@@ -37,13 +38,13 @@ if(MODE STREQUAL "restart")
     if(DEFINED ON_FINAL)
         set(_on_final --players-on-final ${ON_FINAL})
     endif()
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --ai 1 --headless --data "${DATA}"
                 --timeout 30 --store "${STORE}" --ready-file "${READY}" --stop-once-flown 20
         RESULT_VARIABLE _first OUTPUT_VARIABLE _said ERROR_VARIABLE _said)
     port_listened("${_said}")
     message(NOTICE "${_said}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${STORE}" ${_on_final}
         RESULT_VARIABLE _second OUTPUT_VARIABLE _said ERROR_VARIABLE _said)
@@ -53,7 +54,7 @@ if(MODE STREQUAL "restart")
         message(FATAL_ERROR "the servers exited ${_first} and ${_second}")
     endif()
 elseif(MODE STREQUAL "lost")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless
                 --data "${DATA}" --timeout 30 --store "${STORE}" --ready-file "${READY}"
                 --drop-once-flown --lose-goodbyes

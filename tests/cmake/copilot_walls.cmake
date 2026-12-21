@@ -36,6 +36,7 @@
 # declarations from the tree itself - and fails when they differ.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${GLIDESLOPE_ROOT}/cmake/Copilot.cmake")
 
 # **The compiler and symbol tool it was built with, or this machine's**: the
@@ -61,7 +62,7 @@ function(source_case label relpath expect)
     file(REMOVE_RECURSE "${_tree}")
     string(REPLACE "@SEMI@" ";" _text "${_content}")
     file(WRITE "${_tree}/src/copilot/${relpath}" "${_text}")
-    execute_process(
+    glideslope_execute_process(
         COMMAND "${CMAKE_COMMAND}" "-DGLIDESLOPE_ROOT=${GLIDESLOPE_ROOT}" "-DROOT=${_tree}"
                 -P "${GLIDESLOPE_ROOT}/tests/cmake/run_copilot_sources.cmake"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -162,7 +163,7 @@ function(compiles label)
     set(_file "${WORK}/see/${_id}.cpp")
     string(REPLACE "@SEMI@" ";" _text "${_content}")
     file(WRITE "${_file}" "${_text}")
-    execute_process(COMMAND "${CXX}" ${_syntax} "${_file}"
+    glideslope_execute_process(COMMAND "${CXX}" ${_syntax} "${_file}"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     if(_rc EQUAL 0)
         set(_compiled TRUE PARENT_SCOPE)
@@ -271,7 +272,7 @@ function(opens label expect)
     set(_file "${WORK}/opens/${_id}.cpp")
     string(REPLACE "@SEMI@" ";" _text "${_content}")
     file(WRITE "${_file}" "${_text}")
-    execute_process(COMMAND "${CMAKE_COMMAND}" "-DCXX=${CXX}" "-DCXX_STYLE=${CXX_STYLE}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" "-DCXX=${CXX}" "-DCXX_STYLE=${CXX_STYLE}"
             "-DSTAGE=${STAGE}" "-DSOURCES=${_file}" "-DSOURCE_DIR=${SOURCE_DIR}"
             "-DBINARY_DIR=${BINARY_DIR}" -P "${GLIDESLOPE_ROOT}/cmake/copilot_includes.cmake"
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
@@ -316,18 +317,18 @@ if(NM)
         string(REPLACE "@SEMI@" ";" _text "${_content}")
         file(WRITE "${_file}" "${_text}")
         if(CXX_STYLE STREQUAL "msvc")
-            execute_process(COMMAND "${CXX}" /nologo /std:c++20 /EHsc /c /I "${STAGE}" "${_file}"
+            glideslope_execute_process(COMMAND "${CXX}" /nologo /std:c++20 /EHsc /c /I "${STAGE}" "${_file}"
                     "/Fo${_file}.o"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
             set(_err "${_out}${_err}")
         else()
-            execute_process(COMMAND "${CXX}" -std=c++20 -c -I "${STAGE}" "${_file}" -o "${_file}.o"
+            glideslope_execute_process(COMMAND "${CXX}" -std=c++20 -c -I "${STAGE}" "${_file}" -o "${_file}.o"
                 RESULT_VARIABLE _rc ERROR_VARIABLE _err)
         endif()
         if(NOT _rc EQUAL 0)
             set(_failures "${_failures}\n  symbols, ${label}: did not compile: ${_err}" PARENT_SCOPE)
         else()
-            execute_process(COMMAND "${CMAKE_COMMAND}" "-DNM=${NM}" "-DNM_STYLE=${NM_STYLE}"
+            glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" "-DNM=${NM}" "-DNM_STYLE=${NM_STYLE}"
                     "-DARCHIVE=${_file}.o"
                     "-DNAMES=${_names}" -P "${GLIDESLOPE_ROOT}/cmake/copilot_symbols.cmake"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)

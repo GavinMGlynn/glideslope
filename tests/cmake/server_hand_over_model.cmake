@@ -49,8 +49,8 @@
 # skipped.
 
 cmake_minimum_required(VERSION 3.28)
-string(TIMESTAMP _began_s "%s")
 include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+string(TIMESTAMP _began_s "%s")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -91,12 +91,10 @@ glideslope_warmed_up("${_rc}" "${_err}")
 # (run 47295869748). Each program is bounded by its own `--seconds` - 300 and
 # 400 - and a pipeline that outlasts them by this much has a program that did
 # not keep its bound, so it is killed here, below ctest's limit, and what both
-# said so far is printed. (The documentation says execute_process's TIMEOUT kills the
-# children, and it returns what was captured; **here it does not kill them**: seen with this
-# machine's CMake (3.x on Rocky 10), a timed-out pipeline's programs were left
-# running, and one held the machine's build lock for half an hour. They are
-# bound by their own `--seconds`, which a hung one by definition does not
-# keep, so a failed run may leave them behind: the message says so.)
+# said so far is printed. (Plain execute_process's TIMEOUT left a timed-out
+# pipeline's programs running on this machine's CMake, and one held the
+# machine's build lock for half an hour; glideslope_execute_process ends them
+# and all they started before it returns - leash.cmake.)
 # **One time budget for the whole script**: the pipelines get what is left of
 # HAND_OVER_DEADLINE_S (840, under ctest's 900) since it began, none of them
 # less than the server's legitimate 400 s and a margin - so the refused case's
@@ -147,9 +145,8 @@ function(hand_over what)
         if(EXISTS "${_heard}")
             file(READ "${_heard}" _said_so_far)
         endif()
-        message(FATAL_ERROR "HUNG (the programs may be left running: execute_process does not "
-                            "kill them - find glideslope_server and glideslope_cli on port "
-                            "${PORT}): the client or the server was still running after "
+        message(FATAL_ERROR "HUNG (both programs are ended, by the leash - leash.cmake): "
+                            "the client or the server was still running after "
                             "${HAND_OVER_TIMEOUT_S} s, though they are bound to 300 s and 400 s "
                             "(exit states ${_rcs}).\n--- what the client heard ---\n"
                             "${_said_so_far}\n--- the server's output so far ---\n${_served}\n"

@@ -23,6 +23,8 @@
 # Skipped (exit 77) where there is no bash, as on a Windows machine without
 # Git's; CI's Windows job runs the script with Git's bash.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 
 if(NOT BASH)
@@ -33,7 +35,7 @@ endif()
 file(MAKE_DIRECTORY "${WORK}")
 
 function(run_check rc_var said_var)
-    execute_process(COMMAND "${BASH}" "${SCRIPT}" ${ARGN}
+    glideslope_execute_process(COMMAND "${BASH}" "${SCRIPT}" ${ARGN}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     set(${rc_var} "${_rc}" PARENT_SCOPE)
     set(${said_var} "${_out}${_err}" PARENT_SCOPE)
@@ -57,7 +59,7 @@ endfunction()
 # The inner half, beside the stub: the check against it, kept for the outer.
 if(DEFINED STUB_PORT_FILE)
     while(NOT EXISTS "${STUB_PORT_FILE}")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _port LIMIT_COUNT 1)
     set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_port}")
@@ -134,7 +136,7 @@ endif()
 set(_port_file "${WORK}/stub.port")
 set(_result_file "${WORK}/stub.result")
 file(REMOVE "${_port_file}" "${_result_file}")
-execute_process(COMMAND "${STUB}" 400 "${_port_file}"
+glideslope_execute_process(COMMAND "${STUB}" 400 "${_port_file}"
                 COMMAND "${CMAKE_COMMAND}" -DBASH=${BASH} -DSCRIPT=${SCRIPT} -DCLI=${CLI}
                         -DSTUB=${STUB} -DWORK=${WORK}/inner -DSTUB_PORT_FILE=${_port_file}
                         -DRESULT_FILE=${_result_file} -P "${CMAKE_CURRENT_LIST_FILE}"

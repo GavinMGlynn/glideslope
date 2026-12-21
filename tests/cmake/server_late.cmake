@@ -49,7 +49,7 @@ set(_store "${WORK}/late.sqlite")
 file(REMOVE "${_store}")
 set(_wait 5)
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -68,7 +68,7 @@ file(REMOVE "${_ready}")
 # server's lines are read from the one and the client's from the other.
 math(EXPR _relay "${PORT} + 12")
 port_lock_hold(${_relay})
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 2 --headless
             --data "${DATA}" --store "${_store}" --ready-file "${_ready}"
     COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 100 --jitter 0 --loss 0

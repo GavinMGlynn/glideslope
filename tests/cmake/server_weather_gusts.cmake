@@ -68,7 +68,7 @@ set(_store "${WORK}/weather_gusts.sqlite")
 set(_ready "${WORK}/ready")
 file(REMOVE "${_store}" "${_ready}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -90,7 +90,7 @@ set(_said_file "${WORK}/gusts.txt")
 file(REMOVE "${_said_file}")
 math(EXPR _relay "${PORT} + 4")
 port_lock_hold(${_relay})
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay}" "${_key}" 25
             --after-ready "${_ready}" --predict --gear up --heard "${_said_file}"
     COMMAND "${SERVER}" --port ${PORT} --seconds 300 --until-empty --ai 1 --headless

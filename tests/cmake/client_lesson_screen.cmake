@@ -40,7 +40,7 @@ foreach(_state IN LISTS _states)
     file(REMOVE "${_prefix}-${_state}.bmp" "${_prefix}-${_state}.txt")
 endforeach()
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -58,7 +58,7 @@ file(REMOVE "${_ready}")
 # The client's words to a file, the server's down the pipe: both are read.
 set(_said "${WORK}/said.txt")
 file(REMOVE "${_said}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 640x480 --aircraft c172p
             --lesson light-aircraft-turns --shot-lesson "${_prefix}" --test-lesson-pilot well
             --test-lesson-states fighter-turns --stdout "${_said}"
@@ -90,7 +90,7 @@ foreach(_state IN LISTS _states)
     if(NOT EXISTS "${_prefix}-${_state}.bmp" OR NOT EXISTS "${_prefix}-${_state}.txt")
         message(FATAL_ERROR "the lessons screen was never drawn ${_state}:\n${_out}")
     endif()
-    execute_process(COMMAND "${CHECK}" "${_prefix}-${_state}.bmp" "${_prefix}-${_state}.txt"
+    glideslope_execute_process(COMMAND "${CHECK}" "${_prefix}-${_state}.bmp" "${_prefix}-${_state}.txt"
                     RESULT_VARIABLE _check_rc OUTPUT_VARIABLE _check_out
                     ERROR_VARIABLE _check_err)
     if(NOT _check_rc EQUAL 0)

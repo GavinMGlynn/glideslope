@@ -38,6 +38,7 @@
 # service that does not answer does is frame_hud_no_weather.cmake's to test.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 # The inner half of a recorded run, started beside the stub: waits for its
@@ -64,14 +65,14 @@ if(DEFINED STUB_PORT_FILE)
             return()
         endif()
         math(EXPR _looks "${_looks} + 1")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+        glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
     endwhile()
     file(STRINGS "${STUB_PORT_FILE}" _port LIMIT_COUNT 1)
     set(_flying "")
     if(DEFINED FLYING)
         set(_flying "-DFLYING=${FLYING}")
     endif()
-    execute_process(COMMAND "${CMAKE_COMMAND}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}"
                             "-DPROGRAM=${PROGRAM}" "-DCHECK=${CHECK}" "-DCLI=${CLI}"
                             "-DDRIVER=${DRIVER}" "-DWORK=${WORK}" "-DCACHE=${CACHE}"
                             "-DFLY=${FLY}" ${_flying}
@@ -120,7 +121,7 @@ if(DEFINED STUB AND NOT DEFINED WEATHER_SERVICE)
     endif()
     # Both at once: the stub, and this script's inner half beside it. Any
     # other request - none is expected - is answered 404, a failure.
-    execute_process(COMMAND "${CMAKE_COMMAND}" "-DEXITED=${_exited_file}"
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" "-DEXITED=${_exited_file}"
                             -P "${CMAKE_CURRENT_LIST_DIR}/run_then_say_exited.cmake" --
                             "${STUB}" 404 "${_port_file}"
                             /api/data/metar "${_metar}" /v1/forecast "${_forecast}"
@@ -191,7 +192,7 @@ set(_imagery "")
 if(DEFINED IMAGERY_URL)
     set(_imagery --test-imagery-url "${IMAGERY_URL}")
 endif()
-execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
+glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 640x480
                         --screen flight --weather YSSY --shot-at 600 --shot "${_shot}" --trace
                         ${FLY} ${_imagery}
                 RESULT_VARIABLE _rc OUTPUT_FILE "${_trace}" ERROR_VARIABLE _err)
@@ -224,7 +225,7 @@ set(_lat "${CMAKE_MATCH_1}")
 set(_lon "${CMAKE_MATCH_2}")
 math(EXPR _alt "${CMAKE_MATCH_3} * 1000 + 1${CMAKE_MATCH_4} - 1000")
 math(EXPR _ell "${CMAKE_MATCH_5} * 1000 + 1${CMAKE_MATCH_6} - 1000")
-execute_process(COMMAND "${CLI}" height ${_lat} ${_lon}
+glideslope_execute_process(COMMAND "${CLI}" height ${_lat} ${_lon}
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _height ERROR_VARIABLE _err)
 if(NOT _rc EQUAL 0 OR NOT _height MATCHES "geoid above the ellipsoid +(-?)([0-9]+)\\.([0-9][0-9][0-9]) m")
     message(FATAL_ERROR "glideslope_cli height exited ${_rc}\n${_height}${_err}")
@@ -240,7 +241,7 @@ endif()
 message(STATUS "altitude above sea level: the ellipsoid's less the geoid's to "
                "${_off} thousandths of a foot")
 
-execute_process(COMMAND "${CHECK}" "${_shot}" "${_trace}" 600 dem imagery weather
+glideslope_execute_process(COMMAND "${CHECK}" "${_shot}" "${_trace}" 600 dem imagery weather
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 message(STATUS "${_out}")
 if(NOT _rc EQUAL 0)

@@ -16,6 +16,7 @@
 # than waiting for somebody to close a window.
 
 cmake_minimum_required(VERSION 3.28)
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/skip_or_fail.cmake")
 
 # **Its port held machine-wide** while it runs (port_lock.cmake): another
@@ -29,7 +30,7 @@ set(_txt "${WORK}/window-server.txt")
 set(_shot "${WORK}/online-window.bmp")
 file(REMOVE "${_store}" "${_txt}" "${_shot}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -40,7 +41,7 @@ set(_key "${CMAKE_MATCH_1}")
 file(WRITE "${_txt}" "# the club's server\n\n127.0.0.1 ${PORT} ${_key}\n")
 set(ENV{GLIDESLOPE_SERVER_TXT} "${_txt}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port ${PORT} --seconds 30 --ai 0 --test-nothing-to-fly --headless
             --timeout 60 --store "${_store}"
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240
@@ -80,7 +81,7 @@ endif()
 # of two minutes it cannot have been let go by: the server stops when
 # everybody who joined has gone, and says when that was on its own clock.
 file(REMOVE "${_shot}")
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 320x240
             --shot "${_shot}" --shot-at 2 --online
     COMMAND "${SERVER}" --port ${PORT} --seconds 600 --until-empty --ai 0 --test-nothing-to-fly --headless

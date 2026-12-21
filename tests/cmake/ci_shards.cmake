@@ -29,6 +29,8 @@
 # the workflow at all: the dealing reads it from the test preset, so the two
 # cannot disagree.
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
+
 cmake_minimum_required(VERSION 3.28)
 foreach(_v ROOT BUILD WORK)
     if(NOT DEFINED ${_v})
@@ -121,7 +123,7 @@ endforeach()
 # -FA: a nightly test's fixture setup (the downloads) is not itself nightly.
 if(_whole)
     include(${CMAKE_CURRENT_LIST_DIR}/nightly_tests.cmake)
-    execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -L "^nightly$" -FA ".*"
+    glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -L "^nightly$" -FA ".*"
         OUTPUT_VARIABLE _nl RESULT_VARIABLE _rc)
     if(NOT _rc EQUAL 0 OR NOT _nl MATCHES "Total Tests: ([0-9]+)")
         message(FATAL_ERROR "ctest could not list the nightly tests of ${BUILD}")
@@ -259,7 +261,7 @@ function(ci_filter way out)
 endfunction()
 function(ci_count way out)
     ci_filter("${way}" _le)
-    execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N ${_le}
+    glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N ${_le}
         OUTPUT_VARIABLE _listing RESULT_VARIABLE _rc)
     if(NOT _rc EQUAL 0 OR NOT _listing MATCHES "Total Tests: ([0-9]+)")
         message(FATAL_ERROR "ctest could not list ${BUILD}")
@@ -349,7 +351,7 @@ foreach(_p IN LISTS _presets)
         set(_ndir ${WORK}/${_p}_night_sized)
         file(REMOVE_RECURSE ${_ndir})
         file(MAKE_DIRECTORY ${_ndir})
-        execute_process(COMMAND ${CMAKE_COMMAND} -DPRESET=${_preset_${_p}} -DBUILD=${BUILD} -DOF=${_of_${_p}}
+        glideslope_execute_process(COMMAND ${CMAKE_COMMAND} -DPRESET=${_preset_${_p}} -DBUILD=${BUILD} -DOF=${_of_${_p}}
                 "-DEXCLUDE=${_night}" ${_deal_args} -DELSEWHERE=ON -DOUT_ALL=${_ndir}
                 -P ${ROOT}/tools/ci_shard.cmake
             OUTPUT_VARIABLE _out ERROR_VARIABLE _out RESULT_VARIABLE _rc)
@@ -371,7 +373,7 @@ foreach(_p IN LISTS _presets)
         set(_dir ${WORK}/${_p}_${_wayname})
         file(REMOVE_RECURSE ${_dir})
         file(MAKE_DIRECTORY ${_dir})
-        execute_process(COMMAND ${CMAKE_COMMAND} -DPRESET=${_preset_${_p}} -DBUILD=${BUILD} -DOF=${_of_${_p}}
+        glideslope_execute_process(COMMAND ${CMAKE_COMMAND} -DPRESET=${_preset_${_p}} -DBUILD=${BUILD} -DOF=${_of_${_p}}
                 "-DEXCLUDE=${_exclude}" ${_deal_args} -DELSEWHERE=ON -DOUT_ALL=${_dir} -P ${ROOT}/tools/ci_shard.cmake
             OUTPUT_VARIABLE _out ERROR_VARIABLE _out RESULT_VARIABLE _rc)
         if(NOT _rc EQUAL 0)
@@ -387,7 +389,7 @@ foreach(_p IN LISTS _presets)
             string(REPLACE "," ";" _numbers "${CMAKE_MATCH_1}")
             list(APPEND _dealt ${_numbers})
             # What ctest runs of the file, with no fixture's setup added.
-            execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
+            glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
                     -I ${_dir}/shard_${_k}.txt ${_le} -FA ".*"
                 OUTPUT_VARIABLE _ran RESULT_VARIABLE _rc)
             string(REGEX MATCHALL "Test +#[0-9]+: [^\n]+" _ran "${_ran}")
@@ -477,7 +479,7 @@ endforeach()
 if(_whole)
     set(_days_all "")
     foreach(_day RANGE 1 7)
-        execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -L "^sweep_day_${_day}$" -FA ".*"
+        glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -L "^sweep_day_${_day}$" -FA ".*"
             OUTPUT_VARIABLE _listing)
         string(REGEX MATCHALL "Test +#[0-9]+: [^\n]+" _listing "${_listing}")
         foreach(_l IN LISTS _listing)
@@ -486,7 +488,7 @@ if(_whole)
             list(APPEND _days_all ${_l})
         endforeach()
     endforeach()
-    execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -L "^gust_sweep$" -FA ".*"
+    glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -L "^gust_sweep$" -FA ".*"
         OUTPUT_VARIABLE _listing)
     string(REGEX MATCHALL "Test +#[0-9]+: [^\n]+" _listing "${_listing}")
     set(_sweep_all "")
@@ -539,7 +541,7 @@ foreach(_block IN LISTS _day_blocks)
         set(_dir ${WORK}/day_${_dp}_${_day})
         file(REMOVE_RECURSE ${_dir})
         file(MAKE_DIRECTORY ${_dir})
-        execute_process(COMMAND ${CMAKE_COMMAND} "-DINCLUDE=^sweep_day_${_day}$" -DPRESET=${_dp}
+        glideslope_execute_process(COMMAND ${CMAKE_COMMAND} "-DINCLUDE=^sweep_day_${_day}$" -DPRESET=${_dp}
                 -DBUILD=${BUILD} -DOF=${_dof} -DDEFAULT=longest -DMINUTES=${_dmin} -DSHARE=75 -DSTRICT=ON
                 -DMODEL_DEBUG=ON
                 -DELSEWHERE=ON -DOUT_ALL=${_dir} -P ${ROOT}/tools/ci_shard.cmake
@@ -548,7 +550,7 @@ foreach(_block IN LISTS _day_blocks)
             message(FATAL_ERROR "${_dp}, day ${_day}: the dealing failed:\n${_out}")
         endif()
         foreach(_k RANGE 1 ${_dof})
-            execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
+            glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
                     -I ${_dir}/shard_${_k}.txt -L "^sweep_day_${_day}$" -FA ".*"
                 OUTPUT_VARIABLE _ran)
             string(REGEX MATCHALL "Test +#[0-9]+: [^\n]+" _ran "${_ran}")
@@ -721,7 +723,7 @@ endif()
 set(_dir ${WORK}/nightly_multiprocess)
 file(REMOVE_RECURSE ${_dir})
 file(MAKE_DIRECTORY ${_dir})
-execute_process(COMMAND ${CMAKE_COMMAND} -DPRESET=${_npreset} -DBUILD=${BUILD} -DOF=${_nof} -DEXCLUDE=timing
+glideslope_execute_process(COMMAND ${CMAKE_COMMAND} -DPRESET=${_npreset} -DBUILD=${BUILD} -DOF=${_nof} -DEXCLUDE=timing
         "-DREGEX=${_nregex}" -DREPEAT=${_nrepeat} ${_nsize} -DELSEWHERE=ON -DOUT_ALL=${_dir}
         -P ${ROOT}/tools/ci_shard.cmake
     OUTPUT_VARIABLE _out ERROR_VARIABLE _out RESULT_VARIABLE _rc)
@@ -730,7 +732,7 @@ if(NOT _rc EQUAL 0)
 endif()
 # The tests the names pick: a fixture's setup ctest adds for them (the
 # downloads) is not dealt, but run in every shard that needs it.
-execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -R "${_nregex}" -LE timing -FA ".*"
+glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N -R "${_nregex}" -LE timing -FA ".*"
     OUTPUT_VARIABLE _listing RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0 OR NOT _listing MATCHES "Total Tests: ([0-9]+)")
     message(FATAL_ERROR "ctest could not list the nightly's multi-process tests of ${BUILD}")
@@ -744,7 +746,7 @@ foreach(_k RANGE 1 ${_nof})
     endif()
     string(REPLACE "," ";" _numbers "${CMAKE_MATCH_1}")
     list(APPEND _ndealt ${_numbers})
-    execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
+    glideslope_execute_process(COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${BUILD} -N
             -I ${_dir}/shard_${_k}.txt -R "${_nregex}" -LE timing -FA ".*"
         OUTPUT_VARIABLE _ran)
     string(REGEX MATCHALL "Test +#[0-9]+: [^\n]+" _ran "${_ran}")

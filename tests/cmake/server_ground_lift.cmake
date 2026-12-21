@@ -51,7 +51,7 @@ file(WRITE "${_plan}" "aircraft c172p\n"
                       "start -33.4500 151.2000 1200 0 90\n"
                       "waypoint NORTH -33.3000 151.2000 1200 90\n")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --port 0 --seconds 0.05 --ai 0 --test-nothing-to-fly --store "${_store}"
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT _out MATCHES "server key ([0-9a-f][0-9a-f]+)\n")
@@ -74,7 +74,7 @@ math(EXPR _relay_lift "${PORT} + 4")
 port_lock_hold(${_relay_lift})
 math(EXPR _relay_liftless "${PORT} + 6")
 port_lock_hold(${_relay_liftless})
-execute_process(
+glideslope_execute_process(
     # Each writes down the pipe to the next (server_impaired.cmake says how).
     COMMAND "${CLIENT}" connect "127.0.0.1:${_relay_lift}" "${_key}" 25 --after 1
             --predict --gear up --heard "${_lift}"

@@ -15,11 +15,12 @@
 
 cmake_minimum_required(VERSION 3.28)
 
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 
-execute_process(
+glideslope_execute_process(
     COMMAND "${SERVER}" --data "${DATA}" --headless --port 0 --ai 1
             --ai-planner 1=anthropic:claude-haiku-4-5-20251001
             --ai-playback "1=${RECORDINGS}/cbd-orbit-anthropic.jsonl"

@@ -11,17 +11,18 @@ cmake_minimum_required(VERSION 3.28)
 
 # **Its port held machine-wide** (port_lock.cmake): already held by the
 # script that runs this one, and so not waited for again.
+include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include(${CMAKE_CURRENT_LIST_DIR}/port_lock.cmake)
 
 while(NOT EXISTS "${STUB_PORT_FILE}")
-    execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
+    glideslope_execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.05)
 endwhile()
 file(STRINGS "${STUB_PORT_FILE}" _stub LIMIT_COUNT 1)
 set(ENV{GLIDESLOPE_WEATHER_SERVICE} "http://127.0.0.1:${_stub}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 # The client first and the server last, so that what the server prints
 # is what comes out of the pipeline; the client's own words in HEARD.
-execute_process(
+glideslope_execute_process(
     COMMAND "${CLIENT}" --data "${DATA}" connect "127.0.0.1:${PORT}" "${KEY}" 20 --after 1
             --fly --gear up --heard "${HEARD}"
             --copilot c172p "fly to Manly at 3,000 ft, then orbit over Manly beach"
