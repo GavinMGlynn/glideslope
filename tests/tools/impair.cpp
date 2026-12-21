@@ -28,6 +28,12 @@
 // milliseconds once every S seconds as well: a hole in the updates a client
 // must draw across, made rather than hoped for from random loss.
 //
+// With `--cut-after-client-sealed N`, once N sealed datagrams from the
+// clients have passed - their inputs, sent 30 a second once flying -
+// nothing more from the server gets through, for good: a client that goes
+// on being heard by its server and hears nothing of it, cut at a point in
+// its own flight rather than at a time of the relay's.
+//
 // With `--drop-first-sealed N`, the first N sealed datagrams from the server
 // are dropped: the first updates, and whatever reliable message rides with
 // them, lost on the way in, made rather than hoped for. Reliable messages are
@@ -134,7 +140,7 @@ int main(int argc, char** argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: glideslope_impair LISTEN_PORT SERVER_HOST:PORT --delay MS "
                              "--jitter MS --loss PERCENT --seed N [--until-input-ends] "
-                             "[--seconds S] [--gap MS --every S] [--drop-first-sealed N] "
+                             "[--seconds S] [--gap MS --every S] [--cut-after-client-sealed N] [--drop-first-sealed N] "
                              "[--drop-first-initiations N] [--drop-first-responses N] "
                              "[--forge-refusal-after N [--new-port-when-joining-again] | "
                              "--hold-until-let-go-after N]\n");
@@ -148,6 +154,8 @@ int main(int argc, char** argv) {
     }
     double delay_ms = 0.0, jitter_ms = 0.0, loss = 0.0, seconds = 600.0;
     double gap_ms = 0.0, gap_every_s = 0.0;
+    // `--cut-after-client-sealed N`: 0 is never; and how many have passed.
+    std::uint64_t cut_after = 0, client_sealed = 0, cut = 0;
     // `--drop-first-sealed N`: how many sealed datagrams from the server are
     // dropped before any gets through, and how many have been.
     std::uint64_t drop_sealed = 0, dropped_sealed = 0;
@@ -193,6 +201,8 @@ int main(int argc, char** argv) {
         else if (flag == "--drop-first-responses")
             drop_responses = std::strtoull(argv[i + 1], nullptr, 10);
         else if (flag == "--gap") gap_ms = number(argv[i + 1]);
+        else if (flag == "--cut-after-client-sealed")
+            cut_after = std::strtoull(argv[i + 1], nullptr, 10);
         else if (flag == "--every") gap_every_s = number(argv[i + 1]);
         else if (flag == "--forge-refusal-after")
             forge_after = std::strtoull(argv[i + 1], nullptr, 10);
@@ -320,6 +330,14 @@ int main(int argc, char** argv) {
         if (!to_server && dropped_responses < drop_responses &&
             is_a(glideslope::net::Type::handshake_response, data, n)) {
             ++dropped_responses;
+            return;
+        }
+        // Cut: nothing from the server, once enough of the clients' have passed.
+        if (cut_after > 0 && to_server && is_a(glideslope::net::Type::sealed, data, n)) {
+            ++client_sealed;
+        }
+        if (cut_after > 0 && !to_server && client_sealed >= cut_after) {
+            ++cut;
             return;
         }
         // In a gap, nothing from the server gets through.
@@ -540,6 +558,12 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(dropped_up),
                 static_cast<unsigned long long>(dropped_down));
     std::printf("impair: %llu dropped in gaps\n", static_cast<unsigned long long>(gapped));
+    if (cut_after > 0) {
+        // To standard error: the client its standard output feeds has gone.
+        std::fprintf(stderr, "impair: %llu from the server dropped after %llu sealed from the clients\n",
+                    static_cast<unsigned long long>(cut),
+                    static_cast<unsigned long long>(cut_after));
+    }
     if (drop_responses > 0) {
         std::printf("impair: %llu of the first %llu handshake answers from the server dropped\n",
                     static_cast<unsigned long long>(dropped_responses),

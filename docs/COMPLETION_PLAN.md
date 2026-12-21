@@ -2896,10 +2896,9 @@ The language model that plans: its routes, its recordings and what it is told.
 - [ ] **The window copilot test's copilot never answered once** (Windows
       release): asked, then nothing in five minutes, the aircraft on the
       ground. *Verification: the cause named, and a month of CI runs without
-      it failing.* Cause named 2026-12-21: its answer waits on the
-      session's clock, and that client heard nothing more of its own
-      aircraft; the client now says where its question stands. Seen once, on
-      2026-10-08; the month runs from this landing.
+      it failing.* Known 2026-12-21: its clock stood still,
+      its client hearing nothing more from the server; why is not known. The
+      client now says where its question stands. The month runs from here.
 - [x] **No model has yet been seen to answer a copilot's question with a
       landing**: the copilot may end a route in one since 2026-10-08, but no
       recorded live answer of the copilot's does (the planner's has, since

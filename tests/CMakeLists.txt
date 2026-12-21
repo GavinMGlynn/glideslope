@@ -4976,6 +4976,24 @@ add_test(NAME the_client_with_the_window_asks_its_copilot_and_the_server_flies_i
 set_tests_properties(the_client_with_the_window_asks_its_copilot_and_the_server_flies_its_route
     PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_copilot)
+# **The client with the window cut off from its server says its copilot's
+# clock stood still**: asked, and then nothing more heard of its own aircraft
+# (a relay drops the server's every datagram after the client's first 150),
+# so its answer, taken 10 s past the asking on the session's clock, never is -
+# and the client says so with its shot, where CI's one client that never
+# answered (job 113139076125) said nothing of why. See
+# cmake/client_copilot_cut.cmake.
+add_test(NAME the_client_with_the_window_cut_off_from_its_server_says_its_copilots_clock_stood_short_of_its_answer
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_copilot_cut
+        -DPORT=25160 -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DCUT=150
+        -DPLAYBACK=${CMAKE_CURRENT_SOURCE_DIR}/data/copilot/manly-server-anthropic.jsonl
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_copilot_cut.cmake)
+set_tests_properties(the_client_with_the_window_cut_off_from_its_server_says_its_copilots_clock_stood_short_of_its_answer
+    PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_copilot_cut)
 # **The client with the window hands its aircraft over, planned by the model
 # its player chose** (`--hand-over-model`, what A does), from the hand-over's
 # recording, with no key. See cmake/client_copilot.cmake, HAND_OVER.
