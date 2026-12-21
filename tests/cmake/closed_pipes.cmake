@@ -66,6 +66,8 @@ set(_left_out_targets glideslope_hold_open)
 
 # **What each script's variables are**, from the tests that run it.
 file(READ "${TESTS}" _rest)
+# glideslope_run_programs is read as the execute_process it is.
+string(REPLACE "glideslope_run_programs(" "glideslope_execute_process(" _rest "${_rest}")
 set(_tests 0)
 while(TRUE)
     string(FIND "${_rest}" "add_test(" _at)
@@ -98,6 +100,8 @@ file(GLOB _scripts "${SCRIPTS}/*.cmake")
 foreach(_path IN LISTS _scripts)
     get_filename_component(_caller "${_path}" NAME_WE)
     file(READ "${_path}" _text)
+    # glideslope_run_programs is read as the execute_process it is.
+    string(REPLACE "glideslope_run_programs(" "glideslope_execute_process(" _text "${_text}")
     string(REGEX REPLACE "#[^\n]*" "" _text "${_text}")
     string(REGEX MATCHALL "execute_process\\([^)]*-P[ \t\n]+\"?\\$\\{CMAKE_CURRENT_LIST_DIR\\}/[a-z_0-9]+\\.cmake"
            _calls "${_text}")
@@ -124,6 +128,8 @@ set(_problems "")
 foreach(_path IN LISTS _scripts)
     get_filename_component(_script "${_path}" NAME_WE)
     file(READ "${_path}" _rest)
+    # glideslope_run_programs is read as the execute_process it is.
+    string(REPLACE "glideslope_run_programs(" "glideslope_execute_process(" _rest "${_rest}")
     # Comments out, so that a COMMAND among them is not read as one.
     string(REGEX REPLACE "#[^\n]*" "" _rest "${_rest}")
     # Each call runs from its name to its first keyword after the commands.
@@ -137,7 +143,7 @@ foreach(_path IN LISTS _scripts)
         string(FIND "${_rest}" "execute_process(" _next)
         string(SUBSTRING "${_rest}" 0 ${_next} _call)
         string(REGEX REPLACE
-               "(RESULTS?_VARIABLE|OUTPUT_VARIABLE|ERROR_VARIABLE|OUTPUT_FILE|INPUT_FILE|ERROR_FILE|TIMEOUT|WORKING_DIRECTORY).*"
+               "(RESULTS?_VARIABLE|OUTPUT_VARIABLE|ERROR_VARIABLE|OUTPUT_FILE|INPUT_FILE|ERROR_FILE|TIMEOUT|WORKING_DIRECTORY|SHOW_IF_HUNG).*"
                "" _call "${_call}")
         # Every COMMAND, wherever on its line, and the word after it.
         string(REGEX MATCHALL "(^|[ \t\n(])COMMAND[ \t\n]+[^ \t\n)]+" _commands "${_call}")

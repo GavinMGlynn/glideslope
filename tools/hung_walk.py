@@ -63,10 +63,23 @@ def script_of(command):
     return None
 
 
-def run_walk(test, depth, k, seconds):
+# Scripts that skip with no display though the walked call opens no window
+# (its window program is the stand-in): given a display that is not there.
+NO_REAL_DISPLAY = {
+    "server_window.cmake": "its walked call's window is the server's, and the server is the "
+                           "stand-in",
+}
+
+
+def run_walk(test, depth, k, seconds, report):
     env = dict(os.environ)
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
+    if test["script"] and os.path.basename(test["script"]) in NO_REAL_DISPLAY and k == 1:
+        env["DISPLAY"] = ":4242"
+    if os.path.exists(report):
+        os.remove(report)
+    env["GLIDESLOPE_HUNG_WALK_REPORT"] = report
     for item in test["env"]:
         name, _, value = item.partition("=")
         env[name] = value
@@ -85,10 +98,22 @@ def run_walk(test, depth, k, seconds):
     return rc, said, time.monotonic() - began
 
 
-def judge(said, script):
+def judge(said, script, report, rc):
     """(site line, None) when the hung path said everything; else (None, why)."""
-    if "HUNG: " not in said:
+    if "HUNG" not in said:
         return None, "no HUNG"
+    if rc == 0:
+        return None, "HUNG, but the test passed"
+    site = re.search(r"%s:(\d+)\s*\(glideslope_run_programs\)" % re.escape(os.path.basename(script)),
+                     said)
+    # The report as it was said, from the script that said it: a script
+    # that ran it may have passed it on rewrapped.
+    if os.path.exists(report):
+        said = open(report, encoding="utf-8", errors="replace").read()
+        if not said.rstrip().endswith(os.path.basename(script)):
+            return None, "the report is another script's"
+    if "HUNG: " not in said:
+        return None, "no HUNG report"
     head = re.search(r"HUNG: (\d+) program\(s\) run together", said)
     if not head:
         return None, "HUNG, but not glideslope_run_programs'"
@@ -103,8 +128,6 @@ def judge(said, script):
         return None, "the stand-in did not say so"
     if "--- end of what they said ---" not in said:
         return None, "the report did not end"
-    site = re.search(r"%s:(\d+) \(glideslope_run_programs\)" % re.escape(os.path.basename(script)),
-                     said)
     if not site:
         return None, "the call stack does not name a call in %s" % os.path.basename(script)
     return int(site.group(1)), None
@@ -137,6 +160,8 @@ def main():
     sites = {}
     for name, why in LEFT_OUT.items():
         print("left out: %s, because %s" % (name, why), flush=True)
+    for name, why in NO_REAL_DISPLAY.items():
+        print("given a display that is not there: %s, because %s" % (name, why), flush=True)
     for name in sorted(os.listdir(scripts_dir)):
         if name.endswith(".cmake") and name != "leash.cmake" and name not in LEFT_OUT:
             lines = calls_in(os.path.join(scripts_dir, name))
@@ -183,8 +208,9 @@ def main():
                 break
             k = 1
             while want - set(seen):
-                rc, said, took = run_walk(t, depth, k, args.seconds)
-                line, why = judge(said, os.path.join(scripts_dir, name))
+                report = os.path.join(os.path.abspath(args.build), "hung-walk-%s-%d.txt" % (name, depth))
+                rc, said, took = run_walk(t, depth, k, args.seconds, report)
+                line, why = judge(said, os.path.join(scripts_dir, name), report, rc)
                 if line is None:
                     if "HUNG: " in said:
                         return name, seen, tried + ["%s K=%d: %s:\n%s" % (t["name"], k, why,

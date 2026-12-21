@@ -65,6 +65,8 @@
 # stand-in that hangs (`--hang`), with a deadline of
 # GLIDESLOPE_HUNG_WALK_SECONDS (20 unless set), so that each call's hung path
 # is shown on the real script, quickly. The calls before it run as always.
+# Its report is also written to GLIDESLOPE_HUNG_WALK_REPORT, if set, as it
+# was said, for a script run by a script whose own failure rewraps it.
 
 include_guard(GLOBAL)
 
@@ -388,6 +390,12 @@ function(glideslope_run_programs)
         string(APPEND _rp_report "--- ${_rp_file} ---\n${_rp_text}")
     endforeach()
     file(REMOVE_RECURSE "${_rp_kept}")
+    # The walk reads the report as it was said, however a script that ran
+    # this one passes it on.
+    if(_rp_walked AND NOT "$ENV{GLIDESLOPE_HUNG_WALK_REPORT}" STREQUAL "")
+        file(WRITE "$ENV{GLIDESLOPE_HUNG_WALK_REPORT}"
+             "${_rp_report}--- end of what they said ---\n${CMAKE_CURRENT_LIST_FILE}\n")
+    endif()
     message(NOTICE "${_rp_report}--- end of what they said ---")
     message(FATAL_ERROR "${_rp_headline} What each program said is above, from \"HUNG\" to "
                         "\"end of what they said\".")
