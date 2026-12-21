@@ -3088,7 +3088,7 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
       stop. *Verification: a hung server turns it red with both outputs; a
       server stopped mid-fetch ends within 20 s.* Done 2026-12-04.
 - [x] **Multi-process test scripts without a time limit** - every call that
-      runs programs together (133, in 118 scripts) now has the test's own
+      runs programs together (132, in 117 scripts) now has the test's own
       limit and on a hang fails saying HUNG, with each program's output.
       *Verification: every one fails with both outputs on a hung program.*
       Done 2026-12-22.
