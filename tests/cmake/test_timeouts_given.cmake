@@ -28,8 +28,9 @@ if(NOT _default MATCHES "^[0-9]+$")
 endif()
 
 file(READ "${TESTFILE}" _text)
-# Each test's block, from its add_test to the next: CMake versions write its
-# set_tests_properties after it, on one line or more, quoted or not.
+# Each test's block, from its add_test to the next: CMake versions differ in
+# how they write it - CI's Windows runner's quotes the names ("..."), this
+# machine's brackets them ([=[...]=]).
 string(REPLACE ";" "<semicolon>" _text "${_text}")
 string(REGEX MATCHALL "(^|\n)add_test\\(" _adds "${_text}")
 list(LENGTH _adds _tests)
@@ -39,10 +40,14 @@ set(_problems "")
 set(_own 0)
 set(_presets_given 0)
 foreach(_block IN LISTS _blocks)
-    if(NOT _block MATCHES "^add_test\\(\\[=*\\[([^]]+)\\]")
+    # The name bracketed, [=[...]=], or quoted, "...", as newer CMake writes it.
+    if(_block MATCHES "^add_test\\(\\[=*\\[([^]]+)\\]")
+        set(_test "${CMAKE_MATCH_1}")
+    elseif(_block MATCHES "^add_test\\(\"([^\"]+)\"")
+        set(_test "${CMAKE_MATCH_1}")
+    else()
         continue()
     endif()
-    set(_test "${CMAKE_MATCH_1}")
     string(FIND "${_block}" "set_tests_properties(" _at)
     if(_at EQUAL -1)
         string(APPEND _problems "\n  ${_test}: no properties, so no limit told")

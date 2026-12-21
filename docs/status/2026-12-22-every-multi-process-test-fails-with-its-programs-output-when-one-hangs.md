@@ -141,10 +141,11 @@ SHOW_IF_HUNG. Both green, with the silence-timeout and skip-or-fail checks.
   (test_timeouts_given.cmake): reads the CTestTestfile ctest itself reads,
   each test's block from its add_test to the next; "2537 of 2537 tests told
   their own time limit: 809 their TIMEOUT, 1728 the presets' 900 s" on Linux,
-  2580 of 2580 on Windows. Its first reading, one line per test, read none
-  on CI's Windows runner, why not known (the file there was not kept),
-  while green here on both; it now reads each block whole, quoted or not, and on a
-  reading that finds too little shows the file's first properties.
+  2580 of 2580 on Windows. Its first reading read none on CI's Windows
+  runner, green here on both: that runner's CMake writes test names quoted
+  ("...") where this machine's brackets them ([=[...]=]), which the
+  reading's own report of the file showed. It reads both, shown on a copy
+  of this machine's file with every name quoted.
 - `every_call_that_runs_programs_together_has_the_tests_time_limit_and_says_what_each_said_if_one_hangs`
   (hung_coverage.cmake): reads every call whole and fails on one that runs
   programs together and is not glideslope_run_programs, or a
