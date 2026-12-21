@@ -118,3 +118,11 @@ the server reports how early or late inputs arrive.
 
 Traces: `scratchpad/plain-predict-backlog-at-word/` (`fixed-*` runs 1-3,
 `more-*` runs 4-6, `quiet-*`, `bug2-*`).
+
+**Closed on its figures** (owner, 2026-12-21: build the field, then close on
+the bound as measured with the outliers named). Within 6 steps on every quiet
+run, which the scene asserts; beside 40 busy loops 21 of 24 joins (12 scene
+runs) within 6. The three past it: +12, her own machine stalled 292 ms before
+she was placed; -258, the server let 332 of the 355 steps it owed slip after
+her word; +8, her own count flown under load, before that rule was narrowed
+and not run again under load since.
