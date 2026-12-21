@@ -23,59 +23,100 @@ dependency). It runs one program in a group of its own - a process group on
 POSIX, a job object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE on Windows - and
 at its deadline ends the whole group (SIGTERM, then SIGKILL two seconds
 later; TerminateJobObject on Windows), returning only once none of it is
-left, with 124. It ends the group too when whoever ran it has gone (Linux's
-PR_SET_PDEATHSIG, its parent changing, or on Windows its parent's handle),
-so a script ended by ctest's timeout takes its programs with it; and a leash
-killed outright on Windows closes its job, which ends everything in it.
-Otherwise it exits as its program did, by code or by signal, having ended
-anything the program left in its group.
+left, with 124. It ends the group too when it is told to stop (SIGTERM,
+SIGINT, SIGHUP) and when whoever ran it has gone without a word (Linux's
+PR_SET_PDEATHSIG, its parent changing, or on Windows its parent's handle);
+and a leash killed outright on Windows closes its job, which ends
+everything in it. Otherwise it exits as its program did, by code or by
+signal, having ended anything the program left in its group. It wakes on
+the program's end at once (SIGCHLD to a pipe it polls), not at its next
+look; a deadline that is not a finite number of seconds up to a year is
+refused.
 
 **`glideslope_execute_process`** (tests/cmake/leash.cmake) takes
 execute_process's arguments exactly, puts each COMMAND under the leash with
 the TIMEOUT as its deadline, keeps CMake's own TIMEOUT 31 s later as a
 backstop, and reads a leash's 124 as "Process terminated due to timeout" in
 RESULT_VARIABLE and in its RESULTS_VARIABLE place, so every script's existing
-timeout checks read as before. tests/CMakeLists.txt gives every test
-GLIDESLOPE_LEASH, the leash's path; a script run by a script inherits it.
+timeout checks read as before. Where it differs is said there: a program's
+own exit of 124 would read as a timeout (none of this project's exits so),
+and a program that cannot be started exits 127 rather than CMake's "No such
+file or directory" (no script reads that). tests/CMakeLists.txt gives every
+test GLIDESLOPE_LEASH, the leash's path; a script run by a script inherits
+it.
 
-**Converted: 110 timed calls in 105 scripts, of the 106 scripts in
-tests/cmake with a timed execute_process.** The one left out is
-leash_check.cmake's own, which runs the leash directly to end a script from
-outside. No shared helper (client.cmake, skip_or_fail.cmake,
-port_lock.cmake, machine_stalls_check.cmake) has a timed call. The 400
-execute_process calls with no TIMEOUT are not converted: giving them one is
-the item "Multi-process test scripts without a time limit", and putting them
-under the leash for ctest's timeout is a tail, added to the plan.
+**Converted: every call, timed or not** - 511 calls in 190 scripts are on
+the leash (110 of them have a TIMEOUT, and two are leash_check.cmake's own),
+so a script ended from outside takes its programs with it too. Of the 191
+scripts in tests/cmake with a call, two keep three plain ones, each named
+with its reason by the coverage test:
+leash_check.cmake (its ctest and its orphan must not be on a leash of their
+own, or that leash would end what only the leash under test should) and
+leash_hung.cmake (its grandchild is started plainly: it is what the leash is
+shown to end). Giving the untimed calls a TIMEOUT, so that a hang reports
+both outputs, is the next item, "Multi-process test scripts without a time
+limit", and is not done here. Two texts made untrue are put right:
+server_hand_over_model.cmake's HUNG message and comment, which said the
+programs might be left, and skip_or_fail_check.cmake's, which named the
+timeout's text as execute_process's own.
 
-**The test**:
-`a_test_that_times_out_leaves_no_program_of_its_own_behind`
-(tests/cmake/leash_check.cmake, with leash_hung.cmake). Each hung program
-holds a lock of its own for as long as it lives, says it is ready, and waits
-for ever, so whether it still runs is read from its lock, with no PID or
-name. (1) Two piped commands, the first with a grandchild started by plain
-execute_process, under a 10 s TIMEOUT: the result reads as a timeout and all
-three locks are free when the call returns. (2) A script whose call has no
-TIMEOUT, with a program and its grandchild, ended from outside by a leash's
-deadline, as ctest's timeout ends one: both are gone. A program that never
-said it was ready fails the test, never passes it. A program left behind
-does not stay: once the test lets go of the lock they wait on, the last of
-them ends, and each above it after it.
+**The tests.**
+- `a_test_that_times_out_leaves_no_program_of_its_own_behind`
+  (tests/cmake/leash_check.cmake, with leash_hung.cmake and the new
+  tests/tools/orphan.cpp). Each hung program holds a lock of its own for as
+  long as it lives, says it is ready, and waits for ever, so whether it still
+  runs is read from its lock, with no PID or name. (1) **Its own timeout**:
+  two piped commands, the first with a grandchild started by plain
+  execute_process, under a 30 s TIMEOUT: the result reads as a timeout and
+  all three locks are free when the call returns. (2) **ctest's timeout**: a
+  ctest project of one test, written there, whose script runs a program and
+  its grandchild with no TIMEOUT, ended at the test's 15 s: both gone within
+  30 s. ctest ends a timed-out test's whole tree itself (its
+  TIMEOUT_SIGNAL_NAME documentation says so): with the leash's own ending
+  taken out - stop handling and parent-gone both - this case stayed green,
+  so it pins the situation and not the leash. (3) **Its parent gone without
+  a word**, as a script killed by its PID goes (CMake's own timeout since
+  its fix, a person's kill, a crash): glideslope_orphan starts a leash on a
+  program and its grandchild and exits once they are running, signalling
+  nobody; both must be gone within 30 s. A program that never said it was
+  ready fails the test, never passes it. A program left behind does not
+  stay: once the test lets go of the lock they wait on, the last of them
+  ends, and each above it after it.
+- `every_program_a_tests_script_runs_is_on_the_leash_but_for_the_named_exemptions`
+  (tests/cmake/leash_coverage.cmake): reads every script in tests/cmake, and
+  fails on a plain execute_process outside its exemptions, an exemption
+  with none, or a script whose first glideslope_execute_process comes before
+  its include of leash.cmake (server_planner_stations.cmake's did, in the
+  branch it runs itself again by: "Unknown CMake command", its stub left
+  waiting, until this rule and the include moved up in eight scripts); it
+  says "514 calls in 191 of 215 scripts read: 511 on the leash,
+  3 plain in the exemptions above", and fails if it reads fewer than 200
+  scripts or 500 calls.
 
-**Watched fail.** Linux, CMake 3.31.8: with the leash taken out of
-glideslope_execute_process (plain execute_process), red - "hung programs
-a;a2;b are still running after the call returned (of 3)"; and with the
-leash's parent-gone handling taken out, red on case 2 - "hung programs c2"
-left, the grandchild, which is what CMake's own fix leaves. Windows
-(windows-debug, CMake 3.31.6-msvc6), through tools/windows_build.sh: with
-plain execute_process, red the same way - "hung programs a;a2;b are still
-running after the call returned (of 3)", after CMake's own 41 s backstop.
-Reverted, green on both (20 s on Linux, 22.5 s on Windows), and green again
-on Windows after the red run, whose work directory, with the lock files the
-orphans had held, was removed: they had gone once the test let go.
+**Watched fail.**
+- Linux, CMake 3.31.8: with plain execute_process in glideslope_execute_process,
+  red on case 1 - "hung programs a;a2;b are still running after the call
+  returned (of 3)". With the leash's parent-gone handling taken out
+  (PR_SET_PDEATHSIG and the parent check; the stop handling kept), red on
+  case 3 - "hung programs e;e2 are still running 30 s after the call
+  returned (of 2)". With a plain execute_process planted in
+  server_flags.cmake, the coverage test red - "server_flags.cmake: 1 plain
+  execute_process"; and with server_planner_stations.cmake's include put
+  back after its inner branch, red - "leash.cmake is not included before its
+  first glideslope_execute_process".
+- Windows (windows-debug, CMake 3.31.6-msvc6), through
+  tools/windows_build.sh: with plain execute_process, red on case 1 the same
+  way, after CMake's own 41 s backstop. With the leash's wait on its
+  parent's handle taken out, red on case 3 - "its parent gone: hung programs
+  e;e2 are still running 30 s after the call returned", cases 1 and 2 green.
+- Each reverted and green on both, and green again on Windows after each red
+  run, whose work directory, with the lock files the left programs had
+  held, was removed: they had gone once the test let go.
 
-**Also run green on Linux debug**: the port, silence-timeout, closed-pipe
-and skip-or-fail checks that read every script, and nine converted
-multi-process tests (take-over at 100 ms, the impaired network at 100 ms,
-the weather, the hand-over with no model, the runways' fetch, a window
-client's server started again, the Taranaki DEM shot), and
-`compiles_clean_under_clang`.
+**Also run green on Linux debug**: the cheapest test of each of the 152
+scripts whose tests cost a minute or less on CI (one, the planner under the
+stations, hung on the late include above and was green once it moved), one
+test of each of the eight scripts whose include moved, the port,
+silence-timeout, closed-pipe and skip-or-fail checks that read every
+script, and `compiles_clean_under_clang`. On Windows, both new tests green
+(51 s).
