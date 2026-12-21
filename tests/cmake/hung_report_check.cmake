@@ -233,9 +233,10 @@ if(_rc EQUAL 0)
     message(FATAL_ERROR "nested: the script did not fail:\n${_said}")
 endif()
 expect(nested "the inner call's HUNG, 25 s less its limit"
-       "HUNG: 2 program\\(s\\) run together[^.]*within 15 s,[ \t\n]+what[ \t\n]+was[ \t\n]+left[ \t\n]+of[ \t\n]+this[ \t\n]+test's[ \t\n]+40[ \t\n]+s[ \t\n]+ctest[ \t\n]+TIMEOUT,[ \t\n]+less[ \t\n]+25[ \t\n]+s")
+       "did[ \t\n]+not[ \t\n]+all[ \t\n]+end[ \t\n]+within[ \t\n]+15[ \t\n]+s,[ \t\n]+what[ \t\n]+was[ \t\n]+left[ \t\n]+of[ \t\n]+this[ \t\n]+test's[ \t\n]+40[ \t\n]+s[ \t\n]+ctest[ \t\n]+TIMEOUT,[ \t\n]+less[ \t\n]+25[ \t\n]+s")
 expect(nested "the outer call's return, its own deadline not reached"
        "outer: its inner script ended 1, before the outer call's own deadline")
+expect(nested "the inner call's HUNG" "HUNG: 2 program\\(s\\) run together")
 if(_said MATCHES "HUNG: 1 program")
     message(FATAL_ERROR "nested: the outer call hung too, so the inner did not say first:\n${_said}")
 endif()
