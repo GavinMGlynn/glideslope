@@ -541,12 +541,22 @@ if(PLAIN)
     # 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
     # Before, counted as every input since her stay began, she was placed
     # -306 to +182 steps off under that load.
-    if(NOT _said MATCHES "begun on a word owing ([0-9]+) steps, her round trip ([0-9]+) steps")
-        message(FATAL_ERROR "the client did not count her join from what the server owed at "
-                            "her word and her round trip:\n${_said}")
+    # Where the server owed nothing at her word and her own count - her inputs
+    # since the input the word says
+    # applied - is within 12 steps of the server's figures, hers is flown:
+    # begun on her first word it is her round trip exactly, and the server's
+    # ping, one sample a second, was 7 steps long on a Windows runner.
+    # Either way the client says which.
+    if(_said MATCHES "begun on a word owing ([0-9]+) steps, her round trip ([0-9]+) steps")
+        message(STATUS "plain: the server's count, on a word owing ${CMAKE_MATCH_1} steps, her round "
+                       "trip ${CMAKE_MATCH_2}; her first words placed ${_placed} steps from it")
+    elseif(_said MATCHES "her own count, ([0-9]+) steps, within 12 of the server's ([0-9]+)")
+        message(STATUS "plain: her own count, ${CMAKE_MATCH_1} steps, within 12 of the "
+                       "server's ${CMAKE_MATCH_2}; her first words placed ${_placed} steps "
+                       "from it")
+    else()
+        message(FATAL_ERROR "the client did not say how it counted her join:\n${_said}")
     endif()
-    message(STATUS "plain: begun on a word owing ${CMAKE_MATCH_1} steps, her round trip "
-                   "${CMAKE_MATCH_2}; her first words placed ${_placed} steps from it")
     if(_placed LESS -6 OR _placed GREATER 6)
         message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
                             "began on, outside -6..+6:\n${_said}")

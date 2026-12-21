@@ -5157,10 +5157,33 @@ private:
         // (docs/status/
         // 2026-12-21-a-plain-predict-join-counts-what-the-server-owes-at-her-word.md).
         // A server that has not yet measured her round trip says none, and
-        // she is counted as before.
-        const bool on_plain_joining = law == nullptr && !wants_levers() && !plain_joined_ &&
-                                      plain_word_ &&
-                                      plain_word_->round_trip != glideslope::net::no_round_trip;
+        // she is counted as before. **Hers is flown where the server owed
+        // nothing at the word and the two counts agree within
+        // `plain_agree_steps`**: her own inputs since the input
+        // the word says applied are her round trip exactly where she begins
+        // on the first word with her, and the server's ping is one sample a
+        // second, with each end's loop in it - 33 steps through a 200 ms
+        // relay on a Windows runner, 7 more than her inputs' trip, placing
+        // her -7 and an F-35B's law 7 steps early (CI, 2026-12-21). Begun
+        // seconds late they differ by hundreds.
+        std::size_t own_count = 0;
+        for (std::size_t i = 0; i < before_.size(); ++i) {
+            if (began != before_.end() ? i >= from : before_[i].first > last_applied) {
+                ++own_count;
+            }
+        }
+        const long long server_count =
+            plain_word_ ? static_cast<long long>(plain_word_->owed) +
+                              static_cast<long long>(plain_word_->round_trip)
+                        : 0;
+        const bool plain_first = law == nullptr && !wants_levers() && !plain_joined_ &&
+                                 plain_word_ &&
+                                 plain_word_->round_trip != glideslope::net::no_round_trip;
+        const bool on_plain_joining =
+            plain_first &&
+            (plain_word_->owed > 0 ||
+             std::llabs(static_cast<long long>(own_count) - server_count) > plain_agree_steps);
+        const bool on_plain_first = plain_first && !on_plain_joining;
         if (law == nullptr && !wants_levers()) {
             plain_joined_ = true;
         }
@@ -5256,6 +5279,11 @@ private:
                           "; begun on a word owing %u steps, her round trip %u steps",
                           static_cast<unsigned>(plain_word_->owed),
                           static_cast<unsigned>(plain_word_->round_trip));
+            begun += line;
+        } else if (on_plain_first) {
+            std::snprintf(line, sizeof line,
+                          "; her own count, %zu steps, within %lld of the server's %lld",
+                          own_count, plain_agree_steps, server_count);
             begun += line;
         }
         begins_.emplace_back(begun);
@@ -5682,6 +5710,10 @@ private:
     };
     std::optional<PlainWord> plain_word_;
     bool plain_joined_ = false;
+    // How far her own count and the server's may differ and hers be flown:
+    // the ping's noise, a loop's frame at each end (7 steps on a Windows
+    // runner), and some.
+    static constexpr long long plain_agree_steps = 12;
     // Her count on her levers, from the newest word read
     // (frontend::JoinLeversCount).
     glideslope::frontend::JoinLeversCount levers_count_;
