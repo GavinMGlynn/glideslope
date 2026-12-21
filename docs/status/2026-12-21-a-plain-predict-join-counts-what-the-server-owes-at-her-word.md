@@ -2,8 +2,8 @@
 
 Phase 12a: "A command-line client that never asks for her levers". **Still
 open**: built as the owner decided on 2026-12-21 (the field, measured, to
-close on the bound), and 11 of 12 loaded joins were within 6 steps; the
-twelfth, +12, was not, so the item is not ticked (below).
+close on the bound). In 24 loaded joins, 21 were within 6 steps. Three
+were not: +12, -258 and +8 (below). So the item is not ticked.
 
 **What changed** (protocol 42, `2A` on the wire; gearstick's answer
 `474c44532a0401`):
@@ -68,6 +68,31 @@ A run that let steps slip after her word would be placed that much lower:
 the own motion's `slipped_into_input` says only what slipped before it; and
 a stall of the client's own machine before she is first placed puts her
 later, as run 4's did.
+
+**Measured again after the first draft CI** (Windows debug, a 200 ms
+relay, owed 0: the server's ping said 33 steps, her inputs' trip about 26,
+placed -7, and an F-35B's plain join flew her law 7 steps early -
+`an_f35b_at_her_combat_loading_has_a_stovl_law_on_both_ends_of_a_server_at_the_same_steps`
+red). **Her own count is flown where the server owed nothing at her word and
+it agrees with the server's figures within 12 steps**: begun on her first
+word it is her round trip exactly, and the server's ping is one sample a
+second with each end's loop in it. Six more loaded scene runs on Linux
+(twelve joins), and quiet:
+
+| runs | joins | count flown | placed |
+|---|---|---|---|
+| quiet, twice | 4 | the server's, then her own (owed 0, within 12) | 0, 0, 0, 0 |
+| loaded 7-9 (the server's count) | 6 | the server's | 0, +2, +2, +1, **-258**, -1 |
+| loaded 10-12 | 6 | the server's in 2, her own in 4 | +2, +5, **+8**, -1, -1, -1 |
+
+**The -258, named**: begun on a word owing 355 steps, she flew 381; the
+server then let 332 of those slip (owed 355 at 3.400 s, 26 at 3.467 s, its
+slips 1,548 to 1,880 in all) and never flew them. The figure says what is
+owed at the word, not what will be flown: a slip after her word is past any
+count made at it. **The +8** was her own count (246) flown within 12 of the
+server's (252) under load, owing 311. The rule was then narrowed to owing
+nothing, so the server's count, which would have placed her +2, is flown
+there now. Not re-run after the narrowing, beyond quiet.
 
 **Seen red**: with 20 steps too many counted (a deliberate bug), quiet, the
 scene failed at the new assertion: placed -21, "outside -6..+6". Reverted.
