@@ -5432,6 +5432,13 @@ add_test(NAME a_failing_download_step_is_tried_again_up_to_four_times
 # not give a shard a test half as long again as its 45 minutes. A test of the
 # workflows themselves checks that these presets are every preset they deal.
 # See cmake/ci_shards.cmake.
+# **A workflow's partial build for ctest builds the leash too**: nightly
+# 50924189499's macOS and held-up-unevenly jobs built only the programs their
+# tests name, and every test failed for want of glideslope_leash. See
+# cmake/partial_builds_build_the_leash.cmake.
+add_test(NAME every_partial_build_a_workflow_makes_for_ctest_builds_the_leash_too
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/partial_builds_build_the_leash.cmake)
 set(_ci_shard_presets linux-debug linux-release macos-debug macos-release
     windows-debug windows-release windows-clang)
 foreach(_preset IN LISTS _ci_shard_presets)
