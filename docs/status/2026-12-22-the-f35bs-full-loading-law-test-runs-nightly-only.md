@@ -35,8 +35,11 @@ stovl_law_by_step_check.cmake:
   alone at 1, not within what the server's first step on her selecting
   input 150 allows.
 
-One cause is taken, not shown: both runs had one word on one end alone just
-outside the allowance for the selection, both on macOS, at the same loading.
+One cause is taken, not shown. The two were on different ends, the
+prediction's law alone once and the server's once. But both were a single
+word with her law on one end alone, just outside the allowance for her
+selecting input, at the same loading, on macOS. So they read as the one end
+or the other running ahead at her selection, not as two faults.
 Her other four loadings stay on pull requests.
 
 **The plain s23 join's record, completed.** The 2026-12-22 file that moved
@@ -45,8 +48,9 @@ failures, both late after a stall. Main's scheduled run 50918423515
 (2026-12-21, after protocol 42 landed) failed it a third time and early:
 -7 against -6..+6 on her own count, 35 steps against the server's 40. Its
 nightly entry and plan item now name it. The PR runs 50717093774 and
-50762528174 failed it too, but on #579's branch before that pull request
-was finished, so they are not counted.
+50762528174 failed it too, but on #579's own branch, before protocol 42 was
+on main and before the commits that gave #579 its green run, so they are
+not counted against what landed.
 
 **What changed.**
 - tests/CMakeLists.txt: the full loading's test is labelled nightly.
