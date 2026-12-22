@@ -6,41 +6,65 @@
 # held-up-unevenly jobs, each test failed in 0.01 s, "glideslope_execute_process
 # needs GLIDESLOPE_LEASH".
 #
-# Read here: every `--target` build in .github/workflows/*.yml. One that
-# builds glideslope_server - the programs tests run together - must name
-# glideslope_leash as well. One that builds no server (the plan-speeds job's
-# glideslope_cli alone) runs no ctest and is counted, not held.
+# Read here: every `cmake --build` in .github/workflows/*.yml, a line
+# continued with a trailing `\` read as one with the next. One that names
+# targets (`--target X`, `--target=X`, `-t X`) must name glideslope_leash,
+# unless it is exempt below with its reason. A build of every target needs
+# nothing.
 #
 # Run: cmake -DROOT=<source> -P partial_builds_build_the_leash.cmake
 cmake_minimum_required(VERSION 3.28)
 
+# Exempt: a partial build in a job that runs no ctest, matched by its
+# targets.
+set(_exempt_targets "--target glideslope_cli$")
+set(_exempt_why "the plan-speeds job builds glideslope_cli alone and runs it, no ctest")
+
 file(GLOB _workflows "${ROOT}/.github/workflows/*.yml")
-set(_held 0)
-set(_counted 0)
+set(_builds 0)
+set(_partial 0)
+set(_exempt_seen 0)
 set(_problems "")
 foreach(_wf IN LISTS _workflows)
     get_filename_component(_name "${_wf}" NAME)
-    file(STRINGS "${_wf}" _lines REGEX "cmake --build .*--target ")
+    file(READ "${_wf}" _text)
+    # A `\` at a line's end continues it: read the two as one.
+    string(REGEX REPLACE "\\\\\n[ \t]*" " " _text "${_text}")
+    # One list item a line (a `;` in a line would split it: none is wanted).
+    string(REPLACE ";" "," _text "${_text}")
+    string(REPLACE "\n" ";" _lines "${_text}")
     foreach(_line IN LISTS _lines)
-        if(_line MATCHES "glideslope_server")
-            math(EXPR _held "${_held} + 1")
-            if(NOT _line MATCHES "glideslope_leash")
-                string(STRIP "${_line}" _line)
-                string(APPEND _problems "\n  ${_name}: ${_line}")
-            endif()
-        else()
-            math(EXPR _counted "${_counted} + 1")
+        if(NOT _line MATCHES "cmake --build ")
+            continue()
         endif()
+        math(EXPR _builds "${_builds} + 1")
+        if(NOT _line MATCHES "(--target[ =]|[ \t]-t[ \t])")
+            continue()
+        endif()
+        math(EXPR _partial "${_partial} + 1")
+        string(STRIP "${_line}" _line)
+        if(_line MATCHES "glideslope_leash")
+            continue()
+        endif()
+        if(_line MATCHES "${_exempt_targets}")
+            math(EXPR _exempt_seen "${_exempt_seen} + 1")
+            continue()
+        endif()
+        string(APPEND _problems "\n  ${_name}: ${_line}")
     endforeach()
 endforeach()
-# nightly.yml alone has two that build a server; a reading of fewer is broken.
-if(_held LESS 2)
-    message(FATAL_ERROR "read only ${_held} partial builds with a server in "
+# nightly.yml alone has three partial builds; a reading of fewer is broken.
+if(_partial LESS 3 OR _builds LESS 10)
+    message(FATAL_ERROR "read only ${_builds} builds, ${_partial} partial, in "
                         "${ROOT}/.github/workflows: the reading is broken")
 endif()
-if(_problems)
-    message(FATAL_ERROR "a partial build for ctest without glideslope_leash, so every test "
-                        "it runs fails:${_problems}")
+if(NOT _exempt_seen EQUAL 1)
+    string(APPEND _problems "\n  the exemption (${_exempt_why}) matched ${_exempt_seen} "
+                            "builds, not 1: mend it or take it out")
 endif()
-message(STATUS "${_held} partial builds with a server, each with the leash; "
-               "${_counted} without a server, running no ctest")
+if(_problems)
+    message(FATAL_ERROR "a partial build without glideslope_leash, so every test ctest runs "
+                        "after it fails:${_problems}")
+endif()
+message(STATUS "${_builds} builds read, ${_partial} of them partial: each with the leash "
+               "but 1 exempt, because ${_exempt_why}")
