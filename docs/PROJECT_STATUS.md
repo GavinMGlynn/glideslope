@@ -741,7 +741,10 @@ are the risks the phase order is built around:
   (2026-12-17); through a server a STOVL law flies her on both ends or on
   neither at every word her prediction is put right from, at every one of
   her five loadings, but for up to two words just after the prediction
-  makes hers, its selecting input not yet flown on the server (2026-12-19).
+  makes hers, its selecting input not yet flown on the server (2026-12-19);
+  at her full loading CI's macOS twice found one word in about 1,530 on
+  one end alone past that, cause not named, so that loading's test runs
+  nightly only (2026-12-22).
   Let go with no trim at 200 KCAS she is back on the path she had within
   10 s and holds it (2026-12-19). Her AI and autopilots still fly her
   stabilator directly; nothing holds her speed, so let go climbing she

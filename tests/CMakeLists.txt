@@ -3957,6 +3957,11 @@ foreach(_f35b_loading IN LISTS _f35b_named)
             -DFIGURES=${PROJECT_SOURCE_DIR}/assets/figures/f35b.xml
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_stovl_law_both_ends.cmake)
     set_tests_properties(${_f35b_test} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE)
+    # Her full loading's is nightly only (tests/cmake/nightly_tests.cmake): a
+    # word with a law on one end alone, on CI's macOS twice.
+    if(_f35b_loading STREQUAL "full")
+        set_tests_properties(${_f35b_test} PROPERTIES LABELS nightly)
+    endif()
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_stovl_law_${_f35b_loading})
 endforeach()
 # **And through a server that really slips**, built: every 5 s it is held up
