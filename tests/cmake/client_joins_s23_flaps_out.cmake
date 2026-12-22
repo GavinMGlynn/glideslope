@@ -568,12 +568,16 @@ if(PLAIN)
     # **Held to +12 where a stall came before she was placed**: a pass of a
     # quarter of a second or more (frontend::MachineStalls::from_s, the
     # server's net::most_steps_held) between the word she began on and the
-    # word that first placed her. Both joins placed past +6 so far had one,
-    # and both were +12, the measured worst: a 517 ms pass on a CI runner
-    # (job 157158456619, this scene's only failure on CI since protocol 42),
-    # 516 ms of it counted the client's CPU time - which on a virtual
-    # machine counts the machine not running it - and a 292 ms stall of the
-    # machine's beside 40 busy loops. A stall of the client's alone does not
+    # word that first placed her, as the client says it ("a stall", from
+    # the threshold it uses, so the two cannot part). All three joins placed
+    # past +6 so far had one, and all three were exactly +12, the measured
+    # worst - why 12 is not known: a 517 ms pass on a CI runner (job
+    # 157158456619, this scene's only failure on CI since protocol 42), 516
+    # ms of it counted the client's CPU time - which on a virtual machine
+    # counts the machine not running it - a 292 ms stall of the machine's
+    # beside 40 busy loops, and a 1,010 ms pass beside 20. A late error of
+    # +7 to +12 under a stall passes here; only a coarse one is shown red at
+    # both bounds. A stall of the client's alone does not
     # move her: built, 300 and 500 ms, she was placed -1 (her inputs are
     # sampled from the step each was flown from, the newest on time). So
     # the likelier cause is the machine stopping the server and relay with
@@ -582,16 +586,19 @@ if(PLAIN)
     # -6..+6 as before; the early side is never widened. Seen red under a
     # built 500 ms stall with her flying 20 steps late: +20 (docs/status/
     # 2026-12-22-a-plain-join-says-the-longest-pass-before-she-is-placed.md).
-    if(NOT _said MATCHES "known at the word for [0-9.]+ s; the longest pass between them ([0-9]+) ms")
+    if(NOT _said MATCHES "known at the word for [0-9.]+ s; the longest pass between them ([0-9]+) ms, (a stall|no stall) \\(a stall from ([0-9]+) ms\\)")
         message(FATAL_ERROR "the client did not say its longest pass before she was "
                             "placed:\n${_said}")
     endif()
     set(_pass_ms "${CMAKE_MATCH_1}")
+    set(_stall "${CMAKE_MATCH_2}")
+    set(_stall_from "${CMAKE_MATCH_3}")
     set(_late 6)
     set(_why "")
-    if(_pass_ms GREATER_EQUAL 250)
+    if(_stall STREQUAL "a stall")
         set(_late 12)
-        set(_why ", a stall: her client's longest pass before she was placed ${_pass_ms} ms")
+        set(_why ", a stall: her client's longest pass before she was placed ${_pass_ms} ms, "
+                 "a stall from ${_stall_from} ms")
     endif()
     message(STATUS "plain: placed ${_placed}, held to -6..+${_late}; the longest pass before "
                    "she was placed ${_pass_ms} ms")
