@@ -1,7 +1,10 @@
 ### The stations' wind steps within its bound for a week of nightlies, 2026-12-22
 
 Phase 12c: "A client under the stations' weather felt a step in the wind".
-**Done.** Its last missing part was the week of nightlies.
+**Done.** Its last missing part was the week of nightlies. The plan's
+text was cut to its five lines. The figures it gave (0.165 m/s found, the
+0.05 bound, 0.0014 m/s a step at worst after the fix, against 0.485 before)
+are in the 2026-12-08 status file.
 
 The fix (2026-12-08, `docs/status/2026-12-08-ground-arriving-in-flight-comes-in-over-seconds.md`)
 brings the ground's lift in over five seconds when a terrain tile arrives
@@ -11,7 +14,7 @@ runs on every pull request.
 
 **The week.** The nightly runs
 `a_client_flies_the_stations_around_it_the_nearers_weather_with_no_step_in_the_wind`
-five times in its Linux multi-process shards. It passed in every scheduled
+five times, in one shard (11 of 12) of its Linux multi-process repeat job. It passed in every scheduled
 nightly from 2026-12-15 to 2026-12-21, counted from each run's job logs:
 
 | nightly | run | passed | failed |
