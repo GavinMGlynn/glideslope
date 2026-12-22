@@ -3952,6 +3952,18 @@ public:
     // off past the 60). Once frames are drawn (`render`), as there.
     void pass(double local_s) {
         const double cpu_s = glideslope::platform::thread_cpu_s();
+        // **The longest pass between the word the prediction began on and
+        // the word that first placed it** (`begun_off_`), the machine's or
+        // its own: the sign of a machine stopped there, server and relay
+        // with it, which neither figure in the word she began on can see.
+        // She was placed +12 after a 517 ms pass on a CI runner (job
+        // 157158456619) and after a 292 ms stall of the machine's beside 40
+        // busy loops; a stall of this client's alone, built, did not move
+        // her (docs/status/
+        // 2026-12-22-a-plain-join-says-the-longest-pass-before-she-is-placed.md).
+        if (pass_at_s_ >= 0.0 && begun_step_ && !begun_off_) {
+            begun_longest_pass_s_ = std::max(begun_longest_pass_s_, local_s - pass_at_s_);
+        }
         if (rendered_s_ >= 0.0 && pass_at_s_ >= 0.0) {
             const double between = local_s - pass_at_s_;
             const double own = (cpu_s >= 0.0 && cpu_at_pass_s_ >= 0.0
@@ -4616,8 +4628,10 @@ public:
         if (begun_off_) {
             std::snprintf(line, sizeof line,
                           "prediction begun: its clocks' difference, first known, %lld steps "
-                          "from the word it began on, known at the word for %.3f s",
-                          static_cast<long long>(*begun_off_), begun_off_at_s_);
+                          "from the word it began on, known at the word for %.3f s; the "
+                          "longest pass between them %.0f ms",
+                          static_cast<long long>(*begun_off_), begun_off_at_s_,
+                          begun_longest_pass_s_ * 1000.0);
             lines.emplace_back(line);
         }
         // **Which asking the levers it began on answered**, by its number
@@ -4949,6 +4963,7 @@ private:
         // this (`begun_off_`).
         begun_step_.reset();
         begun_off_.reset();
+        begun_longest_pass_s_ = 0.0;
         if (law != nullptr) {
             begun_step_ = static_cast<std::int64_t>(
                 glideslope::frontend::server_steps_of(law->simulation_time_s));
@@ -5845,6 +5860,8 @@ private:
     std::optional<std::int64_t> begun_step_;
     std::optional<std::int64_t> begun_off_;
     double begun_off_at_s_ = 0.0;
+    // And the longest pass between the two, seconds (`pass`).
+    double begun_longest_pass_s_ = 0.0;
     // **And where she was**, against her pitch on the path flown, outside
     // the machine's stalls and not at an end of the steps kept, as the
     // error off the path is; with the worst at the placed step over those
