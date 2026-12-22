@@ -205,7 +205,9 @@ where it was -306 to +182, the three past it +12 (her own machine stalled),
 -258 (the owed steps slipped after her word) and +8 (her own count flown
 under load, by a rule since narrowed); after a stall before she is placed -
 likely the whole machine stopping, which was not built - she has been
-placed +12 late, on CI's runners too, and is held to that (2026-12-22) - in
+placed +12 late, on CI's runners too, and once +22 after a 997 ms pass,
+past that bound, so the scene runs nightly only until seven nights pass or
+the cause is named (2026-12-22) - in
 every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
