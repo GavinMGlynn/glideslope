@@ -3069,16 +3069,13 @@ The pipeline: its length, its caches and what it costs a pull request.
       night from 2026-09-28**; they now run in seven shards dealt by measured
       cost. *Verification: every shard of a dispatched nightly finishes inside
       its limit.* Done 2026-11-14: 70-86 of 120 minutes (run 43507588675).
-- [ ] **macOS shards are sized as if three tests ran at once; about 1.8
-      do**, so a shard estimated inside its limit ran 1.15 to 1.45 times
-      longer and was cut off (run 43571140116). *Verification (owner,
-      2026-12-12): macOS release's cost table measured again, nothing in it
-      unmeasured or stale, and no macOS shard cut off at its limit for a week
-      of runs on main.* The dealing already weighs a test that holds the
-      runner; over 141 macOS shards real time was 0.94 to 1.02 times the
-      estimate in the middle, as on every system, and the worst, 1.43, came
-      from 38 unmeasured tests. Table measured 2026-12-13, nothing in it
-      estimated or gone. Owed: the week, from this landing on main.
+- [x] **macOS shards are sized as if three tests ran at once; about 1.8
+      do**, so a shard estimated inside its limit was cut off (run
+      43571140116). *Verification (owner, 2026-12-12): macOS release's cost
+      table measured again, nothing in it unmeasured or stale, and no macOS
+      shard cut off at its limit for a week of runs on main.* Done
+      2026-12-22: 683 macOS test jobs on main since 2026-12-14, none cut off
+      (the longest 41.6 of 45 minutes); the table measured whole again.
 
 ---
 
