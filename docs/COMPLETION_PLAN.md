@@ -1806,6 +1806,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       the joining client flew her law on its own stick, not on what the
       server held her on. It is back on pull requests. The other two still
       need their seven nights or their own cause.
+- [ ] **The plain s23 join placed late under a stall comes back to pull
+      requests**: on CI its first words were placed +12 and then +22 late
+      after passes of 517 ms and 997 ms, past each bound, with the count in
+      her word right both times; it runs nightly only. *Verification: it
+      passes seven nights in a row and moves back, or its cause is named and
+      fixed.*
 - [x] **A client joining an F-35B on her key is told her brakes and her held
       selector** (2026-12-15, protocol 36): `GIVEN_STATE` now says the
       brakes and selector the server holds her on, and the command-line
