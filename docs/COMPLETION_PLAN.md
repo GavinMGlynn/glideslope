@@ -1809,9 +1809,15 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **The plain s23 join placed late under a stall comes back to pull
       requests**: on CI its first words were placed +12 and then +22 late
       after passes of 517 ms and 997 ms, past each bound, with the count in
-      her word right both times; it runs nightly only. *Verification: it
+      her word right both times, and once -7 early on Windows release; it
+      runs nightly only. *Verification: it
       passes seven nights in a row and moves back, or its cause is named and
       fixed.*
+- [ ] **The F-35B's STOVL law on both ends at her full loading comes back to
+      pull requests**: on CI's macOS one word in about 1,530 had her law on
+      one end alone, past what her selecting input allows (2026-12-19 and
+      12-20); it runs nightly only. *Verification: it passes seven nights in
+      a row and moves back, or its cause is named and fixed.*
 - [x] **A client joining an F-35B on her key is told her brakes and her held
       selector** (2026-12-15, protocol 36): `GIVEN_STATE` now says the
       brakes and selector the server holds her on, and the command-line
