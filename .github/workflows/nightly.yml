@@ -286,7 +286,7 @@ jobs:
       - name: Build what the network checks run
         run: |
           cmake --preset macos-debug -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
-          cmake --build --preset macos-debug --target glideslope_server glideslope_cli glideslope_impair glideslope_interpolation_check
+          cmake --build --preset macos-debug --target glideslope_server glideslope_cli glideslope_impair glideslope_interpolation_check glideslope_leash
       - name: Each network check, again and again
         shell: bash
         env:
@@ -440,7 +440,7 @@ jobs:
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
       - name: Build what the test runs
         shell: bash
-        run: cmake --build --preset ${{ matrix.preset }} --target glideslope_server glideslope_cli glideslope_impair
+        run: cmake --build --preset ${{ matrix.preset }} --target glideslope_server glideslope_cli glideslope_impair glideslope_leash
       - name: The test, five times
         shell: bash
         run: |
