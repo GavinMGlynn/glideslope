@@ -75,7 +75,10 @@ fi
 
 build_args=""
 if ((${#targets[@]})); then
-    build_args="--target ${targets[*]}"
+    # Every program a test script runs goes under glideslope_leash
+    # (tests/cmake/leash.cmake): built targets without it fail every test
+    # WINDOWS_TEST runs, at once, as nightly 50924189499's did.
+    build_args="--target ${targets[*]} glideslope_leash"
 fi
 batch="$(mktemp --suffix=.bat -p "$(wslpath "$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")")"
 cat > "$batch" <<EOF
