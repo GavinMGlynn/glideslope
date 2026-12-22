@@ -31,17 +31,32 @@ committed), 300 ms and 500 ms, she was placed -1 both times - her inputs are
 sampled from the step each was flown from, and the newest after the stall is
 on time. So the +12s come with the machine stopped - server and relay with
 her, which neither figure in her word can see - and the client's long pass is
-its sign of it. Not reproduced by stopping all three by hand.
+its sign of it - likely, not shown: a whole-machine stop was not built
+(stopping all three programs by hand was not run).
 
 **What changed.**
 - `glideslope_cli` says, with her clocks' difference first known, the longest
   pass between the word she began on and the word that first placed her,
   the machine's or its own ("the longest pass between them N ms").
-- The scene holds the late side to +12 where that pass was a quarter of a
-  second or more (`frontend::MachineStalls::from_s`), and says why when it
-  fails; otherwise -6..+6 as before. The early side is never widened. +12 is
-  the measured worst: every join placed past +6 so far had such a pass and
-  was +12 (CI's 517 ms; 2026-12-21's 292 ms machine stall; below, 1,010 ms).
+- The client also says whether that pass was a stall, against the threshold
+  it uses (`frontend::MachineStalls::from_s`, from `net::most_steps_held`:
+  250 ms), and the threshold itself; the scene reads that rather than its
+  own figure, so the two cannot part.
+- The scene holds the late side to +12 where the client said a stall, and
+  says why when it fails; otherwise -6..+6 as before. The early side is
+  unchanged.
+
+**The bound is the measured figure, and why it is 12 is not known.** Every
+join placed past +6 so far came out at exactly +12, after passes of 292 ms
+(2026-12-21's machine stall), 517 ms (CI) and 1,010 ms (below); a longer
+pass, 1,463 ms, placed her +2, and the other stalled joins +4 or less. So
+the size of the pass does not set the error, and +12 is held as measured,
+as the owner decided for this item (2026-12-21).
+
+**The blind spot.** Beside load, 16 of 20 joins had a pass of 250 ms or more,
+so under load the scene mostly holds +12: a real late error of +7 to +12
+under a stall would pass. Only a coarse error (the +20 bug, below) is shown
+red at both bounds.
 
 **Measured** (linux-debug, x86-64-v3, beside 20 busy loops, both plain
 scenes ten times, 20 joins, all green): placed -1 to +4 in 19, **+12 in one**

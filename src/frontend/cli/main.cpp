@@ -4629,9 +4629,13 @@ public:
             std::snprintf(line, sizeof line,
                           "prediction begun: its clocks' difference, first known, %lld steps "
                           "from the word it began on, known at the word for %.3f s; the "
-                          "longest pass between them %.0f ms",
+                          "longest pass between them %.0f ms, %s (a stall from %.0f ms)",
                           static_cast<long long>(*begun_off_), begun_off_at_s_,
-                          begun_longest_pass_s_ * 1000.0);
+                          begun_longest_pass_s_ * 1000.0,
+                          begun_longest_pass_s_ >= glideslope::frontend::MachineStalls::from_s
+                              ? "a stall"
+                              : "no stall",
+                          glideslope::frontend::MachineStalls::from_s * 1000.0);
             lines.emplace_back(line);
         }
         // **Which asking the levers it began on answered**, by its number
