@@ -20,6 +20,13 @@ steps, her round trip 25; her clocks' difference first known 22 steps from
 the word she began on, 401 steps caught up. The first is read in
 2026-12-22-a-plain-join-says-the-longest-pass-before-she-is-placed.md.
 
+**One cause, taken as such.** The two failures broke different bounds
+because #585 widened the bound between them. They are taken as one cause, not
+shown to be: both placed her late, both after the longest pass of her join
+(517 ms, 997 ms), and both with the count in her word right. That is what
+#585 named as the sign of the machine stopping, and no other late join has
+been seen.
+
 **What it refutes.** That file held the late side to +12 because every join
 placed past +6 had come out at exactly +12, whatever the pass's length. The
 +22 is the first past it, so the error is not a fixed +12, and its cause is
