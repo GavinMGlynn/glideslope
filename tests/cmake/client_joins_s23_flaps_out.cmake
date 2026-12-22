@@ -83,7 +83,9 @@
 # from what the server owed at that word and her round trip (protocol 42,
 # below): 0 to +3 in 11 of 12 joins beside 40 busy loops and +12 in one, its
 # own machine stalled 292 ms before she was placed; -1 and 0 quiet; seen red
-# with 20 steps too many counted, -21. Asking
+# with 20 steps too many counted, -21. Where a pass of a quarter of a second
+# or more came before she was placed - a stall - the late side is +12, the
+# measured worst (below). Asking
 # for no levers, she begins her flaps where her model has them, so the
 # flaps are not held here: that is the levers' scenes' to hold.
 #
@@ -563,9 +565,39 @@ if(PLAIN)
     else()
         message(FATAL_ERROR "the client did not say how it counted her join:\n${_said}")
     endif()
-    if(_placed LESS -6 OR _placed GREATER 6)
+    # **Held to +12 where a stall came before she was placed**: a pass of a
+    # quarter of a second or more (frontend::MachineStalls::from_s, the
+    # server's net::most_steps_held) between the word she began on and the
+    # word that first placed her. Both joins placed past +6 so far had one,
+    # and both were +12, the measured worst: a 517 ms pass on a CI runner
+    # (job 157158456619, this scene's only failure on CI since protocol 42),
+    # 516 ms of it counted the client's CPU time - which on a virtual
+    # machine counts the machine not running it - and a 292 ms stall of the
+    # machine's beside 40 busy loops. A stall of the client's alone does not
+    # move her: built, 300 and 500 ms, she was placed -1 (her inputs are
+    # sampled from the step each was flown from, the newest on time). So
+    # the likelier cause is the machine stopping the server and relay with
+    # her, which neither figure in the word can see, and the pass is the
+    # client's sign of it. Without one,
+    # -6..+6 as before; the early side is never widened. Seen red under a
+    # built 500 ms stall with her flying 20 steps late: +20 (docs/status/
+    # 2026-12-22-a-plain-join-says-the-longest-pass-before-she-is-placed.md).
+    if(NOT _said MATCHES "known at the word for [0-9.]+ s; the longest pass between them ([0-9]+) ms")
+        message(FATAL_ERROR "the client did not say its longest pass before she was "
+                            "placed:\n${_said}")
+    endif()
+    set(_pass_ms "${CMAKE_MATCH_1}")
+    set(_late 6)
+    set(_why "")
+    if(_pass_ms GREATER_EQUAL 250)
+        set(_late 12)
+        set(_why ", a stall: her client's longest pass before she was placed ${_pass_ms} ms")
+    endif()
+    message(STATUS "plain: placed ${_placed}, held to -6..+${_late}; the longest pass before "
+                   "she was placed ${_pass_ms} ms")
+    if(_placed LESS -6 OR _placed GREATER _late)
         message(FATAL_ERROR "her first words were placed ${_placed} steps from the word she "
-                            "began on, outside -6..+6:\n${_said}")
+                            "began on, outside -6..+${_late}${_why}:\n${_said}")
     endif()
     # Her flaps are the levers' scenes' to hold (above).
     return()

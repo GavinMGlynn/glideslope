@@ -203,7 +203,9 @@ owed at her word and her round trip (protocol 42, 2026-12-21): within 6
 steps on every quiet run and in 21 of 24 joins beside a loaded machine,
 where it was -306 to +182, the three past it +12 (her own machine stalled),
 -258 (the owed steps slipped after her word) and +8 (her own count flown
-under load, by a rule since narrowed) - in every
+under load, by a rule since narrowed); a stall of the machine before she is
+placed puts her up to +12 late, on CI's runners too, and is held there
+(2026-12-22) - in every
 aeroplane with flaps, said over their travel (protocol 26) (the Learjet's JSBSim table assertion there was her gear let
 down into the ground, since stopped by the squat switch; and a gear let
 down while she rests on her belly is held up, and comes down once she is
