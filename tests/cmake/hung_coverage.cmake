@@ -129,7 +129,8 @@ endforeach()
 # cases, each a child script of its own). A call added or taken away moves
 # these, and they are moved here with it, so that a reading that finds too
 # little or too much is never taken for clean.
-set(_want_scripts 219)
+# 220 scripts since partial_builds_build_the_leash.cmake (#586), which runs no programs.
+set(_want_scripts 220)
 set(_want_calls 139)
 set(_want_call_scripts 118)
 set(_want_exempt 1)
