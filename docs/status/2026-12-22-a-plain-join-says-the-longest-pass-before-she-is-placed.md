@@ -70,4 +70,12 @@ same bug under a built 500 ms stall: placed +20, "outside -6..+12, a stall".
 Reverted. A first try that widened the late side by the stall's own steps
 (+66 at 500 ms) passed that bug at +19, and was dropped for the measured +12.
 
+**The stall path, run on purpose** after the client came to say the stall
+itself (from the review of #585), quiet, with the same temporary 500 ms sleep
+in the client's loop between her word and her placement: alone, the client
+said "the longest pass between them 501 ms, a stall (a stall from 250 ms)",
+and the scene held her to -6..+12, placed 0, green. With the sleep and the
+20-step bug: the same "a stall", placed +19, red - "outside -6..+12, a stall:
+her client's longest pass before she was placed 501 ms". Both reverted.
+
 Traces: `scratchpad/plain-join-stall/` (`ci.log`, `busy/run*.log`).
