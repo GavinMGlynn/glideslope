@@ -1648,6 +1648,9 @@ foreach(_t IN LISTS GLIDESLOPE_UNIT_TESTS)
     set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
 set_tests_properties(${GLIDESLOPE_GUST_SWEEP_SEEDS} PROPERTIES LABELS gust_sweep)
+# Nightly only (tests/cmake/nightly_tests.cmake): github.com answered its
+# redirect with 429 on CI's macOS twice, in one run and its rerun.
+set_tests_properties(an_https_get_follows_redirects_to_the_file PROPERTIES LABELS nightly)
 # **Unit tests the cost tables have not measured yet**, each about a second
 # (1.25 s the most seen, the 32-station join on a debug runner, 2026-11-21):
 # costed so - an estimate of a release runner's seconds, twelve times that
