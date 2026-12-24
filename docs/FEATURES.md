@@ -101,10 +101,9 @@ the controls to an AI pilot whenever you like, then take them back.
 
 ## The world
 
-- **Anywhere on Earth.** `CORE`
-  Take off from any airfield and fly anywhere; nothing is fenced into a region.
-  *Not yet:* the ground is drawn only around where a flight starts; fly far
-  enough and there is sky beneath you.
+- **Anywhere on Earth.** `DONE`
+  Take off from any airfield and fly anywhere; nothing is fenced into a region,
+  and the ground is drawn wherever you fly.
 
 - **Real terrain and imagery with no account.** `DONE`
   The default scenery works the moment the simulator starts, with no sign-up and

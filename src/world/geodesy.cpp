@@ -1,5 +1,6 @@
 #include "world/geodesy.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -54,6 +55,51 @@ double distance(const Ecef& p, const Ecef& q) {
                      (p.z - q.z) * (p.z - q.z));
 }
 
+
+namespace {
+
+constexpr double mean_radius_m = 6371000.0;
+
+struct Unit {
+    double x, y, z;
+};
+
+Unit unit_of(const Geodetic& g) {
+    const double lat = g.latitude_deg * to_rad;
+    const double lon = g.longitude_deg * to_rad;
+    return {std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat)};
+}
+
+double angle_between(const Unit& a, const Unit& b) {
+    // atan2 of the cross product's length and the dot product: exact near 0.
+    const double cx = a.y * b.z - a.z * b.y;
+    const double cy = a.z * b.x - a.x * b.z;
+    const double cz = a.x * b.y - a.y * b.x;
+    return std::atan2(std::sqrt(cx * cx + cy * cy + cz * cz),
+                      a.x * b.x + a.y * b.y + a.z * b.z);
+}
+
+} // namespace
+
+double GreatCircle::length_m() const {
+    return mean_radius_m * angle_between(unit_of(from), unit_of(to));
+}
+
+Geodetic GreatCircle::at(double flown_m) const {
+    const double length = length_m();
+    if (length <= 0.0) {
+        return from;
+    }
+    const double f = flown_m / length;
+    const Unit a = unit_of(from);
+    const Unit b = unit_of(to);
+    const double omega = length / mean_radius_m;
+    const double wa = std::sin((1.0 - f) * omega) / std::sin(omega);
+    const double wb = std::sin(f * omega) / std::sin(omega);
+    const Unit p{wa * a.x + wb * b.x, wa * a.y + wb * b.y, wa * a.z + wb * b.z};
+    return {std::atan2(p.z, std::hypot(p.x, p.y)) * to_deg, std::atan2(p.y, p.x) * to_deg,
+            from.height_m + (to.height_m - from.height_m) * std::clamp(f, 0.0, 1.0)};
+}
 
 Ecef ned_to_ecef(const Geodetic& at, double north, double east, double down) {
     const double lat = at.latitude_deg * to_rad;

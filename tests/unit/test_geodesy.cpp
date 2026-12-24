@@ -220,3 +220,43 @@ GLIDESLOPE_TEST(a_local_velocity_becomes_the_same_velocity_in_the_earths_frame) 
     check(walked == 19 * 19,
           "19 latitudes by 19 longitudes were walked, not " + std::to_string(walked));
 }
+
+// **A route along a great circle**, as the terrain screen's eye flies one:
+// Sydney's airport to Melbourne's is 705 km on the sphere, every
+// place along it is that far from its ends between them, and the height goes
+// between its ends' as the distance does, and on past them along the circle.
+GLIDESLOPE_TEST(a_great_circle_from_sydney_to_melbourne_is_walked_end_to_end) {
+    const glideslope::world::GreatCircle way{{-33.9461, 151.1772, 10000.0},
+                                             {-37.6690, 144.8410, 2000.0}};
+    const double length = way.length_m();
+    check(std::abs(length - 705300.0) < 100.0,
+          "Sydney to Melbourne is " + std::to_string(length) + " m, not 705.3 km");
+    const auto apart = [](const glideslope::world::Geodetic& p,
+                          const glideslope::world::Geodetic& q) {
+        return glideslope::world::GreatCircle{p, q}.length_m();
+    };
+    int walked = 0;
+    for (int i = 0; i <= 100; ++i) {
+        const double flown = length * i / 100.0;
+        const glideslope::world::Geodetic here = way.at(flown);
+        check(std::abs(apart(way.from, here) - flown) < 0.01 &&
+                  std::abs(apart(here, way.to) - (length - flown)) < 0.01,
+              "a place along the way is as far from either end as flown, at " +
+                  std::to_string(i) + "%");
+        check(std::abs(here.height_m - (10000.0 - 8000.0 * i / 100.0)) < 1e-6,
+              "its height between its ends' at " + std::to_string(i) + "%");
+        ++walked;
+    }
+    check(walked == 101, "101 places were walked, not " + std::to_string(walked));
+    // Past either end, on along the same circle, at that end's height.
+    const glideslope::world::Geodetic before = way.at(-30000.0);
+    const glideslope::world::Geodetic after = way.at(length + 30000.0);
+    check(std::abs(apart(before, way.from) - 30000.0) < 0.01 &&
+              std::abs(apart(before, way.to) - (length + 30000.0)) < 0.01 &&
+              before.height_m == way.from.height_m,
+          "30 km before its start it is on along the circle, at its start's height");
+    check(std::abs(apart(after, way.to) - 30000.0) < 0.01 &&
+              std::abs(apart(after, way.from) - (length + 30000.0)) < 0.01 &&
+              after.height_m == way.to.height_m,
+          "30 km past its end it is on along the circle, at its end's height");
+}

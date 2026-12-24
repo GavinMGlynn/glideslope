@@ -11,9 +11,10 @@
 // **The open-data terrain is made here, not fetched.** Cesium Native streams
 // quantized-mesh terrain and 3D Tiles, and nothing serves the Copernicus DEM as
 // either; so its tiles come from a loader that builds each one from the DEM
-// (world/terrain_mesh.hpp): a quadtree over a region, every tile the same grid
-// of cells, down to the DEM's own spacing. A tile's geometric error is half its
-// cell size. It is coloured by height and slope (gfx/terrain_colour.hpp), or
+// (world/terrain_mesh.hpp): over the whole Earth, a quadtree in each of the
+// DEM's whole-degree cells, every tile the same grid of cells, down to the
+// DEM's own spacing, and nothing coarser than a cell; what is below the
+// horizon is not asked for. A tile's geometric error is half its cell size. It is coloured by height and slope (gfx/terrain_colour.hpp), or
 // draped with imagery - Cesium Native's raster overlays, each imagery tile a
 // texture on the GPU - lit by the slope.
 
@@ -76,8 +77,6 @@ struct TerrainOptions {
     Provider provider = Provider::open;
     std::string ion_token;
     std::string google_key;
-    // Where there is terrain.
-    world::GeoRectangle region;
     // Imagery draped on it, lit by the terrain's slope; without, the terrain
     // is tinted by height instead.
     std::optional<Imagery> imagery;
@@ -109,6 +108,12 @@ struct TerrainOptions {
     // - rather than only when the refusals happen to land in that order.
     // Whatever order Cesium Native asks in, and never held for ever.
     bool test_imagery_coarsest_first = false;
+    // **For that test: the open terrain drawn over one whole-degree cell
+    // alone**, its south and west, as the terrain screen drew before the
+    // terrain covered the Earth. The hold is for one root's imagery: over
+    // several cells each cell's coarsest is its own root, at levels of their
+    // own, and one held behind another's never settled.
+    std::optional<std::pair<int, int>> test_only_cell;
     // **For a test of that hold**: with it, the imagery's first fetches are
     // gathered until no more come and then asked for out of order - a
     // level-0 fetch first, coarser than the root tile's, and the rest deepest
@@ -124,14 +129,20 @@ struct TerrainOptions {
 
 inline constexpr int terrain_tile_cells = 32;
 
+// **The most the open terrain's tiles hold**, in bytes, before those out of
+// the view are let go: Cesium Native's cache, which counts each tile's model
+// and its imagery. The view's own tiles are kept whatever they come to.
+inline constexpr long long terrain_cached_bytes = 256LL * 1024 * 1024;
+
 // The finest spacing the terrain is built at, in degrees of latitude: the
 // DEM's.
 inline constexpr double terrain_finest_spacing_deg = 1.0 / 3600.0;
 
 class TerrainTiles {
 public:
-    // Terrain over `options.region`, drawn by `renderer`, with heights from
-    // `heights` - called on worker threads, never two calls at once.
+    // Terrain over the whole Earth, drawn by `renderer`, with heights from
+    // `heights` - called on worker threads, never two calls at once - for the
+    // open provider.
     TerrainTiles(Renderer& renderer, const TerrainOptions& options,
                  world::HeightSource heights);
     ~TerrainTiles();
@@ -158,6 +169,15 @@ public:
         // With imagery, tiles drawn in the last update whose imagery could
         // not be fetched: on the DEM's colours, as without imagery.
         std::size_t imagery_failed = 0;
+        // What Cesium Native holds loaded, in bytes (terrain_cached_bytes).
+        std::size_t bytes = 0;
+        // The open provider's: the level of the tile drawn in the last update
+        // where the middle of the view meets the ground - the ellipsoid - 0
+        // a whole-degree cell; none if none was, or the view meets none.
+        std::optional<std::size_t> at_centre;
+        // How much of what the last update's view needs is loaded, in percent,
+        // as Cesium Native counts it.
+        float load_progress = 0.0f;
     };
     Counts counts() const;
 

@@ -87,8 +87,15 @@ if(REFUSE_IMAGERY)
     set(_imagery on)
     set(_check_imagery "")
     set(_refuse --test-imagery-url "${REFUSED_AT}{TileMatrix}/{TileRow}/{TileCol}.jpg")
+    # **Over the eye's cell alone** (`--test-terrain-cell`), the wedge shot and
+    # the one without imagery it is held to, as the terrain screen drew before
+    # it drew the whole Earth: the hold is for one root's imagery, and over
+    # several cells each cell's coarsest is a root of its own.
+    set(_one_cell "")
     if(WEDGE)
-        list(APPEND _refuse --test-imagery-wedge)
+        list(APPEND _refuse --test-imagery-wedge --test-terrain-cell)
+        set(_one_cell --test-terrain-cell)
+        set(_check_imagery cell)
     endif()
     if(OUT_OF_ORDER)
         list(APPEND _refuse --test-imagery-out-of-order)
@@ -232,7 +239,7 @@ if(REFUSE_IMAGERY)
     set(_bare "${WORK}/terrain-imagery-refused-bare-${DRIVER}.bmp")
     glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size ${_size}
                             --screen terrain --at "${_eye}" --toward "${_summit}"
-                            --imagery off --shot "${_bare}"
+                            --imagery off ${_one_cell} --shot "${_bare}"
                     RESULT_VARIABLE _bare_rc OUTPUT_VARIABLE _bare_out ERROR_VARIABLE _bare_err
                     TIMEOUT ${_step_limit_s})
     glideslope_frame_step_ended("the shot without imagery" "${_bare_rc}" "${_bare_out}"
