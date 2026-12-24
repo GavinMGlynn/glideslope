@@ -65,6 +65,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -1424,9 +1425,20 @@ private:
         return "square " + std::to_string(south) + " " + std::to_string(west);
     }
     static std::optional<std::pair<int, int>> square_of(const std::string& named) {
+        constexpr std::string_view prefix = "square ";
+        if (named.rfind(prefix, 0) != 0) {
+            return std::nullopt;
+        }
+        const char* at = named.data() + prefix.size();
+        const char* end = named.data() + named.size();
         int south = 0;
         int west = 0;
-        if (std::sscanf(named.c_str(), "square %d %d", &south, &west) != 2) {
+        auto [after_south, south_error] = std::from_chars(at, end, south);
+        if (south_error != std::errc{} || after_south == end || *after_south != ' ') {
+            return std::nullopt;
+        }
+        auto [after_west, west_error] = std::from_chars(after_south + 1, end, west);
+        if (west_error != std::errc{} || after_west != end) {
             return std::nullopt;
         }
         return std::pair{south, west};
