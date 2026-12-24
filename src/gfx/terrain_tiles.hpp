@@ -129,6 +129,11 @@ struct TerrainOptions {
 
 inline constexpr int terrain_tile_cells = 32;
 
+// The most of a frame, in milliseconds, the open terrain spends finishing
+// tiles that arrived - a soft limit, Cesium Native's: past it, the rest
+// wait for the next frame.
+inline constexpr double terrain_main_thread_ms = 5.0;
+
 // **The most the open terrain's tiles hold**, in bytes, before those out of
 // the view are let go: Cesium Native's cache, which counts each tile's model
 // and its imagery. The view's own tiles are kept whatever they come to.

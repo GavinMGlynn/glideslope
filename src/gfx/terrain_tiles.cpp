@@ -1099,20 +1099,20 @@ public:
     }
 
     bool shouldExclude(const Tile& tile) const noexcept override {
-        if (!eye_) {
-            return false;
-        }
         const auto* region = std::get_if<BoundingRegion>(&tile.getBoundingVolume());
         if (region == nullptr) {
             return false;
         }
         constexpr double to_deg = 180.0 / 3.14159265358979323846;
         const GlobeRectangle& r = region->getRectangle();
-        return !world::seen_past_horizon(
-            *eye_,
-            {r.getSouth() * to_deg, r.getWest() * to_deg, r.getNorth() * to_deg,
-             r.getEast() * to_deg},
-            region->getMaximumHeight());
+        return hidden({r.getSouth() * to_deg, r.getWest() * to_deg, r.getNorth() * to_deg,
+                       r.getEast() * to_deg},
+                      region->getMaximumHeight());
+    }
+
+    // Whether nothing over `rectangle` as high as `highest_m` can be seen.
+    bool hidden(const world::GeoRectangle& rectangle, double highest_m) const noexcept {
+        return eye_ && !world::seen_past_horizon(*eye_, rectangle, highest_m);
     }
 
 private:
@@ -1137,10 +1137,12 @@ public:
               decltype(TerrainOptions::coarse_heights) coarse_heights, bool imagery,
               std::optional<std::pair<int, int>> only_cell,
               std::atomic<std::size_t>& failures, std::shared_ptr<WaitTimes> times,
-              std::shared_ptr<std::atomic<bool>> closing)
+              std::shared_ptr<std::atomic<bool>> closing,
+              std::shared_ptr<const HorizonExcluder> horizon)
         : heights_(std::move(heights)), coarse_heights_(std::move(coarse_heights)),
           imagery_(imagery), only_cell_(only_cell), failures_(failures),
-          times_(std::move(times)), closing_(std::move(closing)) {
+          times_(std::move(times)), closing_(std::move(closing)),
+          horizon_(std::move(horizon)) {
         while (leaf_level_ < deepest_possible_level &&
                1.0 / std::ldexp(1.0, static_cast<int>(leaf_level_)) / terrain_tile_cells >
                    terrain_finest_spacing_deg * 1.0000001) {
@@ -1293,6 +1295,21 @@ public:
             if (!square) {
                 return {{}, TileLoadResultState::Failed};
             }
+            // **A square's cells are made once it can be seen.** Cesium
+            // Native makes a tile's children as it updates it, before it
+            // culls it, and it updates every child of the Earth: every
+            // square's hundred cells, 64,800 tiles, were made on the first
+            // frame - 60 ms of it, and frames of 45 to 71 ms around a
+            // hand-over, past its 20 fps (CI's release builds). Asked again
+            // on each update until then, at the cells' own loose height.
+            if (horizon_ &&
+                horizon_->hidden({static_cast<double>(square->first),
+                                  static_cast<double>(square->second),
+                                  static_cast<double>(square->first + square_deg),
+                                  static_cast<double>(square->second + square_deg)},
+                                 9000.0)) {
+                return {{}, TileLoadResultState::RetryLater};
+            }
             // A square's cells, each the root of a quadtree.
             children.reserve(square_deg * square_deg);
             for (int dy = 0; dy < square_deg; ++dy) {
@@ -1393,6 +1410,7 @@ private:
     std::atomic<std::size_t>& failures_;
     std::shared_ptr<WaitTimes> times_;
     std::shared_ptr<std::atomic<bool>> closing_;
+    std::shared_ptr<const HorizonExcluder> horizon_;
     std::mutex mutex_;
     uint32_t leaf_level_ = 0;
 };
@@ -1494,6 +1512,20 @@ int base_colour_image(const CesiumGltf::Model& gltf,
 }
 
 // Reads a vertex colour accessor of any type glTF allows into linear RGBA.
+// **A tile's draws, once it has them.** Its render resources are what
+// prepareInMainThread made only once it is Done: before, they are what the
+// load thread made (a LoadedTile), and with the main thread's loading
+// limited (terrain_main_thread_ms) Cesium Native gives such tiles out to be
+// drawn - read as draws, a mesh id out of nothing.
+DrawnTile* drawn_tile_of(const Tile& tile) {
+    if (tile.getState() != Cesium3DTilesSelection::TileLoadState::Done) {
+        return nullptr;
+    }
+    const auto* content = tile.getContent().getRenderContent();
+    return content == nullptr ? nullptr
+                              : static_cast<DrawnTile*>(content->getRenderResources());
+}
+
 bool read_colours(const CesiumGltf::Model& model, int32_t accessor,
                   std::vector<Vertex>& vertices) {
     using CesiumGltf::AccessorView;
@@ -2005,10 +2037,7 @@ public:
     // prepareRasterInMainThread made - and the terrain tile, whose are the
     // draws.
     static DrawnTile* drawn_of(const Tile& tile) {
-        const auto* content = tile.getContent().getRenderContent();
-        return content == nullptr
-                   ? nullptr
-                   : static_cast<DrawnTile*>(content->getRenderResources());
+        return drawn_tile_of(tile);
     }
     void
     attachRasterInMainThread(const Tile& tile, int32_t coordinates,
@@ -2454,6 +2483,12 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         // the Nullarbor built the 300 cells of the four squares around it,
         // behind the eye and 950 km off, waiting 61 s for them.
         tileset_options.preloadSiblings = false;
+        // **A frame finishes as many tiles as fit in this**, and the rest
+        // wait for the next. Unbounded, Cesium Native finishes every tile
+        // that arrived within the update - their meshes made and imagery
+        // mapped, 2 to 3 ms each - and twenty arriving at once made a frame
+        // of 56 ms around a hand-over, past its 20 fps.
+        tileset_options.mainThreadLoadingTimeLimit = terrain_main_thread_ms;
         // **A cell is drawn as soon as it is loaded.** Past this many tiles
         // loading beneath one, Cesium Native draws that one in their place -
         // here the empty Earth, so nothing at all was drawn until hundreds
@@ -2469,7 +2504,8 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         auto loader = std::make_unique<DemLoader>(std::move(heights),
                                                   options.coarse_heights, impl_->imagery,
                                                   options.test_only_cell, impl_->failures,
-                                                  impl_->times, impl_->closing);
+                                                  impl_->times, impl_->closing,
+                                                  impl_->horizon);
         std::unique_ptr<Tile> root = loader->make_root();
         impl_->tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(
             externals, std::move(loader), std::move(root), tileset_options);
@@ -3105,11 +3141,7 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
     impl_->counts.without_imagery = 0;
     impl_->counts.imagery_failed = 0;
     for (const auto& tile : result->tilesToRenderThisFrame) {
-        const auto* content = tile->getContent().getRenderContent();
-        if (content == nullptr) {
-            continue;
-        }
-        auto* drawn = static_cast<DrawnTile*>(content->getRenderResources());
+        DrawnTile* drawn = drawn_tile_of(*tile);
         if (drawn == nullptr) {
             continue;
         }

@@ -211,11 +211,7 @@ int main(int argc, char** argv) {
     at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     at.sin_port = 0;
     if (::bind(listening, reinterpret_cast<const sockaddr*>(&at), sizeof at) != 0 ||
-        // As deep as the system allows: it answers one at a time, and a
-        // client asking a burst at once - a terrain's imagery over the whole
-        // Earth - past a backlog of 16 was refused on Windows (WinHTTP 12029),
-        // where Linux has it try again.
-        ::listen(listening, SOMAXCONN) != 0) {
+        ::listen(listening, 16) != 0) {
         return refuse("cannot listen on the loopback address");
     }
     socklen_t size = sizeof at;

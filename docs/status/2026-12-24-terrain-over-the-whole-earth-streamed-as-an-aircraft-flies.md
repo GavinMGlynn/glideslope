@@ -44,6 +44,24 @@ screen); fly out of them and there was sky below.
   the 300 cells of the four squares around it, behind the eye and 950 km
   off, in 62 s. With siblings not preloaded: 62 cells, 20 s, the same 151
   tiles drawn and the frame byte for byte the same.
+- **A frame does not pay for the whole Earth.** The full CI run's release
+  builds found frames of 97 to 139 ms around a hand-over, the terrain's
+  update nearly all of it, past the 20 fps its bound is claimed at (five
+  jobs). Two causes, measured here with timers in the update (Linux
+  release): Cesium Native makes a tile's children as it updates it, before
+  culling it, and it updates every child of the Earth, so all 648 squares
+  made their 100 cells on the first frame - 64,800 tiles, 60 ms; a square
+  now makes its cells only once something on it as high as 9,000 m could
+  be seen (the horizon's own test), and says try later until then. And
+  Cesium Native finished every tile that arrived within the update, 2 to
+  3 ms each, twenty at once making a frame of 56 ms; now 5 ms of a frame at
+  most (`terrain_main_thread_ms`), the rest the next. The hand-over test's
+  frames: 46 to 100 ms before, 18 ms with both, terrain 9 to 12 ms of it.
+- **A tile is drawn only once it is Done.** With the main thread's loading
+  limited, Cesium Native gives out to be drawn tiles whose main-thread part
+  has not run, their resources still the load thread's: read as draws, a
+  mesh id out of nothing (std::out_of_range in the renderer, every run).
+  Both readers of a tile's draws now ask its state first.
 - **A closing tileset builds nothing more**: each build queued behind the
   DEM reads its cell's blocks over the network, and the closing waited for
   them all (a quit 6.2 s after it was asked, past its test's 2 s; two
@@ -136,13 +154,14 @@ either end on along the circle; red with the slerp's weights swapped.
   tiles loading beneath one, so the cell is drawn in their place as it was:
   with the limit lifted its imagery was never asked for (the out-of-order
   test, red at 121 s with it lifted; 6.5 s on main and with it kept). The
-  refusals in whatever order, and late, run over the whole Earth and pass.
-- **The HTTP stub listens as deep as the system allows** (it listened 16
-  deep). Over the whole Earth the late refusals' test asks a burst of
-  imagery at once, and on Windows each past the backlog was refused
-  (WinHTTP 12029, where Linux has it try again): the root's imagery never
-  settled, the hold's backstop let it go at 120 s, and the test was red on
-  CI's Windows debug and here. Green here with it, 124 s.
+  refusals in whatever order run over the whole Earth and pass.
+- **The late refusals' test draws one cell too**, as the wedge tests do. Its
+  imagery is refused by a port nothing listens on, and over the whole Earth
+  its hold waited for the coarsest imagery of every cell in view to settle,
+  each refusal seconds long on Windows (WinHTTP 12029): the hold's backstop
+  let the held fetches go at 120 s, and it was red on CI's Windows debug and
+  release. A deeper listen backlog for the HTTP stub was tried first and
+  taken out: this test uses no stub, and one green run with it was chance.
 - "The root tile's imagery settled", which let the wedge's held fetches go,
   is now that of every topmost tile with imagery, each settled on one of
   its imagery tiles, as the root's was.
