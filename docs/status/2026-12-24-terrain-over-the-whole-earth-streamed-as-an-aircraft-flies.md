@@ -1,0 +1,97 @@
+# Terrain over the whole Earth, streamed as an aircraft flies (2026-12-24)
+
+Phase 15's first item. Before, the client drew the open terrain over the nine
+whole-degree cells around where a flight started (one cell on the terrain
+screen); fly out of them and there was sky below.
+
+## What now works
+
+- **The open terrain covers the whole Earth.** One tile for each of the DEM's
+  whole-degree cells, a quadtree in each down to the DEM's own spacing, as each
+  cell was drawn before (`gfx/terrain_tiles.cpp`, `DemLoader`). Above the
+  cells there are only empty tiles - the Earth and its 648 ten-degree squares -
+  refined whatever the view. **Nothing coarser than a cell is built**: a
+  hemisphere's tile would read some three hundred cells' overviews, 300 KB
+  each (GLO-30's coarsest overview is 450 by 450), and REQUIREMENTS 4.1 has
+  the DEM read, never converted or hosted. A coarse global grid made from the
+  DEM and hosted was considered and not done for that reason. A cell's tile
+  is coarse enough from about 400 km on a 1,080-row frame.
+- **What is below the horizon is never asked for** (`HorizonExcluder`, a
+  Cesium Native tile excluder): a tile is excluded when no point of it at the
+  highest its bounds allow can be seen past the WGS84 ellipsoid shrunk 1,000 m,
+  under any ground there is. Exact for the ellipsoid: in coordinates scaled by
+  its semi-axes the shrunk ellipsoid is the unit sphere, and the nearest
+  direction to the eye over the tile's rectangle is found on it, latitudes
+  made reduced ones, with 2 mrad of slack for a point raised along its normal.
+- **What the tiles hold is bounded**: Cesium Native's cache lets go of tiles
+  out of the view past 256 MiB (`gfx::terrain_cached_bytes`).
+- **Terrain streams outside a shot.** Found on the way: an update that was
+  not a shot's complete wait asked for its tiles and never took up what the
+  workers had finished (no `dispatchMainThreadTasks`, no accessor tick), so
+  outside a shot's wait no tile ever arrived. Each update now takes them up.
+  And past 20 tiles loading beneath one, Cesium Native draws that one in
+  their place - here the empty Earth - so `loadingDescendantLimit` is lifted
+  for the open terrain, and a cell is drawn as soon as it loads.
+- **Empty tiles are made where they stay.** A tile with empty content holds a
+  reference to itself, and one moved from let its reference go into the
+  tileset's unload queue while it was a temporary on the stack
+  (AddressSanitizer, stack-use-after-return): reserved whole and built in place.
+- **The imagery tests' holds** were keyed on "the root tile's" imagery; the
+  root is now empty, so they key on the topmost tiles with imagery, every
+  cell made so far, and the wedge walk skips empty ancestors as Cesium
+  Native's own does.
+- **`--route LAT,LON,HEIGHT`** (`--route-step METRES`, 500) flies the terrain
+  screen's eye from `--at` along the great circle (`world::GreatCircle`),
+  looking at the ground 30 km ahead, moving on from each place once a tile is
+  drawn where the middle of the view meets the ground, and says what it drew.
+  A place with none for 600 s is given up and fails the run.
+
+## Verification
+
+`an_eye_flown_from_sydney_to_melbourne_sees_terrain_all_the_way_on_vulkan`
+(`tests/cmake/terrain_route.cmake`): Sydney's airport to Melbourne's, 705.3 km
+at 10,000 m, 320x240, imagery off. Linux debug, here:
+
+- 1,412 of 1,412 places, terrain drawn where the eye looked at each: 1,199 at
+  level 0 (a whole cell), 115 at 1, 58 at 2, 40 at 3;
+- 70 of 1,482 frames waited for it, the longest 0.5 s, at the start;
+- the tiles held 6.3 MB at most, of 256 MiB - 16.3 MB in another run - so
+  the cache's bound is never reached on this route and its letting go is not
+  exercised by it; the process held 1,019 to 1,064 MiB at most (sanitized),
+  of the test's 2,048.
+
+The waits vary: one run waited 12,076 of 13,488 frames, the longest 43.5 s at
+658.5 km, the cell ahead waiting its turn behind the horizon's, which are
+built one at a time (the DEM is not thread-safe). How fast terrain arrives is
+said, not judged: the test holds that it is there all the way.
+
+Seen red: with the tiles cut back to the 3x3 cells around Sydney, as before,
+the route is given up 106.5 km on, nothing drawn where the eye looked for
+600 s. With MAX_MEMORY_MIB 500, red on the process's 1,064 MiB.
+
+`a_great_circle_from_sydney_to_melbourne_is_walked_end_to_end` (unit): 101
+places along the way each as far from its ends as flown, and 30 km past
+either end on along the circle; red with the slerp's weights swapped.
+
+## Tests changed with it
+
+- The Taranaki frame tests' ray-cast (`glideslope_terrain_check`) runs over
+  the whole Earth, as the client draws: both pass.
+- **The memory test settles on an event.** With frames now taking their
+  tiles up, the terrain streams in during its ten thousand frames and the
+  memory rose until about frame 3,000, past its fixed settling at 1,000
+  (123 MiB, against 64). The client says when its view's terrain has all
+  loaded, and the test judges from the first sample after that and frame
+  1,000: loaded at frame 4,263 here, 37 MiB from 4,500 on.
+- **The imagery wedge tests draw one cell** (`--test-terrain-cell`, and the
+  check's `cell`): their hold is for one root's imagery, and over several
+  cells each cell's coarsest imagery is a root of its own, at a level of its
+  own; one held behind another's never settled, and the hold's backstop
+  fired at 120 s. Over one cell they keep Cesium Native's default limit on
+  tiles loading beneath one, so the cell is drawn in their place as it was:
+  with the limit lifted its imagery was never asked for (the out-of-order
+  test, red at 121 s with it lifted; 6.5 s on main and with it kept). The
+  refusals in whatever order, and late, run over the whole Earth and pass.
+- "The root tile's imagery settled", which let the wedge's held fetches go,
+  is now that of every topmost tile with imagery, each settled on one of
+  its imagery tiles, as the root's was.

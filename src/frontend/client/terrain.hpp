@@ -1,7 +1,7 @@
 #pragma once
 
-// The open-data terrain the client draws: the Copernicus DEM over a region of
-// whole-degree cells, through Cesium Native.
+// The open-data terrain the client draws: the Copernicus DEM over the whole
+// Earth, through Cesium Native.
 
 #include "gfx/renderer.hpp"
 #include "gfx/terrain_tiles.hpp"
@@ -9,14 +9,12 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <utility>
 
 namespace glideslope::client {
 
-// The whole-degree cells within `radius` cells of the one holding a latitude
-// and longitude, as one rectangle.
-world::GeoRectangle cells_around(double latitude_deg, double longitude_deg, int radius);
-
-// Terrain over `region`, drawn by `renderer`, from the DEM's tiles and the geoid
+// Terrain over the whole Earth, drawn by `renderer`, from the DEM's tiles and the geoid
 // in `cache` - fetched there when missing - with the coverage in `data`, and
 // with the open imagery on it, or tinted by height. Its DEM is its own, not
 // shared with the simulation's: tiles are made on worker threads. Imagery
@@ -28,21 +26,21 @@ world::GeoRectangle cells_around(double latitude_deg, double longitude_deg, int 
 // `imagery_url`, a template in place of the open imagery's own, and
 // `imagery_coarsest_first` (gfx::TerrainOptions::test_imagery_coarsest_first)
 // `imagery_out_of_order` (gfx::TerrainOptions::test_imagery_out_of_order) and
-// `imagery_late` (gfx::TerrainOptions::test_imagery_late).
+// `imagery_late` (gfx::TerrainOptions::test_imagery_late), and `only_cell`
+// (gfx::TerrainOptions::test_only_cell).
 std::unique_ptr<gfx::TerrainTiles>
 open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
-             const std::filesystem::path& cache, const world::GeoRectangle& region,
-             bool imagery, gfx::Provider provider, const std::string& imagery_url = {},
+             const std::filesystem::path& cache, bool imagery, gfx::Provider provider, const std::string& imagery_url = {},
              bool imagery_coarsest_first = false, bool imagery_out_of_order = false,
-             bool imagery_late = false);
+             bool imagery_late = false,
+             std::optional<std::pair<int, int>> only_cell = std::nullopt);
 
-// Terrain over `region` for `provider`, as above, but for measuring rather
+// Terrain for `provider`, as above, but for measuring rather
 // than drawing: no imagery is draped on it, because what is being asked of it
 // is where its surface is and not what colour.
 std::unique_ptr<gfx::TerrainTiles> open_terrain_to_measure(
     gfx::Renderer& renderer, const std::filesystem::path& data,
-    const std::filesystem::path& cache, const world::GeoRectangle& region,
-    gfx::Provider provider);
+    const std::filesystem::path& cache, gfx::Provider provider);
 
 // The ground's height at a place, above sea level and the geoid's there, from
 // the same DEM and geoid.

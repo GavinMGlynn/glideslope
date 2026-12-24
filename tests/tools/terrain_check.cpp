@@ -2,14 +2,15 @@
 //
 //   glideslope_terrain_check FRAME.bmp REFERENCE.bmp DIFFERENCE.bmp
 //                            LAT,LON,HEIGHT LAT,LON,HEIGHT CACHE DATA
-//                            [imagery | visibility=METRES]
+//                            [imagery | visibility=METRES | cell]
 //
 // FRAME is what `glideslope --screen terrain --at EYE --toward TARGET --shot`
 // wrote. This makes the reference frame of the same view without Cesium Native,
 // the tiles, the meshes or the GPU: a ray from the eye through every pixel's
 // centre, marched through the Copernicus DEM - the tiles and geoid in CACHE,
-// the coverage in DATA - over the same region, the whole-degree cell the eye is
-// in, until it meets the ground. The pixel is the sky's colour if it meets
+// the coverage in DATA - over the whole Earth, as the client draws it, or with
+// `cell` over the eye's whole-degree cell alone (`--test-terrain-cell`) - until
+// it meets the ground or rises past any. The pixel is the sky's colour if it meets
 // none; if it does, the terrain's colour there (gfx/terrain_colour.hpp), from
 // the DEM's height and its slope over 30 m - or, with `imagery`, that slope's
 // light times the open imagery at that place, fetched from the imagery service
@@ -197,7 +198,7 @@ std::optional<Hit> cast(Ground& ground, const Region& region, const Ecef& eye,
         const Geodetic g = at(t);
         if (!region.holds(g) || g.height_m > 9000.0) {
             // Out of the region, or above any ground: rays go straight, and
-            // over a region this size neither comes back.
+            // neither comes back.
             return std::nullopt;
         }
         const double above = clearance(g);
@@ -374,10 +375,11 @@ int main(int argc, char** argv) {
         }
     }
     const bool hazy = visibility > 0.0;
-    if (argc != 8 && !with_imagery && !hazy) {
+    const bool one_cell = option == "cell";
+    if (argc != 8 && !with_imagery && !hazy && !one_cell) {
         std::fputs(
             "usage: glideslope_terrain_check FRAME.bmp REFERENCE.bmp DIFFERENCE.bmp "
-            "EYE TARGET CACHE DATA [imagery | visibility=METRES]\n",
+            "EYE TARGET CACHE DATA [imagery | visibility=METRES | cell]\n",
             stderr);
         return 2;
     }
@@ -396,10 +398,12 @@ int main(int argc, char** argv) {
         std::string(std::istreambuf_iterator<char>(coverage_file), {}));
     const glideslope::world::Geoid geoid =
         glideslope::world::egm2008_geoid(cache, glideslope::world::http_fetch());
-    // The cell the eye is in, as the client's terrain screen draws.
+    // The whole Earth, as the client's terrain screen draws; with `cell`, the
+    // eye's whole-degree cell alone, as it draws with --test-terrain-cell.
     const double south = std::ceil(eye.latitude_deg) - 1.0;
     const double west = std::floor(eye.longitude_deg);
-    const Region region{south, west, south + 1.0, west + 1.0};
+    const Region region = one_cell ? Region{south, west, south + 1.0, west + 1.0}
+                                   : Region{-90.0, -180.0, 90.0, 180.0};
 
     // The same camera the client makes.
     glideslope::gfx::Camera camera = glideslope::gfx::look_at(

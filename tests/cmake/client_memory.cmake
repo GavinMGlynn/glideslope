@@ -26,7 +26,12 @@
 # so the frames sampled are the ten thousand before it.
 #
 # **The bound.** The terrain, Cesium Native's caches and the driver's pools
-# grow while the view settles in; by frame 1,000 they have. From there on the
+# grow while the view settles in: until its terrain has all arrived, which the
+# client says ("the view's terrain all loaded"), and frame 1,000 at the
+# earliest. Since 2026-12-24 the frames take their tiles up as they arrive -
+# before, none arrived outside the shot's wait - and the view's took until
+# frame 3,000 or so here; a fixed frame would judge growth that is the
+# terrain arriving on a slow machine. From the first sample after both on, the
 # highest sample may be at most MAX_GROWTH_MIB, 64 MiB, above the lowest - the
 # lowest, not the one at frame 1,000, so a sample that happened to catch a
 # peak cannot hide growth after it. Without the renderer's wait on the frame
@@ -77,6 +82,21 @@ endif()
 if(NOT CMAKE_MATCH_2 EQUAL _shot_frame)
     message(FATAL_ERROR "the shot was of frame ${CMAKE_MATCH_2}, not ${_shot_frame}")
 endif()
+
+# Settled from the frame the view's terrain all loaded, if after frame 1,000;
+# never loaded is never settled, and fails.
+if(NOT _out MATCHES "glideslope: frame ([0-9]+), the view's terrain all loaded")
+    message(FATAL_ERROR "the view's terrain never all loaded in ${_frames} frames:\n${_out}")
+endif()
+if(CMAKE_MATCH_1 GREATER _settled)
+    math(EXPR _settled "(${CMAKE_MATCH_1} + ${_every} - 1) / ${_every} * ${_every}")
+endif()
+if(_settled GREATER _frames)
+    message(FATAL_ERROR "the view's terrain loaded at frame ${CMAKE_MATCH_1}, too late to "
+                        "judge the memory before frame ${_frames}")
+endif()
+message(STATUS "the view's terrain all loaded at frame ${CMAKE_MATCH_1}; settled from "
+               "frame ${_settled}")
 
 # Every sample, frame 1 and each 500th to 10,000: 21 of them, each read.
 math(EXPR _expected "${_frames} / ${_every} + 1")

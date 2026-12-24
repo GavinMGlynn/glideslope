@@ -20,15 +20,6 @@
 
 namespace glideslope::client {
 
-world::GeoRectangle cells_around(double latitude_deg, double longitude_deg,
-                                 int radius) {
-    // A whole-degree latitude belongs to the cell below it, as in the DEM.
-    const double south = std::ceil(latitude_deg) - 1.0;
-    const double west = std::floor(longitude_deg);
-    return {std::max(-90.0, south - radius), west - radius,
-            std::min(90.0, south + 1.0 + radius), west + 1.0 + radius};
-}
-
 namespace {
 
 // A DEM and geoid of its own, and the time its files took to fetch over the
@@ -98,20 +89,18 @@ world::GroundHeight flown_ground_at(const std::filesystem::path& data,
 
 std::unique_ptr<gfx::TerrainTiles> open_terrain_to_measure(
     gfx::Renderer& renderer, const std::filesystem::path& data,
-    const std::filesystem::path& cache, const world::GeoRectangle& region,
-    gfx::Provider provider) {
-    return open_terrain(renderer, data, cache, region, false, provider);
+    const std::filesystem::path& cache, gfx::Provider provider) {
+    return open_terrain(renderer, data, cache, false, provider);
 }
 
 std::unique_ptr<gfx::TerrainTiles>
 open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
-             const std::filesystem::path& cache, const world::GeoRectangle& region,
-             bool imagery, gfx::Provider provider, const std::string& imagery_url,
-             bool imagery_coarsest_first, bool imagery_out_of_order, bool imagery_late) {
+             const std::filesystem::path& cache, bool imagery, gfx::Provider provider, const std::string& imagery_url,
+             bool imagery_coarsest_first, bool imagery_out_of_order, bool imagery_late,
+             std::optional<std::pair<int, int>> only_cell) {
     const std::shared_ptr<Ground> ground = open_ground(data, cache);
 
     gfx::TerrainOptions options;
-    options.region = region;
     options.provider = provider;
     // The user's own, read at run time and never in the repository.
     options.ion_token = platform::cesium_ion_token();
@@ -125,6 +114,7 @@ open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
         options.test_imagery_out_of_order = imagery_out_of_order;
         options.test_imagery_late = imagery_late;
     }
+    options.test_only_cell = only_cell;
     // Named apart from the downloads, so that two programs sharing this
     // directory do not share one SQLite file. See platform/paths.hpp.
     options.cache_file = platform::cesium_cache_file();

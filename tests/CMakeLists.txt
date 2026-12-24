@@ -488,6 +488,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_circuit_flown_low_downwind_is_named_in_the_debrief
     every_aircraft_says_which_class_it_is_and_the_requirements_agree
     a_local_velocity_becomes_the_same_velocity_in_the_earths_frame
+    a_great_circle_from_sydney_to_melbourne_is_walked_end_to_end
     a_state_packet_written_and_read_back_is_the_same_packet
     a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
     a_join_under_her_law_flies_none_of_the_steps_the_server_let_slip
@@ -2772,6 +2773,15 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_memory.cmake)
     set_tests_properties(a_headless_client_drawing_ten_thousand_frames_keeps_its_memory_level_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900)
+    # An eye flown from Sydney to Melbourne with terrain where it looks at
+    # every place, its tiles let go behind it: see cmake/terrain_route.cmake.
+    add_test(NAME an_eye_flown_from_sydney_to_melbourne_sees_terrain_all_the_way_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DDRIVER=${_driver}
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/terrain_route.cmake)
+    set_tests_properties(an_eye_flown_from_sydney_to_melbourne_sees_terrain_all_the_way_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900)
     # These two run two of frame_terrain.cmake's steps, 600 s each at most:
     # above the presets' 900, so their TIMEOUT is set above both.

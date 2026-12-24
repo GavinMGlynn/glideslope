@@ -12,6 +12,7 @@
 #include <Cesium3DTilesContent/registerAllTileContentTypes.h>
 #include <Cesium3DTilesSelection/BoundingVolume.h>
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
+#include <Cesium3DTilesSelection/ITileExcluder.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileContent.h>
 #include <Cesium3DTilesSelection/TileLoadResult.h>
@@ -1082,26 +1083,159 @@ CesiumGltf::Model terrain_model(const world::TerrainMesh& mesh, bool imagery) {
     return model;
 }
 
-// The open-data terrain: a quadtree over the region, each tile built from the
-// DEM.
+// **Tiles the eye cannot see over the horizon, never asked for.** Cesium
+// Native culls what is outside the view's frustum, and nothing behind the
+// Earth's curve; over the whole Earth that is every cell out to the edge of
+// the frustum. A tile is excluded - neither loaded nor drawn - when no point of
+// it, at the highest its bounds allow, can be seen past an Earth shrunk by
+// `below_m`, which is under any ground there is: the Dead Sea's shore is 430 m
+// below sea level, and no sea is more than about 106 m below the ellipsoid.
+//
+// **Exact, as an ellipsoid's occlusion is**: scaled by its semi-axes, the
+// shrunk ellipsoid is the unit sphere and straight lines stay straight, so a
+// point of scaled radius q is seen from an eye of scaled radius e exactly when
+// the angle between them is within acos(1/e) + acos(1/q). The tile's nearest
+// direction is found on the unit sphere over its rectangle, its latitudes
+// made reduced ones, which is where a point on the surface lies scaled; a
+// point raised along its normal lies off that by less than `slack_rad`.
+class HorizonExcluder final : public Cesium3DTilesSelection::ITileExcluder {
+public:
+    static constexpr double below_m = 1000.0;
+    static constexpr double slack_rad = 2e-3;
+
+    // Where the eye is, before each update; none, nothing excluded.
+    void look_from(std::optional<world::Ecef> eye) {
+        eye_ = eye;
+    }
+
+    bool shouldExclude(const Tile& tile) const noexcept override {
+        if (!eye_) {
+            return false;
+        }
+        const auto* region = std::get_if<BoundingRegion>(&tile.getBoundingVolume());
+        if (region == nullptr) {
+            return false;
+        }
+        return !seen(*eye_, region->getRectangle(), region->getMaximumHeight());
+    }
+
+    // Whether any point of `rectangle`, `highest_m` above the ellipsoid, can be
+    // seen from `eye` past the shrunk Earth.
+    static bool seen(const world::Ecef& eye, const GlobeRectangle& rectangle,
+                     double highest_m) {
+        const double a = Ellipsoid::WGS84.getRadii().x - below_m;
+        const double b = Ellipsoid::WGS84.getRadii().z - below_m;
+        const glm::dvec3 scaled(eye.x / a, eye.y / a, eye.z / b);
+        const double e = glm::length(scaled);
+        if (e <= 1.0) {
+            return true; // under the shrunk Earth: say nothing
+        }
+        const double q = (Ellipsoid::WGS84.getRadii().x + std::max(highest_m, 0.0)) / b;
+        const double reach = std::acos(1.0 / e) + std::acos(1.0 / q) + slack_rad;
+        // The eye's direction, scaled: its reduced latitude and longitude.
+        const double eye_beta = std::atan2(scaled.z, std::hypot(scaled.x, scaled.y));
+        const double eye_lambda = std::atan2(scaled.y, scaled.x);
+        const double ratio = b / a;
+        const auto reduced = [ratio](double latitude_rad) {
+            return std::atan(ratio * std::tan(latitude_rad));
+        };
+        const double south = reduced(rectangle.getSouth());
+        const double north = reduced(rectangle.getNorth());
+        return nearest_angle(eye_beta, eye_lambda, south, north, rectangle.getWest(),
+                             rectangle.getEast()) <= reach;
+    }
+
+    // The least angle on the unit sphere between the direction at
+    // (`beta`, `lambda`) and any in [south, north] by [west, east], in
+    // radians; west to east may cross 180 degrees.
+    static double nearest_angle(double beta, double lambda, double south, double north,
+                                double west, double east) {
+        constexpr double pi = 3.14159265358979323846;
+        const auto wrap = [](double x) { // into (-pi, pi]
+            x = std::fmod(x + pi, 2.0 * pi);
+            return (x <= 0.0 ? x + 2.0 * pi : x) - pi;
+        };
+        double width = east - west;
+        if (width < 0.0) {
+            width += 2.0 * pi;
+        }
+        double from_west = lambda - west;
+        from_west = std::fmod(from_west, 2.0 * pi);
+        if (from_west < 0.0) {
+            from_west += 2.0 * pi;
+        }
+        const bool across = from_west <= width;
+        if (across && beta >= south && beta <= north) {
+            return 0.0;
+        }
+        const auto angle = [beta, lambda](double b2, double l2) {
+            const double c = std::sin(beta) * std::sin(b2) +
+                             std::cos(beta) * std::cos(b2) * std::cos(l2 - lambda);
+            return std::acos(std::clamp(c, -1.0, 1.0));
+        };
+        double best = pi;
+        // Along a parallel, nearest where the longitude is: inside, or at the
+        // nearer edge.
+        const double nearest_lambda =
+            across ? lambda
+                   : (std::abs(wrap(lambda - west)) <= std::abs(wrap(lambda - east)) ? west
+                                                                                      : east);
+        best = std::min({best, angle(south, nearest_lambda), angle(north, nearest_lambda)});
+        // Along each meridian edge, nearest at tan(b) = tan(beta) / cos(dl),
+        // kept to the edge; past a quarter turn away, at one of its ends.
+        for (const double edge : {west, east}) {
+            const double c = std::cos(wrap(edge - lambda));
+            best = std::min({best, angle(south, edge), angle(north, edge)});
+            if (c > 0.0) {
+                const double b2 = std::clamp(std::atan(std::tan(beta) / c), south, north);
+                best = std::min(best, angle(b2, edge));
+            }
+        }
+        return best;
+    }
+
+private:
+    std::optional<world::Ecef> eye_;
+};
+
+// The open-data terrain over the whole Earth: a tile for each whole-degree
+// cell of the DEM, a quadtree in each down to the DEM's own spacing, every
+// tile built from the DEM.
+//
+// **Nothing coarser than a cell is drawn.** A tile wider than a cell would be
+// built from every cell beneath it - a hemisphere's from some three hundred
+// cells' overviews, 300 KB each - and nothing serves the DEM coarser: it is
+// read, not converted or hosted (REQUIREMENTS 4.1). So above the cells there
+// are only empty tiles - the Earth, and its 10-degree squares - refined
+// whatever the view; a cell's own tile is coarse enough from some 400 km on a
+// frame 1,080 rows high. What is below the horizon is never asked for
+// (HorizonExcluder), so the cells loaded are those the eye can see.
 class DemLoader final : public Cesium3DTilesSelection::TilesetContentLoader {
 public:
-    DemLoader(const world::GeoRectangle& region, world::HeightSource heights,
+    DemLoader(world::HeightSource heights,
               decltype(TerrainOptions::coarse_heights) coarse_heights, bool imagery,
+              std::optional<std::pair<int, int>> only_cell,
               std::atomic<std::size_t>& failures, std::shared_ptr<WaitTimes> times)
-        : region_(region), heights_(std::move(heights)),
-          coarse_heights_(std::move(coarse_heights)), imagery_(imagery),
-          failures_(failures), times_(std::move(times)) {
-        const double span = region.north_deg - region.south_deg;
+        : heights_(std::move(heights)), coarse_heights_(std::move(coarse_heights)),
+          imagery_(imagery), only_cell_(only_cell), failures_(failures),
+          times_(std::move(times)) {
         while (leaf_level_ < deepest_possible_level &&
-               span / std::ldexp(1.0, static_cast<int>(leaf_level_)) /
-                       terrain_tile_cells >
+               1.0 / std::ldexp(1.0, static_cast<int>(leaf_level_)) / terrain_tile_cells >
                    terrain_finest_spacing_deg * 1.0000001) {
             ++leaf_level_;
         }
     }
 
-    // A tile, with its bounds as loose as the Earth's until it is loaded.
+    // The Earth, empty: its children are the 10-degree squares.
+    std::unique_ptr<Tile> make_root() {
+        auto root = std::make_unique<Tile>(this, std::string(earth),
+                                           Cesium3DTilesSelection::TileEmptyContent{});
+        make_empty(*root, {-90.0, -180.0, 90.0, 180.0});
+        return root;
+    }
+
+    // A cell's tile, or one beneath it, its heights as loose as the Earth's
+    // until it is loaded.
     Tile make_tile(const QuadtreeTileID& id, double lowest_m, double highest_m) {
         const world::GeoRectangle r = rectangle(id);
         Tile tile(this);
@@ -1125,6 +1259,21 @@ public:
     loadTileContent(const TileLoadInput& input) override {
         const auto* id = std::get_if<QuadtreeTileID>(&input.tile.getTileID());
         if (id == nullptr) {
+            // The Earth or a 10-degree square, unloaded and asked for again:
+            // empty, as it was made.
+            if (std::holds_alternative<std::string>(input.tile.getTileID())) {
+                TileLoadResult empty{Cesium3DTilesSelection::TileEmptyContent{},
+                                     CesiumGeometry::Axis::Z,
+                                     std::nullopt,
+                                     std::nullopt,
+                                     std::nullopt,
+                                     input.pAssetAccessor,
+                                     nullptr,
+                                     {},
+                                     TileLoadResultState::Success,
+                                     Ellipsoid::WGS84};
+                return input.asyncSystem.createResolvedFuture(std::move(empty));
+            }
             return input.asyncSystem.createResolvedFuture(
                 TileLoadResult::createFailedResult(input.pAssetAccessor, nullptr));
         }
@@ -1189,6 +1338,47 @@ public:
 
     TileChildrenResult createTileChildren(const Tile& tile,
                                           const Ellipsoid& /*ellipsoid*/) override {
+        std::vector<Tile> children;
+        if (const auto* named = std::get_if<std::string>(&tile.getTileID())) {
+            if (*named == earth) {
+                // The 10-degree squares, south to north, west to east. **Made
+                // where they stay**: a tile with empty content holds a
+                // reference to itself, and one moved from lets its own go
+                // into the tileset's unload queue - a temporary, on the stack
+                // (AddressSanitizer). So reserved whole, and built in place.
+                children.reserve(18 * 36);
+                for (int south = -90; south < 90; south += square_deg) {
+                    for (int west = -180; west < 180; west += square_deg) {
+                        children.emplace_back(this, square_named(south, west),
+                                              Cesium3DTilesSelection::TileEmptyContent{});
+                        make_empty(children.back(),
+                                   {static_cast<double>(south), static_cast<double>(west),
+                                    static_cast<double>(south + square_deg),
+                                    static_cast<double>(west + square_deg)});
+                    }
+                }
+                return {std::move(children), TileLoadResultState::Success};
+            }
+            const std::optional<std::pair<int, int>> square = square_of(*named);
+            if (!square) {
+                return {{}, TileLoadResultState::Failed};
+            }
+            // A square's cells, each the root of a quadtree.
+            children.reserve(square_deg * square_deg);
+            for (int dy = 0; dy < square_deg; ++dy) {
+                for (int dx = 0; dx < square_deg; ++dx) {
+                    if (only_cell_ && *only_cell_ != std::pair{square->first + dy,
+                                                               square->second + dx}) {
+                        continue; // for a test, one cell alone
+                    }
+                    children.push_back(make_tile(
+                        QuadtreeTileID(0, static_cast<uint32_t>(square->second + dx + 180),
+                                       static_cast<uint32_t>(square->first + dy + 90)),
+                        -1000.0, 9000.0));
+                }
+            }
+            return {std::move(children), TileLoadResultState::Success};
+        }
         const auto* id = std::get_if<QuadtreeTileID>(&tile.getTileID());
         if (id == nullptr) {
             return {{}, TileLoadResultState::Failed};
@@ -1205,7 +1395,6 @@ public:
             lowest = region->getMinimumHeight() - 250.0;
             highest = region->getMaximumHeight() + 250.0;
         }
-        std::vector<Tile> children;
         children.reserve(4);
         for (uint32_t dy = 0; dy < 2; ++dy) {
             for (uint32_t dx = 0; dx < 2; ++dx) {
@@ -1217,21 +1406,38 @@ public:
         return {std::move(children), TileLoadResultState::Success};
     }
 
-private:
-    // A tile's rectangle: the region halved `level` times, `x` from the west
-    // and `y` from the south, landing on the region's edges exactly.
-    world::GeoRectangle rectangle(const QuadtreeTileID& id) const {
+    // A tile's rectangle: its cell's, `x` degrees east of 180 W and `y` north
+    // of the South Pole, halved `level` times; on whole degrees exactly.
+    static world::GeoRectangle rectangle(const QuadtreeTileID& id) {
         const double n = std::ldexp(1.0, static_cast<int>(id.level));
-        const auto split = [n](double from, double to, uint32_t i) {
-            return i == 0 ? from
-                          : (static_cast<double>(i) == n
-                                 ? to
-                                 : from + (to - from) * static_cast<double>(i) / n);
-        };
-        return {split(region_.south_deg, region_.north_deg, id.y),
-                split(region_.west_deg, region_.east_deg, id.x),
-                split(region_.south_deg, region_.north_deg, id.y + 1),
-                split(region_.west_deg, region_.east_deg, id.x + 1)};
+        return {-90.0 + static_cast<double>(id.y) / n,
+                -180.0 + static_cast<double>(id.x) / n,
+                -90.0 + static_cast<double>(id.y + 1) / n,
+                -180.0 + static_cast<double>(id.x + 1) / n};
+    }
+
+private:
+    static constexpr std::string_view earth = "earth";
+    static constexpr int square_deg = 10;
+
+    static std::string square_named(int south, int west) {
+        return "square " + std::to_string(south) + " " + std::to_string(west);
+    }
+    static std::optional<std::pair<int, int>> square_of(const std::string& named) {
+        int south = 0;
+        int west = 0;
+        if (std::sscanf(named.c_str(), "square %d %d", &south, &west) != 2) {
+            return std::nullopt;
+        }
+        return std::pair{south, west};
+    }
+
+    // An empty tile, made over `r`: always refined, never drawn.
+    static void make_empty(Tile& tile, const world::GeoRectangle& r) {
+        tile.setRefine(Cesium3DTilesSelection::TileRefine::Replace);
+        tile.setBoundingVolume(BoundingRegion(globe(r), -1000.0, 9000.0, Ellipsoid::WGS84));
+        tile.setGeometricError(1e9);
+        tile.setUnconditionallyRefine();
     }
 
     static GlobeRectangle globe(const world::GeoRectangle& r) {
@@ -1239,10 +1445,10 @@ private:
                                            r.north_deg);
     }
 
-    world::GeoRectangle region_;
     world::HeightSource heights_;
     decltype(TerrainOptions::coarse_heights) coarse_heights_;
     bool imagery_ = false;
+    std::optional<std::pair<int, int>> only_cell_;
     std::atomic<std::size_t>& failures_;
     std::shared_ptr<WaitTimes> times_;
     std::mutex mutex_;
@@ -1606,10 +1812,17 @@ bool imagery_wedged(const Tile& tile) {
             continue;
         }
         const auto& overlay = loading->getTileProvider().getOwner();
+        // An ancestor with none of the imagery - the open terrain's empty
+        // tiles above its cells - changes nothing: Cesium Native's walk
+        // keeps the last one found.
         const CesiumRasterOverlays::RasterOverlayTile* candidate = nullptr;
         for (const Tile* up = tile.getParent(); up != nullptr; up = up->getParent()) {
-            candidate = ready_imagery_of(*up, overlay);
-            if (candidate != nullptr && candidate->getState() >= LoadState::Loaded) {
+            const auto* found = ready_imagery_of(*up, overlay);
+            if (found == nullptr) {
+                continue;
+            }
+            candidate = found;
+            if (candidate->getState() >= LoadState::Loaded) {
                 break;
             }
         }
@@ -1634,6 +1847,74 @@ bool root_imagery_asked(const Tile& root) {
         }
     }
     return false;
+}
+
+// **The tiles the imagery begins on**: those with content nearest the root -
+// the root itself, for a provider whose root has some; for the open terrain,
+// whose root and its squares are empty, every whole-degree cell made so far.
+// What the imagery's test holds were built for "the root tile's" imagery is
+// theirs.
+void topmost_drawn(const Tile& tile, std::vector<const Tile*>& out) {
+    if (!std::holds_alternative<std::string>(tile.getTileID()) ||
+        !tile.getMappedRasterTiles().empty()) {
+        out.push_back(&tile);
+        return;
+    }
+    for (const Tile& child : tile.getChildren()) {
+        topmost_drawn(child, out);
+    }
+}
+
+std::vector<const Tile*> topmost_drawn(const Tile* root) {
+    std::vector<const Tile*> out;
+    if (root != nullptr) {
+        topmost_drawn(*root, out);
+    }
+    return out;
+}
+
+// Whether every one of `tops` that has the imagery mapped has asked for it,
+// and at least one has.
+bool tops_imagery_asked(const std::vector<const Tile*>& tops) {
+    bool any = false;
+    for (const Tile* top : tops) {
+        if (top->getMappedRasterTiles().empty()) {
+            continue;
+        }
+        if (!root_imagery_asked(*top)) {
+            return false;
+        }
+        any = true;
+    }
+    return any;
+}
+
+// Whether every one of `tops` with the imagery mapped to it has some of it
+// settled - none loading, one ready - as the root's was taken to have when
+// one of its mapped imagery tiles had; and if so, whether the first settled
+// of each failed. None if not, or if none has the imagery mapped.
+std::optional<bool> tops_imagery_settled(const std::vector<const Tile*>& tops) {
+    bool any = false;
+    bool failed = true;
+    for (const Tile* top : tops) {
+        if (top->getMappedRasterTiles().empty()) {
+            continue;
+        }
+        const CesiumRasterOverlays::RasterOverlayTile* settled = nullptr;
+        for (const auto& mapped : top->getMappedRasterTiles()) {
+            if (mapped.getLoadingTile() == nullptr && mapped.getReadyTile() != nullptr) {
+                settled = mapped.getReadyTile();
+                break;
+            }
+        }
+        if (settled == nullptr) {
+            return std::nullopt;
+        }
+        any = true;
+        failed = failed && settled->getState() ==
+                               CesiumRasterOverlays::RasterOverlayTile::LoadState::Failed;
+    }
+    return any ? std::optional<bool>(failed) : std::nullopt;
 }
 
 // Every tile beneath `tile`, itself too, that is wedged now.
@@ -1901,6 +2182,8 @@ struct TerrainTiles::Impl {
     // Where the time goes (WaitTimes), from the terrain's making; what the
     // DEM's files took to fetch, from TerrainOptions::dem_fetched_s; and what
     // the last shot's wait was said to have been made of (wait_said).
+    // The open provider's horizon, told where the eye is at every update.
+    std::shared_ptr<HorizonExcluder> horizon;
     std::shared_ptr<WaitTimes> times = std::make_shared<WaitTimes>();
     WaitTimes::clock::time_point made = WaitTimes::clock::now();
     std::function<double()> dem_fetched_s;
@@ -2224,11 +2507,29 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
     case Provider::open: {
         // The Copernicus DEM, built into tiles here: Cesium Native streams
         // quantized-mesh and 3D Tiles, and nothing serves the DEM as either.
-        auto loader = std::make_unique<DemLoader>(
-            options.region, std::move(heights), options.coarse_heights, impl_->imagery,
-            impl_->failures, impl_->times);
-        auto root = std::make_unique<Tile>(
-            loader->make_tile(QuadtreeTileID(0, 0, 0), -1000.0, 9000.0));
+        impl_->horizon = std::make_shared<HorizonExcluder>();
+        tileset_options.excluders.push_back(impl_->horizon);
+        // **What it holds is bounded**: past this, tiles out of the view are
+        // let go, least recently used first. Over the whole Earth nothing
+        // else would let go of a cell flown away from.
+        tileset_options.maximumCachedBytes = terrain_cached_bytes;
+        // **A cell is drawn as soon as it is loaded.** Past this many tiles
+        // loading beneath one, Cesium Native draws that one in their place -
+        // here the empty Earth, so nothing at all was drawn until hundreds
+        // of cells in view had every one arrived.
+        // Over one cell alone, for the imagery's wedge tests, the cell is the
+        // one drawn in their place, as it was before the terrain covered the
+        // Earth, and what those tests build - the cell's imagery asked for
+        // and failed while its finer fetches are held - needs it drawn: kept
+        // from it, its imagery was never asked for and the hold never let go.
+        if (!options.test_only_cell) {
+            tileset_options.loadingDescendantLimit = 100000;
+        }
+        auto loader = std::make_unique<DemLoader>(std::move(heights),
+                                                  options.coarse_heights, impl_->imagery,
+                                                  options.test_only_cell, impl_->failures,
+                                                  impl_->times);
+        std::unique_ptr<Tile> root = loader->make_root();
         impl_->tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(
             externals, std::move(loader), std::move(root), tileset_options);
         break;
@@ -2324,11 +2625,8 @@ void TerrainTiles::let_held_imagery_go() {
     // never at the moment the test builds (CI's Windows debug, run
     // 46196226994). Everything must stand still again after it is seen
     // asked for, so that its fetches have been made and gathered.
-    if (held.late) {
-        const Tile* root = impl_->tileset->getRootTile();
-        if (root != nullptr && root_imagery_asked(*root)) {
-            held.root_asked();
-        }
+    if (held.late && tops_imagery_asked(topmost_drawn(impl_->tileset->getRootTile()))) {
+        held.root_asked();
     }
     const bool still = held.stood_still(impl_->workers->idle() && *impl_->requests == 0);
     if (still) {
@@ -2346,28 +2644,20 @@ void TerrainTiles::let_held_imagery_go() {
     // fetches go too**, said so: held for ever, the shot's wait would never
     // end. The test needs imagery that fails; given imagery that loads, it
     // fails on the give-up it asks for, not on a hang.
-    if (const Tile* root = impl_->tileset->getRootTile()) {
-        for (const auto& mapped : root->getMappedRasterTiles()) {
-            const auto* ready = mapped.getReadyTile();
-            if (mapped.getLoadingTile() == nullptr && ready != nullptr) {
-                // Late, the held wait for the shot's wait instead
-                // (let_late_imagery_go), or the backstop.
-                if (held.late) {
-                    break;
-                }
-                const bool failed =
-                    ready->getState() ==
-                    CesiumRasterOverlays::RasterOverlayTile::LoadState::Failed;
-                const std::size_t went = held.let_go();
-                std::fprintf(stderr,
-                             failed ? "glideslope: the imagery's finer fetches, held for a "
-                                      "test, go now: the root tile's has failed (%zu held)\n"
-                                    : "glideslope: the imagery's finer fetches, held for a "
-                                      "test, go now: the root tile's did not fail, so no "
-                                      "wedge is built (%zu held)\n",
-                             went);
-                return;
-            }
+    // **Every one of the topmost tiles' imagery settled** - for the open
+    // terrain, every cell's made so far - so a wedge is built beneath each.
+    if (!held.late) {
+        if (const std::optional<bool> failed =
+                tops_imagery_settled(topmost_drawn(impl_->tileset->getRootTile()))) {
+            const std::size_t went = held.let_go();
+            std::fprintf(stderr,
+                         *failed ? "glideslope: the imagery's finer fetches, held for a "
+                                   "test, go now: the root tile's has failed (%zu held)\n"
+                                 : "glideslope: the imagery's finer fetches, held for a "
+                                   "test, go now: the root tile's did not fail, so no "
+                                   "wedge is built (%zu held)\n",
+                         went);
+            return;
         }
     }
     // **Never held for ever.** The root's own fetch may be held, behind a
@@ -2644,6 +2934,32 @@ TerrainTiles::~TerrainTiles() {
     impl_->workers->stop();
 }
 
+namespace {
+
+// Where a ray from `eye` along `direction` first meets the WGS84 ellipsoid, or
+// none if it misses: scaled by the semi-axes, a unit sphere's nearer root.
+std::optional<world::Geodetic> where_ellipsoid_met(const world::Ecef& eye,
+                                                   const glm::dvec3& direction) {
+    const glm::dvec3 radii = Ellipsoid::WGS84.getRadii();
+    const glm::dvec3 o(eye.x / radii.x, eye.y / radii.y, eye.z / radii.z);
+    const glm::dvec3 d = direction / radii;
+    const double a = glm::dot(d, d);
+    const double b = 2.0 * glm::dot(o, d);
+    const double c = glm::dot(o, o) - 1.0;
+    const double disc = b * b - 4.0 * a * c;
+    if (a <= 0.0 || disc < 0.0) {
+        return std::nullopt;
+    }
+    const double t = (-b - std::sqrt(disc)) / (2.0 * a);
+    if (t < 0.0) {
+        return std::nullopt;
+    }
+    return world::to_geodetic({eye.x + direction.x * t, eye.y + direction.y * t,
+                               eye.z + direction.z * t});
+}
+
+} // namespace
+
 std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int height,
                                        bool complete) {
     const Mat3& axes = camera.world_from_camera;
@@ -2658,6 +2974,10 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
 
     auto& tileset = *impl_->tileset;
     auto& group = tileset.getDefaultViewGroup();
+    const world::Ecef eye{camera.position.x, camera.position.y, camera.position.z};
+    if (impl_->horizon) {
+        impl_->horizon->look_from(eye);
+    }
     // The passes a shot's wait took, and where it began.
     long long passes = 0;
     if (complete) {
@@ -2826,6 +3146,12 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
     } else {
         let_held_imagery_go();
         give_up_wedged_imagery();
+        // **What the workers finished is taken up every frame**, as the wait
+        // above takes it up every pass: without it a frame's loads were
+        // asked for and never arrived, and outside a shot's wait no tile
+        // was ever drawn - an eye flown along a route had nothing beneath it.
+        tileset.getExternals().pAssetAccessor->tick();
+        impl_->async.dispatchMainThreadTasks();
         result = &tileset.updateViewGroup(group, {view}, 0.0f);
         tileset.loadTiles();
     }
@@ -2833,6 +3159,8 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
     std::vector<Draw> draws;
     impl_->counts.drawn = 0;
     impl_->counts.deepest = 0;
+    impl_->counts.at_centre.reset();
+    const std::optional<world::Geodetic> centre = where_ellipsoid_met(eye, direction);
     impl_->counts.without_imagery = 0;
     impl_->counts.imagery_failed = 0;
     for (const auto& tile : result->tilesToRenderThisFrame) {
@@ -2873,9 +3201,18 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
         if (const auto* id = std::get_if<QuadtreeTileID>(&tile->getTileID())) {
             impl_->counts.deepest =
                 std::max<std::size_t>(impl_->counts.deepest, id->level);
+            if (impl_->provider == Provider::open && centre) {
+                const world::GeoRectangle r = DemLoader::rectangle(*id);
+                if (centre->latitude_deg >= r.south_deg && centre->latitude_deg < r.north_deg &&
+                    centre->longitude_deg >= r.west_deg && centre->longitude_deg < r.east_deg) {
+                    impl_->counts.at_centre = id->level;
+                }
+            }
         }
     }
     impl_->counts.loaded = static_cast<std::size_t>(tileset.getNumberOfTilesLoaded());
+    impl_->counts.load_progress = group.getPreviousLoadProgressPercentage();
+    impl_->counts.bytes = static_cast<std::size_t>(std::max<int64_t>(0, tileset.getTotalDataBytes()));
     impl_->counts.failed = impl_->failures.load();
     impl_->counts.skipped = impl_->skipped.load();
     if (complete) {

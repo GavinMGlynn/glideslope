@@ -28,7 +28,7 @@ summary, and the gaps below say which).
 
 **A Cessna 172P flies to its handbook over the real ground, in the real weather,
 with a HUD and flight controllers, and the ground is drawn - satellite imagery
-on the DEM, lit by its slope, but only around where the flight starts.** JSBSim is
+on the DEM, lit by its slope, over the whole Earth.** JSBSim is
 built and linked and steps at a fixed 120 Hz, and glideslope's Cessna 172P lands
 inside its tolerance on all nine published-figure checks; its state can be
 captured and restored; `glideslope_cli selftest` flies a fixed five-minute log
@@ -38,8 +38,9 @@ anywhere, fetching the tiles and geoid it needs, and the client's flight stands
 the Cessna on that ground. The client flies it from the keyboard, joysticks,
 HOTAS and yokes, with a HUD that tests read back out of the frame, and every
 platform's package draws a frame of it on Vulkan, Direct3D 12 or Metal: sky,
-HUD and the terrain, drawn by Cesium Native from the DEM over the cells around
-where the flight starts - its far tiles from the DEM's overviews, and only
+HUD and the terrain, drawn by Cesium Native from the DEM over the whole Earth
+since 2026-12-24, a whole-degree cell the coarsest tile and nothing below the
+horizon asked for - its far tiles from the DEM's overviews, and only
 the byte ranges it reads fetched (2026-12-05) - with EOX's Sentinel-2
 cloudless imagery on it - and where that imagery cannot be fetched, on the
 DEM's own colours, the client
@@ -85,7 +86,7 @@ package (CI run 35244380011, package run 35244379942); and Cesium Native
 drawing the open-data terrain, with open imagery on it (CI run 35331164089,
 package run 35328306817). Windows took three tries: MSVC's limit on a path's
 length, then a test tool's `sscanf`. What remains of the world is in tails:
-terrain beyond the cells around the start, and buildings. Runways are flat
+buildings (terrain covers the whole Earth since 2026-12-24). Runways are flat
 in the collision ground since 2026-10-01.
 
 **Phase 3, weather, is complete — 4 of 4 items**, proved in CI on every
@@ -755,9 +756,16 @@ are the risks the phase order is built around:
   she is flown level under her law (105 to 122 KCAS, not her 97 KCAS
   stall, which is flown under power with the law off), and zoomed out of
   her speed to 42 KCAS: 31.87 at worst in 108 pulls (2026-12-20). No CLAW limit past it, and no g limit beyond her stick's.
-- **Terrain is drawn around where the flight starts, and nowhere else.** The
-  client draws the nine whole-degree cells around its start; fly out of them
-  and there is sky below.
+- **Terrain covers the whole Earth, but the cell ahead can be late**
+  (2026-12-24). Every whole-degree cell of the DEM is drawn where the eye can
+  see it, and nothing coarser: a cell's own tile is the farthest terrain's.
+  An eye flown from Sydney to Melbourne at 10,000 m had terrain drawn ahead
+  of it the whole way, but tiles are built one at a time and the cell being
+  looked at is not built first: one run waited 43.5 s for it (a Phase 15
+  item). The tiles' cache is bounded at 256 MiB and came to 16 MB at most on
+  that route, so its letting go is unexercised. Until this, terrain arrived
+  only during a shot's wait: a frame's loads were asked for and never taken
+  up.
 - **The weather seen is a sketch of it.** Cloud decks are flat sheets, not
   volumes, over a disc 60 km across the station, and do not drift with the
   wind; cumulonimbus is a deck 6 km deep, not a tower. A new report makes the

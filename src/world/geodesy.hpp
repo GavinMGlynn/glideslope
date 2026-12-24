@@ -54,4 +54,19 @@ double distance(const Ecef& p, const Ecef& q);
 // geodetic latitude it is given.
 Ecef ned_to_ecef(const Geodetic& at, double north, double east, double down);
 
+// **A way across the Earth**, from `from` to `to` along the great circle of a
+// sphere the Earth's mean radius, 6,371 km - the route, not a survey: its
+// length differs from the ellipsoid's geodesic by under half a percent.
+struct GreatCircle {
+    Geodetic from;
+    Geodetic to;
+
+    // Its length, in metres over the sphere.
+    double length_m() const;
+    // The place `flown_m` along it, at the height between its ends' in
+    // proportion; past either end, on along the same circle at that end's
+    // height. Ends in one place have no circle: there, that place.
+    Geodetic at(double flown_m) const;
+};
+
 } // namespace glideslope::world
