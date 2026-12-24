@@ -1819,6 +1819,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       one end alone, past what her selecting input allows (2026-12-19 and
       12-20); it runs nightly only. *Verification: it passes seven nights in
       a row and moves back, or its cause is named and fixed.*
+- [ ] **The S.23 join with her giving held five seconds comes back to pull
+      requests**: on CI her first words were placed -10 and then +21 steps
+      off, past each bound (2026-12-24 and 12-25), as the plain join's were;
+      it runs nightly only. *Verification: it passes seven nights in a row
+      and moves back, or its cause is named and fixed.*
 - [ ] **The HTTPS redirect test comes back to pull requests**: github.com
       answered its fetch with 429 Too Many Requests on CI's macOS twice
       (2026-12-25), so it runs nightly only. *Verification: it passes seven

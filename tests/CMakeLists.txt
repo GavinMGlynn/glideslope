@@ -3389,8 +3389,10 @@ add_test(NAME a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held
         -DDATA=${GLIDESLOPE_DATA_DIR} -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving -DPORT=25064
         -DPLAIN=1 -DGIVING=600 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_joins_s23_flaps_out.cmake)
+# Nightly only (tests/cmake/nightly_tests.cmake): placed past its bound on
+# CI twice, as the plain join was.
 set_tests_properties(a_client_asking_no_levers_joining_a_short_s23_whose_giving_is_held_five_seconds_counts_the_steps_owed_as_a_round_trip
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 LABELS nightly)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_joins_s23_plain_giving)
 # **And the client with the window, joining the same S.23**, with her
 # giving held 600 steps and without: her levers' round trip flown on from the
