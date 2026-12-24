@@ -42,15 +42,18 @@
 # holds the imagery's finer fetches until the root tile's has failed, so
 # every finer failure lands beneath it. Left to the order the refusals land
 # in, CI's Linux once did not wedge, and the give-up this pins was not taken
-# (run 40649190581). The client must say the held fetches went, and that it
-# gave the imagery up. Without the give-up it drew 19 tiles to level 6 here,
-# where without imagery it draws 26 to level 7. Without WEDGE nothing is
-# held, and the frame is held to the same as either way. With OUT_OF_ORDER too,
-# the imagery's first fetches are asked for out of order - a level-0 fetch,
-# coarser than the root tile's, first, then the rest deepest first - and the
-# wedge must be built and given up all the same: the hold that took the first
-# fetch to be the root's held the root's own behind it, let nothing go, and
-# the shot never ended (CI's macOS, run 40743161009).
+# (run 40649190581). The client must say the held fetches went. **Since
+# 2026-12-24 that order wedges nothing**: the eye's cell, the root that
+# wedged, is now beneath the empty Earth, where Cesium Native's walk ends with
+# no imagery and settles on the failure - so the imagery must not be given up,
+# and the frame is held as deep as without imagery. Over the eye's cell
+# alone, as the terrain screen drew it (`--test-terrain-cell`). Without WEDGE
+# nothing is held, and the frame is held to the same either way. With
+# OUT_OF_ORDER too, the imagery's first fetches are asked for out of order - a
+# level-0 fetch, coarser than the root tile's, first, then the rest deepest
+# first - and the hold must still let go: the hold that took the first fetch
+# to be the root's held the root's own behind it, let nothing go, and the shot
+# never ended (CI's macOS, run 40743161009).
 #
 # **With LATE, refusals that come late**: `--test-imagery-late` holds the
 # imagery's deepest fetches until the shot's wait for its tiles is at 100%
@@ -220,9 +223,15 @@ if(REFUSE_IMAGERY)
             message(FATAL_ERROR "the client did not ask for its imagery out of order - "
                                 "the order this pins was not built:\n${_err}")
         endif()
-        if(NOT _err MATCHES "the imagery is given up")
-            message(FATAL_ERROR "the client did not give its wedged imagery up - the "
-                                "path this pins was not taken:\n${_err}")
+        # **Nothing wedges under the empty Earth** (2026-12-24): Cesium
+        # Native's walk for a failed tile's imagery ends on the topmost tile,
+        # and the open terrain's is the empty Earth, with none - so a failure
+        # is settled on, where under a cell that was the root it wedged. The
+        # order that wedged it, built here, must draw every tile on the DEM's
+        # colours (above) and give nothing up.
+        if(_err MATCHES "the imagery is given up")
+            message(FATAL_ERROR "the client gave its imagery up as wedged, where under "
+                                "the empty Earth nothing wedges:\n${_err}")
         endif()
     endif()
     # **The late situation built, or said not to be**: the imagery wedged

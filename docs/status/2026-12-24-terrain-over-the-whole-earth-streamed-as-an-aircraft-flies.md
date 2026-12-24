@@ -1,6 +1,9 @@
 # Terrain over the whole Earth, streamed as an aircraft flies (2026-12-24)
 
-Phase 15's first item. Before, the client drew the open terrain over the nine
+Phase 15's first item, **not ticked**: the eye flown waits for its terrain,
+so a flight that does not wait is not yet shown, and the tiles' bound is not
+reached on the route, so letting them go is unseen (the plan names both).
+Before, the client drew the open terrain over the nine
 whole-degree cells around where a flight started (one cell on the terrain
 screen); fly out of them and there was sky below.
 
@@ -65,6 +68,9 @@ The waits vary: one run waited 12,076 of 13,488 frames, the longest 43.5 s at
 built one at a time (the DEM is not thread-safe). How fast terrain arrives is
 said, not judged: the test holds that it is there all the way.
 
+Also on Windows debug: the route test on Vulkan and Direct3D 12, and the
+great circle's unit test.
+
 Seen red: with the tiles cut back to the 3x3 cells around Sydney, as before,
 the route is given up 106.5 km on, nothing drawn where the eye looked for
 600 s. With MAX_MEMORY_MIB 500, red on the process's 1,064 MiB.
@@ -75,6 +81,21 @@ either end on along the circle; red with the slerp's weights swapped.
 
 ## Tests changed with it
 
+- **The horizon's geometry is walked against straight lines**
+  (`world/horizon`, unit tests): 81,312 tiles - eyes from 2 m to 65,000 ft at
+  seven latitudes, poles among them, and four longitudes either side of 180
+  degrees; cells and ten-degree squares at 121 offsets, up to 0, 3,000 and
+  9,000 m - each sampled 21 by 21: none a line reaches is hidden, and over
+  three in four of those none reaches are excluded. The nearest angle to a
+  rectangle is within a dense walk's step of its least, over 15,984
+  directions and rectangles. Red with the point's height left out of the
+  reach, with nothing ever excluded, and with a meridian edge's inside
+  dropped.
+- **`--mismatch` asks every place of one tileset**, not one a cell: the
+  open, ion and Google measures pass as before.
+- The route test's places equal to those asked is its coverage, not a
+  separate check: the eye moves on only once terrain is drawn, so the one
+  failure is the give-up after 600 s without it.
 - The Taranaki frame tests' ray-cast (`glideslope_terrain_check`) runs over
   the whole Earth, as the client draws: both pass.
 - **The memory test settles on an event.** With frames now taking their
@@ -83,6 +104,15 @@ either end on along the circle; red with the slerp's weights swapped.
   (123 MiB, against 64). The client says when its view's terrain has all
   loaded, and the test judges from the first sample after that and frame
   1,000: loaded at frame 4,263 here, 37 MiB from 4,500 on.
+- **Cesium Native's imagery no longer wedges.** Its walk for a failed tile's
+  imagery ends on the topmost tile, and that is now the empty Earth, with
+  none: the failure is settled on, where under a cell that was the root it
+  wedged. A first copy of the walk here skipped the empty ancestors and so
+  found wedges Cesium Native no longer makes, giving the imagery up; the copy
+  is Cesium Native's again. The two wedge tests now build the order that
+  wedged and hold that nothing is given up, every tile on the DEM's colours
+  as deep as without imagery (26 to level 7) - red with the skipping walk.
+  The out-of-order one is renamed for what it holds.
 - **The imagery wedge tests draw one cell** (`--test-terrain-cell`, and the
   check's `cell`): their hold is for one root's imagery, and over several
   cells each cell's coarsest imagery is a root of its own, at a level of its

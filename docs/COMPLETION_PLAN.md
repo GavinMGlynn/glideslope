@@ -3283,17 +3283,16 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
 Terrain and weather beyond where a flight starts, scenery to fly over, and
 downloads and a server for anyone: the first goal's world, widened.
 
-- [x] **Terrain over the whole Earth, streamed as an aircraft flies.**
+- [ ] **Terrain over the whole Earth, streamed as an aircraft flies.**
       *Verification: a Sydney-to-Melbourne flight draws terrain the whole way,
-      with tiles in memory under a bound.* Done 2026-12-24: an eye flown the
-      705 km at 10,000 m had terrain drawn ahead of it at all 1,412 places,
-      its tiles 16 MB at most of their 256 MiB bound; red at 106.5 km with
-      the old cells around the start (docs/status).
-- [ ] **The cell ahead waits its turn behind the horizon's** (found
-      2026-12-24): tiles are built one at a time, nearest the view's middle
-      not first, so the eye flown to Melbourne once waited 43.5 s for the
-      cell it was looking at. *Verification: the route test's longest wait
-      under 5 s in ten runs, the figure said.*
+      with tiles in memory under a bound.* **In progress** (2026-12-24): the
+      terrain covers the Earth, and an eye flown the 705 km at 10,000 m had
+      terrain ahead of it at all 1,412 places (red at 106.5 km with the old
+      cells around the start). Missing: **a flight that does not wait** - the
+      eye waits at each place for its terrain, once 43.5 s for the cell it
+      looked at, tiles being built one at a time and the view's middle not
+      first; and **the bound exercised** - the tiles came to 16 MB of their
+      256 MiB, so letting them go is unseen.
 - [ ] **Weather seen as it is** — cloud that drifts and has depth, towering
       cumulonimbus, a sky that blends between reports, lit haze, rain out to the
       visibility. *Verification: each shown in shots within stated tolerances.*

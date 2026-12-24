@@ -111,6 +111,7 @@ add_executable(glideslope_tests
     unit/test_handling.cpp
     unit/test_fixed_step.cpp
     unit/test_geodesy.cpp
+    unit/test_horizon.cpp
     unit/test_ground.cpp
     unit/test_geoid.cpp
     unit/test_runways.cpp
@@ -489,6 +490,8 @@ set(GLIDESLOPE_UNIT_TESTS
     every_aircraft_says_which_class_it_is_and_the_requirements_agree
     a_local_velocity_becomes_the_same_velocity_in_the_earths_frame
     a_great_circle_from_sydney_to_melbourne_is_walked_end_to_end
+    a_tile_the_eye_can_see_is_never_hidden_by_the_horizon_and_most_it_cannot_are
+    the_nearest_angle_to_a_rectangle_is_the_least_of_its_points
     a_state_packet_written_and_read_back_is_the_same_packet
     a_prediction_begun_on_a_law_told_catches_up_to_now_and_not_from_a_saturated_count
     a_join_under_her_law_flies_none_of_the_steps_the_server_let_slip
@@ -2840,10 +2843,11 @@ endforeach()
 # nothing listens on, so every fetch is refused. A client on CI whose EOX
 # tiles were reset refused its shot and wrote nothing (run 40618052854).
 # See cmake/frame_terrain_imagery_refused.cmake. On the platform's first
-# driver: what is pinned is the client's, not the driver's. The first has
-# Cesium Native's wedge built (WEDGE), and must give the imagery up; the
-# second leaves the refusals to land as they do - wedged or not, run to run
-# (run 40649190581 did not) - and holds the frame either way.
+# driver: what is pinned is the client's, not the driver's. The first builds
+# the order that wedged Cesium Native's imagery when a cell was the tileset's
+# root (WEDGE): under the empty Earth it no longer wedges, and must not be
+# given up (since 2026-12-24); the second leaves the refusals to land as they
+# do and holds the frame either way.
 list(GET GLIDESLOPE_GPU_DRIVERS 0 _first_driver)
 add_test(NAME a_window_client_whose_imagery_cannot_be_fetched_still_draws_its_frame_on_the_dems_colours_and_says_why
     COMMAND ${CMAKE_COMMAND}
@@ -2859,14 +2863,14 @@ set_tests_properties(a_window_client_whose_imagery_cannot_be_fetched_still_draws
 # hold that builds the wedge, taking the first to be the root's, once held
 # the root's own behind it, let nothing go, and the shot never ended (CI's
 # macOS, run 40743161009).
-add_test(NAME a_window_client_whose_imagery_is_asked_for_out_of_order_still_builds_its_wedge_and_gives_it_up
+add_test(NAME a_window_client_whose_imagery_is_asked_for_out_of_order_draws_its_frame_on_the_dems_colours_with_nothing_wedged
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope> -DCHECK=$<TARGET_FILE:glideslope_terrain_check>
         -DDRIVER=${_first_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames_out_of_order
         -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPORT=24958
         -DWEDGE=ON -DOUT_OF_ORDER=ON
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_terrain_imagery_refused.cmake)
-set_tests_properties(a_window_client_whose_imagery_is_asked_for_out_of_order_still_builds_its_wedge_and_gives_it_up
+set_tests_properties(a_window_client_whose_imagery_is_asked_for_out_of_order_draws_its_frame_on_the_dems_colours_with_nothing_wedged
     PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 1900)
 add_test(NAME a_window_client_whose_imagery_is_refused_in_whatever_order_still_draws_its_frame_on_the_dems_colours
     COMMAND ${CMAKE_COMMAND}

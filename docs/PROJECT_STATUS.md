@@ -28,7 +28,8 @@ summary, and the gaps below say which).
 
 **A Cessna 172P flies to its handbook over the real ground, in the real weather,
 with a HUD and flight controllers, and the ground is drawn - satellite imagery
-on the DEM, lit by its slope, over the whole Earth.** JSBSim is
+on the DEM, lit by its slope, over the whole Earth - but it can arrive late
+ahead of a fast aircraft.** JSBSim is
 built and linked and steps at a fixed 120 Hz, and glideslope's Cessna 172P lands
 inside its tolerance on all nine published-figure checks; its state can be
 captured and restored; `glideslope_cli selftest` flies a fixed five-minute log
@@ -760,10 +761,11 @@ are the risks the phase order is built around:
   (2026-12-24). Every whole-degree cell of the DEM is drawn where the eye can
   see it, and nothing coarser: a cell's own tile is the farthest terrain's.
   An eye flown from Sydney to Melbourne at 10,000 m had terrain drawn ahead
-  of it the whole way, but tiles are built one at a time and the cell being
-  looked at is not built first: one run waited 43.5 s for it (a Phase 15
-  item). The tiles' cache is bounded at 256 MiB and came to 16 MB at most on
-  that route, so its letting go is unexercised. Until this, terrain arrived
+  of it the whole way, waiting where it had to, but tiles are built one at a
+  time and the cell being looked at is not built first: one run waited 43.5 s
+  for it, which an aircraft flying on would see as sky. The tiles' cache is
+  bounded at 256 MiB and came to 16 MB at most on that route, so its letting
+  go is unexercised. Both are the Phase 15 item's, still open. Until this, terrain arrived
   only during a shot's wait: a frame's loads were asked for and never taken
   up.
 - **The weather seen is a sketch of it.** Cloud decks are flat sheets, not

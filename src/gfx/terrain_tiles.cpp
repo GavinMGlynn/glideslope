@@ -6,6 +6,7 @@
 #include "gfx/cesium_cache.hpp"
 #include "gfx/fetches.hpp"
 #include "gfx/terrain_colour.hpp"
+#include "world/horizon.hpp"
 #include "platform/paths.hpp"
 #include "platform/stop.hpp"
 
@@ -1087,23 +1088,11 @@ CesiumGltf::Model terrain_model(const world::TerrainMesh& mesh, bool imagery) {
 // **Tiles the eye cannot see over the horizon, never asked for.** Cesium
 // Native culls what is outside the view's frustum, and nothing behind the
 // Earth's curve; over the whole Earth that is every cell out to the edge of
-// the frustum. A tile is excluded - neither loaded nor drawn - when no point of
-// it, at the highest its bounds allow, can be seen past an Earth shrunk by
-// `below_m`, which is under any ground there is: the Dead Sea's shore is 430 m
-// below sea level, and no sea is more than about 106 m below the ellipsoid.
-//
-// **Exact, as an ellipsoid's occlusion is**: scaled by its semi-axes, the
-// shrunk ellipsoid is the unit sphere and straight lines stay straight, so a
-// point of scaled radius q is seen from an eye of scaled radius e exactly when
-// the angle between them is within acos(1/e) + acos(1/q). The tile's nearest
-// direction is found on the unit sphere over its rectangle, its latitudes
-// made reduced ones, which is where a point on the surface lies scaled; a
-// point raised along its normal lies off that by less than `slack_rad`.
+// the frustum. A tile is excluded - neither loaded nor drawn - when none of it,
+// at the highest its bounds allow, can be seen past the Earth
+// (world/horizon.hpp, which says why it is never hidden when it can be seen).
 class HorizonExcluder final : public Cesium3DTilesSelection::ITileExcluder {
 public:
-    static constexpr double below_m = 1000.0;
-    static constexpr double slack_rad = 2e-3;
-
     // Where the eye is, before each update; none, nothing excluded.
     void look_from(std::optional<world::Ecef> eye) {
         eye_ = eye;
@@ -1117,82 +1106,13 @@ public:
         if (region == nullptr) {
             return false;
         }
-        return !seen(*eye_, region->getRectangle(), region->getMaximumHeight());
-    }
-
-    // Whether any point of `rectangle`, `highest_m` above the ellipsoid, can be
-    // seen from `eye` past the shrunk Earth.
-    static bool seen(const world::Ecef& eye, const GlobeRectangle& rectangle,
-                     double highest_m) {
-        const double a = Ellipsoid::WGS84.getRadii().x - below_m;
-        const double b = Ellipsoid::WGS84.getRadii().z - below_m;
-        const glm::dvec3 scaled(eye.x / a, eye.y / a, eye.z / b);
-        const double e = glm::length(scaled);
-        if (e <= 1.0) {
-            return true; // under the shrunk Earth: say nothing
-        }
-        const double q = (Ellipsoid::WGS84.getRadii().x + std::max(highest_m, 0.0)) / b;
-        const double reach = std::acos(1.0 / e) + std::acos(1.0 / q) + slack_rad;
-        // The eye's direction, scaled: its reduced latitude and longitude.
-        const double eye_beta = std::atan2(scaled.z, std::hypot(scaled.x, scaled.y));
-        const double eye_lambda = std::atan2(scaled.y, scaled.x);
-        const double ratio = b / a;
-        const auto reduced = [ratio](double latitude_rad) {
-            return std::atan(ratio * std::tan(latitude_rad));
-        };
-        const double south = reduced(rectangle.getSouth());
-        const double north = reduced(rectangle.getNorth());
-        return nearest_angle(eye_beta, eye_lambda, south, north, rectangle.getWest(),
-                             rectangle.getEast()) <= reach;
-    }
-
-    // The least angle on the unit sphere between the direction at
-    // (`beta`, `lambda`) and any in [south, north] by [west, east], in
-    // radians; west to east may cross 180 degrees.
-    static double nearest_angle(double beta, double lambda, double south, double north,
-                                double west, double east) {
-        constexpr double pi = 3.14159265358979323846;
-        const auto wrap = [](double x) { // into (-pi, pi]
-            x = std::fmod(x + pi, 2.0 * pi);
-            return (x <= 0.0 ? x + 2.0 * pi : x) - pi;
-        };
-        double width = east - west;
-        if (width < 0.0) {
-            width += 2.0 * pi;
-        }
-        double from_west = lambda - west;
-        from_west = std::fmod(from_west, 2.0 * pi);
-        if (from_west < 0.0) {
-            from_west += 2.0 * pi;
-        }
-        const bool across = from_west <= width;
-        if (across && beta >= south && beta <= north) {
-            return 0.0;
-        }
-        const auto angle = [beta, lambda](double b2, double l2) {
-            const double c = std::sin(beta) * std::sin(b2) +
-                             std::cos(beta) * std::cos(b2) * std::cos(l2 - lambda);
-            return std::acos(std::clamp(c, -1.0, 1.0));
-        };
-        double best = pi;
-        // Along a parallel, nearest where the longitude is: inside, or at the
-        // nearer edge.
-        const double nearest_lambda =
-            across ? lambda
-                   : (std::abs(wrap(lambda - west)) <= std::abs(wrap(lambda - east)) ? west
-                                                                                      : east);
-        best = std::min({best, angle(south, nearest_lambda), angle(north, nearest_lambda)});
-        // Along each meridian edge, nearest at tan(b) = tan(beta) / cos(dl),
-        // kept to the edge; past a quarter turn away, at one of its ends.
-        for (const double edge : {west, east}) {
-            const double c = std::cos(wrap(edge - lambda));
-            best = std::min({best, angle(south, edge), angle(north, edge)});
-            if (c > 0.0) {
-                const double b2 = std::clamp(std::atan(std::tan(beta) / c), south, north);
-                best = std::min(best, angle(b2, edge));
-            }
-        }
-        return best;
+        constexpr double to_deg = 180.0 / 3.14159265358979323846;
+        const GlobeRectangle& r = region->getRectangle();
+        return !world::seen_past_horizon(
+            *eye_,
+            {r.getSouth() * to_deg, r.getWest() * to_deg, r.getNorth() * to_deg,
+             r.getEast() * to_deg},
+            region->getMaximumHeight());
     }
 
 private:
@@ -1824,17 +1744,10 @@ bool imagery_wedged(const Tile& tile) {
             continue;
         }
         const auto& overlay = loading->getTileProvider().getOwner();
-        // An ancestor with none of the imagery - the open terrain's empty
-        // tiles above its cells - changes nothing: Cesium Native's walk
-        // keeps the last one found.
         const CesiumRasterOverlays::RasterOverlayTile* candidate = nullptr;
         for (const Tile* up = tile.getParent(); up != nullptr; up = up->getParent()) {
-            const auto* found = ready_imagery_of(*up, overlay);
-            if (found == nullptr) {
-                continue;
-            }
-            candidate = found;
-            if (candidate->getState() >= LoadState::Loaded) {
+            candidate = ready_imagery_of(*up, overlay);
+            if (candidate != nullptr && candidate->getState() >= LoadState::Loaded) {
                 break;
             }
         }

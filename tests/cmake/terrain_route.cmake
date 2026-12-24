@@ -81,6 +81,10 @@ set(_memory "${CMAKE_MATCH_4}")
 string(REGEX MATCH "glideslope: the route from [^\n]*" _said "${_out}")
 message(STATUS "${_said}")
 
+# Coverage, not a check of its own: the eye moves on only once terrain is
+# drawn where it looks, so a run that ends has flown them all, and the one
+# failure is the give-up above. Said, so that a route cut short is not taken
+# for whole.
 if(NOT _places EQUAL _asked)
     message(FATAL_ERROR "${_places} places were flown through of the ${_asked} the route asks")
 endif()
