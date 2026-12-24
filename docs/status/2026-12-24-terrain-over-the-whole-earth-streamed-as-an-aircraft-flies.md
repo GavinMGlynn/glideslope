@@ -137,6 +137,12 @@ either end on along the circle; red with the slerp's weights swapped.
   with the limit lifted its imagery was never asked for (the out-of-order
   test, red at 121 s with it lifted; 6.5 s on main and with it kept). The
   refusals in whatever order, and late, run over the whole Earth and pass.
+- **The HTTP stub listens as deep as the system allows** (it listened 16
+  deep). Over the whole Earth the late refusals' test asks a burst of
+  imagery at once, and on Windows each past the backlog was refused
+  (WinHTTP 12029, where Linux has it try again): the root's imagery never
+  settled, the hold's backstop let it go at 120 s, and the test was red on
+  CI's Windows debug and here. Green here with it, 124 s.
 - "The root tile's imagery settled", which let the wedge's held fetches go,
   is now that of every topmost tile with imagery, each settled on one of
   its imagery tiles, as the root's was.
