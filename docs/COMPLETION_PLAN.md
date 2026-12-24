@@ -1819,6 +1819,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       one end alone, past what her selecting input allows (2026-12-19 and
       12-20); it runs nightly only. *Verification: it passes seven nights in
       a row and moves back, or its cause is named and fixed.*
+- [ ] **The HTTPS redirect test comes back to pull requests**: github.com
+      answered its fetch with 429 Too Many Requests on CI's macOS twice
+      (2026-12-25), so it runs nightly only. *Verification: it passes seven
+      nights in a row and moves back, or it fetches its redirect from a host
+      that does not throttle CI's runners.*
 - [x] **A client joining an F-35B on her key is told her brakes and her held
       selector** (2026-12-15, protocol 36): `GIVEN_STATE` now says the
       brakes and selector the server holds her on, and the command-line
