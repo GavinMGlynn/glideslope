@@ -1812,7 +1812,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       her word right both times, and once -7 early on Windows release; it
       runs nightly only. *Verification: it
       passes seven nights in a row and moves back, or its cause is named and
-      fixed.*
+      fixed.* The 2026-12-23 nightly failed it again (+16 against -6..+12
+      after a 1,261 ms pass, run 51444956473): seven nights from 2026-12-24.
 - [ ] **The F-35B's STOVL law on both ends at her full loading comes back to
       pull requests**: on CI's macOS one word in about 1,530 had her law on
       one end alone, past what her selecting input allows (2026-12-19 and
