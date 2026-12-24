@@ -1136,10 +1136,11 @@ public:
     DemLoader(world::HeightSource heights,
               decltype(TerrainOptions::coarse_heights) coarse_heights, bool imagery,
               std::optional<std::pair<int, int>> only_cell,
-              std::atomic<std::size_t>& failures, std::shared_ptr<WaitTimes> times)
+              std::atomic<std::size_t>& failures, std::shared_ptr<WaitTimes> times,
+              std::shared_ptr<std::atomic<bool>> closing)
         : heights_(std::move(heights)), coarse_heights_(std::move(coarse_heights)),
           imagery_(imagery), only_cell_(only_cell), failures_(failures),
-          times_(std::move(times)) {
+          times_(std::move(times)), closing_(std::move(closing)) {
         while (leaf_level_ < deepest_possible_level &&
                1.0 / std::ldexp(1.0, static_cast<int>(leaf_level_)) / terrain_tile_cells >
                    terrain_finest_spacing_deg * 1.0000001) {
@@ -1212,6 +1213,14 @@ public:
                 {
                     const auto queued = WaitTimes::clock::now();
                     const std::lock_guard lock(mutex_);
+                    // **A tileset closing builds nothing more.** Each build
+                    // queued here reads its cell's blocks over the network,
+                    // and the closing waits for them all: over the whole
+                    // Earth, a quit waited seconds on cells it would never
+                    // draw. Failed at once, as its transfers are.
+                    if (closing_->load()) {
+                        return TileLoadResult::createFailedResult(accessor, nullptr);
+                    }
                     const auto began = WaitTimes::clock::now();
                     times_->built_queued_ns +=
                         std::chrono::duration_cast<std::chrono::nanoseconds>(began - queued)
@@ -1383,6 +1392,7 @@ private:
     std::optional<std::pair<int, int>> only_cell_;
     std::atomic<std::size_t>& failures_;
     std::shared_ptr<WaitTimes> times_;
+    std::shared_ptr<std::atomic<bool>> closing_;
     std::mutex mutex_;
     uint32_t leaf_level_ = 0;
 };
@@ -2438,6 +2448,12 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         // let go, least recently used first. Over the whole Earth nothing
         // else would let go of a cell flown away from.
         tileset_options.maximumCachedBytes = terrain_cached_bytes;
+        // **Only what is in view is loaded.** Cesium Native loads every
+        // sibling of a tile it draws, culled or not, and a cell's siblings
+        // are the other 99 of its ten-degree square: a shot from 190 m over
+        // the Nullarbor built the 300 cells of the four squares around it,
+        // behind the eye and 950 km off, waiting 61 s for them.
+        tileset_options.preloadSiblings = false;
         // **A cell is drawn as soon as it is loaded.** Past this many tiles
         // loading beneath one, Cesium Native draws that one in their place -
         // here the empty Earth, so nothing at all was drawn until hundreds
@@ -2453,7 +2469,7 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         auto loader = std::make_unique<DemLoader>(std::move(heights),
                                                   options.coarse_heights, impl_->imagery,
                                                   options.test_only_cell, impl_->failures,
-                                                  impl_->times);
+                                                  impl_->times, impl_->closing);
         std::unique_ptr<Tile> root = loader->make_root();
         impl_->tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(
             externals, std::move(loader), std::move(root), tileset_options);
