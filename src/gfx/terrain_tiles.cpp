@@ -1511,7 +1511,6 @@ int base_colour_image(const CesiumGltf::Model& gltf,
     return source;
 }
 
-// Reads a vertex colour accessor of any type glTF allows into linear RGBA.
 // **A tile's draws, once it has them.** Its render resources are what
 // prepareInMainThread made only once it is Done: before, they are what the
 // load thread made (a LoadedTile), and with the main thread's loading
@@ -1526,6 +1525,7 @@ DrawnTile* drawn_tile_of(const Tile& tile) {
                               : static_cast<DrawnTile*>(content->getRenderResources());
 }
 
+// Reads a vertex colour accessor of any type glTF allows into linear RGBA.
 bool read_colours(const CesiumGltf::Model& model, int32_t accessor,
                   std::vector<Vertex>& vertices) {
     using CesiumGltf::AccessorView;
