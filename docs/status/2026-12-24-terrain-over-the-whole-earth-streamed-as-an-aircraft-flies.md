@@ -117,7 +117,8 @@ either end on along the circle; red with the slerp's weights swapped.
   memory rose until about frame 3,000, past its fixed settling at 1,000
   (123 MiB, against 64). The client says when its view's terrain has all
   loaded, and the test judges from the first sample after that and frame
-  1,000: loaded at frame 4,263 here, 37 MiB from 4,500 on.
+  1,000: loaded at frame 4,263 here, 37 MiB from 4,500 on; at frame 722 with
+  siblings not preloaded (below), judged from 1,000.
 - **Cesium Native's imagery no longer wedges.** Its walk for a failed tile's
   imagery ends on the topmost tile, and that is now the empty Earth, with
   none: the failure is settled on, where under a cell that was the root it
