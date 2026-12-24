@@ -278,6 +278,7 @@ add_library(glideslope_world STATIC
     src/world/digest.cpp
     src/world/download.cpp
     src/world/geodesy.cpp
+    src/world/horizon.cpp
     src/world/geoid.cpp
     src/world/geotiff.cpp
     src/world/inflate.cpp
