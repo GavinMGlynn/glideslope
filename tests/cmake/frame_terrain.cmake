@@ -90,10 +90,13 @@ if(REFUSE_IMAGERY)
     set(_imagery on)
     set(_check_imagery "")
     set(_refuse --test-imagery-url "${REFUSED_AT}{TileMatrix}/{TileRow}/{TileCol}.jpg")
-    # **Over the eye's cell alone** (`--test-terrain-cell`), the wedge shot and
-    # the one without imagery it is held to, as the terrain screen drew before
-    # it drew the whole Earth: the hold is for one root's imagery, and over
-    # several cells each cell's coarsest is a root of its own.
+    # **Over the eye's cell alone** (`--test-terrain-cell`), the wedge and
+    # late shots and the one without imagery each is held to, as the terrain
+    # screen drew before it drew the whole Earth: the hold is for one root's
+    # imagery, and over several cells each cell's coarsest is a root of its
+    # own. Over the whole Earth the late hold waited for every one of them to
+    # settle, each refusal seconds long on Windows, and its backstop let the
+    # held fetches go at 120 s (CI's Windows debug and release).
     set(_one_cell "")
     if(WEDGE)
         list(APPEND _refuse --test-imagery-wedge --test-terrain-cell)
@@ -104,7 +107,9 @@ if(REFUSE_IMAGERY)
         list(APPEND _refuse --test-imagery-out-of-order)
     endif()
     if(LATE)
-        list(APPEND _refuse --test-imagery-late)
+        list(APPEND _refuse --test-imagery-late --test-terrain-cell)
+        set(_one_cell --test-terrain-cell)
+        set(_check_imagery cell)
     endif()
     # A tile drawn without its imagery for any reason but its fetch failing
     # is still refused, and is not a download to skip for.
