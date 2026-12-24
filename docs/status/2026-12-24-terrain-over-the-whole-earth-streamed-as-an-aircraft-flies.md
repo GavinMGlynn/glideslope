@@ -35,6 +35,20 @@ screen); fly out of them and there was sky below.
   And past 20 tiles loading beneath one, Cesium Native draws that one in
   their place - here the empty Earth - so `loadingDescendantLimit` is lifted
   for the open terrain, and a cell is drawn as soon as it loads.
+- **Only what is in view is loaded.** Cesium Native loads every sibling of
+  a tile it draws, culled or not (`preloadSiblings`), and a cell's siblings
+  are the other 99 of its ten-degree square: the draft's CI found the
+  clients two to four times slower - eleven window and shot tests red on
+  seven Linux debug shards, a memory test whose terrain never all loaded in
+  10,000 frames - and a HUD horizon shot from 190 m over the Nullarbor built
+  the 300 cells of the four squares around it, behind the eye and 950 km
+  off, in 62 s. With siblings not preloaded: 62 cells, 20 s, the same 151
+  tiles drawn and the frame byte for byte the same.
+- **A closing tileset builds nothing more**: each build queued behind the
+  DEM reads its cell's blocks over the network, and the closing waited for
+  them all (a quit 6.2 s after it was asked, past its test's 2 s; two
+  servers never heard a goodbye). Queued builds now fail at once once the
+  tileset closes, as its transfers do.
 - **Empty tiles are made where they stay.** A tile with empty content holds a
   reference to itself, and one moved from let its reference go into the
   tileset's unload queue while it was a temporary on the stack
