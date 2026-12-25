@@ -63,6 +63,14 @@ same cause moves them:
   BOOK: NOTHING TO DO DIFFERENTLY", the rest of it as drawn. Like the lesson
   line read back missing on macOS on #591's run (seen once), in another test.
 
+The next full run (51759781200) passed both of those, and was red in a third,
+seen failing for the first time, which stays on pull requests too:
+
+- `quitting_the_flight_while_its_weather_refresh_is_answered_429_ends_it_within_2_s_of_a_quit_without_one_on_vulkan`,
+  Ubuntu debug: the quit during the refused refresh ended 3,005 ms after it
+  quit, the control without one 774 ms; 2,231 ms apart against 2,000. The stub
+  had answered the refresh 429, as it should.
+
 Main's own run of #592 (51737185968) failed only
 `an_https_get_follows_redirects_to_the_file` on macOS debug, its 429: it runs
 nightly only, and runs on main run the nightly tests too. The Metal memory
