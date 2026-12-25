@@ -6001,8 +6001,10 @@ add_test(NAME every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/lesson_screen -DPORT=24855
         -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_lesson_screen.cmake)
+# Nightly only (tests/cmake/nightly_tests.cmake): the scripted pilot's well
+# flown turns were debriefed for an unsteady bank on CI three times.
 set_tests_properties(every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame
-    PROPERTIES SKIP_RETURN_CODE 77)
+    PROPERTIES SKIP_RETURN_CODE 77 LABELS nightly)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lesson_screen)
 
 # **A lesson whose put-back for her own turn fails ends, told to her, and the
