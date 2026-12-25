@@ -12,17 +12,22 @@ within bound on all three.
 - The test runs on pull requests again: its `nightly` label is gone and it is
   out of `tests/cmake/nightly_tests.cmake`, which names six tests now.
 - The nightly's held-up-unevenly job and its `held_up_unevenly` dispatch
-  input are removed: every full pull-request run and every run on main runs
-  the test on those three presets now, and the nightly's Linux shards still
-  repeat it five times a night.
+  input are removed: every full pull-request run now runs the test on those
+  three presets (runs on main always did, as their `-LE` never left out
+  `nightly`), and the nightly's Linux shards still repeat it five times a
+  night.
 - `partial_builds_build_the_leash.cmake` expects at least two partial builds
   in nightly.yml, not three: that job's build was the third.
 
 ## Verification
 
-The nightly job, every run of 13 nightlies from 2026-12-14 to 12-24, five runs
-a night on each preset, 65 runs each. Seven nights in a row, 12-14 to 12-20,
-passed on all three, and so did 12-22, 12-23 and 12-24:
+The nightly job, every run of 13 nightly runs from 2026-12-14 to 12-24, five
+runs each on each preset, 65 runs a preset. Ten of the 13 are the scheduled
+runs on main; three are dispatches (49284858204 and 50949774040 on branches,
+49522563588 on main). The scheduled runs on main passed on all three seven
+nights in a row, 2026-12-15 to 12-20 (49546890652, 49747232832, 49929852972,
+50154841055, 50386196240, 50532949221, 50675302986), and so did 12-22, 12-23
+and 12-24:
 
 | preset | runs | 95th percentile, median | 95th, highest | worst error, highest |
 |---|---|---|---|---|

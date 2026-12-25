@@ -1781,8 +1781,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       change it; the nightly runs it on Linux debug alone. *Verification:
       the nightly runs it on windows-release, windows-clang and macOS too,
       within bound for seven nights, and it moves back.* Done 2026-12-25:
-      every run passed on all three for seven nights in a row, 2026-12-14 to
-      12-20, and on to 12-24; its 95th percentile at most 17 mm against
+      every run passed on all three for seven scheduled nights in a row,
+      2026-12-15 to 12-20, and on to 12-24; its 95th percentile at most 17 mm against
       1,000. It is back on pull requests, and the nightly job that ran it
       is gone.
 - [x] **On a busy machine the server's word is placed a step off now and
