@@ -24,6 +24,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace glideslope::gfx {
@@ -57,8 +58,8 @@ public:
     Sky& operator=(const Sky&) = delete;
 
     // Adds to `draws` what the weather shows from `camera` at simulation time
-    // `time_s`: the decks' sheets, farthest from the eye's height first, then
-    // any rain or snow.
+    // `time_s`: each deck's sides, opaque, then its sheets, farthest from the
+    // eye's height first, then any rain or snow.
     void draw(const Camera& camera, double time_s, std::vector<Draw>& draws);
 
     // The haze, and the colour behind everything, from where the camera is
@@ -85,8 +86,10 @@ private:
     // above sea level.
     world::Ecef local(const Camera& camera) const;
     double height(const Camera& camera) const;
-    // Makes deck `d`'s texture of its pattern carried `east_m` and `north_m`.
+    // Makes deck `d`'s texture of its pattern carried `east_m` and `north_m`,
+    // and its sides where that pattern is the cloud's edge.
     void bake(std::size_t d, double east_m, double north_m);
+    void make_sides(std::size_t d, const std::vector<double>& density);
 
     Renderer& renderer_;
     Station station_;
@@ -99,6 +102,9 @@ private:
     std::vector<TextureId> textures_;
     // How far each deck's texture has its pattern carried, east and north.
     std::vector<std::array<double, 2>> baked_;
+    // Each deck's sides, base to top along its outline: none where it has
+    // no edge within reach.
+    std::vector<std::optional<MeshId>> sides_;
     std::vector<Sheet> sheets_; // two to a deck, base first
     std::vector<Placement> placements_;
     world::Falling falling_;

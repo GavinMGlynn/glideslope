@@ -3316,8 +3316,9 @@ downloads and a server for anyone: the first goal's world, widened.
       cumulonimbus, a sky that blends between reports, lit haze, rain out to the
       visibility. *Verification: each shown in shots within stated tolerances.*
       Cloud drifts with its wind since 2026-12-25 (3.7 and 18.5 km in shots,
-      within 250 m). Still flat sheets, Cb a deep deck, no blending, unlit
-      haze, rain within 20 m.
+      within 250 m), and has sides from base to top since 2026-12-26, seen
+      level from a gap. Still slab-sided, not rounded; Cb a deep deck, no
+      blending, unlit haze, rain within 20 m.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*

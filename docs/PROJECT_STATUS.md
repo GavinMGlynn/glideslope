@@ -768,10 +768,12 @@ are the risks the phase order is built around:
   fetched: from cold they come one at a time (a Phase 15 item), and a
   debug build waiting for each place once waited 43.5 s. Nothing collides
   with the drawn terrain: collision is always the DEM's.
-- **The weather seen is a sketch of it.** Cloud decks are flat sheets, not
-  volumes, over a disc 60 km across the station; they drift with the wind at
-  their height (since 2026-12-25), but cumulonimbus is a deck 6 km deep, not a
-  tower. A new report makes the
+- **The weather seen is a sketch of it.** Cloud decks are a sheet at the
+  base and one at the top, over a disc 60 km across the station, with
+  upright sides between them along each cloud's edge (since 2026-12-26):
+  slab-sided, not rounded, one shade from base to top, and lit by nothing.
+  They drift with the wind at their height (since 2026-12-25), but
+  cumulonimbus is a deck 6 km deep, not a tower. A new report makes the
   sky again, so its cloud jumps rather than blends. The haze is one colour,
   lit by nothing. Rain and snow fall only within 20 m of the eye. All of it is
   a tail in `COMPLETION_PLAN.md`, "weather seen as it is".

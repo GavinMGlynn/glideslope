@@ -92,6 +92,20 @@ private:
     double level_ = 0.0;
 };
 
+// **Where a deck's cloud has its sides**: the lines across a square grid of
+// `size` by `size` values, row by row, where they cross `level`, each a
+// segment within one of its cells, in the grid's own coordinates (column,
+// row). Marching squares: an edge's crossing interpolated along it, and a
+// cell with two opposite corners each side of the level joined as its
+// centre, their mean, falls.
+struct Outline {
+    double x0 = 0.0;
+    double y0 = 0.0;
+    double x1 = 0.0;
+    double y1 = 0.0;
+};
+std::vector<Outline> outline(const std::vector<double>& values, int size, double level);
+
 enum class Precipitation { none, drizzle, rain, snow };
 
 struct Falling {

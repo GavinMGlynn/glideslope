@@ -4,6 +4,7 @@
 #include "world/sky.hpp"
 #include "world/weather.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -181,4 +182,55 @@ GLIDESLOPE_TEST(a_deck_drifts_with_the_wind_aloft_at_its_middle_or_else_the_meta
     const auto a = deck_drift(decks.front(), west, &aloft);
     check(near(a.east_mps, 13.0, 1e-6) && near(a.north_mps, 3.0, 1e-6),
           "the deck drifts with the winds aloft at its middle height, halfway between two levels");
+}
+
+GLIDESLOPE_TEST(a_decks_outline_runs_where_its_density_crosses_the_level_and_nowhere_else) {
+    using glideslope::world::outline;
+    // A cone, 1 at the middle and falling 1/40 a cell: the level of a half
+    // crosses it on a circle of 20 cells around the middle.
+    constexpr int size = 64;
+    std::vector<double> cone(static_cast<std::size_t>(size) * size);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            cone[static_cast<std::size_t>(y) * size + static_cast<std::size_t>(x)] =
+                1.0 - std::hypot(x - 31.5, y - 31.5) / 40.0;
+        }
+    }
+    const auto lines = outline(cone, size, 0.5);
+    double worst = 0.0;
+    double length = 0.0;
+    for (const auto& l : lines) {
+        worst = std::max({worst, std::abs(std::hypot(l.x0 - 31.5, l.y0 - 31.5) - 20.0),
+                          std::abs(std::hypot(l.x1 - 31.5, l.y1 - 31.5) - 20.0)});
+        length += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
+    }
+    check(!lines.empty() && worst < 0.01,
+          "every end of the cone's outline is on its circle of 20 cells, within 0.01");
+    check(near(length, 2.0 * 3.14159265358979323846 * 20.0, 0.5),
+          "the outline goes once round the circle: its length its circumference within 0.5");
+    // Everywhere above the level, or below it: no outline.
+    check(outline(std::vector<double>(16, 1.0), 4, 0.5).empty() &&
+              outline(std::vector<double>(16, 0.0), 4, 0.5).empty(),
+          "a grid all cloud or all clear has no outline");
+    // A saddle: opposite corners cloud. Its centre, their mean, decides which
+    // pair the lines join: the two in, 0.9 and 0.8 against 0.1 and 0.1, are
+    // joined across it, the lines cutting off the two clear corners.
+    const auto joined = outline({0.9, 0.1, 0.1, 0.8}, 2, 0.45);
+    // The same, the two in weaker than the centre needs: each cut off.
+    const auto apart = outline({0.6, 0.1, 0.1, 0.5}, 2, 0.45);
+    const auto cuts_corner = [](const std::vector<glideslope::world::Outline>& ls, double cx,
+                                double cy) {
+        for (const auto& l : ls) {
+            if (std::hypot(l.x0 - cx, l.y0 - cy) < 1.0 && std::hypot(l.x1 - cx, l.y1 - cy) < 1.0 &&
+                (l.x0 == cx || l.y0 == cy) && (l.x1 == cx || l.y1 == cy)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    // Row by row: (0,0) 0.9, (1,0) 0.1; (0,1) 0.1, (1,1) 0.8.
+    check(joined.size() == 2 && cuts_corner(joined, 1.0, 0.0) && cuts_corner(joined, 0.0, 1.0),
+          "a saddle whose centre is cloud has its lines cut off its clear corners");
+    check(apart.size() == 2 && cuts_corner(apart, 0.0, 0.0) && cuts_corner(apart, 1.0, 1.0),
+          "a saddle whose centre is clear has its lines cut off its cloudy corners");
 }
