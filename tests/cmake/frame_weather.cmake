@@ -43,7 +43,12 @@
 # tenth of the frame is cloud: its side, where between two sheets the line
 # of sight would run on to the distance. Looking up from the same place at
 # its top's height halfway to the cloud, past where its top is, the middle
-# tenth is sky: the side stands no higher than the deck's top.
+# tenth is sky: the side stands no higher than the deck's top. Both again
+# 3,000 s on, from the gap `sky ... 3000` names: the sides carried 18.5 km
+# downwind and made again on the way, as the sheets' texture is. And at each
+# shot the client says the cloud's density at the middle of every side within
+# 20 km, from where each is drawn: 5th to 95th percentile within 0.3 to 0.7,
+# the median within 0.45 to 0.55, so the sides stand at the cloud's edge.
 #
 # The DEM's tiles and the geoid come from CACHE: without the network the test
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
@@ -151,6 +156,7 @@ function(shoot name at toward report)
         message(FATAL_ERROR "glideslope exited ${_rc}\n${_err}")
     endif()
     glideslope_judge_leaks("${_err}")
+    set(_said_${name} "${_out}" PARENT_SCOPE)
 endfunction()
 
 # Holds a shot to what it should show.
@@ -178,20 +184,57 @@ if(PART STREQUAL "side")
   if(NOT _depth EQUAL 300000)
       message(FATAL_ERROR "the broken deck is ${_depth} mm deep, not 300 m")
   endif()
-  if(NOT _sky MATCHES "beside at (-?[0-9.]+,-?[0-9.]+) toward (-?[0-9.]+,-?[0-9.]+) past (-?[0-9.]+,-?[0-9.]+); cloud from ([0-9]+) m")
-      message(FATAL_ERROR "no gap beside a cloud:\n${_sky}")
-  endif()
-  set(_beside "${CMAKE_MATCH_1}")
-  set(_into "${CMAKE_MATCH_2}")
-  set(_past "${CMAKE_MATCH_3}")
   math(EXPR _middle_mm "${_base} + ${_depth} / 2")
   math(EXPR _top_mm "${_base} + ${_depth}")
   metres(${_middle_mm} _middle)
   metres(${_top_mm} _top)
-  shoot(side "${_beside},${_middle}" "${_into},${_middle}" "${_broken}" ${_at_station})
-  judge(side cloud centre)
-  shoot(over-side "${_beside},${_middle}" "${_past},${_top}" "${_broken}" ${_at_station})
-  judge(over-side sky centre)
+  # At the start, and 3,000 s on: carried 18.5 km east, past the 12 km at
+  # which the sides are made again, so their moving and remaking are shot.
+  foreach(_seconds 0 3000)
+      set(_said "${_sky}")
+      set(_later "")
+      if(_seconds GREATER 0)
+          glideslope_execute_process(COMMAND "${CLI}" sky "${_broken}" ${_station_lat}
+                                             ${_station_lon} ${_seconds}
+                          RESULT_VARIABLE _rc OUTPUT_VARIABLE _said ERROR_VARIABLE _err)
+          if(NOT _rc EQUAL 0)
+              message(FATAL_ERROR "glideslope_cli sky ${_seconds} exited ${_rc}\n${_err}")
+          endif()
+          math(EXPR _tick "${_seconds} * 120")
+          set(_later --shot-at ${_tick})
+      endif()
+      if(NOT _said MATCHES "beside at (-?[0-9.]+,-?[0-9.]+) toward (-?[0-9.]+,-?[0-9.]+) past (-?[0-9.]+,-?[0-9.]+); cloud from ([0-9]+) m")
+          message(FATAL_ERROR "no gap beside a cloud ${_seconds} s on:\n${_said}")
+      endif()
+      set(_beside "${CMAKE_MATCH_1}")
+      set(_into "${CMAKE_MATCH_2}")
+      set(_past "${CMAKE_MATCH_3}")
+      message(STATUS "${_seconds} s on, beside at ${_beside}, cloud from ${CMAKE_MATCH_4} m")
+      shoot(side-${_seconds} "${_beside},${_middle}" "${_into},${_middle}" "${_broken}"
+            ${_at_station} ${_later})
+      judge(side-${_seconds} cloud centre)
+      # Where the sides stand: at the cloud's edge, as the sheets draw it.
+      if(NOT _said_side-${_seconds} MATCHES "([0-9]+) of the cloud's sides within 20 km, the cloud's density at their middles 0\\.([0-9][0-9][0-9]) to ([01])\\.([0-9][0-9][0-9]) \\(5th to 95th percentile\\), median 0\\.([0-9][0-9][0-9])")
+          message(FATAL_ERROR "${_seconds} s on, the shot did not say where the cloud's "
+                              "sides stand:\n${_said_side-${_seconds}}")
+      endif()
+      set(_sides ${CMAKE_MATCH_1})
+      math(EXPR _low "1${CMAKE_MATCH_2} - 1000")
+      math(EXPR _high "${CMAKE_MATCH_3} * 1000 + 1${CMAKE_MATCH_4} - 1000")
+      math(EXPR _median "1${CMAKE_MATCH_5} - 1000")
+      message(STATUS "${_seconds} s on, ${_sides} sides within 20 km: the cloud's density at "
+                     "their middles ${_low} to ${_high} thousandths, median ${_median}")
+      if(_sides LESS 100 OR _low LESS 300 OR _high GREATER 700 OR _median LESS 450 OR
+         _median GREATER 550)
+          message(FATAL_ERROR "${_seconds} s on, the cloud's sides are not at its edge: "
+                              "${_sides} within 20 km (100 at least), its density at their "
+                              "middles ${_low} to ${_high} thousandths (within 300 to 700), "
+                              "median ${_median} (within 450 to 550)")
+      endif()
+      shoot(over-side-${_seconds} "${_beside},${_middle}" "${_past},${_top}" "${_broken}"
+            ${_at_station} ${_later})
+      judge(over-side-${_seconds} sky centre)
+  endforeach()
   return()
 endif()
 if(PART STREQUAL "drift")
