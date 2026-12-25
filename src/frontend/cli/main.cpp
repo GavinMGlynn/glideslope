@@ -2138,7 +2138,7 @@ int sky(const std::filesystem::path& data, std::string_view report,
                                 break;
                             }
                         }
-                                                if (hit < 400.0) {
+                        if (hit < 400.0) {
                             continue;
                         }
                         bool ok = true;

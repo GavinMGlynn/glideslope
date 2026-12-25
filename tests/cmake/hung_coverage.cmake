@@ -129,7 +129,8 @@ endforeach()
 # cases, each a child script of its own). A call added or taken away moves
 # these, and they are moved here with it, so that a reading that finds too
 # little or too much is never taken for clean.
-# 389 calls that run one program since ci_shards.cmake lists every test of
+# 390 calls that run one program since frame_weather.cmake's side asks
+# glideslope_cli sky for its gap 3,000 s on; 389 since ci_shards.cmake lists every test of
 # its build, to read a per-driver nightly entry; 388 (the drift's, in a loop,
 # counted once) since frame_weather.cmake's drift asks glideslope_cli sky for
 # its places 600 s on.
@@ -140,7 +141,7 @@ set(_want_scripts 222)
 set(_want_calls 139)
 set(_want_call_scripts 118)
 set(_want_exempt 1)
-set(_want_alone 389)
+set(_want_alone 390)
 if(NOT _script_count EQUAL _want_scripts OR NOT _together EQUAL _want_calls
    OR NOT _scripts_together EQUAL _want_call_scripts OR NOT _exempt_calls EQUAL _want_exempt
    OR NOT _alone EQUAL _want_alone)

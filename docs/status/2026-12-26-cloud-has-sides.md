@@ -38,19 +38,36 @@ unlit, and rain falls only within 20 m of the eye.
 - **`glideslope_sky_check ... cloud|sky centre`** judges the middle tenth of
   the frame alone.
 
+- **Where they stand, said at each shot**: the client prints the cloud's
+  density at the middle of each side's foot within 20 km. Each place is
+  taken from where the side is drawn, its placement as carried, back to the
+  metres the sheets are drawn in (`Sky::side_densities`). It flushes that
+  line, since the shot's other lines are lost when the terrain screen
+  ends.
+
 ## Verification
 
 - `a_cloud_seen_level_from_a_gap_beside_it_shows_its_side_up_to_its_top_on_<driver>`
-  (frame_weather.cmake, `-DPART=side`). From that gap at the deck's middle
-  height (base + 150 m):
+  (frame_weather.cmake, `-DPART=side`). At the start, and again 3,000 s on
+  (18.5 km downwind, past a remaking), from the gap `glideslope_cli sky`
+  names at that time, at the deck's middle height (base + 150 m):
   - **Level into the cloud**: the middle of the frame is 100.00% grey.
   - **Up to the top's height halfway to it**: past where its top is, the
     middle is 100.00% blue sky.
+  - **The sides within 20 km**: 1,270 at the start and 852 at 3,000 s. The
+    density at their middles runs 0.403 to 0.589 and then 0.388 to 0.622
+    (5th to 95th percentile), with medians 0.498 and 0.495. The bounds are
+    0.3 to 0.7, a median of 0.45 to 0.55, and at least 100 sides.
 - Each was seen failing on a deliberate bug, then reverted:
   - **No sides drawn**: the level shot was 84.38% grey, from the far sheets
     and the haze converging on the horizon, and failed against 95%. That is
-    the margin. The report, its seed and so the place are fixed, so the
-    figure is the same on every run.
+    the level shot's margin. The report, its seed and so the place are fixed,
+    so the figure is the same on every run. The level shot says that sides
+    are there, not where they are: with the next two bugs it was still
+    100% grey, as the slab is full of sides whichever way it looks.
+  - **The sides carried the wrong way**: 3,000 s on, the density at them ran
+    0.000 to 1.000 with a median of 1.000.
+  - **The sides not made again with the texture**: the same.
   - **Sides 500 m too tall**: the shot past the top was 0.00% sky.
 - `a_decks_outline_runs_where_its_density_crosses_the_level_and_nowhere_else`
   (unit):
@@ -68,5 +85,6 @@ unlit, and rain falls only within 20 m of the eye.
 - **The sides from the base or the top**: no shot looks at them from there.
   The sheets are drawn over them where they are cloud, and the sheet's soft
   edge shows the side through it.
-- **The sides compared against the pattern's volume** across a whole frame:
-  only the line of sight is.
+- **The sides' opaque end, 62 km out**: 12 km past where the sheets end.
+  That it cannot be seen rests on the haze's 2% contrast at 50 km; no shot
+  looks at it.

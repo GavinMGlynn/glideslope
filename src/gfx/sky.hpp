@@ -71,6 +71,12 @@ public:
     // How far into cloud the camera is at `time_s`: 0 clear of it, 1 inside.
     double cloud_at(const Camera& camera, double time_s) const;
 
+    // The cloud's density at `time_s` at the middle of the foot of each side
+    // drawn within `within_m` of the station, found from where each is
+    // drawn: about a half where the sides stand at the cloud's edge, as its
+    // sheets show it.
+    std::vector<double> side_densities(double time_s, double within_m) const;
+
     // How deck `d` drifts.
     const world::Drift& drift(std::size_t d) const {
         return drifts_.at(d);
@@ -90,6 +96,8 @@ private:
     // and its sides where that pattern is the cloud's edge.
     void bake(std::size_t d, double east_m, double north_m);
     void make_sides(std::size_t d, const std::vector<double>& density);
+    // Deck `d`'s sides as drawn at `time_s`: carried as its texture is.
+    Draw sides_draw(std::size_t d, double time_s) const;
 
     Renderer& renderer_;
     Station station_;
@@ -105,6 +113,8 @@ private:
     // Each deck's sides, base to top along its outline: none where it has
     // no edge within reach.
     std::vector<std::optional<MeshId>> sides_;
+    // The middle of each side's foot, from its deck's base sheet's origin.
+    std::vector<std::vector<world::Ecef>> side_middles_;
     std::vector<Sheet> sheets_; // two to a deck, base first
     std::vector<Placement> placements_;
     world::Falling falling_;

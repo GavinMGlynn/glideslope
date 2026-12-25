@@ -80,6 +80,7 @@ Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
         drifts_.push_back(world::deck_drift(deck, metar, aloft));
         textures_.push_back(no_texture);
         sides_.emplace_back();
+        side_middles_.emplace_back();
         baked_.push_back({0.0, 0.0});
 
         // A sheet at the base and one at the top, curved with the Earth.
@@ -173,6 +174,7 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
         renderer_.remove_mesh(*sides_[d]);
         sides_[d].reset();
     }
+    side_middles_[d].clear();
     // Upright from base to top where the pattern crosses a half, its edge's
     // middle, as the sheets' alpha does: their base's colour below, their
     // top's above, so that a side meets each sheet in its colour.
@@ -193,6 +195,14 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
             continue;
         }
         const auto base = static_cast<std::uint32_t>(mesh.vertices.size());
+        {
+            const double east = (east0 + east1) / 2.0;
+            const double north = (north0 + north1) / 2.0;
+            const world::Ecef p = world::to_ecef(
+                {station_.latitude_deg + north / metres_per_degree,
+                 station_.longitude_deg + east / metres_east, deck.base_m + station_.geoid_m});
+            side_middles_[d].push_back({p.x - origin.x, p.y - origin.y, p.z - origin.z});
+        }
         for (const bool top : {false, true}) {
             const double height = top ? deck.top_m : deck.base_m;
             const Colour colour = top ? cloud_top : below;
@@ -214,6 +224,41 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
     if (!mesh.indices.empty()) {
         sides_[d] = renderer_.add_mesh(mesh);
     }
+}
+
+Draw Sky::sides_draw(std::size_t d, double time_s) const {
+    const world::Ecef carried =
+        frame_.world_from_local * world::Ecef{drifts_[d].east_mps * time_s - baked_[d][0],
+                                              drifts_[d].north_mps * time_s - baked_[d][1], 0.0};
+    Draw draw;
+    draw.mesh = sides_[d].value_or(0);
+    draw.placement = placements_[2 * d];
+    draw.placement.origin = {draw.placement.origin.x + carried.x,
+                             draw.placement.origin.y + carried.y,
+                             draw.placement.origin.z + carried.z};
+    return draw;
+}
+
+std::vector<double> Sky::side_densities(double time_s, double within_m) const {
+    const double metres_east = metres_per_degree * std::cos(station_.latitude_deg * radians);
+    std::vector<double> found;
+    for (std::size_t d = 0; d < decks_.size(); ++d) {
+        if (!sides_[d]) {
+            continue;
+        }
+        const world::Ecef origin = sides_draw(d, time_s).placement.origin;
+        for (const world::Ecef& m : side_middles_[d]) {
+            // Back to the metres east and north the sheets are drawn in.
+            const world::Geodetic at =
+                world::to_geodetic({origin.x + m.x, origin.y + m.y, origin.z + m.z});
+            const double east = (at.longitude_deg - station_.longitude_deg) * metres_east;
+            const double north = (at.latitude_deg - station_.latitude_deg) * metres_per_degree;
+            if (std::hypot(east, north) <= within_m) {
+                found.push_back(patterns_[d].density(east, north, drifts_[d], time_s));
+            }
+        }
+    }
+    return found;
 }
 
 Sky::~Sky() {
@@ -320,19 +365,9 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws) {
     // The sides, opaque, carried as the texture is: what is behind them is
     // hidden, and the sheets nearer blend over them.
     for (std::size_t deck = 0; deck < decks_.size(); ++deck) {
-        if (!sides_[deck]) {
-            continue;
+        if (sides_[deck]) {
+            draws.push_back(sides_draw(deck, time_s));
         }
-        const world::Ecef carried =
-            frame_.world_from_local *
-            world::Ecef{drifts_[deck].east_mps * time_s - baked_[deck][0],
-                        drifts_[deck].north_mps * time_s - baked_[deck][1], 0.0};
-        Draw d;
-        d.mesh = *sides_[deck];
-        d.placement = placements_[2 * deck];
-        d.placement.origin = {d.placement.origin.x + carried.x, d.placement.origin.y + carried.y,
-                              d.placement.origin.z + carried.z};
-        draws.push_back(d);
     }
     for (const std::size_t i : order) {
         const std::size_t deck = i / 2;

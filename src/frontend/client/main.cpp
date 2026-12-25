@@ -2137,6 +2137,8 @@ static int run_program(int argc, char** argv) {
         // --station or beneath the eye. After the renderer, so it is destroyed
         // first.
         std::unique_ptr<glideslope::gfx::Sky> sky;
+        // The time the sky was last drawn at, for what the shot says of it.
+        double sky_drawn_s = 0.0;
         // Which report the sky is of: its seed, which is its station's and
         // observation time's.
         std::optional<std::uint64_t> sky_of;
@@ -4335,6 +4337,7 @@ static int run_program(int argc, char** argv) {
                            : static_cast<double>(ticks) /
                                  static_cast<double>(glideslope::sim::steps_per_second);
                 sky->draw(camera, sky_time_s, drawn);
+                sky_drawn_s = sky_time_s;
                 haze = sky->haze(camera, sky_time_s);
                 background = sky->background(camera, sky_time_s);
             }
@@ -4975,6 +4978,24 @@ static int run_program(int argc, char** argv) {
                                 "made: %ld\n",
                                 flight->state().roll_deg, sun.x, sun.y, sun.z,
                                 aircraft_meshes_made);
+                }
+                // **Where the cloud's sides stand**: the cloud's density at
+                // the middle of each side's foot within 20 km, where it is
+                // drawn - a half at the cloud's edge.
+                if (sky) {
+                    std::vector<double> at = sky->side_densities(sky_drawn_s, 20000.0);
+                    if (!at.empty()) {
+                        std::sort(at.begin(), at.end());
+                        const auto rank = [&](double share) {
+                            return at[static_cast<std::size_t>(
+                                share * static_cast<double>(at.size() - 1))];
+                        };
+                        std::printf("glideslope: at the shot, %zu of the cloud's sides within "
+                                    "20 km, the cloud's density at their middles %.3f to %.3f "
+                                    "(5th to 95th percentile), median %.3f\n",
+                                    at.size(), rank(0.05), rank(0.95), rank(0.5));
+                        std::fflush(stdout);
+                    }
                 }
                 glideslope::gfx::save_bmp(renderer.capture(), o.shot);
                 std::printf("glideslope: wrote tick %lld, frame %ld, to %s\n",
