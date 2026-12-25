@@ -2574,8 +2574,10 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
                 -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
                 -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_quits_mid_refresh.cmake)
+        # Nightly only (tests/cmake/nightly_tests.cmake): the quit ended past
+        # its 2 s on busy runners, twice for each case.
         set_tests_properties(${_name}
-            PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+            PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads LABELS nightly)
     endforeach()
     add_test(NAME the_checklist_on_screen_is_the_one_the_flight_is_working_through_on_${_driver}
         COMMAND ${CMAKE_COMMAND}
