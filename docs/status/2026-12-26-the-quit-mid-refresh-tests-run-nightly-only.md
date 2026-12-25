@@ -3,7 +3,7 @@
 Both cases of `client_quits_mid_refresh.cmake`, on every GPU driver, are
 labelled nightly and named in `tests/cmake/nightly_tests.cmake` (nine
 entries now). Each failed on CI twice for one cause: the quit during a
-refresh ended more than 2 s after the control's quit did.
+refresh ended more than 2 s after the control's quit did. All four were on 2026-12-25 (UTC); the stalled case's two were two jobs of one run, on two Linux builds, the same symptom as the 429 case's in two runs. That the four share a cause is not shown, only that each ended late the same way.
 
 | Case | Run | Job | Control, quit (ms) |
 |---|---|---|---|
