@@ -10,11 +10,22 @@
 //
 // **Cloud** is a deck for each layer the report gives: its base the report's
 // height above the station; its top 300 m above that, or 2,000 m for towering
-// cumulus and 6,000 m for cumulonimbus, which a METAR does not give; its cover
-// the middle of the report's eighths - FEW 1.5, SCT 3.5, BKN 6, OVC and VV 8.
-// Where it is cloudy is a pattern of the weather's seed, the same on every
-// machine: value noise over wavelengths of 8 km down to 1 km, cloudy where it
-// is above the level that leaves the deck's cover of the sky under cloud.
+// cumulus, which a METAR does not give; its cover the middle of the report's
+// eighths - FEW 1.5, SCT 3.5, BKN 6, OVC and VV 8. Where it is cloudy is a
+// pattern of the weather's seed, the same on every machine: value noise over
+// wavelengths of 8 km down to 1 km, cloudy where it is above the level that
+// leaves the deck's cover of the sky under cloud.
+//
+// **Cumulonimbus** reaches the tropopause, the standard atmosphere's 11,000 m
+// above sea level (or 6,000 m above its base, if that is higher), and spreads
+// there into an anvil 2,700 m deep - the mean depth a CloudSat study measured
+// of anvils (repository.library.noaa.gov/view/noaa/64880) - over a tower from
+// its base to the anvil's. The towers are cells of the same pattern as other
+// decks': at a few eighths 8.6 km across, weighted by area, over a tower 7.3
+// km deep, as a storm's stem is about as wide as it is deep (Stull, Practical
+// Meteorology, ch. 14). The anvil is a deck of its own, of the tower's pattern
+// at a lower level - cover 1 - (1 - c)^2 for the tower's c - so it is over all
+// of the tower and spreads past it; and it drifts with its tower, as one storm.
 //
 // **Drift**: the cloud is carried by the wind at its deck's middle height -
 // Open-Meteo's winds aloft there, where the weather has them, or else the
@@ -41,11 +52,19 @@ inline constexpr double haze_depth_m = 1000.0;
 // The visibility a report gives the haze.
 double drawn_visibility_m(const Metar& metar);
 
+// The standard atmosphere's tropopause, where a cumulonimbus spreads.
+inline constexpr double tropopause_m = 11000.0;
+// How deep a cumulonimbus's anvil is.
+inline constexpr double anvil_depth_m = 2700.0;
+
 struct CloudDeck {
     double base_m = 0.0; // above sea level
     double top_m = 0.0;
     double cover = 0.0; // of the sky, 0 to 1
-    bool cumulonimbus = false;
+    bool cumulonimbus = false; // a cumulonimbus's tower
+    bool anvil = false;        // a cumulonimbus's anvil, above its tower
+    int noise = 0;             // whose noise its pattern is: its tower's, for an anvil
+    double drift_m = 0.0;      // the height whose wind it drifts with
 };
 
 // A report's cloud, lowest first, over a station `elevation_m` above sea
@@ -58,7 +77,8 @@ struct Drift {
     double north_mps = 0.0;
 };
 
-// How `deck` drifts: with `aloft` at its middle height where there is one,
+// How `deck` drifts: with `aloft` at its middle height (its tower's, for an
+// anvil) where there is one,
 // else with `metar`'s surface wind, else not at all.
 Drift deck_drift(const CloudDeck& deck, const Metar& metar, const WindsAloft* aloft);
 
@@ -70,6 +90,9 @@ double haze_top_m(const std::vector<CloudDeck>& decks, double elevation_m);
 class CloudPattern {
 public:
     CloudPattern(std::uint64_t seed, int deck, double cover);
+    // A deck's own: its noise and cover.
+    CloudPattern(std::uint64_t seed, const CloudDeck& deck)
+        : CloudPattern(seed, deck.noise, deck.cover) {}
 
     // How cloudy a place is, metres east and north of the station: 0 clear, 1
     // thick, 0.5 the cloud's edge.

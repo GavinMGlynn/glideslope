@@ -703,7 +703,9 @@ void print_usage(std::FILE* out) {
         "                            nearest places in its lowest cloud and its gaps,\n"
         "                            SECONDS on as its wind carries it (and where the\n"
         "                            cloud has arrived and left since 0), and a gap\n"
-        "                            beside a cloud, to see its side from\n"
+        "                            beside a cloud, to see its side from; and under\n"
+        "                            a cumulonimbus's anvil, clear of its tower, and\n"
+        "                            clear of both\n"
         "  air                       the air - gusts, turbulence, thermals and a\n"
         "                            ridge's lift - at a thousand places and times,\n"
         "                            for comparing platforms\n"
@@ -2048,8 +2050,7 @@ int sky(const std::filesystem::path& data, std::string_view report,
         // METAR's wind, as the terrain screen's --metar has no winds aloft;
         // and with seconds given, also where the cloud has come to that was
         // clear at 0, and gone from that was cloudy.
-        const world::CloudPattern pattern(world::air_seed_of(metar), 0,
-                                          decks.front().cover);
+        const world::CloudPattern pattern(world::air_seed_of(metar), decks.front());
         const world::Drift drift = world::deck_drift(decks.front(), metar, nullptr);
         std::printf("deck 1 drifts %.3f m/s east, %.3f m/s north; %.0f s on\n",
                     drift.east_mps, drift.north_mps, seconds);
@@ -2167,6 +2168,65 @@ int sky(const std::filesystem::path& data, std::string_view report,
         if (!beside) {
             std::printf("beside nowhere within 10 km\n");
         }
+    }
+    // **Under a cumulonimbus's anvil**: the nearest place, on a 100 m grid
+    // within 30 km, where the first cumulonimbus's tower is clear for 500 m
+    // all round and its anvil thick; and the nearest where both are clear.
+    for (std::size_t t = 0; t < decks.size(); ++t) {
+        if (!decks[t].cumulonimbus) {
+            continue;
+        }
+        std::size_t a = t;
+        while (a < decks.size() && !(decks[a].anvil && decks[a].noise == decks[t].noise)) {
+            ++a;
+        }
+        if (a == decks.size()) {
+            break;
+        }
+        std::printf("deck %zu is the cumulonimbus's tower, deck %zu its anvil\n", t + 1,
+                    a + 1);
+        const world::CloudPattern tower(world::air_seed_of(metar), decks[t]);
+        const world::CloudPattern anvil(world::air_seed_of(metar), decks[a]);
+        const world::Drift drift = world::deck_drift(decks[t], metar, nullptr);
+        // Thick (1), clear (0) or neither (-1) within 500 m: a 5 by 5 grid.
+        const auto within = [&](const world::CloudPattern& p, double e, double n) {
+            bool thick = true;
+            bool clear = true;
+            for (int i = -2; i <= 2; ++i) {
+                for (int j = -2; j <= 2; ++j) {
+                    const double d = p.density(e + 250.0 * i, n + 250.0 * j, drift, seconds);
+                    thick = thick && d >= 0.999;
+                    clear = clear && d <= 0.001;
+                }
+            }
+            return thick ? 1 : clear ? 0 : -1;
+        };
+        constexpr double metres_per_degree = 111319.49;
+        for (const int wanted : {1, 0}) {
+            const char* name = wanted == 1 ? "under the anvil" : "clear of the storm";
+            bool found = false;
+            for (int r = 0; r <= 300 && !found; ++r) {
+                for (int i = -r; i <= r && !found; ++i) {
+                    for (int j = -r; j <= r && !found; ++j) {
+                        if (std::max(std::abs(i), std::abs(j)) != r ||
+                            within(tower, 100.0 * i, 100.0 * j) != 0 ||
+                            within(anvil, 100.0 * i, 100.0 * j) != wanted) {
+                            continue;
+                        }
+                        std::printf(
+                            "%s at %.7f,%.7f\n", name, lat + 100.0 * j / metres_per_degree,
+                            lon + 100.0 * i /
+                                      (metres_per_degree *
+                                       std::cos(lat * 3.14159265358979323846 / 180.0)));
+                        found = true;
+                    }
+                }
+            }
+            if (!found) {
+                std::printf("%s nowhere within 30 km\n", name);
+            }
+        }
+        break;
     }
     const world::Falling falling = world::precipitation_of(metar);
     const char* what = falling.what == world::Precipitation::rain      ? "rain"

@@ -60,23 +60,43 @@ std::vector<CloudDeck> cloud_decks(const Metar& metar, double elevation_m) {
     for (const Metar::CloudLayer& layer : metar.clouds) {
         CloudDeck d;
         d.base_m = elevation_m + layer.base_ft * metres_per_foot;
-        const double thickness = layer.cumulonimbus       ? 6000.0
-                                 : layer.towering_cumulus ? 2000.0
-                                                          : 300.0;
-        d.top_m = d.base_m + thickness;
         d.cover = cover_of(layer.cover);
-        d.cumulonimbus = layer.cumulonimbus;
+        if (layer.cumulonimbus) {
+            // The tower, to where its anvil begins.
+            d.top_m = std::max(tropopause_m, d.base_m + 6000.0) - anvil_depth_m;
+            d.cumulonimbus = true;
+        } else {
+            d.top_m = d.base_m + (layer.towering_cumulus ? 2000.0 : 300.0);
+        }
+        d.drift_m = (d.base_m + d.top_m) / 2.0;
         decks.push_back(d);
     }
-    std::sort(decks.begin(), decks.end(), [](const CloudDeck& a, const CloudDeck& b) {
+    const auto lowest_first = [](const CloudDeck& a, const CloudDeck& b) {
         return a.base_m < b.base_m;
-    });
+    };
+    std::stable_sort(decks.begin(), decks.end(), lowest_first);
+    // Each deck's pattern its own, by where it is from the ground up; and an
+    // anvil above each cumulonimbus, of its tower's pattern.
+    const std::size_t towers = decks.size();
+    for (std::size_t i = 0; i < towers; ++i) {
+        decks[i].noise = static_cast<int>(i);
+        if (decks[i].cumulonimbus) {
+            CloudDeck anvil = decks[i];
+            anvil.cumulonimbus = false;
+            anvil.anvil = true;
+            anvil.base_m = decks[i].top_m;
+            anvil.top_m = decks[i].top_m + anvil_depth_m;
+            anvil.cover = 1.0 - (1.0 - decks[i].cover) * (1.0 - decks[i].cover);
+            decks.push_back(anvil);
+        }
+    }
+    std::stable_sort(decks.begin(), decks.end(), lowest_first);
     return decks;
 }
 
 Drift deck_drift(const CloudDeck& deck, const Metar& metar, const WindsAloft* aloft) {
     if (aloft != nullptr && !aloft->levels.empty()) {
-        const AloftSample at = sample(*aloft, (deck.base_m + deck.top_m) / 2.0);
+        const AloftSample at = sample(*aloft, deck.drift_m);
         return {at.wind_east_mps, at.wind_north_mps};
     }
     if (!metar.wind_from_deg || !metar.wind_speed_kt) {

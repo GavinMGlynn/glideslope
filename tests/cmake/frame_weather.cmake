@@ -4,7 +4,7 @@
 #   cmake -DPROGRAM=<glideslope> -DCLI=<glideslope_cli>
 #         -DSKY=<glideslope_sky_check> -DTERRAIN=<glideslope_terrain_check>
 #         -DDRIVER=<driver> -DWORK=<dir> -DCACHE=<downloads dir> -DDATA=<data dir>
-#         [-DPART=drift|side] -P frame_weather.cmake
+#         [-DPART=drift|side|cumulonimbus] -P frame_weather.cmake
 #
 # **Cloud.** A report of broken cloud at 1,500 ft, observed at Hawera on the
 # Taranaki plain. `glideslope_cli sky` gives the deck's base from the DEM's
@@ -50,6 +50,15 @@
 # 20 km, from where each is drawn: 5th to 95th percentile within 0.3 to 0.7,
 # the median within 0.45 to 0.55, so the sides stand at the cloud's edge.
 #
+# **Cumulonimbus** (`-DPART=cumulonimbus`, this alone). A few cumulonimbus
+# at 3,000 ft, its tower 0.188 of the sky to the anvil's base at 8,300 m
+# above sea level, and its anvil 0.340 of it from there to 11,000 m, of the
+# tower's pattern: over all of the tower and past it. `glideslope_cli sky`
+# names a place where the tower is clear for 500 m all round and the anvil
+# thick, and one where both are clear. From 6,800 m above sea level at each,
+# looking up, the middle tenth of the frame is cloud - the anvil's underside,
+# overhanging where there is no tower - and then sky.
+#
 # The DEM's tiles and the geoid come from CACHE: without the network the test
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
 
@@ -64,6 +73,7 @@ set(_rain "METAR NZHA 180800Z 27012KT 6000 +RA BKN015 14/10 Q1016")
 set(_dry "METAR NZHA 180800Z 27012KT 6000 BKN015 14/10 Q1016")
 set(_mist "METAR NZNP 180800Z 27008KT 3000 BR NSC 12/11 Q1015")
 set(_northerly "METAR NZHA 180800Z 36012KT 9999 BKN015 14/10 Q1016")
+set(_storm "METAR NZHA 180800Z 27012KT 9999 FEW030CB 14/10 Q1016")
 
 file(MAKE_DIRECTORY "${WORK}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -170,6 +180,46 @@ function(judge name)
 endfunction()
 
 set(_at_station --station "${_station_lat},${_station_lon}")
+if(PART STREQUAL "cumulonimbus")
+  # A few cumulonimbus at 3,000 ft: its tower from there to the anvil's base,
+  # 8,300 m above sea level, and its anvil from there to the tropopause's
+  # 11,000 m. From 1,500 m under the anvil's base, where the tower is clear for
+  # 500 m all round and the anvil thick, looking up is cloud; where both are
+  # clear, it is sky.
+  glideslope_execute_process(COMMAND "${CLI}" sky "${_storm}" ${_station_lat} ${_station_lon}
+                  RESULT_VARIABLE _rc OUTPUT_VARIABLE _said ERROR_VARIABLE _err)
+  if(NOT _rc EQUAL 0)
+      message(FATAL_ERROR "glideslope_cli sky exited ${_rc}\n${_err}")
+  endif()
+  message(STATUS "${_said}")
+  if(NOT _said MATCHES "deck 1 cover 0\\.188 base ([0-9.]+) top 8300\\.000 m above sea level; base ([0-9.]+) m above the ellipsoid")
+      message(FATAL_ERROR "the tower is not a few eighths to 8,300 m:\n${_said}")
+  endif()
+  millimetres("${CMAKE_MATCH_1}" _sea)
+  millimetres("${CMAKE_MATCH_2}" _ellipsoid)
+  if(NOT _said MATCHES "deck 2 cover 0\\.340 base 8300\\.000 top 11000\\.000 m above sea level" OR
+     NOT _said MATCHES "deck 1 is the cumulonimbus's tower, deck 2 its anvil")
+      message(FATAL_ERROR "no anvil from 8,300 to 11,000 m over 0.340 of the sky:\n${_said}")
+  endif()
+  if(NOT _said MATCHES "under the anvil at (-?[0-9.]+,-?[0-9.]+)")
+      message(FATAL_ERROR "no place under the anvil clear of its tower:\n${_said}")
+  endif()
+  set(_under "${CMAKE_MATCH_1}")
+  if(NOT _said MATCHES "clear of the storm at (-?[0-9.]+,-?[0-9.]+)")
+      message(FATAL_ERROR "no place clear of the storm:\n${_said}")
+  endif()
+  set(_outside "${CMAKE_MATCH_1}")
+  # 6,800 m above sea level, above the ellipsoid.
+  math(EXPR _eye_mm "6800000 + ${_ellipsoid} - ${_sea}")
+  math(EXPR _up_mm "${_eye_mm} + 1000000")
+  metres(${_eye_mm} _eye)
+  metres(${_up_mm} _up)
+  shoot(anvil "${_under},${_eye}" "${_under},${_up}" "${_storm}" ${_at_station})
+  judge(anvil cloud centre)
+  shoot(no-anvil "${_outside},${_eye}" "${_outside},${_up}" "${_storm}" ${_at_station})
+  judge(no-anvil sky centre)
+  return()
+endif()
 if(PART STREQUAL "side")
   # Level, from a gap at the deck's middle height, at a cloud 400 to 900 m off:
   # its side, where between the sheets alone the line of sight would pass

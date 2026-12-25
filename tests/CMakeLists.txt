@@ -1231,6 +1231,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_reports_visibility_and_precipitation_are_drawn_as_it_gives_them
     a_deck_drifts_with_the_wind_aloft_at_its_middle_or_else_the_metars
     a_decks_outline_runs_where_its_density_crosses_the_level_and_nowhere_else
+    a_cumulonimbus_spreads_into_an_anvil_over_all_of_its_tower_and_past_it
     the_autopilot_captures_a_new_heading_altitude_airspeed_and_climb
     the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread
     the_autopilot_engaged_in_a_descent_levels_off_within_half_a_g_at_a_hands_pace
@@ -2855,6 +2856,19 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=side
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
     set_tests_properties(a_cloud_seen_level_from_a_gap_beside_it_shows_its_side_up_to_its_top_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+    # **A cumulonimbus towers to an anvil that spreads past it**: under the
+    # anvil, clear of the tower, looking up is cloud; clear of both it is sky
+    # (cmake/frame_weather.cmake, PART=cumulonimbus).
+    add_test(NAME a_cumulonimbus_spreads_into_an_anvil_overhead_where_its_tower_is_not_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
+            -DSKY=$<TARGET_FILE:glideslope_sky_check>
+            -DTERRAIN=$<TARGET_FILE:glideslope_terrain_check>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=cumulonimbus
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
+    set_tests_properties(a_cumulonimbus_spreads_into_an_anvil_overhead_where_its_tower_is_not_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
     add_test(NAME a_distant_mountain_and_a_nearby_aircraft_draw_with_no_z_fighting_on_${_driver}
         COMMAND ${CMAKE_COMMAND}

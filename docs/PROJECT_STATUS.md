@@ -772,8 +772,11 @@ are the risks the phase order is built around:
   base and one at the top, over a disc 60 km across the station, with
   upright sides between them along each cloud's edge (since 2026-12-26):
   slab-sided, not rounded, one shade from base to top, and lit by nothing.
-  They drift with the wind at their height (since 2026-12-25), but
-  cumulonimbus is a deck 6 km deep, not a tower. A new report makes the
+  They drift with the wind at their height (since 2026-12-25). Cumulonimbus
+  (since 2026-12-26) towers to 2,700 m under the tropopause in cells about as
+  wide as they are deep, and spreads there into an anvil that is over all of
+  its tower and past it; but its towers are the same slabs, the anvil is
+  not drawn spreading downwind, and nothing flashes or rains under it. A new report makes the
   sky again, so its cloud jumps rather than blends. The haze is one colour,
   lit by nothing. Rain and snow fall only within 20 m of the eye. All of it is
   a tail in `COMPLETION_PLAN.md`, "weather seen as it is".
