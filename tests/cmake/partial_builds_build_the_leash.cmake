@@ -53,8 +53,9 @@ foreach(_wf IN LISTS _workflows)
         string(APPEND _problems "\n  ${_name}: ${_line}")
     endforeach()
 endforeach()
-# nightly.yml alone has three partial builds; a reading of fewer is broken.
-if(_partial LESS 3 OR _builds LESS 10)
+# nightly.yml alone has two partial builds (three until the held-up-unevenly
+# job went, 2026-12-25); a reading of fewer is broken.
+if(_partial LESS 2 OR _builds LESS 10)
     message(FATAL_ERROR "read only ${_builds} builds, ${_partial} partial, in "
                         "${ROOT}/.github/workflows: the reading is broken")
 endif()
