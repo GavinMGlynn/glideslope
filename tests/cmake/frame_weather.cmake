@@ -214,14 +214,14 @@ if(PART STREQUAL "side")
             ${_at_station} ${_later})
       judge(side-${_seconds} cloud centre)
       # Where the sides stand: at the cloud's edge, as the sheets draw it.
-      if(NOT _said_side-${_seconds} MATCHES "([0-9]+) of the cloud's sides within 20 km, the cloud's density at their middles 0\\.([0-9][0-9][0-9]) to ([01])\\.([0-9][0-9][0-9]) \\(5th to 95th percentile\\), median 0\\.([0-9][0-9][0-9])")
+      if(NOT _said_side-${_seconds} MATCHES "([0-9]+) of the cloud's sides within 20 km, the cloud's density at their middles ([01])\\.([0-9][0-9][0-9]) to ([01])\\.([0-9][0-9][0-9]) \\(5th to 95th percentile\\), median ([01])\\.([0-9][0-9][0-9])")
           message(FATAL_ERROR "${_seconds} s on, the shot did not say where the cloud's "
                               "sides stand:\n${_said_side-${_seconds}}")
       endif()
       set(_sides ${CMAKE_MATCH_1})
-      math(EXPR _low "1${CMAKE_MATCH_2} - 1000")
-      math(EXPR _high "${CMAKE_MATCH_3} * 1000 + 1${CMAKE_MATCH_4} - 1000")
-      math(EXPR _median "1${CMAKE_MATCH_5} - 1000")
+      math(EXPR _low "${CMAKE_MATCH_2} * 1000 + 1${CMAKE_MATCH_3} - 1000")
+      math(EXPR _high "${CMAKE_MATCH_4} * 1000 + 1${CMAKE_MATCH_5} - 1000")
+      math(EXPR _median "${CMAKE_MATCH_6} * 1000 + 1${CMAKE_MATCH_7} - 1000")
       message(STATUS "${_seconds} s on, ${_sides} sides within 20 km: the cloud's density at "
                      "their middles ${_low} to ${_high} thousandths, median ${_median}")
       if(_sides LESS 100 OR _low LESS 300 OR _high GREATER 700 OR _median LESS 450 OR
