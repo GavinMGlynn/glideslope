@@ -179,7 +179,7 @@ public:
         std::size_t imagery_failed = 0;
         // What Cesium Native holds loaded, in bytes (TerrainOptions::cached_bytes).
         std::size_t bytes = 0;
-        // Tiles drawn once and since let go, ever.
+        // Tiles made ready to draw and since let go, ever.
         std::size_t let_go = 0;
         // The open provider's: the level of the tile drawn in the last update
         // where the middle of the view meets the ground - the ellipsoid - 0
