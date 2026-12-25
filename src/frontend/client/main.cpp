@@ -11,7 +11,8 @@
 //              [--weather STATION [--microburst LAT,LON]...]
 //              [--metar REPORT [--station LAT,LON]] [--autopilot] [--plan PLAN]
 //              [--view NAME]
-//              [--shot FILE] [--shot-at TICK | --shot-frame N] [--trace]
+//              [--shot FILE] [--shot-at TICK | --shot-frame N |
+//                             --shot-frames-after-terrain N] [--trace]
 //              [--memory-every N]
 //
 // Test flags. --shot writes the frame drawn at simulation tick --shot-at
@@ -19,7 +20,9 @@
 // two ticks - a sixtieth of a second - whatever the clock says, so the same
 // command draws the same frame on every machine. --shot-frame shoots frame N,
 // and keeps every frame two ticks however many that is: --shot-at would make
-// its frames longer to keep a long flight to 300. --memory-every prints the
+// its frames longer to keep a long flight to 300. --shot-frames-after-terrain
+// shoots the frame N after the view's terrain has all loaded, at two ticks a
+// frame too. --memory-every prints the
 // memory the process holds every N frames. --trace prints the flight's state
 // after every tick.
 
@@ -88,6 +91,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -114,6 +118,10 @@ struct Options {
     // frame two ticks, however many there are - and the memory the process
     // holds, printed every so many frames. Zero is neither.
     std::int64_t shot_frame = 0;
+    // Or the shot of the frame so many after the view's terrain has all
+    // loaded, whenever that is: a slow machine's late terrain is not cut
+    // short by a frame fixed in advance. Zero is not.
+    std::int64_t shot_frames_after_terrain = 0;
     std::int64_t memory_every = 0;
     bool trace = false;
     int width = 1280;
@@ -421,7 +429,8 @@ void usage(std::FILE* out) {
         "                  [--attitude PITCH,BANK,HEADING]\n"
         "                  [--view cockpit|ahead|behind|left|right|above|orbit]\n"
         "                  [--draw-aircraft on|off]\n"
-        "                  [--shot FILE] [--shot-at TICK | --shot-frame N] [--trace]\n"
+        "                  [--shot FILE] [--shot-at TICK | --shot-frame N |\n"
+        "                               --shot-frames-after-terrain N] [--trace]\n"
         "                  [--memory-every N]\n"
         "                  [--online | --server HOST PORT --server-key HEX [--player-key HEX]]\n"
         "       glideslope --version | --help\n"
@@ -664,6 +673,8 @@ void usage(std::FILE* out) {
         "  --shot-frame  write frame N instead, each frame two ticks however many\n"
         "                frames that is (for tests; not with --shot-at, nor on a\n"
         "                server)\n"
+        "  --shot-frames-after-terrain  write the frame N after the view's terrain\n"
+        "                has all loaded instead, each frame two ticks (for tests)\n"
         "  --memory-every  print the memory the process holds every N frames (for\n"
         "                tests)\n"
         "  --trace       print the flight's state after every tick\n",
@@ -927,15 +938,21 @@ static int run_program(int argc, char** argv) {
             o.shot = std::string(args[++i]);
         } else if (a == "--shot-at" && has_value) {
             const auto tick = parse_integer(args[++i]);
-            ok = tick && *tick >= 0 && o.shot_frame == 0;
+            ok = tick && *tick >= 0 && o.shot_frame == 0 && o.shot_frames_after_terrain == 0;
             o.shot_at = tick.value_or(0);
             shot_at_given = true;
         } else if (a == "--shot-frame" && has_value) {
             const auto frame = parse_integer(args[++i]);
-            ok = frame && *frame >= 1 && !shot_at_given;
+            ok = frame && *frame >= 1 && !shot_at_given && o.shot_frames_after_terrain == 0;
             o.shot_frame = frame.value_or(0);
             // Two ticks a frame, so the frame counted is shot at this tick.
             o.shot_at = 2 * o.shot_frame;
+        } else if (a == "--shot-frames-after-terrain" && has_value) {
+            const auto frames = parse_integer(args[++i]);
+            ok = frames && *frames >= 1 && !shot_at_given && o.shot_frame == 0;
+            o.shot_frames_after_terrain = frames.value_or(0);
+            // Not yet: the tick is set once the view's terrain has loaded.
+            o.shot_at = std::numeric_limits<std::int64_t>::max() / 4;
         } else if (a == "--memory-every" && has_value) {
             const auto every = parse_integer(args[++i]);
             ok = every && *every >= 1;
@@ -1378,6 +1395,12 @@ static int run_program(int argc, char** argv) {
     } const done_when_gone{o.done};
     if (o.shot_frame > 0 && (o.shot.empty() || o.online || !o.server.empty())) {
         std::fputs("glideslope: --shot-frame is a frame of a --shot flown alone\n", stderr);
+        return 2;
+    }
+    if (o.shot_frames_after_terrain > 0 && (o.shot.empty() || o.online || !o.server.empty())) {
+        std::fputs("glideslope: --shot-frames-after-terrain is a frame of a --shot flown "
+                   "alone\n",
+                   stderr);
         return 2;
     }
     if (o.shot_once_corrected_m > 0.0 &&
@@ -2903,7 +2926,9 @@ static int run_program(int argc, char** argv) {
                 // server's aircraft does.)
                 // A frame counted is two ticks, however many frames.
                 due = std::min<std::int64_t>(
-                    o.shot_frame > 0 ? 2 : std::max<std::int64_t>(2, o.shot_at / 300),
+                    o.shot_frame > 0 || o.shot_frames_after_terrain > 0
+                        ? 2
+                        : std::max<std::int64_t>(2, o.shot_at / 300),
                     o.shot_at - ticks);
             } else {
                 const auto now = std::chrono::steady_clock::now();
@@ -4667,16 +4692,32 @@ static int run_program(int argc, char** argv) {
             said_the_view = false;
             // **When the view's terrain has all arrived**, said once, for a
             // test of the memory held to begin after it: until then the
-            // tiles streaming in are the memory growing.
-            if (o.memory_every > 0 && terrain && !said_terrain_loaded &&
-                terrain->counts().load_progress >= 100.0f) {
+            // tiles streaming in are the memory growing. A shot counted from
+            // it (--shot-frames-after-terrain) is due from here; with no
+            // terrain to load it never would be.
+            if (o.shot_frames_after_terrain > 0 && !terrain) {
+                std::fputs("glideslope: --shot-frames-after-terrain needs a screen that "
+                           "draws terrain\n",
+                           stderr);
+                return 2;
+            }
+            if ((o.memory_every > 0 || o.shot_frames_after_terrain > 0) && terrain &&
+                !said_terrain_loaded && terrain->counts().load_progress >= 100.0f) {
                 said_terrain_loaded = true;
                 std::printf("glideslope: frame %ld, the view's terrain all loaded\n", frames);
+                if (o.shot_frames_after_terrain > 0) {
+                    o.shot_at = 2 * (frames + o.shot_frames_after_terrain);
+                }
             }
             if (o.memory_every > 0 && (frames == 1 || frames % o.memory_every == 0)) {
                 const auto held = glideslope::platform::memory_held_bytes();
-                std::printf("glideslope: frame %ld, memory held %lld\n", frames,
-                            held ? static_cast<long long>(*held) : -1LL);
+                // The terrain's progress with it, so a run whose view never
+                // loads says how far it got.
+                std::printf("glideslope: frame %ld, memory held %lld, the view's terrain "
+                            "%.1f%% loaded\n",
+                            frames, held ? static_cast<long long>(*held) : -1LL,
+                            terrain ? static_cast<double>(terrain->counts().load_progress)
+                                    : 0.0);
                 // Out now: a client that runs out of memory takes what is
                 // buffered with it, and these say how it got there.
                 std::fflush(stdout);
