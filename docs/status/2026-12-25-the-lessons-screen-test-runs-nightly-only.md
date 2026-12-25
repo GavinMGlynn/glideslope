@@ -1,7 +1,7 @@
 # The lessons-screen test runs nightly only (2026-12-25)
 
 `every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame`
-failed on CI three times for one cause, so it is labelled nightly and named
+failed on CI three times for one cause, all on 2026-12-25 (UTC), so it is labelled nightly and named
 in `tests/cmake/nightly_tests.cmake` (seven tests there now). Pull requests
 no longer run it; main's runs and the nightly do.
 

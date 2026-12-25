@@ -1828,12 +1828,12 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       and moves back, or its cause is named and fixed.*
 - [ ] **The lessons-screen test comes back to pull requests**: on CI the
       scripted pilot flying her turns well was debriefed to hold her bank
-      steadier, three times (2026-12-24 and 12-25), so it runs nightly
+      steadier, three times (2026-12-25), so it runs nightly
       only. *Verification: it passes seven nights in a row and moves back,
       or its cause is named and fixed.*
 - [ ] **The quit-mid-refresh tests come back to pull requests**: on CI's
       runners a quit during a refused or stalled weather refresh ended more
-      than 2 s after its control, twice for each (2026-12-24 and 12-26), so
+      than 2 s after its control, twice for each (2026-12-25: the stalled case in two jobs of one run), so
       both run nightly only. *Verification: they pass seven nights in a row
       and move back, or the cause is named and fixed.*
 - [ ] **The HTTPS redirect test comes back to pull requests**: github.com
