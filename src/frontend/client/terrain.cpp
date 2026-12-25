@@ -97,7 +97,7 @@ std::unique_ptr<gfx::TerrainTiles>
 open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
              const std::filesystem::path& cache, bool imagery, gfx::Provider provider, const std::string& imagery_url,
              bool imagery_coarsest_first, bool imagery_out_of_order, bool imagery_late,
-             std::optional<std::pair<int, int>> only_cell) {
+             std::optional<std::pair<int, int>> only_cell, long long cached_bytes) {
     const std::shared_ptr<Ground> ground = open_ground(data, cache);
 
     gfx::TerrainOptions options;
@@ -115,6 +115,7 @@ open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
         options.test_imagery_late = imagery_late;
     }
     options.test_only_cell = only_cell;
+    options.cached_bytes = cached_bytes;
     // Named apart from the downloads, so that two programs sharing this
     // directory do not share one SQLite file. See platform/paths.hpp.
     options.cache_file = platform::cesium_cache_file();

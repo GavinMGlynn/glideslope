@@ -28,8 +28,8 @@ summary, and the gaps below say which).
 
 **A Cessna 172P flies to its handbook over the real ground, in the real weather,
 with a HUD and flight controllers, and the ground is drawn - satellite imagery
-on the DEM, lit by its slope, over the whole Earth - but it can arrive late
-ahead of a fast aircraft.** JSBSim is
+on the DEM, lit by its slope, over the whole Earth, streamed ahead of an
+aircraft and let go behind it.** JSBSim is
 built and linked and steps at a fixed 120 Hz, and glideslope's Cessna 172P lands
 inside its tolerance on all nine published-figure checks; its state can be
 captured and restored; `glideslope_cli selftest` flies a fixed five-minute log
@@ -757,17 +757,16 @@ are the risks the phase order is built around:
   she is flown level under her law (105 to 122 KCAS, not her 97 KCAS
   stall, which is flown under power with the law off), and zoomed out of
   her speed to 42 KCAS: 31.87 at worst in 108 pulls (2026-12-20). No CLAW limit past it, and no g limit beyond her stick's.
-- **Terrain covers the whole Earth, but the cell ahead can be late**
-  (2026-12-24). Every whole-degree cell of the DEM is drawn where the eye can
-  see it, and nothing coarser: a cell's own tile is the farthest terrain's.
-  An eye flown from Sydney to Melbourne at 10,000 m had terrain drawn ahead
-  of it the whole way, waiting where it had to, but tiles are built one at a
-  time and the cell being looked at is not built first: one run waited 43.5 s
-  for it, which an aircraft flying on would see as sky. The tiles' cache is
-  bounded at 256 MiB and came to 16 MB at most on that route, so its letting
-  go is unexercised. Both are the Phase 15 item's, still open. Until this, terrain arrived
-  only during a shot's wait: a frame's loads were asked for and never taken
-  up.
+- **Terrain covers the whole Earth, streamed as it is flown over**
+  (2026-12-24 and 12-25). Every whole-degree cell of the DEM is drawn where
+  the eye can see it, and nothing coarser: a cell's own tile is the farthest
+  terrain's. An eye flown from Sydney to Melbourne at 10,000 m and 2,500 m/s
+  without waiting had terrain where it looked on every frame, and with its
+  tiles bounded at 32 MiB they were let go behind it and held 33.5 MB at
+  most (release builds, here). Shown only with the DEM's blocks already
+  fetched: from cold they come one at a time (a Phase 15 item), and a
+  debug build waiting for each place once waited 43.5 s. Nothing collides
+  with the drawn terrain: collision is always the DEM's.
 - **The weather seen is a sketch of it.** Cloud decks are flat sheets, not
   volumes, over a disc 60 km across the station, and do not drift with the
   wind; cumulonimbus is a deck 6 km deep, not a tower. A new report makes the

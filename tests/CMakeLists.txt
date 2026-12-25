@@ -2789,6 +2789,16 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/terrain_route.cmake)
     set_tests_properties(an_eye_flown_from_sydney_to_melbourne_sees_terrain_all_the_way_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900)
+    # And flown at 2,500 m/s without waiting, under a bound of 32 MiB: terrain
+    # where it looks on every frame, its tiles let go and held under it. On
+    # the clock, so LABELS timing: see cmake/terrain_route_flown.cmake.
+    add_test(NAME an_eye_flown_from_sydney_to_melbourne_at_2500_mps_without_waiting_sees_terrain_every_frame_and_lets_tiles_go_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DDRIVER=${_driver}
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/terrain_route_flown.cmake)
+    set_tests_properties(an_eye_flown_from_sydney_to_melbourne_at_2500_mps_without_waiting_sees_terrain_every_frame_and_lets_tiles_go_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900 LABELS timing)
     # These two run two of frame_terrain.cmake's steps, 600 s each at most:
     # above the presets' 900, so their TIMEOUT is set above both.
     add_test(NAME a_shot_of_mount_taranaki_matches_the_dem_ray_cast_from_the_same_eye_on_${_driver}

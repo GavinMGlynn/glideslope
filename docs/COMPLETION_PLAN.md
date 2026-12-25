@@ -3293,16 +3293,13 @@ Flaky and fragile tests, downloads that fail once, the build scripts, and the mo
 Terrain and weather beyond where a flight starts, scenery to fly over, and
 downloads and a server for anyone: the first goal's world, widened.
 
-- [ ] **Terrain over the whole Earth, streamed as an aircraft flies.**
-      *Verification: a Sydney-to-Melbourne flight draws terrain the whole way,
-      with tiles in memory under a bound.* **In progress** (2026-12-24): the
-      terrain covers the Earth, and an eye flown the 705 km at 10,000 m had
-      terrain ahead of it at all 1,412 places (red at 106.5 km with the old
-      cells around the start). Missing: **a flight that does not wait** - the
-      eye waits at each place for its terrain, once 43.5 s for the cell it
-      looked at, tiles being built one at a time and the view's middle not
-      first; and **the bound exercised** - the tiles came to 16 MB of their
-      256 MiB, so letting them go is unseen.
+- [x] **Terrain over the whole Earth, streamed as an aircraft flies**
+      (2026-12-25). *Verification: a Sydney-to-Melbourne flight draws terrain
+      the whole way, with tiles in memory under a bound.* An eye flown the
+      705 km at 2,500 m/s, ten times an airliner, without waiting, had terrain
+      where it looked on every frame, with its tiles let go under a 32 MiB
+      bound (release builds; the DEM's blocks already fetched - a cold start
+      is the item below).
 - [ ] **Weather seen as it is** — cloud that drifts and has depth, towering
       cumulonimbus, a sky that blends between reports, lit haze, rain out to the
       visibility. *Verification: each shown in shots within stated tolerances.*
