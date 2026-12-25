@@ -87,5 +87,11 @@ sides. The item stays open:
   anvil, which is over all of it.
 - **An anvil spreading downwind, and an overshooting top**: neither is
   drawn.
+- **Two cumulonimbus layers**: each has its own anvil, both at the same
+  heights, so between them they are over both towers. The sheets are
+  translucent and write no depth, so where both anvils are cloud they blend
+  rather than fight; the opaque sides could meet only where the two outlines
+  cross. The unit test pins the decks; no shot shows it, and
+  `glideslope_cli sky` names places for the first only.
 - **A cumulonimbus in a broken or overcast report**: an anvil of 0.94 of
   the sky or more is close to a deck. Only FEW is shot.

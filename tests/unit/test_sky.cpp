@@ -259,6 +259,14 @@ GLIDESLOPE_TEST(a_cumulonimbus_spreads_into_an_anvil_over_all_of_its_tower_and_p
     // tropopause: its top 6,000 m above its base instead.
     const auto high = cloud_decks(
         parse_metar("METAR XXXX 180800Z 27012KT 9999 FEW200CB 14/10 Q1016"), 100.0);
+    // Two cumulonimbus: each its own tower and its own anvil, at the same
+    // heights, each anvil of its own tower's pattern - between them over both.
+    const auto two = cloud_decks(
+        parse_metar("METAR XXXX 180800Z 27012KT 9999 FEW025CB SCT040CB 14/10 Q1016"), 100.0);
+    check(two.size() == 4 && two[0].cumulonimbus && two[1].cumulonimbus && two[2].anvil &&
+              two[3].anvil && two[2].noise == 0 && two[3].noise == 1 &&
+              two[2].base_m == two[3].base_m && two[2].top_m == two[3].top_m,
+          "two cumulonimbus: two towers, and an anvil of each one's pattern at the same heights");
     check(near(high[1].top_m, high[0].base_m + 6000.0, 1e-9) &&
               near(high[0].top_m, high[1].top_m - 2700.0, 1e-9),
           "a high cumulonimbus is 6,000 m deep, its anvil the top 2,700 m");
