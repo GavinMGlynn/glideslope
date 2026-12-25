@@ -6,10 +6,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using glideslope::test::check;
@@ -34,12 +37,19 @@ GLIDESLOPE_TEST(a_reports_cloud_is_drawn_as_decks_at_its_heights_and_cover) {
                                   "SCT036CB BKN046 OVC100 18/16 "
                                   "A3039");
     const auto decks = cloud_decks(abq, 1631.0);
-    check(decks.size() == 3, "three decks");
+    check(decks.size() == 4, "three decks, and the cumulonimbus's anvil");
     check(near(decks[0].base_m, 1631.0 + 3600.0 * metres_per_foot, 1e-9) &&
-              near(decks[0].top_m, decks[0].base_m + 6000.0, 1e-9) &&
-              decks[0].cumulonimbus && near(decks[0].cover, 3.5 / 8.0, 1e-12),
-          "the scattered cumulonimbus: its base the report's above the station, 6 km "
-          "deep, 3.5 eighths");
+              near(decks[0].top_m, 11000.0 - 2700.0, 1e-9) && decks[0].cumulonimbus &&
+              near(decks[0].cover, 3.5 / 8.0, 1e-12),
+          "the scattered cumulonimbus: its base the report's above the station, its "
+          "tower to its anvil 2,700 m under the tropopause, 3.5 eighths");
+    check(decks[3].anvil && !decks[3].cumulonimbus && near(decks[3].base_m, 8300.0, 1e-9) &&
+              near(decks[3].top_m, 11000.0, 1e-9) &&
+              near(decks[3].cover, 1.0 - (4.5 / 8.0) * (4.5 / 8.0), 1e-12) &&
+              decks[3].noise == 0,
+          "its anvil: from the tower's top to the tropopause, of the tower's pattern");
+    check(decks[1].noise == 1 && decks[2].noise == 2,
+          "the other decks' patterns their own, as before the anvil");
     check(near(decks[1].base_m, 1631.0 + 4600.0 * metres_per_foot, 1e-9) &&
               near(decks[1].top_m - decks[1].base_m, 300.0, 1e-9) &&
               near(decks[1].cover, 6.0 / 8.0, 1e-12),
@@ -233,4 +243,114 @@ GLIDESLOPE_TEST(a_decks_outline_runs_where_its_density_crosses_the_level_and_now
           "a saddle whose centre is cloud has its lines cut off its clear corners");
     check(apart.size() == 2 && cuts_corner(apart, 0.0, 0.0) && cuts_corner(apart, 1.0, 1.0),
           "a saddle whose centre is clear has its lines cut off its cloudy corners");
+}
+
+GLIDESLOPE_TEST(a_cumulonimbus_spreads_into_an_anvil_over_all_of_its_tower_and_past_it) {
+    using glideslope::world::cloud_decks;
+    using glideslope::world::CloudPattern;
+    using glideslope::world::deck_drift;
+    using glideslope::world::WindsAloft;
+    const Metar storm =
+        parse_metar("METAR NZHA 180800Z 27012KT 9999 FEW030CB 14/10 Q1016");
+    const auto decks = cloud_decks(storm, 100.0);
+    check(decks.size() == 2 && decks[0].cumulonimbus && decks[1].anvil,
+          "a few cumulonimbus: its tower and its anvil");
+    // A base so high its tower would be shallower than 6,000 m below the
+    // tropopause: its top 6,000 m above its base instead.
+    const auto high = cloud_decks(
+        parse_metar("METAR XXXX 180800Z 27012KT 9999 FEW200CB 14/10 Q1016"), 100.0);
+    check(near(high[1].top_m, high[0].base_m + 6000.0, 1e-9) &&
+              near(high[0].top_m, high[1].top_m - 2700.0, 1e-9),
+          "a high cumulonimbus is 6,000 m deep, its anvil the top 2,700 m");
+
+    const CloudPattern tower(0xc10d, decks[0]);
+    const CloudPattern anvil(0xc10d, decks[1]);
+    // A 250 m grid over the 120 km square the pattern's level is found on:
+    // everywhere the tower is, the anvil is at least as thick; and each is as
+    // much of the sky as its cover.
+    constexpr int size = 480;
+    std::vector<int> cell(static_cast<std::size_t>(size) * size, 0);
+    int under_tower = 0;
+    int under_anvil = 0;
+    int thinner = 0;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const double e = (x - size / 2) * 250.0 + 17.0;
+            const double n = (y - size / 2) * 250.0 + 29.0;
+            const double t = tower.density(e, n);
+            const double a = anvil.density(e, n);
+            thinner += a < t ? 1 : 0;
+            under_tower += t > 0.5 ? 1 : 0;
+            under_anvil += a > 0.5 ? 1 : 0;
+            cell[static_cast<std::size_t>(y) * size + static_cast<std::size_t>(x)] =
+                t > 0.5 ? 1 : 0;
+        }
+    }
+    constexpr double places = static_cast<double>(size) * size;
+    check(thinner == 0, "the anvil is nowhere thinner than its tower: " +
+                            std::to_string(thinner) + " of 230400 places are");
+    check(near(under_tower / places, 1.5 / 8.0, 0.03) &&
+              near(under_anvil / places, 1.0 - (6.5 / 8.0) * (6.5 / 8.0), 0.03),
+          "the tower is " + std::to_string(under_tower / places) + " of the sky and the anvil " +
+              std::to_string(under_anvil / places));
+    // The towers' cells, each the cloud joined to itself, those wholly inside
+    // the grid: their size as the diameter of a circle of the same area,
+    // weighted by area - the size of the cell over a place under one.
+    double weighted = 0.0;
+    double area = 0.0;
+    int cells = 0;
+    std::vector<std::size_t> stack;
+    for (std::size_t start = 0; start < cell.size(); ++start) {
+        if (cell[start] != 1) {
+            continue;
+        }
+        std::size_t count = 0;
+        bool inside = true;
+        cell[start] = 2;
+        stack.push_back(start);
+        while (!stack.empty()) {
+            const std::size_t at = stack.back();
+            stack.pop_back();
+            ++count;
+            const int x = static_cast<int>(at % size);
+            const int y = static_cast<int>(at / size);
+            inside = inside && x > 0 && y > 0 && x < size - 1 && y < size - 1;
+            for (const auto& [dx, dy] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                const int nx = x + dx;
+                const int ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= size || ny >= size) {
+                    continue;
+                }
+                const auto next =
+                    static_cast<std::size_t>(ny) * size + static_cast<std::size_t>(nx);
+                if (cell[next] == 1) {
+                    cell[next] = 2;
+                    stack.push_back(next);
+                }
+            }
+        }
+        if (inside) {
+            const double a = static_cast<double>(count) * 250.0 * 250.0;
+            weighted += a * 2.0 * std::sqrt(a / 3.14159265358979323846);
+            area += a;
+            ++cells;
+        }
+    }
+    const double diameter = weighted / area;
+    std::printf("towers: %d cells, %.0f m across, weighted by area, %.0f m deep\n", cells,
+                diameter, decks[0].top_m - decks[0].base_m);
+    const double depth = decks[0].top_m - decks[0].base_m;
+    check(cells >= 20 && diameter >= 0.75 * depth && diameter <= 1.5 * depth,
+          std::to_string(cells) + " towers, " + std::to_string(diameter) + " m across, " +
+              std::to_string(depth) + " m deep: a storm's stem, about as wide as it is deep");
+
+    // As one storm, the anvil drifts with its tower's middle, not its own.
+    WindsAloft aloft;
+    aloft.levels.push_back({700.0, 3000.0, 0.0, 10.0, 0.0});
+    aloft.levels.push_back({300.0, 9500.0, 0.0, 40.0, 0.0});
+    const auto t = deck_drift(decks[0], storm, &aloft);
+    const auto a = deck_drift(decks[1], storm, &aloft);
+    check(t.east_mps == a.east_mps && t.north_mps == a.north_mps && t.east_mps > 10.0 &&
+              t.east_mps < 40.0,
+          "the anvil drifts with its tower");
 }
