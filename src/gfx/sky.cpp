@@ -18,9 +18,14 @@ constexpr double metres_per_degree = 111319.49;
 // The decks' disc, the width its alpha fades over, and its grid.
 constexpr double disc_m = 60000.0;
 constexpr double fade_m = 10000.0;
+// The texture's reach past the disc, and the drift that has it made again.
+constexpr double margin_m = 15000.0;
+constexpr double rebake_m = 12000.0;
+constexpr double texture_half_m = disc_m + margin_m;
 constexpr int rings = 48;
 constexpr int sectors = 96;
-constexpr int texture_size = 512;
+// 640 texels over 150 km: 234 m each, as 512 over the disc alone were.
+constexpr int texture_size = 640;
 // How far below or above a deck's edge the whiteout takes to come on.
 constexpr double cloud_edge_m = 10.0;
 // The box the rain or snow falls through, and how many fall in it.
@@ -52,7 +57,7 @@ Colour mix(const Colour& a, const Colour& b, double t) {
 } // namespace
 
 Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
-         std::uint64_t seed)
+         std::uint64_t seed, const world::WindsAloft* aloft)
     : renderer_(renderer), station_(station) {
     frame_.origin = world::to_ecef({station.latitude_deg, station.longitude_deg,
                                     station.elevation_m + station.geoid_m});
@@ -67,27 +72,10 @@ Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
     for (std::size_t d = 0; d < decks_.size(); ++d) {
         const world::CloudDeck& deck = decks_[d];
         patterns_.emplace_back(seed, static_cast<int>(d), deck.cover);
-        const world::CloudPattern& pattern = patterns_.back();
-
-        // The pattern as alpha, north up, fading out at the disc's edge.
-        std::vector<std::uint8_t> rgba(static_cast<std::size_t>(texture_size) *
-                                       texture_size * 4);
-        for (int y = 0; y < texture_size; ++y) {
-            for (int x = 0; x < texture_size; ++x) {
-                const double east = ((x + 0.5) / texture_size - 0.5) * 2.0 * disc_m;
-                const double north = (0.5 - (y + 0.5) / texture_size) * 2.0 * disc_m;
-                const double fade =
-                    smoothstep((disc_m - std::hypot(east, north)) / fade_m);
-                const double alpha = pattern.density(east, north) * fade;
-                const auto at = (static_cast<std::size_t>(y) * texture_size +
-                                 static_cast<std::size_t>(x)) *
-                                4;
-                rgba[at] = rgba[at + 1] = rgba[at + 2] = 255;
-                rgba[at + 3] = static_cast<std::uint8_t>(std::lround(alpha * 255.0));
-            }
-        }
-        textures_.push_back(
-            renderer_.add_texture(texture_size, texture_size, rgba.data()));
+        drifts_.push_back(world::deck_drift(deck, metar, aloft));
+        textures_.push_back(no_texture);
+        baked_.push_back({0.0, 0.0});
+        bake(d, 0.0, 0.0);
 
         // A sheet at the base and one at the top, curved with the Earth.
         for (const bool top : {false, true}) {
@@ -116,9 +104,11 @@ Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
                     v.position = {static_cast<float>(p.x - placement.origin.x),
                                   static_cast<float>(p.y - placement.origin.y),
                                   static_cast<float>(p.z - placement.origin.z)};
-                    v.colour = {colour.r, colour.g, colour.b, 1.0f};
-                    v.uv = {static_cast<float>(east / (2.0 * disc_m) + 0.5),
-                            static_cast<float>(0.5 - north / (2.0 * disc_m))};
+                    // Fading out at the disc's edge, wherever the pattern is.
+                    v.colour = {colour.r, colour.g, colour.b,
+                                static_cast<float>(smoothstep((disc_m - r) / fade_m))};
+                    v.uv = {static_cast<float>(east / (2.0 * texture_half_m) + 0.5),
+                            static_cast<float>(0.5 - north / (2.0 * texture_half_m))};
                     mesh.vertices.push_back(v);
                 }
             }
@@ -147,6 +137,27 @@ Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
     }
 }
 
+void Sky::bake(std::size_t d, double east_m, double north_m) {
+    // The pattern as alpha, north up, carried `east_m` and `north_m`.
+    std::vector<std::uint8_t> rgba(static_cast<std::size_t>(texture_size) * texture_size * 4);
+    for (int y = 0; y < texture_size; ++y) {
+        for (int x = 0; x < texture_size; ++x) {
+            const double east = ((x + 0.5) / texture_size - 0.5) * 2.0 * texture_half_m;
+            const double north = (0.5 - (y + 0.5) / texture_size) * 2.0 * texture_half_m;
+            const double alpha = patterns_[d].density(east - east_m, north - north_m);
+            const auto at =
+                (static_cast<std::size_t>(y) * texture_size + static_cast<std::size_t>(x)) * 4;
+            rgba[at] = rgba[at + 1] = rgba[at + 2] = 255;
+            rgba[at + 3] = static_cast<std::uint8_t>(std::lround(alpha * 255.0));
+        }
+    }
+    if (textures_[d] != no_texture) {
+        renderer_.remove_texture(textures_[d]);
+    }
+    textures_[d] = renderer_.add_texture(texture_size, texture_size, rgba.data());
+    baked_[d] = {east_m, north_m};
+}
+
 Sky::~Sky() {
     for (const Sheet& sheet : sheets_) {
         renderer_.remove_mesh(sheet.mesh);
@@ -170,7 +181,7 @@ double Sky::height(const Camera& camera) const {
     return world::to_geodetic(camera.position).height_m - station_.geoid_m;
 }
 
-double Sky::cloud_at(const Camera& camera) const {
+double Sky::cloud_at(const Camera& camera, double time_s) const {
     const double h = height(camera);
     const world::Ecef at = local(camera);
     double most = 0.0;
@@ -178,19 +189,20 @@ double Sky::cloud_at(const Camera& camera) const {
         const double inside = smoothstep(
             std::min(h - decks_[d].base_m, decks_[d].top_m - h) / cloud_edge_m);
         if (inside > 0.0) {
-            most = std::max(most, inside * patterns_[d].density(at.x, at.y));
+            most = std::max(most,
+                            inside * patterns_[d].density(at.x, at.y, drifts_[d], time_s));
         }
     }
     return most;
 }
 
-Haze Sky::haze(const Camera& camera) const {
+Haze Sky::haze(const Camera& camera, double time_s) const {
     Haze h;
     h.station = frame_;
     h.top_m = haze_top_m_;
     h.below_m = visibility_m_;
     h.above_m = world::clear_visibility_m;
-    const double cloud = cloud_at(camera);
+    const double cloud = cloud_at(camera, time_s);
     if (cloud > 0.0) {
         // Inside cloud: its visibility and colour, everywhere.
         const auto towards = [&](double v) {
@@ -204,8 +216,8 @@ Haze Sky::haze(const Camera& camera) const {
     return h;
 }
 
-Colour Sky::background(const Camera& camera) const {
-    const Haze h = haze(camera);
+Colour Sky::background(const Camera& camera, double time_s) const {
+    const Haze h = haze(camera, time_s);
     // The sky seen through as much haze as lies within 4 km of the eye.
     const double eye = local(camera).z;
     const double v = eye < haze_top_m_ ? h.below_m : h.above_m;
@@ -232,11 +244,27 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws) {
     std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         return std::abs(sheets_[a].height_m - h) > std::abs(sheets_[b].height_m - h);
     });
+    // Each deck's pattern where its wind has carried it: made again past
+    // the texture's margin, and moved under the sheets within it.
+    for (std::size_t deck = 0; deck < decks_.size(); ++deck) {
+        const double east = drifts_[deck].east_mps * time_s;
+        const double north = drifts_[deck].north_mps * time_s;
+        if (std::max(std::abs(east - baked_[deck][0]), std::abs(north - baked_[deck][1])) >
+            rebake_m) {
+            bake(deck, east, north);
+        }
+    }
     for (const std::size_t i : order) {
+        const std::size_t deck = i / 2;
+        const double east = drifts_[deck].east_mps * time_s - baked_[deck][0];
+        const double north = drifts_[deck].north_mps * time_s - baked_[deck][1];
         Draw d;
         d.mesh = sheets_[i].mesh;
         d.placement = placements_[i];
-        d.texture = textures_[i / 2];
+        d.texture = textures_[deck];
+        // What is over a place is the texture's at the place upwind of it.
+        d.uv_transform = {1.0f, 1.0f, static_cast<float>(-east / (2.0 * texture_half_m)),
+                          static_cast<float>(north / (2.0 * texture_half_m))};
         d.translucent = true;
         draws.push_back(d);
     }

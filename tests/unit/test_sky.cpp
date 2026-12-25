@@ -150,3 +150,35 @@ GLIDESLOPE_TEST(a_reports_visibility_and_precipitation_are_drawn_as_it_gives_the
                   .what == Precipitation::none,
           "showers in the vicinity fall elsewhere");
 }
+
+GLIDESLOPE_TEST(a_deck_drifts_with_the_wind_aloft_at_its_middle_or_else_the_metars) {
+    using glideslope::world::cloud_decks;
+    using glideslope::world::deck_drift;
+    using glideslope::world::WindsAloft;
+    // From the west at 12 kt: towards the east at 6.173 m/s.
+    const Metar west = parse_metar("METAR NZHA 180800Z 27012KT 9999 BKN015 14/10 Q1016");
+    const auto decks = cloud_decks(west, 100.0);
+    const auto d = deck_drift(decks.front(), west, nullptr);
+    check(near(d.east_mps, 12.0 * 1852.0 / 3600.0, 1e-9) && near(d.north_mps, 0.0, 1e-9),
+          "from 270 at 12 kt the deck drifts east at 6.173 m/s");
+    // From the north-east: towards the south-west.
+    const Metar north_east = parse_metar("METAR NZHA 180800Z 04520KT 9999 BKN015 14/10 Q1016");
+    const auto ne = deck_drift(decks.front(), north_east, nullptr);
+    check(ne.east_mps < 0.0 && ne.north_mps < 0.0 && near(ne.east_mps, ne.north_mps, 1e-9) &&
+              near(std::hypot(ne.east_mps, ne.north_mps), 20.0 * 1852.0 / 3600.0, 1e-9),
+          "from 045 the deck drifts south-west at the wind's speed");
+    // Variable, and calm: nowhere.
+    const Metar variable = parse_metar("METAR NZHA 180800Z VRB03KT 9999 BKN015 14/10 Q1016");
+    const auto v = deck_drift(decks.front(), variable, nullptr);
+    check(v.east_mps == 0.0 && v.north_mps == 0.0, "a variable wind carries no drift");
+    // Aloft: the wind at the deck's middle, between two levels, not the
+    // METAR's. The deck is 557.2 to 857.2 m above sea level (1,500 ft over
+    // 100 m), its middle 707.2 m: halfway between levels at 407.2 and 1,007.2
+    // m, so halfway between their winds.
+    WindsAloft aloft;
+    aloft.levels.push_back({950.0, 407.2, 0.0, 10.0, 15.0});
+    aloft.levels.push_back({900.0, 1007.2, 6.0, 16.0, 12.0});
+    const auto a = deck_drift(decks.front(), west, &aloft);
+    check(near(a.east_mps, 13.0, 1e-6) && near(a.north_mps, 3.0, 1e-6),
+          "the deck drifts with the winds aloft at its middle height, halfway between two levels");
+}
