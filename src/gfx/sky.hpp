@@ -6,7 +6,12 @@
 // Each cloud deck is two sheets over a disc 60 km in radius about the station,
 // following the Earth's curve: its base, grey, and its top, white, each with
 // the deck's pattern as its texture's alpha, fading out over the disc's last
-// 10 km. Inside a deck where it is cloudy the haze is the cloud: 30 m of
+// 10 km. The pattern drifts with the deck's wind (world::deck_drift) across
+// the disc, which stays where it is: the texture covers the disc and 15 km
+// more all round, moved under the sheets as the cloud drifts, and is made
+// again from the pattern where the drift has carried it each time the drift
+// since it was made passes 12 km. Inside a deck where it is cloudy the haze
+// is the cloud: 30 m of
 // visibility, its grey. Rain falls as streaks and snow as flakes through a box
 // 40 m across about the eye, below the lowest cloud - fixed in the world, so
 // the eye moves through them - at 7 m/s for rain, 3 for drizzle and 1 for
@@ -16,6 +21,8 @@
 #include "world/metar.hpp"
 #include "world/sky.hpp"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -39,10 +46,11 @@ inline constexpr double in_cloud_visibility_m = 30.0;
 
 class Sky {
 public:
-    // The weather `metar` reports at `station`, its cloud drawn from `seed`,
+    // The weather `metar` reports at `station`, its cloud drawn from `seed`
+    // and drifting with `aloft`, or with the METAR's wind where that is null,
     // on `renderer`'s GPU.
     Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
-        std::uint64_t seed);
+        std::uint64_t seed, const world::WindsAloft* aloft = nullptr);
     ~Sky();
 
     Sky(const Sky&) = delete;
@@ -53,14 +61,19 @@ public:
     // any rain or snow.
     void draw(const Camera& camera, double time_s, std::vector<Draw>& draws);
 
-    // The haze, and the colour behind everything, from where the camera is:
-    // the sky seen through the haze within 4 km, greyed under cloud as much as
-    // the lowest deck above covers it.
-    Haze haze(const Camera& camera) const;
-    Colour background(const Camera& camera) const;
+    // The haze, and the colour behind everything, from where the camera is
+    // at `time_s`: the sky seen through the haze within 4 km, greyed under
+    // cloud as much as the lowest deck above covers it.
+    Haze haze(const Camera& camera, double time_s) const;
+    Colour background(const Camera& camera, double time_s) const;
 
-    // How far into cloud the camera is: 0 clear of it, 1 inside.
-    double cloud_at(const Camera& camera) const;
+    // How far into cloud the camera is at `time_s`: 0 clear of it, 1 inside.
+    double cloud_at(const Camera& camera, double time_s) const;
+
+    // How deck `d` drifts.
+    const world::Drift& drift(std::size_t d) const {
+        return drifts_.at(d);
+    }
 
 private:
     struct Sheet {
@@ -72,6 +85,8 @@ private:
     // above sea level.
     world::Ecef local(const Camera& camera) const;
     double height(const Camera& camera) const;
+    // Makes deck `d`'s texture of its pattern carried `east_m` and `north_m`.
+    void bake(std::size_t d, double east_m, double north_m);
 
     Renderer& renderer_;
     Station station_;
@@ -80,7 +95,10 @@ private:
     double haze_top_m_ = 0.0;
     std::vector<world::CloudDeck> decks_;
     std::vector<world::CloudPattern> patterns_;
+    std::vector<world::Drift> drifts_;
     std::vector<TextureId> textures_;
+    // How far each deck's texture has its pattern carried, east and north.
+    std::vector<std::array<double, 2>> baked_;
     std::vector<Sheet> sheets_; // two to a deck, base first
     std::vector<Placement> placements_;
     world::Falling falling_;

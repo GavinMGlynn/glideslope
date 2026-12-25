@@ -698,9 +698,11 @@ void print_usage(std::FILE* out) {
         "  weather STATION           the weather now at an airfield: its METAR, and "
         "the\n"
         "                            winds aloft over it\n"
-        "  sky REPORT LAT LON        the cloud, haze and precipitation a METAR shows\n"
-        "                            observed on the ground at LAT LON, and the\n"
-        "                            nearest places in its lowest cloud and its gaps\n"
+        "  sky REPORT LAT LON [SECONDS]  the cloud, haze and precipitation a METAR\n"
+        "                            shows observed on the ground at LAT LON, and the\n"
+        "                            nearest places in its lowest cloud and its gaps,\n"
+        "                            SECONDS on as its wind carries it (and where the\n"
+        "                            cloud has arrived and left since 0)\n"
         "  air                       the air - gusts, turbulence, thermals and a\n"
         "                            ridge's lift - at a thousand places and times,\n"
         "                            for comparing platforms\n"
@@ -1990,7 +1992,8 @@ int weather(const std::string& station) {
 // lowest deck's cloud and well inside its gaps - for the frame tests to look
 // from - its haze and what falls.
 int sky(const std::filesystem::path& data, std::string_view report,
-        std::string_view latitude_text, std::string_view longitude_text) {
+        std::string_view latitude_text, std::string_view longitude_text,
+        std::string_view seconds_text) {
     namespace world = glideslope::world;
     const auto number = [](std::string_view text, double low, double high,
                            const char* what) {
@@ -2006,6 +2009,8 @@ int sky(const std::filesystem::path& data, std::string_view report,
     };
     const double lat = number(latitude_text, -90.0, 90.0, "the latitude");
     const double lon = number(longitude_text, -180.0, 180.0, "the longitude");
+    const double seconds =
+        seconds_text.empty() ? 0.0 : number(seconds_text, 0.0, 86400.0, "the seconds");
     const world::Metar metar = world::parse_metar(report);
 
     // The station's ground, from the DEM, as `height` finds it.
@@ -2038,31 +2043,52 @@ int sky(const std::filesystem::path& data, std::string_view report,
     if (!decks.empty()) {
         // The nearest places, on a 100 m grid, where the lowest deck is thick
         // cloud or clear for 250 m all round.
+        // At `seconds` on, the pattern carried by the deck's drift - the
+        // METAR's wind, as the terrain screen's --metar has no winds aloft;
+        // and with seconds given, also where the cloud has come to that was
+        // clear at 0, and gone from that was cloudy.
         const world::CloudPattern pattern(world::air_seed_of(metar), 0,
                                           decks.front().cover);
-        const auto everywhere_near = [&](double e, double n, bool cloudy) {
+        const world::Drift drift = world::deck_drift(decks.front(), metar, nullptr);
+        std::printf("deck 1 drifts %.3f m/s east, %.3f m/s north; %.0f s on\n",
+                    drift.east_mps, drift.north_mps, seconds);
+        // Thick (1), clear (0) or neither (-1) for 250 m all round.
+        const auto everywhere_near = [&](double e, double n, double t) {
+            bool thick = true;
+            bool clear = true;
             for (int i = -1; i <= 1; ++i) {
                 for (int j = -1; j <= 1; ++j) {
-                    const double d = pattern.density(e + 250.0 * i, n + 250.0 * j);
-                    if (cloudy ? d < 0.999 : d > 0.001) {
-                        return false;
-                    }
+                    const double d = pattern.density(e + 250.0 * i, n + 250.0 * j, drift, t);
+                    thick = thick && d >= 0.999;
+                    clear = clear && d <= 0.001;
                 }
             }
-            return true;
+            return thick ? 1 : clear ? 0 : -1;
         };
         constexpr double metres_per_degree = 111319.49;
-        for (const bool cloudy : {true, false}) {
+        struct Wanted {
+            const char* name;
+            int now;
+            int at_zero; // -1: either
+        };
+        std::vector<Wanted> wanted{{"cloudy", 1, -1}, {"clear", 0, -1}};
+        if (!seconds_text.empty()) {
+            wanted.push_back({"arrived", 1, 0});
+            wanted.push_back({"left", 0, 1});
+        }
+        for (const Wanted& w : wanted) {
             bool found = false;
             for (int r = 0; r <= 100 && !found; ++r) {
                 for (int i = -r; i <= r && !found; ++i) {
                     for (int j = -r; j <= r && !found; ++j) {
                         if (std::max(std::abs(i), std::abs(j)) != r ||
-                            !everywhere_near(100.0 * i, 100.0 * j, cloudy)) {
+                            everywhere_near(100.0 * i, 100.0 * j, seconds) != w.now ||
+                            (w.at_zero >= 0 &&
+                             everywhere_near(100.0 * i, 100.0 * j, 0.0) != w.at_zero)) {
                             continue;
                         }
                         std::printf(
-                            "%s at %.7f,%.7f\n", cloudy ? "cloudy" : "clear",
+                            "%s at %.7f,%.7f\n", w.name,
                             lat + 100.0 * j / metres_per_degree,
                             lon + 100.0 * i /
                                       (metres_per_degree *
@@ -2072,7 +2098,7 @@ int sky(const std::filesystem::path& data, std::string_view report,
                 }
             }
             if (!found) {
-                std::printf("%s nowhere within 10 km\n", cloudy ? "cloudy" : "clear");
+                std::printf("%s nowhere within 10 km\n", w.name);
             }
         }
     }
@@ -9021,8 +9047,8 @@ static int run_program(int argc, char** argv) {
         if (args.size() == 1 && args[0] == "air") {
             return air();
         }
-        if (args.size() == 4 && args[0] == "sky") {
-            return sky(data, args[1], args[2], args[3]);
+        if ((args.size() == 4 || args.size() == 5) && args[0] == "sky") {
+            return sky(data, args[1], args[2], args[3], args.size() == 5 ? args[4] : "");
         }
         if (args.size() >= 4 && args[0] == "plan") {
             return plan_command(data, args);

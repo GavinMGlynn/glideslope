@@ -4323,21 +4323,20 @@ static int run_program(int argc, char** argv) {
                 sky.reset();
                 sky = std::make_unique<glideslope::gfx::Sky>(
                     renderer, report.surface.metar, flight->weather_station(),
-                    report.air_seed);
+                    report.air_seed, report.aloft ? &*report.aloft : nullptr);
                 sky_of = report.air_seed;
             }
             std::vector<glideslope::gfx::Draw> drawn = draws;
             glideslope::gfx::Haze haze;
             glideslope::gfx::Colour background = glideslope::gfx::sky;
             if (sky) {
-                sky->draw(
-                    camera,
+                const double sky_time_s =
                     flight ? flight->time_s()
                            : static_cast<double>(ticks) /
-                                 static_cast<double>(glideslope::sim::steps_per_second),
-                    drawn);
-                haze = sky->haze(camera);
-                background = sky->background(camera);
+                                 static_cast<double>(glideslope::sim::steps_per_second);
+                sky->draw(camera, sky_time_s, drawn);
+                haze = sky->haze(camera, sky_time_s);
+                background = sky->background(camera, sky_time_s);
             }
             // The aeroplane itself, in every view but the cockpit - but not
             // where the AI flies it on a server and it is drawn from the

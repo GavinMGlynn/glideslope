@@ -16,10 +16,17 @@
 // machine: value noise over wavelengths of 8 km down to 1 km, cloudy where it
 // is above the level that leaves the deck's cover of the sky under cloud.
 //
+// **Drift**: the cloud is carried by the wind at its deck's middle height -
+// Open-Meteo's winds aloft there, where the weather has them, or else the
+// METAR's surface wind, and nothing in a calm or a wind whose direction is not
+// given. The pattern moves with the air: what is over a place at time t was
+// over the place the wind's travel in t upwind of it at time 0.
+//
 // **Precipitation** is the first reported group, not in the vicinity, holding
 // drizzle, rain or snow, and how heavy it is.
 
 #include "world/metar.hpp"
+#include "world/winds_aloft.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -45,6 +52,16 @@ struct CloudDeck {
 // level.
 std::vector<CloudDeck> cloud_decks(const Metar& metar, double elevation_m);
 
+// The air's velocity a deck drifts with, metres a second, east and north.
+struct Drift {
+    double east_mps = 0.0;
+    double north_mps = 0.0;
+};
+
+// How `deck` drifts: with `aloft` at its middle height where there is one,
+// else with `metar`'s surface wind, else not at all.
+Drift deck_drift(const CloudDeck& deck, const Metar& metar, const WindsAloft* aloft);
+
 // The top of the haze above sea level: 1,000 m above the station, or the
 // lowest deck's base.
 double haze_top_m(const std::vector<CloudDeck>& decks, double elevation_m);
@@ -57,6 +74,10 @@ public:
     // How cloudy a place is, metres east and north of the station: 0 clear, 1
     // thick, 0.5 the cloud's edge.
     double density(double east_m, double north_m) const;
+    // The same `time_s` seconds on, the pattern carried by `drift`.
+    double density(double east_m, double north_m, const Drift& drift, double time_s) const {
+        return density(east_m - drift.east_mps * time_s, north_m - drift.north_mps * time_s);
+    }
 
     double cover() const {
         return cover_;

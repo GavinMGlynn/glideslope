@@ -72,6 +72,21 @@ std::vector<CloudDeck> cloud_decks(const Metar& metar, double elevation_m) {
     return decks;
 }
 
+Drift deck_drift(const CloudDeck& deck, const Metar& metar, const WindsAloft* aloft) {
+    if (aloft != nullptr && !aloft->levels.empty()) {
+        const AloftSample at = sample(*aloft, (deck.base_m + deck.top_m) / 2.0);
+        return {at.wind_east_mps, at.wind_north_mps};
+    }
+    if (!metar.wind_from_deg || !metar.wind_speed_kt) {
+        return {};
+    }
+    // Towards where it blows, from where it blows from.
+    constexpr double mps_per_kt = 1852.0 / 3600.0;
+    const double speed = *metar.wind_speed_kt * mps_per_kt;
+    const double from = *metar.wind_from_deg * 3.14159265358979323846 / 180.0;
+    return {-speed * std::sin(from), -speed * std::cos(from)};
+}
+
 double haze_top_m(const std::vector<CloudDeck>& decks, double elevation_m) {
     double top = elevation_m + haze_depth_m;
     for (const CloudDeck& d : decks) {

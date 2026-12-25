@@ -4,7 +4,7 @@
 #   cmake -DPROGRAM=<glideslope> -DCLI=<glideslope_cli>
 #         -DSKY=<glideslope_sky_check> -DTERRAIN=<glideslope_terrain_check>
 #         -DDRIVER=<driver> -DWORK=<dir> -DCACHE=<downloads dir> -DDATA=<data dir>
-#         -P frame_weather.cmake
+#         [-DPART=drift] -P frame_weather.cmake
 #
 # **Cloud.** A report of broken cloud at 1,500 ft, observed at Hawera on the
 # Taranaki plain. `glideslope_cli sky` gives the deck's base from the DEM's
@@ -22,6 +22,18 @@
 #
 # **Rain.** The same report in heavy rain, and dry: streaks, lighter than what
 # is behind them.
+#
+# **Drift** (`-DPART=drift`, this alone). The broken deck in its METAR's
+# wind, 270 at 12 kt: 6.173 m/s towards the east. `glideslope_cli sky ... 600`
+# names a place the cloud has come to in 600 s - thick for 250 m all round
+# then, clear at 0 - and one it has left. Shot at tick 72,000, 600 s on, and
+# at the start: where it arrived, looking up from below the base it is cloud
+# at 600 s and from inside the deck's height it is clear sky at 0; where it
+# left, clear sky at 600 s and cloud at 0. So the deck has moved 3,704 m
+# downwind, within the 250 m the places are thick or clear for all round.
+# And again 3,000 s on, 18.5 km downwind: past the 12 km at which the deck's
+# texture is made again (gfx/sky.hpp), so both its moving and its making
+# again are drawn.
 #
 # The DEM's tiles and the geoid come from CACHE: without the network the test
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
@@ -141,6 +153,42 @@ function(judge name)
 endfunction()
 
 set(_at_station --station "${_station_lat},${_station_lon}")
+if(PART STREQUAL "drift")
+  foreach(_seconds 600 3000)
+    glideslope_execute_process(COMMAND "${CLI}" sky "${_broken}" ${_station_lat} ${_station_lon} ${_seconds}
+                    RESULT_VARIABLE _rc OUTPUT_VARIABLE _drift ERROR_VARIABLE _err)
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "glideslope_cli sky ${_seconds} exited ${_rc}\n${_err}")
+    endif()
+    message(STATUS "${_drift}")
+    if(NOT _drift MATCHES "deck 1 drifts 6\\.173 m/s east, 0\\.000 m/s north; ${_seconds} s on")
+        message(FATAL_ERROR "the deck does not drift with 270 at 12 kt:\n${_drift}")
+    endif()
+    if(NOT _drift MATCHES "arrived at (-?[0-9.]+,-?[0-9.]+)")
+        message(FATAL_ERROR "nowhere the cloud arrived:\n${_drift}")
+    endif()
+    set(_arrived "${CMAKE_MATCH_1}")
+    if(NOT _drift MATCHES "left at (-?[0-9.]+,-?[0-9.]+)")
+        message(FATAL_ERROR "nowhere the cloud left:\n${_drift}")
+    endif()
+    set(_left "${CMAKE_MATCH_1}")
+    math(EXPR _tick "${_seconds} * 120")
+    set(_later --shot-at ${_tick})
+    shoot(arrived-${_seconds} "${_arrived},${_below}" "${_arrived},${_below_up}" "${_broken}"
+          ${_at_station} ${_later})
+    judge(arrived-${_seconds} cloud)
+    shoot(arrived-${_seconds}-first "${_arrived},${_inside}" "${_arrived},${_inside_up}"
+          "${_broken}" ${_at_station})
+    judge(arrived-${_seconds}-first sky)
+    shoot(left-${_seconds} "${_left},${_inside}" "${_left},${_inside_up}" "${_broken}"
+          ${_at_station} ${_later})
+    judge(left-${_seconds} sky)
+    shoot(left-${_seconds}-first "${_left},${_below}" "${_left},${_below_up}" "${_broken}"
+          ${_at_station})
+    judge(left-${_seconds}-first cloud)
+  endforeach()
+  return()
+endif()
 shoot(below-up "${_cloudy},${_below}" "${_cloudy},${_below_up}" "${_broken}" ${_at_station})
 judge(below-up cloud)
 shoot(below-down "${_cloudy},${_below}" "-39.56,174.28,300" "${_broken}" ${_at_station})
