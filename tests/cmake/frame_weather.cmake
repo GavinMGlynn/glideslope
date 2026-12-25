@@ -33,7 +33,8 @@
 # downwind, within the 250 m the places are thick or clear for all round.
 # And again 3,000 s on, 18.5 km downwind: past the 12 km at which the deck's
 # texture is made again (gfx/sky.hpp), so both its moving and its making
-# again are drawn.
+# again are drawn. And in 360 at 12 kt, 600 s on, 3,704 m south: the
+# texture's other axis.
 #
 # The DEM's tiles and the geoid come from CACHE: without the network the test
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
@@ -48,6 +49,7 @@ set(_broken "METAR NZHA 180800Z 27012KT 9999 BKN015 14/10 Q1016")
 set(_rain "METAR NZHA 180800Z 27012KT 6000 +RA BKN015 14/10 Q1016")
 set(_dry "METAR NZHA 180800Z 27012KT 6000 BKN015 14/10 Q1016")
 set(_mist "METAR NZNP 180800Z 27008KT 3000 BR NSC 12/11 Q1015")
+set(_northerly "METAR NZHA 180800Z 36012KT 9999 BKN015 14/10 Q1016")
 
 file(MAKE_DIRECTORY "${WORK}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -154,15 +156,23 @@ endfunction()
 
 set(_at_station --station "${_station_lat},${_station_lon}")
 if(PART STREQUAL "drift")
-  foreach(_seconds 600 3000)
-    glideslope_execute_process(COMMAND "${CLI}" sky "${_broken}" ${_station_lat} ${_station_lon} ${_seconds}
+  # Each case: its name, its report, its seconds, and the drift it gives.
+  foreach(_case "west-600|${_broken}|600|-?6\\.173 m/s east, -?0\\.000 m/s north"
+                "west-3000|${_broken}|3000|-?6\\.173 m/s east, -?0\\.000 m/s north"
+                "north-600|${_northerly}|600|-?0\\.000 m/s east, -6\\.173 m/s north")
+    string(REPLACE "|" ";" _case "${_case}")
+    list(GET _case 0 _name)
+    list(GET _case 1 _report)
+    list(GET _case 2 _seconds)
+    list(GET _case 3 _drifts)
+    glideslope_execute_process(COMMAND "${CLI}" sky "${_report}" ${_station_lat} ${_station_lon} ${_seconds}
                     RESULT_VARIABLE _rc OUTPUT_VARIABLE _drift ERROR_VARIABLE _err)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "glideslope_cli sky ${_seconds} exited ${_rc}\n${_err}")
     endif()
     message(STATUS "${_drift}")
-    if(NOT _drift MATCHES "deck 1 drifts 6\\.173 m/s east, 0\\.000 m/s north; ${_seconds} s on")
-        message(FATAL_ERROR "the deck does not drift with 270 at 12 kt:\n${_drift}")
+    if(NOT _drift MATCHES "deck 1 drifts ${_drifts}; ${_seconds} s on")
+        message(FATAL_ERROR "${_name}: the deck does not drift with its wind:\n${_drift}")
     endif()
     if(NOT _drift MATCHES "arrived at (-?[0-9.]+,-?[0-9.]+)")
         message(FATAL_ERROR "nowhere the cloud arrived:\n${_drift}")
@@ -174,18 +184,18 @@ if(PART STREQUAL "drift")
     set(_left "${CMAKE_MATCH_1}")
     math(EXPR _tick "${_seconds} * 120")
     set(_later --shot-at ${_tick})
-    shoot(arrived-${_seconds} "${_arrived},${_below}" "${_arrived},${_below_up}" "${_broken}"
+    shoot(arrived-${_name} "${_arrived},${_below}" "${_arrived},${_below_up}" "${_report}"
           ${_at_station} ${_later})
-    judge(arrived-${_seconds} cloud)
-    shoot(arrived-${_seconds}-first "${_arrived},${_inside}" "${_arrived},${_inside_up}"
-          "${_broken}" ${_at_station})
-    judge(arrived-${_seconds}-first sky)
-    shoot(left-${_seconds} "${_left},${_inside}" "${_left},${_inside_up}" "${_broken}"
+    judge(arrived-${_name} cloud)
+    shoot(arrived-${_name}-first "${_arrived},${_inside}" "${_arrived},${_inside_up}"
+          "${_report}" ${_at_station})
+    judge(arrived-${_name}-first sky)
+    shoot(left-${_name} "${_left},${_inside}" "${_left},${_inside_up}" "${_report}"
           ${_at_station} ${_later})
-    judge(left-${_seconds} sky)
-    shoot(left-${_seconds}-first "${_left},${_below}" "${_left},${_below_up}" "${_broken}"
+    judge(left-${_name} sky)
+    shoot(left-${_name}-first "${_left},${_below}" "${_left},${_below_up}" "${_report}"
           ${_at_station})
-    judge(left-${_seconds}-first cloud)
+    judge(left-${_name}-first cloud)
   endforeach()
   return()
 endif()

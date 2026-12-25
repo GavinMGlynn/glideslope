@@ -682,8 +682,23 @@ void Flight::report_navigation() {
     }
 }
 
+double Flight::weather_time_s() const {
+    if (server_air_) {
+        if (prediction_) {
+            if (const auto t = prediction_->session_time_s()) {
+                return *t;
+            }
+        }
+        if (session_clock_) {
+            return session_clock_();
+        }
+    }
+    return time_s();
+}
+
 void Flight::fly_server_air(std::shared_ptr<const frontend::HeardAir> air,
                             std::function<double()> clock) {
+    session_clock_ = clock;
     if (air != server_air_) {
         server_air_ = std::move(air);
         server_stations_flown_.reset();
