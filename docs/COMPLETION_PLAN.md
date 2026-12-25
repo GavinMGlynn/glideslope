@@ -1776,13 +1776,15 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       it moves. *Verification: on Windows debug the paced test's 99th
       percentile under a metre in ten runs.* Done 2026-11-22: 7 mm in all
       ten, by the clocks' difference held; the test now holds it to 250 mm.
-- [ ] **The held-up-unevenly test comes back to pull requests**: it went
+- [x] **The held-up-unevenly test comes back to pull requests**: it went
       nightly for windows-release's failures, and the held figure did not
       change it; the nightly runs it on Linux debug alone. *Verification:
       the nightly runs it on windows-release, windows-clang and macOS too,
-      within bound for seven nights, and it moves back.* The nightly runs
-      it on all three, five times each, since 2026-12-14. Owed: seven nights
-      from 2026-12-14.
+      within bound for seven nights, and it moves back.* Done 2026-12-25:
+      every run passed on all three for seven nights in a row, 2026-12-14 to
+      12-20, and on to 12-24; its 95th percentile at most 17 mm against
+      1,000. It is back on pull requests, and the nightly job that ran it
+      is gone.
 - [x] **On a busy machine the server's word is placed a step off now and
       then**: a server held up unevenly moves the least of the clocks'
       difference, so the multi-process tests bound their 95th percentile by
