@@ -567,6 +567,11 @@ public:
         return aircraft_->state().sim_time_s;
     }
 
+    // **The time the weather is drawn at**, seconds: on a server the
+    // session's, which its air is flown on (fly_server_air), so that every
+    // client draws its cloud where the others do; alone, simulation time.
+    double weather_time_s() const;
+
     // The aircraft's altitude above sea level - the geoid - in feet. The
     // simulation's is above the WGS84 ellipsoid, on which the DEM's ground is
     // set: at Sydney the two are 72 ft apart.
@@ -680,6 +685,8 @@ private:
     // The server's air, once it has said any (`fly_server_air`), and the
     // stations of it this aircraft flies; null before.
     std::shared_ptr<const frontend::HeardAir> server_air_;
+    // The session's clock it was last given, which its weather is drawn on.
+    std::function<double()> session_clock_;
     std::shared_ptr<world::StationSlots> server_stations_flown_;
     double weather_fetched_at_s_ = 0.0;
     // Last, so that a fetch still under way is given up, and waited for,

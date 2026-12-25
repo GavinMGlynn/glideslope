@@ -4331,7 +4331,7 @@ static int run_program(int argc, char** argv) {
             glideslope::gfx::Colour background = glideslope::gfx::sky;
             if (sky) {
                 const double sky_time_s =
-                    flight ? flight->time_s()
+                    flight ? flight->weather_time_s()
                            : static_cast<double>(ticks) /
                                  static_cast<double>(glideslope::sim::steps_per_second);
                 sky->draw(camera, sky_time_s, drawn);
