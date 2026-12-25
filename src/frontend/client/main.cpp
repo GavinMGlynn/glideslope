@@ -128,6 +128,7 @@ struct Options {
     // and quits at the end.
     std::optional<glideslope::world::Geodetic> route;
     std::int64_t route_step_m = 500;
+    bool route_step_given = false;
     // **Or flown without waiting** (`--route-speed`): this many metres a
     // second of the clock, whatever is drawn; it says how much of the way
     // had terrain where the eye looked.
@@ -440,8 +441,8 @@ void usage(std::FILE* out) {
         "  --route-speed fly it at this many metres a second of the clock,\n"
         "                without waiting, and say how much of the way had\n"
         "                terrain drawn where the eye looked\n"
-        "  --terrain-cache-mib  the open terrain's tiles are let go past this\n"
-        "                (256)\n"
+        "  --terrain-cache-mib MIB  the open terrain's tiles are let go past\n"
+        "                this many MiB (256)\n"
         "  --imagery     drape the open imagery on the terrain (the default), or\n"
         "                tint it by height instead\n"
         "  --test-say-air POINTS FILE  on a server, quitting at --quit-at, write\n"
@@ -1326,6 +1327,7 @@ static int run_program(int argc, char** argv) {
             const auto step = parse_integer(args[++i]);
             ok = step && *step >= 1;
             o.route_step_m = step.value_or(0);
+            o.route_step_given = true;
         } else if (a == "--at-ecef" && has_value) {
             const auto e = parse_triple(args[++i]);
             ok = e.has_value();
@@ -1527,6 +1529,11 @@ static int run_program(int argc, char** argv) {
     if ((o.screen == "terrain") != (o.at && (o.toward.has_value() != o.route.has_value()))) {
         std::fputs("glideslope: the terrain screen, and only it, looks from --at "
                    "--toward, or flies from --at along a --route\n",
+                   stderr);
+        return 2;
+    }
+    if (o.route_speed_mps && (!o.route || o.route_step_given)) {
+        std::fputs("glideslope: --route-speed flies a --route, in place of --route-step\n",
                    stderr);
         return 2;
     }
@@ -4258,7 +4265,9 @@ static int run_program(int argc, char** argv) {
                     }
                     route_last_frame = now;
                     if (route_flying_since) {
-                        route_tally.add_flown(route_flown_m, moved_m, terrain->counts());
+                        // The tiles drawn are the eye's before this frame's move.
+                        route_tally.add_flown(route_flown_m - moved_m, moved_m,
+                                              terrain->counts());
                     }
                 }
                 if (o.route) {

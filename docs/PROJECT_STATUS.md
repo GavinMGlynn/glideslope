@@ -28,8 +28,8 @@ summary, and the gaps below say which).
 
 **A Cessna 172P flies to its handbook over the real ground, in the real weather,
 with a HUD and flight controllers, and the ground is drawn - satellite imagery
-on the DEM, lit by its slope, over the whole Earth, streamed ahead of an
-aircraft and let go behind it.** JSBSim is
+on the DEM, lit by its slope, over the whole Earth; the terrain is streamed
+ahead of an aircraft and let go behind it, shown with the imagery off.** JSBSim is
 built and linked and steps at a fixed 120 Hz, and glideslope's Cessna 172P lands
 inside its tolerance on all nine published-figure checks; its state can be
 captured and restored; `glideslope_cli selftest` flies a fixed five-minute log
@@ -763,7 +763,8 @@ are the risks the phase order is built around:
   terrain's. An eye flown from Sydney to Melbourne at 10,000 m and 2,500 m/s
   without waiting had terrain where it looked on every frame, and with its
   tiles bounded at 32 MiB they were let go behind it and held 33.5 MB at
-  most (release builds, here). Shown only with the DEM's blocks already
+  most (release builds, here; imagery off, so its streaming at speed is
+  not shown). Shown only with the DEM's blocks already
   fetched: from cold they come one at a time (a Phase 15 item), and a
   debug build waiting for each place once waited 43.5 s. Nothing collides
   with the drawn terrain: collision is always the DEM's.
