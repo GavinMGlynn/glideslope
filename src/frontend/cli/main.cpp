@@ -702,7 +702,8 @@ void print_usage(std::FILE* out) {
         "                            shows observed on the ground at LAT LON, and the\n"
         "                            nearest places in its lowest cloud and its gaps,\n"
         "                            SECONDS on as its wind carries it (and where the\n"
-        "                            cloud has arrived and left since 0)\n"
+        "                            cloud has arrived and left since 0), and a gap\n"
+        "                            beside a cloud, to see its side from\n"
         "  air                       the air - gusts, turbulence, thermals and a\n"
         "                            ridge's lift - at a thousand places and times,\n"
         "                            for comparing platforms\n"
@@ -2100,6 +2101,71 @@ int sky(const std::filesystem::path& data, std::string_view report,
             if (!found) {
                 std::printf("%s nowhere within 10 km\n", w.name);
             }
+        }
+        // **Beside a cloud**: the nearest clear place from which, in one of 16
+        // directions, thick cloud begins 400 to 900 m off, with clear air
+        // (0.2 at most) to 100 m short of it and thick (0.9 at least) for
+        // 300 m from 150 m past it, and 80 m either side 200 m past it. Said
+        // with a place 250 m into that cloud, to look level at, and the place
+        // halfway to it, under which to look up past its top.
+        const auto place = [&](double e, double n) {
+            return std::array<double, 2>{
+                lat + n / metres_per_degree,
+                lon + e / (metres_per_degree * std::cos(lat * 3.14159265358979323846 / 180.0))};
+        };
+        bool beside = false;
+        for (int r = 0; r <= 100 && !beside; ++r) {
+            for (int i = -r; i <= r && !beside; ++i) {
+                for (int j = -r; j <= r && !beside; ++j) {
+                    const double e0 = 100.0 * i;
+                    const double n0 = 100.0 * j;
+                    if (std::max(std::abs(i), std::abs(j)) != r ||
+                        everywhere_near(e0, n0, seconds) != 0) {
+                        continue;
+                    }
+                    for (int k = 0; k < 16 && !beside; ++k) {
+                        const double a = 3.14159265358979323846 * k / 8.0;
+                        const double ue = std::sin(a);
+                        const double un = std::cos(a);
+                        const auto along = [&](double s, double across) {
+                            return pattern.density(e0 + s * ue + across * un,
+                                                   n0 + s * un - across * ue, drift, seconds);
+                        };
+                        double hit = -1.0;
+                        for (double s = 0.0; s <= 900.0; s += 10.0) {
+                            if (along(s, 0.0) >= 0.5) {
+                                hit = s;
+                                break;
+                            }
+                        }
+                                                if (hit < 400.0) {
+                            continue;
+                        }
+                        bool ok = true;
+                        for (double s = 0.0; s <= hit - 100.0 && ok; s += 10.0) {
+                            ok = along(s, 0.0) <= 0.2;
+                        }
+                        for (double s = hit + 150.0; s <= hit + 450.0 && ok; s += 10.0) {
+                            ok = along(s, 0.0) >= 0.9;
+                        }
+                        ok = ok && along(hit + 200.0, 80.0) >= 0.9 &&
+                             along(hit + 200.0, -80.0) >= 0.9;
+                        if (!ok) {
+                            continue;
+                        }
+                        const auto at = place(e0, n0);
+                        const auto into = place(e0 + (hit + 250.0) * ue, n0 + (hit + 250.0) * un);
+                        const auto half = place(e0 + hit / 2.0 * ue, n0 + hit / 2.0 * un);
+                        std::printf("beside at %.7f,%.7f toward %.7f,%.7f past %.7f,%.7f; "
+                                    "cloud from %.0f m\n",
+                                    at[0], at[1], into[0], into[1], half[0], half[1], hit);
+                        beside = true;
+                    }
+                }
+            }
+        }
+        if (!beside) {
+            std::printf("beside nowhere within 10 km\n");
         }
     }
     const world::Falling falling = world::precipitation_of(metar);

@@ -3,7 +3,9 @@
 #include "world/air_motion.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 namespace glideslope::world {
@@ -168,6 +170,67 @@ Falling precipitation_of(const Metar& metar) {
         }
     }
     return {};
+}
+
+std::vector<Outline> outline(const std::vector<double>& values, int size, double level) {
+    std::vector<Outline> lines;
+    const auto at = [&](int x, int y) {
+        return values[static_cast<std::size_t>(y) * static_cast<std::size_t>(size) +
+                      static_cast<std::size_t>(x)];
+    };
+    for (int y = 0; y + 1 < size; ++y) {
+        for (int x = 0; x + 1 < size; ++x) {
+            // The corners, around: (x, y), (x+1, y), (x+1, y+1), (x, y+1).
+            const std::array<double, 4> v{at(x, y), at(x + 1, y), at(x + 1, y + 1),
+                                          at(x, y + 1)};
+            const std::array<std::array<double, 2>, 4> corner{
+                {{0.0, 0.0}, {1.0, 0.0}, {1.0, 1.0}, {0.0, 1.0}}};
+            int inside = 0;
+            for (int k = 0; k < 4; ++k) {
+                if (v[static_cast<std::size_t>(k)] >= level) {
+                    inside |= 1 << k;
+                }
+            }
+            if (inside == 0 || inside == 15) {
+                continue;
+            }
+            // Where edge k, from corner k to the next, crosses the level.
+            const auto crossing = [&](int k) {
+                const auto a = static_cast<std::size_t>(k);
+                const auto b = static_cast<std::size_t>((k + 1) % 4);
+                const double t = (level - v[a]) / (v[b] - v[a]);
+                return std::array<double, 2>{x + corner[a][0] + (corner[b][0] - corner[a][0]) * t,
+                                             y + corner[a][1] + (corner[b][1] - corner[a][1]) * t};
+            };
+            const auto join = [&](int from, int to) {
+                const auto p = crossing(from);
+                const auto q = crossing(to);
+                lines.push_back({p[0], p[1], q[0], q[1]});
+            };
+            // Edge k crosses when its two corners are on either side.
+            std::array<int, 4> crossed{};
+            int n = 0;
+            for (int k = 0; k < 4; ++k) {
+                if (((inside >> k) & 1) != ((inside >> ((k + 1) % 4)) & 1)) {
+                    crossed[static_cast<std::size_t>(n++)] = k;
+                }
+            }
+            if (n == 2) {
+                join(crossed[0], crossed[1]);
+                continue;
+            }
+            // Two opposite corners in, two out: the centre says whether the
+            // ones in are joined across it, the lines then cutting off the
+            // corners out; or not, the lines cutting off the corners in.
+            const bool centre_in = (v[0] + v[1] + v[2] + v[3]) / 4.0 >= level;
+            const int cut = (inside & 1) != 0 ? (centre_in ? 1 : 0) : (centre_in ? 0 : 1);
+            // Corner c is cut off by the edges either side of it: c-1 and c.
+            for (const int c : {cut, cut + 2}) {
+                join((c + 3) % 4, c);
+            }
+        }
+    }
+    return lines;
 }
 
 } // namespace glideslope::world

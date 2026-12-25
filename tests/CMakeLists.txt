@@ -1230,6 +1230,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_decks_pattern_covers_as_much_of_the_sky_as_its_eighths_say
     a_reports_visibility_and_precipitation_are_drawn_as_it_gives_them
     a_deck_drifts_with_the_wind_aloft_at_its_middle_or_else_the_metars
+    a_decks_outline_runs_where_its_density_crosses_the_level_and_nowhere_else
     the_autopilot_captures_a_new_heading_altitude_airspeed_and_climb
     the_autopilot_holds_five_classes_speeds_in_moderate_turbulence_to_their_measured_spread
     the_autopilot_engaged_in_a_descent_levels_off_within_half_a_g_at_a_hands_pace
@@ -2840,6 +2841,20 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=drift
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
     set_tests_properties(a_reports_cloud_drifts_downwind_as_far_as_its_wind_carries_it_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+    # **A deck's cloud has sides, from its base to its top**: seen level from a
+    # gap at the deck's middle height a cloud 400 to 900 m off is cloud
+    # straight ahead, and looking up past its top from there is sky
+    # (cmake/frame_weather.cmake, PART=side).
+    add_test(NAME a_cloud_seen_level_from_a_gap_beside_it_shows_its_side_up_to_its_top_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
+            -DSKY=$<TARGET_FILE:glideslope_sky_check>
+            -DTERRAIN=$<TARGET_FILE:glideslope_terrain_check>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=side
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
+    set_tests_properties(a_cloud_seen_level_from_a_gap_beside_it_shows_its_side_up_to_its_top_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
     add_test(NAME a_distant_mountain_and_a_nearby_aircraft_draw_with_no_z_fighting_on_${_driver}
         COMMAND ${CMAKE_COMMAND}

@@ -1,6 +1,7 @@
 // glideslope_sky_check - what a frame of the weather shows.
 //
 //   glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground
+//   glideslope_sky_check FRAME.bmp cloud|sky centre
 //   glideslope_sky_check FRAME.bmp rain DRY.bmp
 //
 // FRAME is what `glideslope --screen terrain --imagery off --metar ... --shot`
@@ -18,6 +19,9 @@
 //   rain      at least 0.3% and at most 30% of them differ from DRY, the same
 //             view with nothing falling, by more than 10 in a channel, and
 //             most of those are lighter: the streaks.
+//
+// With `centre`, cloud and sky judge the middle tenth of the frame's width
+// and height alone, about the line of sight: what is straight ahead.
 //
 // Exits 0 if the frame shows it, 1 with the numbers if not, 2 on bad
 // arguments.
@@ -79,9 +83,13 @@ bool grey(const std::uint8_t* p) {
 int main(int argc, char** argv) {
     const std::string kind = argc >= 3 ? argv[2] : "";
     const bool rain = kind == "rain" && argc == 4;
-    if (!rain && !(argc == 3 && (kind == "cloud" || kind == "sky" ||
-                                 kind == "whiteout" || kind == "ground"))) {
+    const bool centre = argc == 4 && std::string(argv[3]) == "centre" &&
+                        (kind == "cloud" || kind == "sky");
+    if (!rain && !centre &&
+        !(argc == 3 && (kind == "cloud" || kind == "sky" || kind == "whiteout" ||
+                        kind == "ground"))) {
         std::fputs("usage: glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground\n"
+                   "       glideslope_sky_check FRAME.bmp cloud|sky centre\n"
                    "       glideslope_sky_check FRAME.bmp rain DRY.bmp\n",
                    stderr);
         return 2;
@@ -97,23 +105,38 @@ int main(int argc, char** argv) {
     if (pixels == 0) {
         fail("the notice fills the frame");
     }
+    // The pixels judged: every one above the notice, or the middle tenth.
+    std::vector<std::size_t> judged;
+    const int x0 = centre ? frame.width * 9 / 20 : 0;
+    const int x1 = centre ? frame.width * 11 / 20 : frame.width;
+    const int y0 = centre ? frame.height * 9 / 20 : 0;
+    const int y1 = centre ? std::min(rows, frame.height * 11 / 20) : rows;
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            judged.push_back(static_cast<std::size_t>(y * frame.width + x));
+        }
+    }
+    if (judged.empty()) {
+        fail("the notice covers what is judged");
+    }
+    const char* of = centre ? "of the frame's middle" : "of the frame";
     const auto share = [&](auto&& is) {
         std::size_t n = 0;
-        for (std::size_t i = 0; i < pixels; ++i) {
+        for (const std::size_t i : judged) {
             n += is(&frame.rgba[i * 4]) ? 1u : 0u;
         }
-        return static_cast<double>(n) / static_cast<double>(pixels);
+        return static_cast<double>(n) / static_cast<double>(judged.size());
     };
 
     if (kind == "cloud") {
         const double s = share(grey);
-        std::printf("grey, as cloud: %.2f%% of the frame (at least 95%%)\n", 100.0 * s);
+        std::printf("grey, as cloud: %.2f%% %s (at least 95%%)\n", 100.0 * s, of);
         if (s < 0.95) {
             fail("the frame is not cloud");
         }
     } else if (kind == "sky") {
         const double s = share([](const std::uint8_t* p) { return p[2] - p[0] >= 60; });
-        std::printf("blue, as sky: %.2f%% of the frame (at least 95%%)\n", 100.0 * s);
+        std::printf("blue, as sky: %.2f%% %s (at least 95%%)\n", 100.0 * s, of);
         if (s < 0.95) {
             fail("the frame is not clear sky");
         }

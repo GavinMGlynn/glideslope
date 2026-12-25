@@ -4,7 +4,7 @@
 #   cmake -DPROGRAM=<glideslope> -DCLI=<glideslope_cli>
 #         -DSKY=<glideslope_sky_check> -DTERRAIN=<glideslope_terrain_check>
 #         -DDRIVER=<driver> -DWORK=<dir> -DCACHE=<downloads dir> -DDATA=<data dir>
-#         [-DPART=drift] -P frame_weather.cmake
+#         [-DPART=drift|side] -P frame_weather.cmake
 #
 # **Cloud.** A report of broken cloud at 1,500 ft, observed at Hawera on the
 # Taranaki plain. `glideslope_cli sky` gives the deck's base from the DEM's
@@ -35,6 +35,15 @@
 # texture is made again (gfx/sky.hpp), so both its moving and its making
 # again are drawn. And in 360 at 12 kt, 600 s on, 3,704 m south: the
 # texture's other axis.
+#
+# **Side** (`-DPART=side`, this alone). The broken deck is 300 m deep.
+# `glideslope_cli sky` names a gap from which, in one of 16 directions,
+# thick cloud begins 400 to 900 m off with clear air before it. From there
+# at the deck's middle height, looking level into that cloud, the middle
+# tenth of the frame is cloud: its side, where between two sheets the line
+# of sight would run on to the distance. Looking up from the same place at
+# its top's height halfway to the cloud, past where its top is, the middle
+# tenth is sky: the side stands no higher than the deck's top.
 #
 # The DEM's tiles and the geoid come from CACHE: without the network the test
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
@@ -155,6 +164,36 @@ function(judge name)
 endfunction()
 
 set(_at_station --station "${_station_lat},${_station_lon}")
+if(PART STREQUAL "side")
+  # Level, from a gap at the deck's middle height, at a cloud 400 to 900 m off:
+  # its side, where between the sheets alone the line of sight would pass
+  # through to the distance. And up past where its top is, from the same
+  # place: the sky, so the side stands no higher than the deck.
+  if(NOT _sky MATCHES "base ([0-9.]+) top ([0-9.]+) m above sea level")
+      message(FATAL_ERROR "no deck's top in:\n${_sky}")
+  endif()
+  millimetres("${CMAKE_MATCH_1}" _sea_base)
+  millimetres("${CMAKE_MATCH_2}" _sea_top)
+  math(EXPR _depth "${_sea_top} - ${_sea_base}")
+  if(NOT _depth EQUAL 300000)
+      message(FATAL_ERROR "the broken deck is ${_depth} mm deep, not 300 m")
+  endif()
+  if(NOT _sky MATCHES "beside at (-?[0-9.]+,-?[0-9.]+) toward (-?[0-9.]+,-?[0-9.]+) past (-?[0-9.]+,-?[0-9.]+); cloud from ([0-9]+) m")
+      message(FATAL_ERROR "no gap beside a cloud:\n${_sky}")
+  endif()
+  set(_beside "${CMAKE_MATCH_1}")
+  set(_into "${CMAKE_MATCH_2}")
+  set(_past "${CMAKE_MATCH_3}")
+  math(EXPR _middle_mm "${_base} + ${_depth} / 2")
+  math(EXPR _top_mm "${_base} + ${_depth}")
+  metres(${_middle_mm} _middle)
+  metres(${_top_mm} _top)
+  shoot(side "${_beside},${_middle}" "${_into},${_middle}" "${_broken}" ${_at_station})
+  judge(side cloud centre)
+  shoot(over-side "${_beside},${_middle}" "${_past},${_top}" "${_broken}" ${_at_station})
+  judge(over-side sky centre)
+  return()
+endif()
 if(PART STREQUAL "drift")
   # Each case: its name, its report, its seconds, and the drift it gives.
   foreach(_case "west-600|${_broken}|600|-?6\\.173 m/s east, -?0\\.000 m/s north"
