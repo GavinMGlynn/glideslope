@@ -1834,11 +1834,13 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **The quit-mid-refresh tests come back to pull requests**: on CI's
       runners a quit during a refused or stalled weather refresh ended more
       than 2 s after its control, twice for each (2026-12-25: the stalled case in two jobs of one run), so
-      both run nightly only. *Verification: they pass seven nights in a row
+      both run nightly only. The refused case failed again on main's macOS
+      debug that evening. *Verification: they pass seven nights in a row
       and move back, or the cause is named and fixed.*
 - [ ] **The HTTPS redirect test comes back to pull requests**: github.com
       answered its fetch with 429 Too Many Requests on CI's macOS twice
-      (2026-12-25), so it runs nightly only. *Verification: it passes seven
+      (2026-12-25), so it runs nightly only; and again on main's macOS debug
+      that evening. *Verification: it passes seven
       nights in a row and moves back, or it fetches its redirect from a host
       that does not throttle CI's runners.*
 - [x] **A client joining an F-35B on her key is told her brakes and her held
@@ -3317,8 +3319,9 @@ downloads and a server for anyone: the first goal's world, widened.
       visibility. *Verification: each shown in shots within stated tolerances.*
       Cloud drifts with its wind since 2026-12-25 (3.7 and 18.5 km in shots,
       within 250 m), and has sides from base to top since 2026-12-26, seen
-      level from a gap. Still slab-sided, not rounded; Cb a deep deck, no
-      blending, unlit haze, rain within 20 m.
+      level from a gap; cumulonimbus towers into an anvil, seen overhead
+      where its tower is not, since 2026-12-26. Still slab-sided, not rounded;
+      no blending, unlit haze, rain within 20 m.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*

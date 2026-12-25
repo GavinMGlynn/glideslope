@@ -76,7 +76,7 @@ Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
         metres_per_degree * std::cos(station.latitude_deg * radians);
     for (std::size_t d = 0; d < decks_.size(); ++d) {
         const world::CloudDeck& deck = decks_[d];
-        patterns_.emplace_back(seed, static_cast<int>(d), deck.cover);
+        patterns_.emplace_back(seed, deck);
         drifts_.push_back(world::deck_drift(deck, metar, aloft));
         textures_.push_back(no_texture);
         sides_.emplace_back();
