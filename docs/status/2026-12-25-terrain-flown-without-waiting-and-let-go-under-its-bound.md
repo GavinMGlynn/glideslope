@@ -87,8 +87,9 @@ advance.
 
 The client's new `--shot-frames-after-terrain N` shoots the frame N after the
 view's terrain has all loaded, two ticks a frame, whenever that is; it is
-refused with `--shot-at` or `--shot-frame`, without a `--shot`, online, on a
-server, and on a screen that draws no terrain. The memory test shoots 10,000
+refused with `--shot-at`, `--shot-frame` or `--quit-at`, without a `--shot`,
+online, on a server, and on a screen that draws no terrain (said after its
+first frame, where the screen's terrain is known to be absent). The memory test shoots 10,000
 frames after the load, judges the samples from frame 1,000 or the first after
 the load (whichever is later) to the last before the shot, and fails if fewer
 than 9,000 frames are judged; a view that never loads is its timeout, 900 s.

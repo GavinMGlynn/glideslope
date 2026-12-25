@@ -102,7 +102,8 @@ math(EXPR _frames "(${_shot_frame} - 1) / ${_every} * ${_every}")
 message(STATUS "the view's terrain all loaded at frame ${_loaded}; settled from "
                "frame ${_settled} to ${_frames}, the shot frame ${_shot_frame}")
 # Nine thousand frames judged at the fewest: from 1,000 to 10,000 when the view
-# loads by frame 1,000, and more when later.
+# loads by frame 1,000, and more when later. With 10,000 frames after the load
+# this cannot fail; it guards against fewer, and was seen to fail with 8,000.
 math(EXPR _span "${_frames} - ${_settled}")
 if(_span LESS 9000)
     message(FATAL_ERROR "only ${_span} frames to judge, from ${_settled} to ${_frames}")

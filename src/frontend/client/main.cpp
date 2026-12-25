@@ -1442,7 +1442,9 @@ static int run_program(int argc, char** argv) {
         std::fputs("glideslope: --quit-once holds a --quit-at\n", stderr);
         return 2;
     }
-    if (o.quit_at > 0 && (o.shot.empty() || o.quit_at >= o.shot_at)) {
+    // A shot counted from the terrain's load has no tick yet to be before.
+    if (o.quit_at > 0 &&
+        (o.shot.empty() || o.quit_at >= o.shot_at || o.shot_frames_after_terrain > 0)) {
         std::fputs("glideslope: --quit-at is a tick before a --shot's\n", stderr);
         return 2;
     }
