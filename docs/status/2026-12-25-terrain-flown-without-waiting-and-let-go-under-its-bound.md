@@ -73,3 +73,34 @@ waiting at each place.
   Ubuntu debug (run 51670499960): tiles.maps.eox.at reset the connection
   ("Recv failure: Connection reset by peer"); the rerun passed. An EOX reset
   failed the Vulkan memory test once before (2026-11-03), a different test.
+
+## The memory test shoots ten thousand frames after the view loads
+
+Main's own run of #591 (51707962508) failed
+`a_headless_client_drawing_ten_thousand_frames_keeps_its_memory_level_on_metal`
+on macOS debug, which runs only after a merge and nightly: "the view's terrain
+loaded at frame 10001, too late to judge the memory before frame 10000". Since
+#591 the frames take their tiles up as they arrive, and macOS's sanitized debug
+build had not loaded the view in the 10,000 frames fixed in advance; the
+shot's own wait loaded it. A slow machine was cut short by a frame fixed in
+advance.
+
+The client's new `--shot-frames-after-terrain N` shoots the frame N after the
+view's terrain has all loaded, two ticks a frame, whenever that is; it is
+refused with `--shot-at` or `--shot-frame`, without a `--shot`, online, on a
+server, and on a screen that draws no terrain. The memory test shoots 10,000
+frames after the load, judges the samples from frame 1,000 or the first after
+the load (whichever is later) to the last before the shot, and fails if fewer
+than 9,000 frames are judged; a view that never loads is its timeout, 900 s.
+Each memory sample now says how much of the view's terrain has loaded, so a
+slow run says how far it got.
+
+Verification, Linux debug, Vulkan: the view loaded at frame 861, the shot was
+frame 10,861, and from frame 1,000 to 10,500 the memory ranged 38 MiB (874 to
+912), against 64; passed in 188.6 s. Shooting 8,000 frames after the load
+instead failed, "only 7500 frames to judge, from 1000 to 8500", and was put
+back. Why macOS took more than 10,000 frames where Linux took 861 is not known;
+its next run's samples will say how far the view had loaded at each.
+
+The same run failed `an_https_get_follows_redirects_to_the_file` on macOS, its
+429: that test is labelled nightly, and a run on main runs those too.

@@ -5,11 +5,12 @@
 #         -P client_memory.cmake
 #
 # Draws the terrain screen headless, 160x120 - Sydney from 1,500 m over Botany
-# Bay, looking up the harbour, with its imagery and its credits over it - for
-# ten thousand frames, counted in frames and not in seconds, printing the
-# memory the process holds (the resident set on Linux, private bytes on
-# Windows, the physical footprint on macOS: platform/memory.hpp) at frame 1
-# and every 500th frame after; then shoots frame 10,001.
+# Bay, looking up the harbour, with its imagery and its credits over it - until
+# ten thousand frames after the view's terrain has all loaded, counted in
+# frames and not in seconds, printing the memory the process holds (the
+# resident set on Linux, private bytes on Windows, the physical footprint on
+# macOS: platform/memory.hpp) at frame 1 and every 500th frame after; then
+# shoots that frame.
 #
 # **Why the terrain screen, and why small.** What grew was the renderer's
 # queue of frames submitted and not yet drawn, and every frame of every screen
@@ -23,7 +24,7 @@
 # **Why the frame after.** The frame shot waits for every terrain tile its
 # view needs, which by itself takes the client up by hundreds of MiB, the
 # first frame or the ten-thousandth alike. That is the shot, not the frames,
-# so the frames sampled are the ten thousand before it.
+# so the frames sampled are those before it.
 #
 # **The bound.** The terrain, Cesium Native's caches and the driver's pools
 # grow while the view settles in: until its terrain has all arrived, which the
@@ -31,7 +32,11 @@
 # earliest. Since 2026-12-24 the frames take their tiles up as they arrive -
 # before, none arrived outside the shot's wait - and the view's took until
 # frame 3,000 or so here; a fixed frame would judge growth that is the
-# terrain arriving on a slow machine. From the first sample after both on, the
+# terrain arriving on a slow machine. And a fixed last frame cut a slow one
+# short: macOS's debug build, sanitized, on 2026-12-25 had not loaded the view
+# by frame 10,000. So the shot is ten thousand frames after the view loaded,
+# whenever that is (--shot-frames-after-terrain), and a view that never loads
+# is this test's timeout. From the first sample after both on, the
 # highest sample may be at most MAX_GROWTH_MIB, 64 MiB, above the lowest - the
 # lowest, not the one at frame 1,000, so a sample that happened to catch a
 # peak cannot hide growth after it. Without the renderer's wait on the frame
@@ -50,7 +55,7 @@ cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_CURRENT_LIST_DIR}/leash.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/client.cmake")
 
-set(_frames 10000)
+set(_after 10000)
 set(_every 500)
 set(_settled 1000)
 if(NOT DEFINED MAX_GROWTH_MIB)
@@ -63,10 +68,9 @@ file(REMOVE "${_shot}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
 set(ENV{LSAN_OPTIONS} "exitcode=0")
 
-math(EXPR _shot_frame "${_frames} + 1")
 glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 160x120
                         --screen terrain --at "-33.95,151.18,1500" --toward "-33.87,151.21,0"
-                        --shot-frame ${_shot_frame} --memory-every ${_every}
+                        --shot-frames-after-terrain ${_after} --memory-every ${_every}
                         --shot "${_shot}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}" "without their imagery")
@@ -76,34 +80,47 @@ endif()
 glideslope_skip_when_imagery_not_fetched("${_err}")
 glideslope_judge_leaks("${_err}")
 
+# Settled from the frame the view's terrain all loaded, if after frame 1,000.
+if(NOT _out MATCHES "glideslope: frame ([0-9]+), the view's terrain all loaded")
+    message(FATAL_ERROR "the view's terrain never all loaded:\n${_out}")
+endif()
+set(_loaded ${CMAKE_MATCH_1})
+if(_loaded GREATER _settled)
+    math(EXPR _settled "(${_loaded} + ${_every} - 1) / ${_every} * ${_every}")
+endif()
+math(EXPR _shot_frame "${_loaded} + ${_after}")
 if(NOT _out MATCHES "glideslope: wrote tick ([0-9]+), frame ([0-9]+),")
     message(FATAL_ERROR "no shot was written:\n${_out}")
 endif()
 if(NOT CMAKE_MATCH_2 EQUAL _shot_frame)
-    message(FATAL_ERROR "the shot was of frame ${CMAKE_MATCH_2}, not ${_shot_frame}")
+    message(FATAL_ERROR "the shot was of frame ${CMAKE_MATCH_2}, not ${_shot_frame}, "
+                        "${_after} after the view's terrain loaded at ${_loaded}")
+endif()
+# The last sample before the shot: the shot's own frame waits for every tile,
+# so a sample there is the shot's and not the frames'.
+math(EXPR _frames "(${_shot_frame} - 1) / ${_every} * ${_every}")
+message(STATUS "the view's terrain all loaded at frame ${_loaded}; settled from "
+               "frame ${_settled} to ${_frames}, the shot frame ${_shot_frame}")
+# Nine thousand frames judged at the fewest: from 1,000 to 10,000 when the view
+# loads by frame 1,000, and more when later.
+math(EXPR _span "${_frames} - ${_settled}")
+if(_span LESS 9000)
+    message(FATAL_ERROR "only ${_span} frames to judge, from ${_settled} to ${_frames}")
 endif()
 
-# Settled from the frame the view's terrain all loaded, if after frame 1,000;
-# never loaded is never settled, and fails.
-if(NOT _out MATCHES "glideslope: frame ([0-9]+), the view's terrain all loaded")
-    message(FATAL_ERROR "the view's terrain never all loaded in ${_frames} frames:\n${_out}")
-endif()
-if(CMAKE_MATCH_1 GREATER _settled)
-    math(EXPR _settled "(${CMAKE_MATCH_1} + ${_every} - 1) / ${_every} * ${_every}")
-endif()
-if(_settled GREATER _frames)
-    message(FATAL_ERROR "the view's terrain loaded at frame ${CMAKE_MATCH_1}, too late to "
-                        "judge the memory before frame ${_frames}")
-endif()
-message(STATUS "the view's terrain all loaded at frame ${CMAKE_MATCH_1}; settled from "
-               "frame ${_settled}")
-
-# Every sample, frame 1 and each 500th to 10,000: 21 of them, each read.
+# Every sample before the shot, frame 1 and each 500th: each read.
 math(EXPR _expected "${_frames} / ${_every} + 1")
-string(REGEX MATCHALL "glideslope: frame [0-9]+, memory held -?[0-9]+" _samples "${_out}")
+string(REGEX MATCHALL "glideslope: frame [0-9]+, memory held -?[0-9]+" _all "${_out}")
+set(_samples "")
+foreach(_sample IN LISTS _all)
+    string(REGEX MATCH "frame ([0-9]+)," _ "${_sample}")
+    if(CMAKE_MATCH_1 LESS _shot_frame)
+        list(APPEND _samples "${_sample}")
+    endif()
+endforeach()
 list(LENGTH _samples _count)
 if(NOT _count EQUAL _expected)
-    message(FATAL_ERROR "${_count} memory samples, not ${_expected}:\n${_out}")
+    message(FATAL_ERROR "${_count} memory samples before the shot, not ${_expected}:\n${_out}")
 endif()
 set(_lowest_mib "")
 set(_highest_mib "")
@@ -132,7 +149,7 @@ foreach(_sample IN LISTS _samples)
     set(_last_frame ${_frame})
 endforeach()
 message(STATUS "the memory held, every ${_every} frames:\n${_table}")
-# From frame 1,000 to 10,000 in 500s: 19 samples, and the last at 10,000.
+# From the settled frame to the last before the shot, in 500s.
 math(EXPR _settled_expected "(${_frames} - ${_settled}) / ${_every} + 1")
 if(NOT _settled_count EQUAL _settled_expected OR NOT _last_frame EQUAL _frames)
     message(FATAL_ERROR "${_settled_count} samples from frame ${_settled} to "
