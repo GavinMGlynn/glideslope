@@ -45,3 +45,25 @@ Here, Linux debug: the test passed (30.3 s), and so did
 `every_preset_ci_deals_has_a_shard_test_of_its_own_and_every_test_job_deals_its_own_row`
 (the nightly label's count, 6 named and 6 labelled) and
 `every_partial_build_a_workflow_makes_for_ctest_builds_the_leash_too`.
+
+## Also: seen once on this pull request's first full run
+
+Run 51747370810, which changed no code, was red in two tests, each seen failing
+for the first time; both stay on pull requests, and a second failure for the
+same cause moves them:
+
+- `an_f35b_at_her_vertical_landing_loading_has_a_stovl_law_on_both_ends_of_a_server_at_the_same_steps`,
+  windows-clang: held alike at 1,524 of 1,525 words, the server's law alone at
+  1, not within what the server's first step on her selecting input 150
+  allows. The same signature as the full-loading test that runs nightly only
+  (2026-12-22-the-f35bs-full-loading-law-test-runs-nightly-only.md), at
+  another loading and on another platform.
+- `every_state_of_the_lessons_screen_is_drawn_and_reads_back_off_its_frame`,
+  Windows debug: the debriefed screen read back without its line "FLOWN TO THE
+  BOOK: NOTHING TO DO DIFFERENTLY", the rest of it as drawn. Like the lesson
+  line read back missing on macOS on #591's run (seen once), in another test.
+
+Main's own run of #592 (51737185968) failed only
+`an_https_get_follows_redirects_to_the_file` on macOS debug, its 429: it runs
+nightly only, and runs on main run the nightly tests too. The Metal memory
+test passed there.
