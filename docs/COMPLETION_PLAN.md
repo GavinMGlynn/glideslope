@@ -1831,6 +1831,11 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       steadier, three times (2026-12-24 and 12-25), so it runs nightly
       only. *Verification: it passes seven nights in a row and moves back,
       or its cause is named and fixed.*
+- [ ] **The quit-mid-refresh tests come back to pull requests**: on CI's
+      runners a quit during a refused or stalled weather refresh ended more
+      than 2 s after its control, twice for each (2026-12-24 and 12-26), so
+      both run nightly only. *Verification: they pass seven nights in a row
+      and move back, or the cause is named and fixed.*
 - [ ] **The HTTPS redirect test comes back to pull requests**: github.com
       answered its fetch with 429 Too Many Requests on CI's macOS twice
       (2026-12-25), so it runs nightly only. *Verification: it passes seven
