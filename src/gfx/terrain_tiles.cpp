@@ -1926,8 +1926,8 @@ class RendererResources final
     : public Cesium3DTilesSelection::IPrepareRendererResources {
 public:
     RendererResources(Renderer& renderer, std::atomic<std::size_t>& skipped,
-                      std::shared_ptr<WaitTimes> times)
-        : renderer_(renderer), skipped_(skipped), times_(std::move(times)) {}
+                      std::atomic<std::size_t>& let_go, std::shared_ptr<WaitTimes> times)
+        : renderer_(renderer), skipped_(skipped), let_go_(let_go), times_(std::move(times)) {}
 
     CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
     prepareInLoadThread(const CesiumAsync::AsyncSystem& async, TileLoadResult&& result,
@@ -1980,6 +1980,7 @@ public:
         delete static_cast<LoadedTile*>(load_result);
         const std::unique_ptr<DrawnTile> drawn(static_cast<DrawnTile*>(main_result));
         if (drawn) {
+            ++let_go_;
             for (const Draw& d : drawn->draws) {
                 renderer_.remove_mesh(d.mesh);
             }
@@ -2098,6 +2099,7 @@ private:
 
     Renderer& renderer_;
     std::atomic<std::size_t>& skipped_;
+    std::atomic<std::size_t>& let_go_;
     std::shared_ptr<WaitTimes> times_;
 };
 
@@ -2114,6 +2116,7 @@ struct TerrainTiles::Impl {
     std::shared_ptr<std::atomic<bool>> closing = std::make_shared<std::atomic<bool>>(false);
     std::atomic<std::size_t> failures{0};
     std::atomic<std::size_t> skipped{0};
+    std::atomic<std::size_t> let_go{0};
     // **The tileset itself refused**, and the HTTP status it was refused
     // with. Cesium Native says so through TilesetOptions::loadErrorCallback
     // and then loads nothing, ever, so a shot waiting for its tiles waits on
@@ -2411,7 +2414,8 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         accessor = std::make_shared<AuthorisingAccessor>(accessor, prefix, token);
     };
     Cesium3DTilesSelection::TilesetExternals externals{
-        accessor, std::make_shared<RendererResources>(renderer, impl_->skipped, impl_->times),
+        accessor, std::make_shared<RendererResources>(renderer, impl_->skipped, impl_->let_go,
+                                                      impl_->times),
         impl_->async, std::make_shared<CesiumUtility::CreditSystem>()};
     // Not whatever spdlog's default is: the log that withholds credentials.
     externals.pLogger = cesium_log();
@@ -2476,7 +2480,7 @@ TerrainTiles::TerrainTiles(Renderer& renderer, const TerrainOptions& options,
         // **What it holds is bounded**: past this, tiles out of the view are
         // let go, least recently used first. Over the whole Earth nothing
         // else would let go of a cell flown away from.
-        tileset_options.maximumCachedBytes = terrain_cached_bytes;
+        tileset_options.maximumCachedBytes = options.cached_bytes;
         // **Only what is in view is loaded.** Cesium Native loads every
         // sibling of a tile it draws, culled or not, and a cell's siblings
         // are the other 99 of its ten-degree square: a shot from 190 m over
@@ -3188,6 +3192,7 @@ std::vector<Draw> TerrainTiles::update(const Camera& camera, int width, int heig
     impl_->counts.bytes = static_cast<std::size_t>(std::max<int64_t>(0, tileset.getTotalDataBytes()));
     impl_->counts.failed = impl_->failures.load();
     impl_->counts.skipped = impl_->skipped.load();
+    impl_->counts.let_go = impl_->let_go.load();
     if (complete) {
         say_the_wait(passes);
     }

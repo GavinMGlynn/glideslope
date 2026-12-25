@@ -128,6 +128,13 @@ struct Options {
     // and quits at the end.
     std::optional<glideslope::world::Geodetic> route;
     std::int64_t route_step_m = 500;
+    // **Or flown without waiting** (`--route-speed`): this many metres a
+    // second of the clock, whatever is drawn; it says how much of the way
+    // had terrain where the eye looked.
+    std::optional<double> route_speed_mps;
+    // The open terrain's bound on what its tiles hold, in bytes
+    // (`--terrain-cache-mib`); gfx::terrain_cached_bytes unless given.
+    long long terrain_cached_bytes = glideslope::gfx::terrain_cached_bytes;
     bool imagery = true;
     std::string terrain_provider = "open";
     std::string mismatch;
@@ -403,7 +410,8 @@ void usage(std::FILE* out) {
         "                  [--size WxH] [--screen flight|terrain|sky|origin|depth]\n"
         "                  [--at LAT,LON,HEIGHT | --at-ecef X,Y,Z]\n"
         "                  [--toward LAT,LON,HEIGHT | --route LAT,LON,HEIGHT\n"
-        "                   [--route-step METRES]] [--imagery on|off]\n"
+        "                   [--route-step METRES | --route-speed M/S]]\n"
+        "                  [--terrain-cache-mib MIB] [--imagery on|off]\n"
         "                  [--terrain open|ion|google] [--mismatch FILE]\n"
         "                  [--checklist PHASE] [--show-help]\n"
         "                  [--weather STATION [--microburst LAT,LON]...]\n"
@@ -429,6 +437,11 @@ void usage(std::FILE* out) {
         "                great circle, --route-step metres a frame (500), looking\n"
         "                at the ground 30 km on, each place once terrain is drawn\n"
         "                there; say what was drawn, and quit at its end\n"
+        "  --route-speed fly it at this many metres a second of the clock,\n"
+        "                without waiting, and say how much of the way had\n"
+        "                terrain drawn where the eye looked\n"
+        "  --terrain-cache-mib  the open terrain's tiles are let go past this\n"
+        "                (256)\n"
         "  --imagery     drape the open imagery on the terrain (the default), or\n"
         "                tint it by height instead\n"
         "  --test-say-air POINTS FILE  on a server, quitting at --quit-at, write\n"
@@ -718,12 +731,24 @@ struct RouteTally {
     std::optional<std::chrono::steady_clock::time_point> waiting_since;
     std::map<std::size_t, long> at_level;
     std::size_t most_bytes = 0;
+    std::size_t let_go = 0;
     long long most_memory = -1;
+    // **Flown without waiting** (add_flown): the metres flown with no tile
+    // drawn where the eye looks, the longest stretch of them and where it
+    // ended, and the frames; and how long the first terrain took, before
+    // which the eye does not move, as a flight begins on ground drawn.
+    double unseen_m = 0.0;
+    double unseen_now_m = 0.0;
+    double longest_unseen_m = 0.0;
+    double longest_unseen_at_m = 0.0;
+    long unseen_frames = 0;
+    double first_terrain_s = 0.0;
 
     // This frame's tiles, `flown_m` along: true if the eye may move on.
     bool add(double flown_m, const glideslope::gfx::TerrainTiles::Counts& counts) {
         ++frames;
         most_bytes = std::max(most_bytes, counts.bytes);
+        let_go = counts.let_go;
         const auto now = std::chrono::steady_clock::now();
         if (!counts.at_centre) {
             ++waited;
@@ -745,30 +770,79 @@ struct RouteTally {
         return true;
     }
 
+    // This frame's tiles, `flown_m` along after `moved_m` this frame, flown
+    // without waiting.
+    void add_flown(double flown_m, double moved_m,
+                   const glideslope::gfx::TerrainTiles::Counts& counts) {
+        ++frames;
+        most_bytes = std::max(most_bytes, counts.bytes);
+        let_go = counts.let_go;
+        if (!counts.at_centre) {
+            ++unseen_frames;
+            unseen_m += moved_m;
+            unseen_now_m += moved_m;
+            if (unseen_now_m > longest_unseen_m) {
+                longest_unseen_m = unseen_now_m;
+                longest_unseen_at_m = flown_m;
+            }
+            return;
+        }
+        unseen_now_m = 0.0;
+        ++places;
+        ++at_level[*counts.at_centre];
+    }
+
+    static bool given_up_before_flying(std::chrono::steady_clock::time_point began) {
+        return std::chrono::steady_clock::now() - began >= longest_wait;
+    }
+
     bool given_up() const {
         return waiting_since &&
                std::chrono::steady_clock::now() - *waiting_since >= longest_wait;
     }
 
-    void say(const glideslope::world::GreatCircle& way, std::int64_t step_m) const {
+    std::string levels_said() const {
         std::string levels;
         for (const auto& [level, n] : at_level) {
             levels += (levels.empty() ? "" : ", ") + std::to_string(n) + " at level " +
                       std::to_string(level);
         }
+        return levels.empty() ? "nothing" : levels;
+    }
+
+    void say(const glideslope::world::GreatCircle& way, std::int64_t step_m,
+             long long bound) const {
+        const std::string levels = levels_said();
         const double length = way.length_m();
         std::printf("glideslope: the route from %.4f,%.4f to %.4f,%.4f, %.1f km, flown "
                     "through %ld places %lld m apart (%ld asked), terrain drawn where the eye "
                     "looks at each; %ld frames drawn, %ld of them waiting for it, the longest "
                     "wait %.1f s, %.1f km on; there %s; the tiles held %zu bytes at "
-                    "most (let go past %lld); the process held %lld bytes at most\n",
+                    "most (let go past %lld), %zu tiles let go; the process held %lld "
+                    "bytes at most\n",
                     way.from.latitude_deg, way.from.longitude_deg, way.to.latitude_deg,
                     way.to.longitude_deg, length / 1000.0, places,
                     static_cast<long long>(step_m),
                     static_cast<long>(std::ceil(length / static_cast<double>(step_m))) + 1,
                     frames, waited, longest_wait_s, longest_wait_at_m / 1000.0,
-                    levels.empty() ? "nothing" : levels.c_str(), most_bytes,
-                    glideslope::gfx::terrain_cached_bytes, most_memory);
+                    levels.c_str(), most_bytes, bound, let_go, most_memory);
+        std::fflush(stdout);
+    }
+
+    void say_flown(const glideslope::world::GreatCircle& way, double speed_mps,
+                   long long bound) const {
+        const std::string levels = levels_said();
+        std::printf("glideslope: the route from %.4f,%.4f to %.4f,%.4f, %.1f km, flown "
+                    "at %.1f m/s without waiting, from its first terrain %.1f s on: "
+                    "terrain drawn where the eye looks on %ld of %ld frames; %.1f km of "
+                    "the way without it, the longest stretch %.1f km, ending %.1f km on; "
+                    "there %s; the tiles held %zu bytes at most (let go past %lld), %zu "
+                    "tiles let go; the process held %lld bytes at most\n",
+                    way.from.latitude_deg, way.from.longitude_deg, way.to.latitude_deg,
+                    way.to.longitude_deg, way.length_m() / 1000.0, speed_mps,
+                    first_terrain_s, frames - unseen_frames, frames, unseen_m / 1000.0,
+                    longest_unseen_m / 1000.0, longest_unseen_at_m / 1000.0,
+                    levels.c_str(), most_bytes, bound, let_go, most_memory);
         std::fflush(stdout);
     }
 };
@@ -1238,6 +1312,16 @@ static int run_program(int argc, char** argv) {
             if (ok) {
                 o.route = glideslope::world::Geodetic{(*g)[0], (*g)[1], (*g)[2]};
             }
+        } else if (a == "--route-speed" && has_value) {
+            const std::string text(args[++i]);
+            char* end = nullptr;
+            const double speed = std::strtod(text.c_str(), &end);
+            ok = end != text.c_str() && *end == '\0' && speed > 0.0 && speed <= 100000.0;
+            o.route_speed_mps = speed;
+        } else if (a == "--terrain-cache-mib" && has_value) {
+            const auto mib = parse_integer(args[++i]);
+            ok = mib && *mib >= 1 && *mib <= 65536;
+            o.terrain_cached_bytes = mib.value_or(0) * 1024LL * 1024LL;
         } else if (a == "--route-step" && has_value) {
             const auto step = parse_integer(args[++i]);
             ok = step && *step >= 1;
@@ -2012,7 +2096,8 @@ static int run_program(int argc, char** argv) {
                     ? std::optional<std::pair<int, int>>(std::pair{
                           static_cast<int>(std::ceil(o.at->latitude_deg)) - 1,
                           static_cast<int>(std::floor(o.at->longitude_deg))})
-                    : std::nullopt);
+                    : std::nullopt,
+                o.terrain_cached_bytes);
         }
 
         // The weather to be seen: the flight's report's, made again when a new
@@ -2565,6 +2650,11 @@ static int run_program(int argc, char** argv) {
         double route_flown_m = 0.0;
         RouteTally route_tally;
         bool route_moves_on = false;
+        // Flown without waiting: when the eye began to move, and the frame
+        // before this one.
+        const auto route_began = std::chrono::steady_clock::now();
+        std::optional<std::chrono::steady_clock::time_point> route_flying_since;
+        auto route_last_frame = route_began;
         bool said_terrain_loaded = false;
         // When --slow-frames last held a pass of the loop.
         auto held_at = std::chrono::steady_clock::now();
@@ -4154,8 +4244,27 @@ static int run_program(int argc, char** argv) {
                 if (glideslope::platform::stop_requested()) {
                     break; // told to stop while it waited: no frame, and no shot
                 }
+                if (o.route && o.route_speed_mps) {
+                    const auto now = std::chrono::steady_clock::now();
+                    double moved_m = 0.0;
+                    if (route_flying_since) {
+                        moved_m = *o.route_speed_mps *
+                                  std::chrono::duration<double>(now - route_last_frame).count();
+                        route_flown_m += moved_m;
+                    } else if (terrain->counts().at_centre) {
+                        route_flying_since = now;
+                        route_tally.first_terrain_s =
+                            std::chrono::duration<double>(now - route_began).count();
+                    }
+                    route_last_frame = now;
+                    if (route_flying_since) {
+                        route_tally.add_flown(route_flown_m, moved_m, terrain->counts());
+                    }
+                }
                 if (o.route) {
-                    route_moves_on = route_tally.add(route_flown_m, terrain->counts());
+                    if (!o.route_speed_mps) {
+                        route_moves_on = route_tally.add(route_flown_m, terrain->counts());
+                    }
                     if (route_tally.frames % 25 == 1) {
                         if (const auto held = glideslope::platform::memory_held_bytes()) {
                             route_tally.most_memory = std::max(
@@ -4565,18 +4674,30 @@ static int run_program(int argc, char** argv) {
             }
             if (o.route) {
                 const glideslope::world::GreatCircle way{*o.at, *o.route};
-                if (route_tally.given_up()) {
+                if (o.route_speed_mps) {
+                    if (route_flown_m >= way.length_m()) {
+                        route_tally.say_flown(way, *o.route_speed_mps, o.terrain_cached_bytes);
+                        running = false;
+                    } else if (!route_flying_since && route_tally.given_up_before_flying(
+                                                          route_began)) {
+                        std::fprintf(stderr, "glideslope: the route is given up: no terrain "
+                                             "drawn where the eye looks for %lld s at its "
+                                             "start\n",
+                                     static_cast<long long>(RouteTally::longest_wait.count()));
+                        return 1;
+                    }
+                } else if (route_tally.given_up()) {
                     std::fprintf(stderr,
                                  "glideslope: the route is given up %.1f km on: nothing "
                                  "drawn where the eye looks for %lld s\n",
                                  route_flown_m / 1000.0,
                                  static_cast<long long>(RouteTally::longest_wait.count()));
-                    route_tally.say(way, o.route_step_m);
+                    route_tally.say(way, o.route_step_m, o.terrain_cached_bytes);
                     return 1;
                 }
                 if (route_moves_on) {
                     if (route_flown_m >= way.length_m()) {
-                        route_tally.say(way, o.route_step_m);
+                        route_tally.say(way, o.route_step_m, o.terrain_cached_bytes);
                         running = false;
                     } else {
                         route_flown_m =
