@@ -91,6 +91,10 @@ public:
     }
 
 private:
+    // The haze, its colour greyed towards the cloud's base by what of the sun
+    // the decks above shut out, or with `grey` false not: the background
+    // greys by the lowest deck above itself.
+    Haze haze_of(const Camera& camera, double time_s, bool grey) const;
     struct Sheet {
         MeshId mesh = 0;
         double height_m = 0.0; // above sea level

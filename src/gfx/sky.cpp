@@ -307,6 +307,10 @@ double Sky::cloud_at(const Camera& camera, double time_s) const {
 }
 
 Haze Sky::haze(const Camera& camera, double time_s) const {
+    return haze_of(camera, time_s, true);
+}
+
+Haze Sky::haze_of(const Camera& camera, double time_s, bool grey) const {
     Haze h;
     h.station = frame_;
     h.top_m = haze_top_m_;
@@ -322,7 +326,9 @@ Haze Sky::haze(const Camera& camera, double time_s) const {
             h.sunlit *= 1.0 - deck.cover;
         }
     }
-    h.colour = mix(h.colour, cloud_base, 1.0 - h.sunlit);
+    if (grey) {
+        h.colour = mix(h.colour, cloud_base, 1.0 - h.sunlit);
+    }
     const double cloud = cloud_at(camera, time_s);
     if (cloud > 0.0) {
         // Inside cloud: its visibility and colour, everywhere.
@@ -339,7 +345,8 @@ Haze Sky::haze(const Camera& camera, double time_s) const {
 }
 
 Colour Sky::background(const Camera& camera, double time_s) const {
-    const Haze h = haze(camera, time_s);
+    // Not greyed by the decks above here as well as below.
+    const Haze h = haze_of(camera, time_s, false);
     // The sky seen through as much haze as lies within 4 km of the eye.
     const double eye = local(camera).z;
     const double v = eye < haze_top_m_ ? h.below_m : h.above_m;
