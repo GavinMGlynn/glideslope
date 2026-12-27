@@ -1,5 +1,7 @@
 #include "gfx/sky.hpp"
 
+#include "gfx/terrain_colour.hpp"
+
 #include "world/air_motion.hpp"
 #include "world/geodesy.hpp"
 
@@ -310,6 +312,17 @@ Haze Sky::haze(const Camera& camera, double time_s) const {
     h.top_m = haze_top_m_;
     h.below_m = visibility_m_;
     h.above_m = world::clear_visibility_m;
+    // Lit by the terrain's sun, through the decks above the eye: each lets
+    // through the share of the sky it leaves clear. What the sun does not
+    // light, the cloud's base does.
+    h.sun = sun_from(frame_.world_from_local * world::Ecef{0.0, 0.0, 1.0});
+    const double at = height(camera);
+    for (const world::CloudDeck& deck : decks_) {
+        if (deck.base_m > at) {
+            h.sunlit *= 1.0 - deck.cover;
+        }
+    }
+    h.colour = mix(h.colour, cloud_base, 1.0 - h.sunlit);
     const double cloud = cloud_at(camera, time_s);
     if (cloud > 0.0) {
         // Inside cloud: its visibility and colour, everywhere.
@@ -320,6 +333,7 @@ Haze Sky::haze(const Camera& camera, double time_s) const {
         h.below_m = towards(h.below_m);
         h.above_m = towards(h.above_m);
         h.colour = mix(h.colour, in_cloud, cloud);
+        h.sunlit *= 1.0 - cloud;
     }
     return h;
 }
@@ -487,8 +501,10 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
     float r = 0.0f;
     float g = 0.0f;
     float b = 0.0f;
+    double sunlit = 0.0;
     for (const SkyShare& s : skies) {
         const Haze h = s.sky->haze(camera, time_s);
+        sunlit += s.share * h.sunlit;
         const auto w = static_cast<float>(s.share);
         below += s.share / h.below_m;
         above += s.share / h.above_m;
@@ -499,6 +515,7 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
         if (s.share > most) {
             most = s.share;
             out.station = h.station;
+            out.sun = h.sun;
             elevation = s.sky->station().elevation_m;
         }
     }
@@ -509,6 +526,7 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
     out.above_m = 1.0 / above;
     out.top_m = top - elevation;
     out.colour = {r, g, b, 1.0f};
+    out.sunlit = sunlit;
     return out;
 }
 

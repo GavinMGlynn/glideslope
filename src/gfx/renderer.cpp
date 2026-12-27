@@ -31,12 +31,14 @@ struct Transform {
 static_assert(sizeof(Transform) == 176);
 
 // The fragment shader's: the haze's colour, then the extinction below its top
-// and above it, the top's height and the eye's.
+// and above it, the top's height and the eye's; then the sun in the station's
+// frame, and haze_scattered times sunlit (0, unlit).
 struct HazeBlock {
     std::array<float, 4> colour{};
     std::array<float, 4> haze{};
+    std::array<float, 4> sun{};
 };
-static_assert(sizeof(HazeBlock) == 32);
+static_assert(sizeof(HazeBlock) == 48);
 
 // Koschmieder's: the extinction at which 5% of a contrast is left at `v`.
 float extinction(double visibility_m) {
@@ -214,6 +216,23 @@ SDL_GPUGraphicsPipeline* make_mesh_pipeline(SDL_GPUDevice* device, Layering laye
 }
 
 } // namespace
+
+double haze_light(const Haze& haze, const world::Ecef& towards) {
+    if (!haze.sun) {
+        return 1.0;
+    }
+    const double f = haze_scattered * haze.sunlit;
+    const double mu = towards.x * haze.sun->x + towards.y * haze.sun->y + towards.z * haze.sun->z;
+    const double g = haze_asymmetry;
+    const double p = (1.0 - g * g) / std::pow(1.0 + g * g - 2.0 * g * mu, 1.5);
+    return (1.0 - f) + f * p;
+}
+
+Colour haze_seen(const Haze& haze, const world::Ecef& towards) {
+    const auto light = static_cast<float>(haze_light(haze, towards));
+    return {std::min(1.0f, haze.colour.r * light), std::min(1.0f, haze.colour.g * light),
+            std::min(1.0f, haze.colour.b * light), haze.colour.a};
+}
 
 Renderer::Renderer(const std::string& driver, SDL_Window* window, int width, int height)
     : window_(window), width_(width), height_(height) {
@@ -644,6 +663,12 @@ void Renderer::render(const Camera& camera, std::span<const Draw> draws,
         static_cast<float>(eye_in_station.z + (eye_in_station.x * eye_in_station.x +
                                                eye_in_station.y * eye_in_station.y) /
                                                   (2.0 * 6371000.0))};
+    if (haze.sun) {
+        const world::Ecef sun = transpose(haze.station.world_from_local) * *haze.sun;
+        haze_block.sun = {static_cast<float>(sun.x), static_cast<float>(sun.y),
+                          static_cast<float>(sun.z),
+                          static_cast<float>(haze_scattered * haze.sunlit)};
+    }
     SDL_PushGPUFragmentUniformData(commands, 0, &haze_block, sizeof haze_block);
 
     const Mat4f clip_from_camera = projection(
