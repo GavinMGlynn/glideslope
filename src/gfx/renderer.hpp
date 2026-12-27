@@ -49,13 +49,44 @@ inline constexpr Colour sky{0.45f, 0.65f, 0.90f, 1.0f};
 // visibility is `below_m`, above it `above_m`; heights are above `station`, an
 // east-north-up frame, with the Earth's curvature. Clear air, the default, has
 // no haze.
+//
+// **Lit by the sun** (`sun`, towards it in ECEF): the haze's colour is what it
+// is seen as at right angles to the sun, give or take, and averaged over every
+// direction. Of its light, `haze_scattered` times `sunlit` is the sun's,
+// scattered once by Henyey and Greenstein's phase function of asymmetry
+// `haze_asymmetry`, so brighter towards the sun and dimmer away from it; the
+// rest is the sky's and the ground's, the same from every side. `sunlit` is
+// the share of the sun's light that reaches the haze: 1 in the open, none
+// under overcast. With no sun the colour is the same from every side.
 struct Haze {
     Colour colour{0.72f, 0.75f, 0.80f, 1.0f};
     double below_m = std::numeric_limits<double>::infinity();
     double above_m = std::numeric_limits<double>::infinity();
     double top_m = 0.0;
     Placement station;
+    std::optional<world::Ecef> sun{};
+    double sunlit = 1.0;
 };
+
+// Haze's asymmetry: 0.7, the value taken for aerosol at 550 nm where none is
+// measured (Andrews et al. 2006, J. Geophys. Res. 111, D05S04: 0.65 in ambient
+// air at the ARM Southern Great Plains site, more in humid air).
+inline constexpr double haze_asymmetry = 0.7;
+// The share of the haze's light that is the sun's, scattered once, in the
+// open: a choice, not a measurement - a quarter, so the haze towards a sun 45
+// degrees up is brighter than away from it by about half.
+inline constexpr double haze_scattered = 0.25;
+
+// How much of the haze's colour is seen along `towards`, a unit vector in
+// ECEF: 1 with no sun, otherwise (1 - f) + f p, where f is haze_scattered
+// times its sunlit and p the phase function at the angle from the sun, made
+// to average 1 over every direction. The shader (shaders/mesh.frag) works the
+// same out per pixel.
+double haze_light(const Haze& haze, const world::Ecef& towards);
+
+// The haze's colour seen along `towards`: its colour times haze_light, each
+// channel at most 1.
+Colour haze_seen(const Haze& haze, const world::Ecef& towards);
 
 using MeshId = std::size_t;
 using TextureId = std::size_t;

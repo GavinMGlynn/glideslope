@@ -18,7 +18,15 @@
 # **Visibility.** A report of 3,000 m in mist, observed on Taranaki's eastern
 # slope, seen from 465 m above the slope looking down it: glideslope_terrain_
 # check holds the frame to the DEM ray-cast faded by Koschmieder's law, the
-# ground beyond 3,000 m hidden and the ground within 1,000 m seen.
+# ground beyond 3,000 m hidden and the ground within 1,000 m seen. The haze it
+# fades into is lit by the terrain's sun, north-west and 45 degrees up
+# (gfx::haze_light): down the slope, south-east, away from the sun, it is
+# dimmer than its colour over all the ground beyond 3,000 m; up it, towards
+# the sun, brighter than its colour there at the most, and everywhere
+# brighter than away from it. Under overcast at 5,000 ft the sun's light does
+# not reach it: down the slope again it is the cloud base's grey, lit the
+# same from every side. Each frame held to the unlit haze - or under overcast
+# to the open air's - fails, so the shots tell them apart.
 #
 # **Rain.** The same report in heavy rain, and dry: streaks, lighter than what
 # is behind them.
@@ -82,6 +90,7 @@ set(_broken "METAR NZHA 180800Z 27012KT 9999 BKN015 14/10 Q1016")
 set(_rain "METAR NZHA 180800Z 27012KT 6000 +RA BKN015 14/10 Q1016")
 set(_dry "METAR NZHA 180800Z 27012KT 6000 BKN015 14/10 Q1016")
 set(_mist "METAR NZNP 180800Z 27008KT 3000 BR NSC 12/11 Q1015")
+set(_mist_overcast "METAR NZNP 180800Z 27008KT 3000 BR OVC050 12/11 Q1015")
 set(_northerly "METAR NZHA 180800Z 36012KT 9999 BKN015 14/10 Q1016")
 set(_storm "METAR NZHA 180800Z 27012KT 9999 FEW030CB 14/10 Q1016")
 set(_cloudless "METAR NZHA 180800Z 27012KT 9999 SKC 14/10 Q1016")
@@ -405,18 +414,55 @@ judge(inside whiteout)
 shoot(gap "${_clear},${_inside}" "${_clear},${_inside_up}" "${_broken}" ${_at_station})
 judge(gap sky)
 
-# Visibility.
+# Visibility, and the haze lit.
 set(_eye "-39.33,174.155,1100")
 set(_down_the_slope "-39.33636,174.16321,634")
+set(_up_the_slope "-39.3084,174.1271,226")
+# Holds a shot through the mist to the DEM faded into the lit haze; says how
+# lit the haze over the ground beyond the visibility is, as LEAST and MOST,
+# in thousandths of its colour.
+function(hazy name toward option)
+    glideslope_execute_process(COMMAND "${TERRAIN}" "${WORK}/weather-${name}-${DRIVER}.bmp"
+                            "${WORK}/weather-${name}-${DRIVER}-reference.bmp"
+                            "${WORK}/weather-${name}-${DRIVER}-difference.bmp" "${_eye}"
+                            "${toward}" "${CACHE}" "${DATA}" ${option}
+                    RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    message(STATUS "${name}: ${_out}")
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "${name}: ${_out}${_err}")
+    endif()
+    if(NOT _out MATCHES "the haze there lit ([01])\\.([0-9][0-9][0-9]) to ([01])\\.([0-9][0-9][0-9]) times")
+        message(FATAL_ERROR "${name}: the haze's light not said:\n${_out}")
+    endif()
+    math(EXPR _least "${CMAKE_MATCH_1} * 1000 + 1${CMAKE_MATCH_2} - 1000")
+    math(EXPR _most "${CMAKE_MATCH_3} * 1000 + 1${CMAKE_MATCH_4} - 1000")
+    set(_least_${name} ${_least} PARENT_SCOPE)
+    set(_most_${name} ${_most} PARENT_SCOPE)
+endfunction()
+# Down the slope, south-east: away from the sun.
 shoot(mist "${_eye}" "${_down_the_slope}" "${_mist}")
-glideslope_execute_process(COMMAND "${TERRAIN}" "${WORK}/weather-mist-${DRIVER}.bmp"
-                        "${WORK}/weather-mist-${DRIVER}-reference.bmp"
-                        "${WORK}/weather-mist-${DRIVER}-difference.bmp" "${_eye}"
-                        "${_down_the_slope}" "${CACHE}" "${DATA}" visibility=3000
-                RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
-message(STATUS "mist: ${_out}")
-if(NOT _rc EQUAL 0)
-    message(FATAL_ERROR "mist: ${_out}${_err}")
+hazy(mist "${_down_the_slope}" visibility=3000)
+if(NOT _most_mist LESS 1000)
+    message(FATAL_ERROR "mist: looking away from the sun, the haze is not dimmer than "
+                        "its colour: ${_least_mist} to ${_most_mist} thousandths")
+endif()
+# Up it, north-west: towards the sun.
+shoot(mist-sunward "${_eye}" "${_up_the_slope}" "${_mist}")
+hazy(mist-sunward "${_up_the_slope}" visibility=3000)
+if(NOT _most_mist-sunward GREATER 1000 OR NOT _least_mist-sunward GREATER _most_mist)
+    message(FATAL_ERROR "mist-sunward: looking towards the sun, the haze is not brighter "
+                        "than its colour, and everywhere than away from it: "
+                        "${_least_mist-sunward} to ${_most_mist-sunward} thousandths, "
+                        "away ${_least_mist} to ${_most_mist}")
+endif()
+# Down it again under overcast, the sun's light shut out: the cloud base's
+# grey, the same from every side.
+shoot(mist-overcast "${_eye}" "${_down_the_slope}" "${_mist_overcast}")
+hazy(mist-overcast "${_down_the_slope}" "visibility=3000,sunlit=0")
+if(NOT _least_mist-overcast EQUAL 1000 OR NOT _most_mist-overcast EQUAL 1000)
+    message(FATAL_ERROR "mist-overcast: under overcast, the haze is lit from one side "
+                        "more than another: ${_least_mist-overcast} to "
+                        "${_most_mist-overcast} thousandths")
 endif()
 
 # Rain.

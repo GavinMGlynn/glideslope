@@ -1840,7 +1840,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **The HTTPS redirect test comes back to pull requests**: github.com
       answered its fetch with 429 Too Many Requests on CI's macOS twice
       (2026-12-25), so it runs nightly only; and again on main's macOS debug
-      that evening. *Verification: it passes seven
+      that evening, and on 2026-12-27 (run 52102802703: 429). *Verification: it passes seven
       nights in a row and moves back, or it fetches its redirect from a host
       that does not throttle CI's runners.*
 - [x] **A client joining an F-35B on her key is told her brakes and her held
@@ -3321,8 +3321,10 @@ downloads and a server for anyone: the first goal's world, widened.
       within 250 m), and has sides from base to top since 2026-12-26, seen
       level from a gap; cumulonimbus towers into an anvil, seen overhead
       where its tower is not, since 2026-12-26; the sky blends between reports
-      and stations as the air does since 2026-12-27. Still slab-sided, not
-      rounded; unlit haze, rain within 20 m.
+      and stations as the air does since 2026-12-27; the haze is lit by the
+      sun, brighter towards it and grey under overcast, since 2026-12-28.
+      Still slab-sided, not rounded; the sky behind the haze unlit; rain
+      within 20 m.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*

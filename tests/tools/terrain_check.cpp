@@ -2,7 +2,7 @@
 //
 //   glideslope_terrain_check FRAME.bmp REFERENCE.bmp DIFFERENCE.bmp
 //                            LAT,LON,HEIGHT LAT,LON,HEIGHT CACHE DATA
-//                            [imagery | visibility=METRES | cell]
+//                            [imagery | visibility=METRES[,sunlit=S] | cell]
 //
 // FRAME is what `glideslope --screen terrain --at EYE --toward TARGET --shot`
 // wrote. This makes the reference frame of the same view without Cesium Native,
@@ -37,11 +37,20 @@
 // which keeps over a third of its contrast, must differ from the haze by at
 // least 15 in some channel on average - seen.
 //
+// The haze is lit (gfx::haze_light): its colour, seen along each pixel's ray,
+// is brighter towards the terrain's sun and dimmer away from it. `sunlit=S`
+// is the share of the sun's light that reaches it under cloud, 1 by default:
+// the haze then greys towards the cloud's base by 1 - S, as gfx::Sky makes
+// it. So that the shot tests the light, the frame held to the haze unlit -
+// or, with S under 1, to the open air's haze - must fail: its ground beyond V
+// over 8 from that at the 99th percentile.
+//
 // Exits 0 if they agree, 1 with the numbers if not, 2 on bad arguments.
 
 #include "gfx/hud.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/scene.hpp"
+#include "gfx/sky.hpp"
 #include "gfx/terrain_colour.hpp"
 #include "gfx/terrain_tiles.hpp"
 #include "world/dem.hpp"
@@ -367,11 +376,19 @@ int main(int argc, char** argv) {
     const std::string option = argc == 9 ? argv[8] : "";
     const bool with_imagery = option == "imagery";
     double visibility = 0.0;
+    double sunlit = 1.0;
     if (option.rfind("visibility=", 0) == 0) {
         char* end = nullptr;
         visibility = std::strtod(option.c_str() + 11, &end);
+        if (std::strncmp(end, ",sunlit=", 8) == 0) {
+            const char* from = end + 8;
+            sunlit = std::strtod(from, &end);
+            if (end == from || !(sunlit >= 0.0 && sunlit <= 1.0)) {
+                fail("not sunlit=S, 0 to 1: " + option, 2);
+            }
+        }
         if (*end != '\0' || !(visibility > 0.0)) {
-            fail("not visibility=METRES: " + option, 2);
+            fail("not visibility=METRES[,sunlit=S]: " + option, 2);
         }
     }
     const bool hazy = visibility > 0.0;
@@ -379,7 +396,7 @@ int main(int argc, char** argv) {
     if (argc != 8 && !with_imagery && !hazy && !one_cell) {
         std::fputs(
             "usage: glideslope_terrain_check FRAME.bmp REFERENCE.bmp DIFFERENCE.bmp "
-            "EYE TARGET CACHE DATA [imagery | visibility=METRES | cell]\n",
+            "EYE TARGET CACHE DATA [imagery | visibility=METRES[,sunlit=S] | cell]\n",
             stderr);
         return 2;
     }
@@ -420,8 +437,22 @@ int main(int argc, char** argv) {
     std::vector<std::uint8_t> ground_here(static_cast<std::size_t>(frame.width) *
                                           static_cast<std::size_t>(frame.height));
     std::vector<double> distance_here(ground_here.size(), 0.0);
-    const glideslope::gfx::Colour haze_colour = glideslope::gfx::Haze{}.colour;
-    const auto haze_bytes = bytes({haze_colour.r, haze_colour.g, haze_colour.b, 1.0f});
+    // The haze as gfx::Sky lights it: by the terrain's sun at the eye, greyed
+    // towards the cloud's base by what of the sun does not reach it.
+    glideslope::gfx::Haze haze;
+    {
+        const glideslope::gfx::Colour c = haze.colour;
+        const glideslope::gfx::Colour b = glideslope::gfx::cloud_base;
+        const auto grey = static_cast<float>(1.0 - sunlit);
+        haze.colour = {c.r + (b.r - c.r) * grey, c.g + (b.g - c.g) * grey,
+                       c.b + (b.b - c.b) * grey, 1.0f};
+    }
+    const glideslope::gfx::Colour unlit = haze.colour;
+    haze.sun = glideslope::gfx::sun_from(
+        glideslope::gfx::up_at(eye.latitude_deg, eye.longitude_deg));
+    haze.sunlit = sunlit;
+    const auto unlit_bytes = bytes({unlit.r, unlit.g, unlit.b, 1.0f});
+    std::vector<std::array<std::uint8_t, 3>> haze_here(ground_here.size());
     const auto sky = bytes(
         {glideslope::gfx::sky.r, glideslope::gfx::sky.g, glideslope::gfx::sky.b, 1.0f});
     ImageryTiles imagery(cache);
@@ -470,8 +501,11 @@ int main(int argc, char** argv) {
                             hit->normal, up));
                     }
                 }
+                const glideslope::gfx::Colour seen = glideslope::gfx::haze_seen(haze, d);
+                const auto haze_bytes = bytes({seen.r, seen.g, seen.b, 1.0f});
                 if (hit && hazy) {
-                    // Faded into the haze by Koschmieder's law.
+                    // Faded into the haze, lit as it is seen along this ray,
+                    // by Koschmieder's law.
                     const double left =
                         std::exp(-std::log(20.0) * hit->distance_m / visibility);
                     for (std::size_t c = 0; c < 3; ++c) {
@@ -482,6 +516,7 @@ int main(int argc, char** argv) {
                 std::copy(rgb.begin(), rgb.end(),
                           reference.rgba.begin() + static_cast<std::ptrdiff_t>(at * 4));
                 ground_here[at] = hit ? 1 : 0;
+                haze_here[at] = haze_bytes;
                 distance_here[at] = hit ? hit->distance_m : 0.0;
             }
         }
@@ -692,18 +727,35 @@ int main(int argc, char** argv) {
         std::vector<int> beyond;
         double near_total = 0.0;
         std::size_t near_count = 0;
+        // How far the haze the reference is held to is from the one it would
+        // be if it were not lit, or not greyed under cloud: the open air's,
+        // the same from every side.
+        const glideslope::gfx::Colour open = glideslope::gfx::Haze{}.colour;
+        const auto open_bytes = bytes({open.r, open.g, open.b, 1.0f});
+        const auto& unlike = sunlit < 1.0 ? open_bytes : unlit_bytes;
+        std::vector<int> unlike_off;
+        double light_least = 1e9;
+        double light_most = 0.0;
         for (std::size_t i = 0; i < compared; ++i) {
             if (ground_here[i] == 0) {
                 continue;
             }
             const auto* f = &frame.rgba[i * 4];
+            const auto& haze_bytes = haze_here[i];
             int off = 0;
+            int other = 0;
             for (std::size_t c = 0; c < 3; ++c) {
                 off = std::max(off, std::abs(static_cast<int>(f[c]) -
                                              static_cast<int>(haze_bytes[c])));
+                other = std::max(other, std::abs(static_cast<int>(f[c]) -
+                                                 static_cast<int>(unlike[c])));
             }
             if (distance_here[i] >= visibility) {
                 beyond.push_back(off);
+                unlike_off.push_back(other);
+                const double light = static_cast<double>(haze_bytes[1]) / unlit_bytes[1];
+                light_least = std::min(light_least, light);
+                light_most = std::max(light_most, light);
             } else if (distance_here[i] <= visibility / 3.0) {
                 near_total += off;
                 ++near_count;
@@ -723,6 +775,20 @@ int main(int argc, char** argv) {
         if (beyond.size() < compared / 100 || near_count < compared / 100) {
             fail("the view is not a test of the haze: too little ground beyond its "
                  "visibility, or within a third of it");
+        }
+        std::sort(unlike_off.begin(), unlike_off.end());
+        const int unlike_p99 =
+            unlike_off.empty() ? 0 : unlike_off[unlike_off.size() * 99 / 100];
+        std::printf("the haze there lit %.3f to %.3f times its colour, by a sun %.3f of "
+                    "whose light reaches it; held to the %s haze instead, the 99th "
+                    "percentile would be %d (over 8)\n",
+                    light_least, light_most, sunlit,
+                    sunlit < 1.0 ? "open air's" : "unlit", unlike_p99);
+        if (unlike_p99 <= 8) {
+            fail(sunlit < 1.0 ? "the view is not a test of the haze under cloud: its grey "
+                                "is too near the open air's"
+                              : "the view is not a test of the haze's light: lit, it is too "
+                                "near the unlit");
         }
         hidden_and_seen = p99 <= 8 && near_mean >= 15.0;
     }

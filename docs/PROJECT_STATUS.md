@@ -782,8 +782,12 @@ are the risks the phase order is built around:
   minutes, and stations across their 20 km band - with the haze mixed by the
   same shares; but a deck fades sheet by sheet, so the frame moves ahead of
   the share (0.68 of the way at half), and the skies are not sorted among
-  each other's sheets. The haze is one colour,
-  lit by nothing. Rain and snow fall only within 20 m of the eye. All of it is
+  each other's sheets. Since 2026-12-28 the haze is lit by the terrain's
+  fixed sun, north-west and 45 degrees up: brighter towards it, dimmer away,
+  and the cloud base's grey under overcast, the same from every side; but
+  the sky behind everything is still one colour, so away from the sun the
+  hazy ground meets a lighter sky at the skyline, and there is no time of
+  day. Rain and snow fall only within 20 m of the eye. All of it is
   a tail in `COMPLETION_PLAN.md`, "weather seen as it is".
 - **Thermals do not know the ground.** They rise as strongly over the sea as
   over a sunlit field, and the terrain's lift is linear theory seen along the

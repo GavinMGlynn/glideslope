@@ -4,8 +4,10 @@
 // clip_from_local is worked out on the CPU in double precision relative to the
 // camera - see gfx/scene.hpp. The texture coordinates are the mesh's, scaled
 // and offset to the part of the texture the draw uses. For the haze: the
-// vertex's offset from the eye, and its height above the haze's station, from
-// its place in the station's east-north-up frame, with the Earth's curvature.
+// vertex's offset from the eye along the station's east-north-up axes, where
+// the sun is (the placement is rigid, so its length is the distance), and its
+// height above the station, from its place in that frame, with the Earth's
+// curvature.
 //
 // A draw's opacity (gfx::Draw::opacity), in eye.w, multiplies its alpha.
 //
@@ -42,7 +44,7 @@ void main() {
                     : 1.0;
     v_colour = vec4(clamp(colour.rgb * lit, 0.0, 1.0), colour.a * eye.w);
     v_uv = uv * uv_transform.xy + uv_transform.zw;
-    v_from_eye = position - eye.xyz;
+    v_from_eye = mat3(station_from_local) * (position - eye.xyz);
     vec3 s = (station_from_local * vec4(position, 1.0)).xyz;
     v_height = s.z + dot(s.xy, s.xy) / (2.0 * earth_radius);
     gl_Position = clip_from_local * vec4(position, 1.0);
