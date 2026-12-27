@@ -3,6 +3,7 @@
 //   glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground
 //   glideslope_sky_check FRAME.bmp cloud|sky centre
 //   glideslope_sky_check FRAME.bmp rain DRY.bmp
+//   glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp
 //
 // FRAME is what `glideslope --screen terrain --imagery off --metar ... --shot`
 // wrote; the rows the DEM's notice is drawn on, along its bottom, are left
@@ -19,6 +20,12 @@
 //   rain      at least 0.3% and at most 30% of them differ from DRY, the same
 //             view with nothing falling, by more than 10 in a channel, and
 //             most of those are lighter: the streaks.
+//   between   where FRAME is on the way from FROM to TO, the same view in two
+//             skies: at each pixel whose colours there are 30 or more apart
+//             (as a distance in RGB), how far along the line from FROM's
+//             colour to TO's FRAME's lies, 0 at FROM and 1 at TO; the median
+//             said, which must be strictly between - 0.05 to 0.95 - over at
+//             least half of the pixels: neither the one sky nor the other.
 //
 // With `centre`, cloud and sky judge the middle tenth of the frame's width
 // and height alone, about the line of sight: what is straight ahead.
@@ -83,14 +90,16 @@ bool grey(const std::uint8_t* p) {
 int main(int argc, char** argv) {
     const std::string kind = argc >= 3 ? argv[2] : "";
     const bool rain = kind == "rain" && argc == 4;
+    const bool between = kind == "between" && argc == 5;
     const bool centre = argc == 4 && std::string(argv[3]) == "centre" &&
                         (kind == "cloud" || kind == "sky");
-    if (!rain && !centre &&
+    if (!rain && !centre && !between &&
         !(argc == 3 && (kind == "cloud" || kind == "sky" || kind == "whiteout" ||
                         kind == "ground"))) {
         std::fputs("usage: glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground\n"
                    "       glideslope_sky_check FRAME.bmp cloud|sky centre\n"
-                   "       glideslope_sky_check FRAME.bmp rain DRY.bmp\n",
+                   "       glideslope_sky_check FRAME.bmp rain DRY.bmp\n"
+                   "       glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp\n",
                    stderr);
         return 2;
     }
@@ -172,6 +181,39 @@ int main(int argc, char** argv) {
                     median[0], median[1], median[2], 100.0 * s);
         if (s < 0.99 || !grey(median.data())) {
             fail("the frame is not a whiteout");
+        }
+    } else if (between) {
+        const glideslope::gfx::Frame from = load(argv[3]);
+        const glideslope::gfx::Frame to = load(argv[4]);
+        if (from.width != frame.width || from.height != frame.height ||
+            to.width != frame.width || to.height != frame.height) {
+            fail("the frames are not the same size");
+        }
+        std::vector<double> along;
+        for (std::size_t i = 0; i < pixels; ++i) {
+            double apart = 0.0;
+            double dot = 0.0;
+            for (std::size_t c = 0; c < 3; ++c) {
+                const double d = to.rgba[i * 4 + c] - from.rgba[i * 4 + c];
+                apart += d * d;
+                dot += (frame.rgba[i * 4 + c] - from.rgba[i * 4 + c]) * d;
+            }
+            if (apart >= 30.0 * 30.0) {
+                along.push_back(dot / apart);
+            }
+        }
+        if (along.size() * 2 < pixels) {
+            fail("the two skies are the same over most of the frame");
+        }
+        std::nth_element(along.begin(), along.begin() + static_cast<long>(along.size() / 2),
+                         along.end());
+        const double median = along[along.size() / 2];
+        std::printf("between: %.3f of the way, the median over %.2f%% of the frame "
+                    "(strictly between: 0.05 to 0.95)\n",
+                    median, 100.0 * static_cast<double>(along.size()) /
+                                static_cast<double>(pixels));
+        if (median < 0.05 || median > 0.95) {
+            fail("the frame is one sky, not between them");
         }
     } else {
         const glideslope::gfx::Frame dry = load(argv[3]);

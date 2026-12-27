@@ -776,8 +776,13 @@ are the risks the phase order is built around:
   (since 2026-12-26) towers to 2,700 m under the tropopause in cells about as
   wide as they are deep, and spreads there into an anvil that is over all of
   its tower and past it; but its towers are the same slabs, the anvil is
-  not drawn spreading downwind, and nothing flashes or rains under it. A new report makes the
-  sky again, so its cloud jumps rather than blends. The haze is one colour,
+  not drawn spreading downwind, and nothing flashes or rains under it.
+  Since 2026-12-27 the sky blends as the air does: each report's sky is
+  drawn at its share of the air - a new report over the flight's five
+  minutes, and stations across their 20 km band - with the haze mixed by the
+  same shares; but a deck fades sheet by sheet, so the frame moves ahead of
+  the share (0.68 of the way at half), and the skies are not sorted among
+  each other's sheets. The haze is one colour,
   lit by nothing. Rain and snow fall only within 20 m of the eye. All of it is
   a tail in `COMPLETION_PLAN.md`, "weather seen as it is".
 - **Thermals do not know the ground.** They rise as strongly over the sea as

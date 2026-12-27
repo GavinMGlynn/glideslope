@@ -9,7 +9,8 @@
 //              [--at LAT,LON,HEIGHT | --at-ecef X,Y,Z] [--toward LAT,LON,HEIGHT]
 //              [--imagery on|off] [--terrain open|ion|google]
 //              [--weather STATION [--microburst LAT,LON]...]
-//              [--metar REPORT [--station LAT,LON]] [--autopilot] [--plan PLAN]
+//              [--metar REPORT [--station LAT,LON] [--metar-then REPORT
+//               [--metar-then-at S]]] [--autopilot] [--plan PLAN]
 //              [--view NAME]
 //              [--shot FILE] [--shot-at TICK | --shot-frame N |
 //                             --shot-frames-after-terrain N] [--trace]
@@ -159,6 +160,10 @@ struct Options {
     std::vector<glideslope::world::Microburst> microbursts;
     std::string weather_station;
     std::string metar;
+    // A second report, blended in from --metar-then-at's seconds over the
+    // flight's blend (weather_blend_seconds), as a flight's next report is.
+    std::string metar_then;
+    double metar_then_at_s = 0.0;
     std::optional<std::array<double, 2>> station;
     bool autopilot = false;
     std::string plan;
@@ -424,7 +429,8 @@ void usage(std::FILE* out) {
         "                  [--terrain open|ion|google] [--mismatch FILE]\n"
         "                  [--checklist PHASE] [--show-help]\n"
         "                  [--weather STATION [--microburst LAT,LON]...]\n"
-        "                  [--metar REPORT [--station LAT,LON]]\n"
+        "                  [--metar REPORT [--station LAT,LON]\n"
+        "                   [--metar-then REPORT [--metar-then-at S]]]\n"
         "                  [--aircraft ID] [--on-ground] [--autopilot] [--plan PLAN]\n"
         "                  [--attitude PITCH,BANK,HEADING]\n"
         "                  [--view cockpit|ahead|behind|left|right|above|orbit]\n"
@@ -488,6 +494,9 @@ void usage(std::FILE* out) {
         "                for the flight's first fifteen minutes\n"
         "  --metar       show the terrain screen in the weather a METAR reports:\n"
         "                its cloud, visibility, and rain or snow\n"
+        "  --metar-then  a second METAR, blended into the first's sky over five\n"
+        "                minutes from --metar-then-at's seconds (0 by default), as\n"
+        "                a flight's next report is\n"
         "  --station     where that METAR is observed: on the ground at a latitude\n"
         "                and longitude; by default, beneath --at\n"
         "  --aircraft    the aircraft flown, by its id in the data's catalogue\n"
@@ -990,6 +999,18 @@ static int run_program(int argc, char** argv) {
             } catch (const glideslope::world::MetarError&) {
                 ok = false;
             }
+        } else if (a == "--metar-then" && has_value) {
+            o.metar_then = std::string(args[++i]);
+            try {
+                glideslope::world::parse_metar(o.metar_then);
+            } catch (const glideslope::world::MetarError&) {
+                ok = false;
+            }
+        } else if (a == "--metar-then-at" && has_value) {
+            const std::string text(args[++i]);
+            char* end = nullptr;
+            o.metar_then_at_s = std::strtod(text.c_str(), &end);
+            ok = *end == '\0' && o.metar_then_at_s >= 0.0;
         } else if (a == "--station" && has_value) {
             const std::string text(args[++i]);
             char* end = nullptr;
@@ -1460,6 +1481,11 @@ static int run_program(int argc, char** argv) {
     }
     if (o.screen != "flight" && !o.weather_station.empty()) {
         std::fputs("glideslope: only the flight has --weather\n", stderr);
+        return 2;
+    }
+    if (!o.metar_then.empty() && o.metar.empty()) {
+        std::fputs("glideslope: --metar-then blends into --metar's sky; give both\n",
+                   stderr);
         return 2;
     }
     if (o.screen != "terrain" && !o.metar.empty()) {
@@ -2136,26 +2162,43 @@ static int run_program(int argc, char** argv) {
         // one comes; or the terrain screen's --metar, observed on the ground at
         // --station or beneath the eye. After the renderer, so it is destroyed
         // first.
-        std::unique_ptr<glideslope::gfx::Sky> sky;
-        // The time the sky was last drawn at, for what the shot says of it.
+        // **A sky for each report the air is made of**, by its seed - its
+        // station's and observation time's - each drawn at the report's share
+        // (world::ReportShare): as a new report blends in, and between
+        // stations, the sky blends as the air does. Made when a report gains
+        // a share, let go when it has none.
+        std::map<std::uint64_t, std::unique_ptr<glideslope::gfx::Sky>> skies;
+        // The skies drawn this frame, and the time they were drawn at, for
+        // what the shot says of them.
+        std::vector<glideslope::gfx::SkyShare> skies_drawn;
         double sky_drawn_s = 0.0;
-        // Which report the sky is of: its seed, which is its station's and
-        // observation time's.
-        std::optional<std::uint64_t> sky_of;
+        // The terrain screen's --metar, and its --metar-then blended in, as a
+        // flight's weather; and the station it is observed at.
+        std::optional<glideslope::world::ReportedWeather> screen_weather;
+        glideslope::gfx::Station screen_station;
+        std::optional<glideslope::world::WeatherReport> screen_then;
         if (!o.metar.empty()) {
-            const glideslope::world::Metar metar =
-                glideslope::world::parse_metar(o.metar);
             const double lat = o.station ? (*o.station)[0] : o.at->latitude_deg;
             const double lon = o.station ? (*o.station)[1] : o.at->longitude_deg;
             const glideslope::world::GroundHeight ground =
                 glideslope::client::ground_at(glideslope::platform::data_directory(),
                                               glideslope::platform::cache_directory(),
                                               lat, lon);
-            sky = std::make_unique<glideslope::gfx::Sky>(
-                renderer, metar,
-                glideslope::gfx::Station{lat, lon, ground.above_sea_level_m,
-                                         ground.geoid_m},
-                glideslope::world::air_seed_of(metar));
+            screen_station = {lat, lon, ground.above_sea_level_m, ground.geoid_m};
+            const auto reported = [&](const std::string& text) {
+                glideslope::world::WeatherReport r;
+                r.surface.metar = glideslope::world::parse_metar(text);
+                r.surface.latitude_deg = lat;
+                r.surface.longitude_deg = lon;
+                r.surface.elevation_m = ground.above_sea_level_m;
+                r.air_seed = glideslope::world::air_seed_of(r.surface.metar);
+                return r;
+            };
+            screen_weather.emplace(reported(o.metar), nullptr,
+                                   glideslope::client::weather_blend_seconds);
+            if (!o.metar_then.empty()) {
+                screen_then = reported(o.metar_then);
+            }
             std::printf("glideslope: the METAR observed %.3f m above sea level, the "
                         "geoid %.3f m above the ellipsoid\n",
                         ground.above_sea_level_m, ground.geoid_m);
@@ -4318,28 +4361,65 @@ static int run_program(int argc, char** argv) {
                 }
             }
             pass_part(pass_times.terrain);
-            if (flight && flight->weather_report() != nullptr &&
-                flight->weather_report()->air_seed != sky_of) {
-                const glideslope::world::WeatherReport& report =
-                    *flight->weather_report();
-                sky.reset();
-                sky = std::make_unique<glideslope::gfx::Sky>(
-                    renderer, report.surface.metar, flight->weather_station(),
-                    report.air_seed, report.aloft ? &*report.aloft : nullptr);
-                sky_of = report.air_seed;
-            }
             std::vector<glideslope::gfx::Draw> drawn = draws;
             glideslope::gfx::Haze haze;
             glideslope::gfx::Colour background = glideslope::gfx::sky;
-            if (sky) {
+            {
                 const double sky_time_s =
                     flight ? flight->weather_time_s()
                            : static_cast<double>(ticks) /
                                  static_cast<double>(glideslope::sim::steps_per_second);
-                sky->draw(camera, sky_time_s, drawn);
-                sky_drawn_s = sky_time_s;
-                haze = sky->haze(camera, sky_time_s);
-                background = sky->background(camera, sky_time_s);
+                if (screen_then && sky_time_s >= o.metar_then_at_s) {
+                    screen_weather->update(std::move(*screen_then), o.metar_then_at_s);
+                    screen_then.reset();
+                }
+                std::vector<glideslope::world::ReportShare> shares;
+                if (flight) {
+                    shares = flight->sky_shares();
+                } else if (screen_weather) {
+                    shares = screen_weather->shares(sky_time_s);
+                }
+                // Each report's share, one sky to each seed.
+                std::map<std::uint64_t, std::pair<const glideslope::world::WeatherReport*, double>>
+                    by_seed;
+                for (const glideslope::world::ReportShare& r : shares) {
+                    auto& [report, share] = by_seed[r.report->air_seed];
+                    report = r.report;
+                    share += r.share;
+                }
+                for (auto it = skies.begin(); it != skies.end();) {
+                    const auto found = by_seed.find(it->first);
+                    it = found == by_seed.end() || found->second.second <= 0.0 ? skies.erase(it)
+                                                                             : std::next(it);
+                }
+                skies_drawn.clear();
+                for (const auto& [seed, held] : by_seed) {
+                    const auto& [report, share] = held;
+                    if (share <= 0.0) {
+                        continue;
+                    }
+                    std::unique_ptr<glideslope::gfx::Sky>& sky = skies[seed];
+                    if (!sky) {
+                        sky = std::make_unique<glideslope::gfx::Sky>(
+                            renderer, report->surface.metar,
+                            flight ? flight->station_of(*report) : screen_station, seed,
+                            report->aloft ? &*report->aloft : nullptr);
+                    }
+                    skies_drawn.push_back({sky.get(), share});
+                }
+                // The faintest first, so the report taking over blends over it.
+                std::sort(skies_drawn.begin(), skies_drawn.end(),
+                          [](const glideslope::gfx::SkyShare& a,
+                             const glideslope::gfx::SkyShare& b) { return a.share < b.share; });
+                for (const glideslope::gfx::SkyShare& s : skies_drawn) {
+                    s.sky->draw(camera, sky_time_s, drawn, s.share);
+                }
+                if (!skies_drawn.empty()) {
+                    sky_drawn_s = sky_time_s;
+                    haze = glideslope::gfx::mixed_haze(skies_drawn, camera, sky_time_s);
+                    background =
+                        glideslope::gfx::mixed_background(skies_drawn, camera, sky_time_s);
+                }
             }
             // The aeroplane itself, in every view but the cockpit - but not
             // where the AI flies it on a server and it is drawn from the
@@ -4982,8 +5062,20 @@ static int run_program(int argc, char** argv) {
                 // **Where the cloud's sides stand**: the cloud's density at
                 // the middle of each side's foot within 20 km, where it is
                 // drawn - a half at the cloud's edge.
-                if (sky) {
-                    std::vector<double> at = sky->side_densities(sky_drawn_s, 20000.0);
+                // **The skies drawn**, each report's by its share.
+                if (!skies_drawn.empty()) {
+                    std::printf("glideslope: at the shot, the sky of %zu reports at %.3f s:",
+                                skies_drawn.size(), sky_drawn_s);
+                    for (const glideslope::gfx::SkyShare& s : skies_drawn) {
+                        std::printf(" %.6f", s.share);
+                    }
+                    std::printf("\n");
+                    std::fflush(stdout);
+                }
+                // Of the sky with the largest share.
+                if (!skies_drawn.empty()) {
+                    std::vector<double> at =
+                        skies_drawn.back().sky->side_densities(sky_drawn_s, 20000.0);
                     if (!at.empty()) {
                         std::sort(at.begin(), at.end());
                         const auto rank = [&](double share) {

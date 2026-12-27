@@ -2720,3 +2720,106 @@ GLIDESLOPE_TEST(a_place_whose_box_answers_nothing_keeps_the_stations_it_had) {
     check(threw, "no place answering and nothing kept is the weather not had");
 }
 
+
+// **Each report's share of the air is what it is flown by** (ReportedWeather::
+// shares, StationSlots::shares): what the sky is drawn of. Three reports of
+// one station, the third arriving in the middle of the second's blend, each
+// of its own sea-level pressure; and two stations 60 km apart, the second
+// found at 100 s and the first let go at 400 s, each change blended over
+// 60 s. Every half second from 0 to 600 s, at a place in the band between the
+// stations: the shares sum to 1, and their sum of each report's own
+// pressure, flown alone, is the pressure flown - so each share is the report's
+// in the air, through blends in time, in place, and of the stations.
+GLIDESLOPE_TEST(each_reports_share_of_the_air_is_the_share_it_is_flown_by) {
+    using glideslope::world::ReportedWeather;
+    using glideslope::world::ReportShare;
+    using glideslope::world::WeatherReport;
+    constexpr double south = -33.95;
+    constexpr double north = south + 60000.0 / 110950.0;
+    constexpr double longitude = 151.18;
+    constexpr double height_m = 300.0;
+    const auto report = [](const std::string& metar, double lat) {
+        WeatherReport r;
+        r.surface.metar = glideslope::world::parse_metar(metar);
+        r.surface.latitude_deg = lat;
+        r.surface.longitude_deg = longitude;
+        r.surface.elevation_m = 5.0;
+        r.air_seed = glideslope::world::air_seed_of(r.surface.metar);
+        return r;
+    };
+    // A report's own pressure, flown alone.
+    const auto alone = [&](const WeatherReport& r, double lat, double t) {
+        return ReportedWeather(r, nullptr, 0.0).at(lat, longitude, height_m, t)
+            .sea_level_pressure_hpa;
+    };
+    const auto summed = [&](const std::vector<ReportShare>& shares, double lat, double t,
+                            double& total) {
+        double p = 0.0;
+        total = 0.0;
+        for (const ReportShare& s : shares) {
+            p += s.share * alone(*s.report, lat, t);
+            total += s.share;
+        }
+        return p;
+    };
+
+    // One station's three reports.
+    ReportedWeather one(report("YAAA 111200Z 27010KT 9999 FEW030 20/10 Q1000", south), nullptr,
+                        60.0);
+    std::size_t moments = 0;
+    std::size_t three = 0;
+    double worst = 0.0;
+    double worst_total = 0.0;
+    for (int i = 0; i <= 1200; ++i) {
+        const double t = i / 2.0;
+        if (i == 200) {
+            one.update(report("YAAA 111230Z 27010KT 9999 FEW030 20/10 Q1010", south), t);
+        }
+        if (i == 260) {
+            one.update(report("YAAA 111300Z 27010KT 9999 FEW030 20/10 Q1030", south), t);
+        }
+        double total = 0.0;
+        const std::vector<ReportShare> shares = one.shares(t);
+        const double p = summed(shares, south, t, total);
+        worst = std::max(worst, std::abs(p - one.at(south, longitude, height_m, t)
+                                                 .sea_level_pressure_hpa));
+        worst_total = std::max(worst_total, std::abs(total - 1.0));
+        three += shares.size() == 3 ? 1u : 0u;
+        ++moments;
+    }
+    check(moments == 1201 && three > 0 && worst < 1e-9 && worst_total < 1e-12,
+          std::to_string(moments) + " moments, " + std::to_string(three) +
+              " of three reports: one station's shares fly its pressure within " +
+              std::to_string(worst) + " hPa, summing to 1 within " +
+              std::to_string(worst_total));
+
+    // Two stations, found and let go.
+    const auto a = report("YAAA 111200Z 27010KT 9999 FEW030 20/10 Q1013", south);
+    const auto b = report("YBBB 111200Z 09020KT 9999 FEW030 15/10 Q1003", north);
+    glideslope::world::StationSlots slots(nullptr);
+    slots.set(0, a, 0.0, 60.0, 0.0);
+    const double lat = south + 0.6 * (north - south);
+    std::size_t both = 0;
+    worst = 0.0;
+    worst_total = 0.0;
+    for (int i = 0; i <= 1200; ++i) {
+        const double t = i / 2.0;
+        if (i == 200) {
+            slots.set(1, b, t, 60.0, t);
+        }
+        if (i == 800) {
+            slots.set(0, std::nullopt, t, 60.0, t);
+        }
+        double total = 0.0;
+        const std::vector<ReportShare> shares = slots.shares(lat, longitude, t);
+        const double p = summed(shares, lat, t, total);
+        worst = std::max(worst, std::abs(p - slots.at(lat, longitude, height_m, t)
+                                                 .sea_level_pressure_hpa));
+        worst_total = std::max(worst_total, std::abs(total - 1.0));
+        both += shares.size() >= 2 ? 1u : 0u;
+    }
+    check(both > 0 && worst < 1e-9 && worst_total < 1e-12,
+          std::to_string(both) + " moments of two or more: the stations' shares fly "
+          "their pressure within " + std::to_string(worst) + " hPa, summing to 1 within " +
+              std::to_string(worst_total));
+}

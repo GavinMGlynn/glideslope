@@ -1187,6 +1187,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_flight_between_two_stations_flies_the_nearers_weather_with_no_step_in_the_wind
     every_stations_share_of_the_weather_is_whole_and_continuous_over_a_grid
     a_station_found_or_let_go_blends_in_over_the_blend_and_steps_nothing
+    each_reports_share_of_the_air_is_the_share_it_is_flown_by
     the_stations_kept_are_the_six_nearest_within_200_km_of_each_aircraft
     the_metars_around_a_place_are_asked_for_by_a_box_200_km_each_way
     changes_of_the_stations_and_their_reports_that_overlap_step_nothing
@@ -2869,6 +2870,19 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=cumulonimbus
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
     set_tests_properties(a_cumulonimbus_spreads_into_an_anvil_overhead_where_its_tower_is_not_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+    # **The sky blends from one report into the next**, over the flight's
+    # five minutes, at the share of the air each report has
+    # (cmake/frame_weather.cmake, PART=blend).
+    add_test(NAME the_sky_blends_from_one_report_into_the_next_as_the_air_does_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
+            -DSKY=$<TARGET_FILE:glideslope_sky_check>
+            -DTERRAIN=$<TARGET_FILE:glideslope_terrain_check>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=blend
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
+    set_tests_properties(the_sky_blends_from_one_report_into_the_next_as_the_air_does_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
     add_test(NAME a_distant_mountain_and_a_nearby_aircraft_draw_with_no_z_fighting_on_${_driver}
         COMMAND ${CMAKE_COMMAND}

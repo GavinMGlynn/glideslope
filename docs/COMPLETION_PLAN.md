@@ -3320,8 +3320,9 @@ downloads and a server for anyone: the first goal's world, widened.
       Cloud drifts with its wind since 2026-12-25 (3.7 and 18.5 km in shots,
       within 250 m), and has sides from base to top since 2026-12-26, seen
       level from a gap; cumulonimbus towers into an anvil, seen overhead
-      where its tower is not, since 2026-12-26. Still slab-sided, not rounded;
-      no blending, unlit haze, rain within 20 m.
+      where its tower is not, since 2026-12-26; the sky blends between reports
+      and stations as the air does since 2026-12-27. Still slab-sided, not
+      rounded; unlit haze, rain within 20 m.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*

@@ -341,7 +341,10 @@ Colour Sky::background(const Camera& camera, double time_s) const {
     return hazy;
 }
 
-void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws) {
+void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
+               double opacity) {
+    const auto faded = static_cast<float>(opacity);
+    const bool fading = opacity < 1.0;
     const double h = height(camera);
     // The sheets farthest from the eye's height first, so nearer ones blend
     // over them.
@@ -366,7 +369,10 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws) {
     // hidden, and the sheets nearer blend over them.
     for (std::size_t deck = 0; deck < decks_.size(); ++deck) {
         if (sides_[deck]) {
-            draws.push_back(sides_draw(deck, time_s));
+            Draw d = sides_draw(deck, time_s);
+            d.opacity = faded;
+            d.translucent = fading;
+            draws.push_back(d);
         }
     }
     for (const std::size_t i : order) {
@@ -381,6 +387,7 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws) {
         d.uv_transform = {1.0f, 1.0f, static_cast<float>(-east / (2.0 * texture_half_m)),
                           static_cast<float>(north / (2.0 * texture_half_m))};
         d.translucent = true;
+        d.opacity = faded;
         draws.push_back(d);
     }
 
@@ -466,7 +473,59 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws) {
     d.mesh = precipitation_;
     d.placement = placement;
     d.translucent = true;
+    d.opacity = faded;
     draws.push_back(d);
+}
+
+Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double time_s) {
+    Haze out;
+    double most = -1.0;
+    double below = 0.0;
+    double above = 0.0;
+    double top = 0.0;
+    float r = 0.0f;
+    float g = 0.0f;
+    float b = 0.0f;
+    for (const SkyShare& s : skies) {
+        const Haze h = s.sky->haze(camera, time_s);
+        const auto w = static_cast<float>(s.share);
+        below += s.share / h.below_m;
+        above += s.share / h.above_m;
+        top += s.share * h.top_m;
+        r += w * h.colour.r;
+        g += w * h.colour.g;
+        b += w * h.colour.b;
+        if (s.share > most) {
+            most = s.share;
+            out.station = h.station;
+        }
+    }
+    if (skies.empty()) {
+        return out;
+    }
+    out.below_m = 1.0 / below;
+    out.above_m = 1.0 / above;
+    out.top_m = top;
+    out.colour = {r, g, b, 1.0f};
+    return out;
+}
+
+Colour mixed_background(const std::vector<SkyShare>& skies, const Camera& camera,
+                        double time_s) {
+    if (skies.empty()) {
+        return sky;
+    }
+    float r = 0.0f;
+    float g = 0.0f;
+    float b = 0.0f;
+    for (const SkyShare& s : skies) {
+        const Colour c = s.sky->background(camera, time_s);
+        const auto w = static_cast<float>(s.share);
+        r += w * c.r;
+        g += w * c.g;
+        b += w * c.b;
+    }
+    return {r, g, b, 1.0f};
 }
 
 } // namespace glideslope::gfx
