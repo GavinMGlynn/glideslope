@@ -60,7 +60,7 @@ public:
     // Adds to `draws` what the weather shows from `camera` at simulation time
     // `time_s`: each deck's sides, opaque, then its sheets, farthest from the
     // eye's height first, then any rain or snow. At an `opacity` under 1 - a
-    // report's share of the air while it blends (SkyMix) - all of it is faded
+    // report's share of the air while it blends (SkyShare) - all of it is faded
     // by that, the sides translucent too.
     void draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
               double opacity = 1.0);
@@ -81,6 +81,11 @@ public:
     std::vector<double> side_densities(double time_s, double within_m) const;
 
     // How deck `d` drifts.
+    // Where its report is observed.
+    const Station& station() const {
+        return station_;
+    }
+
     const world::Drift& drift(std::size_t d) const {
         return drifts_.at(d);
     }
@@ -127,8 +132,9 @@ private:
 
 // **The haze and the colour behind everything, of several skies at once**,
 // each by its share, summing to 1: the extinctions (1 / visibility) and the
-// colours summed by share, the haze's top too, and the station's frame the
-// largest share's.
+// colours summed by share, and the haze's top too, as a height above sea
+// level - each sky's is above its own station - given from the station with
+// the largest share, whose frame it is.
 struct SkyShare {
     Sky* sky = nullptr;
     double share = 0.0;

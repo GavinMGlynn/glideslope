@@ -482,7 +482,8 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
     double most = -1.0;
     double below = 0.0;
     double above = 0.0;
-    double top = 0.0;
+    double top = 0.0; // above sea level
+    double elevation = 0.0;
     float r = 0.0f;
     float g = 0.0f;
     float b = 0.0f;
@@ -491,13 +492,14 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
         const auto w = static_cast<float>(s.share);
         below += s.share / h.below_m;
         above += s.share / h.above_m;
-        top += s.share * h.top_m;
+        top += s.share * (h.top_m + s.sky->station().elevation_m);
         r += w * h.colour.r;
         g += w * h.colour.g;
         b += w * h.colour.b;
         if (s.share > most) {
             most = s.share;
             out.station = h.station;
+            elevation = s.sky->station().elevation_m;
         }
     }
     if (skies.empty()) {
@@ -505,7 +507,7 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
     }
     out.below_m = 1.0 / below;
     out.above_m = 1.0 / above;
-    out.top_m = top;
+    out.top_m = top - elevation;
     out.colour = {r, g, b, 1.0f};
     return out;
 }
