@@ -51,8 +51,8 @@ inline constexpr Colour sky{0.45f, 0.65f, 0.90f, 1.0f};
 // no haze.
 //
 // **Lit by the sun** (`sun`, towards it in ECEF): the haze's colour is what it
-// is seen as at right angles to the sun, give or take, and averaged over every
-// direction. Of its light, `haze_scattered` times `sunlit` is the sun's,
+// is seen as averaged over every direction, and about 52 degrees from the
+// sun. Of its light, `haze_scattered` times `sunlit` is the sun's,
 // scattered once by Henyey and Greenstein's phase function of asymmetry
 // `haze_asymmetry`, so brighter towards the sun and dimmer away from it; the
 // rest is the sky's and the ground's, the same from every side. `sunlit` is
@@ -73,8 +73,8 @@ struct Haze {
 // air at the ARM Southern Great Plains site, more in humid air).
 inline constexpr double haze_asymmetry = 0.7;
 // The share of the haze's light that is the sun's, scattered once, in the
-// open: a choice, not a measurement - a quarter, so the haze towards a sun 45
-// degrees up is brighter than away from it by about half.
+// open: a choice, not a measurement - a quarter, so at the skyline under a sun
+// 45 degrees up the haze is about 1.4 times as bright towards it as away.
 inline constexpr double haze_scattered = 0.25;
 
 // How much of the haze's colour is seen along `towards`, a unit vector in

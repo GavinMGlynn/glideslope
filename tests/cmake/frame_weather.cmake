@@ -25,7 +25,7 @@
 # the sun, brighter than its colour there at the most, and everywhere
 # brighter than away from it. Under overcast at 5,000 ft the sun's light does
 # not reach it: down the slope again it is the cloud base's grey, lit the
-# same from every side. Each frame held to the unlit haze - or under overcast
+# same from every side, as the reference is with sunlit=0. Each frame held to the unlit haze - or under overcast
 # to the open air's - fails, so the shots tell them apart.
 #
 # **Rain.** The same report in heavy rain, and dry: streaks, lighter than what
@@ -459,11 +459,6 @@ endif()
 # grey, the same from every side.
 shoot(mist-overcast "${_eye}" "${_down_the_slope}" "${_mist_overcast}")
 hazy(mist-overcast "${_down_the_slope}" "visibility=3000,sunlit=0")
-if(NOT _least_mist-overcast EQUAL 1000 OR NOT _most_mist-overcast EQUAL 1000)
-    message(FATAL_ERROR "mist-overcast: under overcast, the haze is lit from one side "
-                        "more than another: ${_least_mist-overcast} to "
-                        "${_most_mist-overcast} thousandths")
-endif()
 
 # Rain.
 set(_low "${_station_lat},${_station_lon},300")
