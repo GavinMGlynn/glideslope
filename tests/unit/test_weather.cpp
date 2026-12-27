@@ -2787,7 +2787,7 @@ GLIDESLOPE_TEST(each_reports_share_of_the_air_is_the_share_it_is_flown_by) {
         three += shares.size() == 3 ? 1u : 0u;
         ++moments;
     }
-    check(moments == 1201 && three > 0 && worst < 1e-9 && worst_total < 1e-12,
+    check(moments == 1201 && three == 60 && worst < 1e-9 && worst_total < 1e-12,
           std::to_string(moments) + " moments, " + std::to_string(three) +
               " of three reports: one station's shares fly its pressure within " +
               std::to_string(worst) + " hPa, summing to 1 within " +
@@ -2818,7 +2818,7 @@ GLIDESLOPE_TEST(each_reports_share_of_the_air_is_the_share_it_is_flown_by) {
         worst_total = std::max(worst_total, std::abs(total - 1.0));
         both += shares.size() >= 2 ? 1u : 0u;
     }
-    check(both > 0 && worst < 1e-9 && worst_total < 1e-12,
+    check(both == 720 && worst < 1e-9 && worst_total < 1e-12,
           std::to_string(both) + " moments of two or more: the stations' shares fly "
           "their pressure within " + std::to_string(worst) + " hPa, summing to 1 within " +
               std::to_string(worst_total));

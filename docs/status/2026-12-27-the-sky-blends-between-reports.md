@@ -33,9 +33,13 @@ sides and cumulonimbus. The item stays open:
     switching at its middle.
 - **The haze and the background, mixed by the shares** (`gfx::mixed_haze`,
   `mixed_background`):
-  - The extinctions (1 / visibility), the colours and the haze's top are
-    summed by share.
-  - The station's frame is the largest share's.
+  - The extinctions (1 / visibility) and the colours are summed by share.
+  - The haze's top is summed as a height above sea level, since each sky's
+    is above its own station. It is then given from the station with the
+    largest share, whose frame the haze is drawn in.
+  - This was found in review: summed above each station, the top jumped by
+    the two stations' difference in elevation where their shares crossed
+    0.5.
 - **The skies drawn are said at the shot**: how many, at what time, and
   each one's share, the faintest first.
 - **The terrain screen's `--metar-then REPORT` and `--metar-then-at S`**:
@@ -68,9 +72,9 @@ sides and cumulonimbus. The item stays open:
   - **One station's three reports**, the third arriving mid-blend: every
     half second for 600 s, the shares' sum of each report's own pressure is
     the pressure flown, within 1e-9 hPa, and the shares sum to 1 within
-    1e-12. 60 of those moments have three reports.
+    1e-12. Exactly 60 of those moments have three reports.
   - **Two stations**, one found and one let go, at a place in their band:
-    the same holds, with 720 moments of two reports or more.
+    the same holds, with exactly 720 moments of two reports or more.
 - Each was seen failing on a deliberate bug, then reverted:
   - **The shader ignoring the opacity**: 75 s in, the frame was 1.000 of
     the way.
@@ -90,6 +94,12 @@ sides and cumulonimbus. The item stays open:
 - **Skies are not sorted among each other.** Each sky's sheets are drawn
   farthest first among its own, and the fainter sky's before the stronger's.
 - **The blend between stations**: no shot flies across a band. The unit
-  test pins the shares, and the shot pins how a share is drawn.
+  test pins the shares, and the shot pins how a share is drawn. Nothing
+  tests the haze's top between two stations of different elevation: the
+  unit tests do not link the renderer, and the terrain screen has one
+  station.
+- **Two reports with one seed** (a METAR corrected in the same minute)
+  share one sky, the first's.
+  That was so before this change too.
 - **A new sky is made on the render thread** when a report gains a share,
   as before when one replaced it. The time this takes is not measured.
