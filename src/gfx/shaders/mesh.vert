@@ -7,6 +7,8 @@
 // vertex's offset from the eye, and its height above the haze's station, from
 // its place in the station's east-north-up frame, with the Earth's curvature.
 //
+// A draw's opacity (gfx::Draw::opacity), in eye.w, multiplies its alpha.
+//
 // A mesh drawn with a sun is lit here: its colour times how much light its
 // normal catches, as gfx::light_on says - 1 facing the sun as level ground
 // does under it, down to 0.35 in shadow. The sun is in the mesh's own frame,
@@ -27,7 +29,7 @@ layout(location = 3) out float v_height;
 layout(set = 1, binding = 0) uniform Transform {
     mat4 clip_from_local;
     vec4 uv_transform; // scale in xy, offset in zw
-    vec4 eye;          // the camera, in the mesh's own coordinates
+    vec4 eye;          // the camera, in the mesh's own coordinates; w, the opacity
     mat4 station_from_local;
     vec4 light;        // the sun in the mesh's own coordinates; w 1 to light
 };
@@ -38,7 +40,7 @@ void main() {
     float lit = light.w > 0.5
                     ? 0.35 + 0.65 * max(0.0, dot(normal, light.xyz)) / sqrt(0.5)
                     : 1.0;
-    v_colour = vec4(clamp(colour.rgb * lit, 0.0, 1.0), colour.a);
+    v_colour = vec4(clamp(colour.rgb * lit, 0.0, 1.0), colour.a * eye.w);
     v_uv = uv * uv_transform.xy + uv_transform.zw;
     v_from_eye = position - eye.xyz;
     vec3 s = (station_from_local * vec4(position, 1.0)).xyz;

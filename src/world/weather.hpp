@@ -283,6 +283,13 @@ inline constexpr const char* open_meteo_credit = "Weather data by Open-Meteo.com
 // already keeps it wet until the next routine report, up to an hour.
 inline constexpr double still_wet_after_rain_s = 1800.0;
 
+// **A report's share of the air** at a place and moment: what draws its sky
+// at that share (gfx::Sky), as every value of the air is the shares' sum.
+struct ReportShare {
+    const WeatherReport* report = nullptr;
+    double share = 0.0;
+};
+
 // A flight's weather: its report, and each new one blended in over an interval
 // rather than stepped to - every value moving linearly from what the old report
 // gave to what the new one gives, and the turbulence changing halfway.
@@ -385,6 +392,11 @@ public:
     sim::Conditions at(double latitude_deg, double longitude_deg, double height_m,
                        double time_s) override;
 
+    // **Each report's share of the air at `time_s`**, the latest first, as
+    // `at` mixes them: the latest's the blend's fraction gone, and the rest
+    // what it blends from's, by its own blend. Summing to 1.
+    std::vector<ReportShare> shares(double time_s) const;
+
 private:
     // **What it blends from: the whole weather as it was**, its own blend
     // and all, so that a report arriving mid-blend blends from the air then
@@ -451,6 +463,11 @@ public:
     sim::Conditions at(double latitude_deg, double longitude_deg, double height_m,
                        double time_s) override;
 
+    // **Each report's share of the air at a place**: each station's share
+    // there (station_weights) of its own reports' (ReportedWeather::shares).
+    std::vector<ReportShare> shares(double latitude_deg, double longitude_deg,
+                                    double time_s) const;
+
 private:
     std::vector<std::pair<double, double>> places() const;
     std::vector<std::shared_ptr<ReportedWeather>> stations_;
@@ -516,6 +533,12 @@ public:
     // Pure in time, as ReportedWeather::at is.
     sim::Conditions at(double latitude_deg, double longitude_deg, double height_m,
                        double time_s) override;
+    // Each report's share of the air at a place, as `at` mixes them: the
+    // stations now, and those they blend from, by the change's blend.
+    std::vector<ReportShare> shares(double latitude_deg, double longitude_deg,
+                                    double time_s) const {
+        return air_->shares(latitude_deg, longitude_deg, time_s);
+    }
 
     // **The stations from one change to the next**: flown whole, blended
     // from the stations before - themselves as they were, mid-blend or not -
@@ -531,6 +554,8 @@ public:
         double blend_s = 0.0;
         sim::Conditions at(double latitude_deg, double longitude_deg, double height_m,
                            double time_s) override;
+        std::vector<ReportShare> shares(double latitude_deg, double longitude_deg,
+                                        double time_s) const;
     };
 
 private:

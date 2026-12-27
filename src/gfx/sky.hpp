@@ -59,8 +59,11 @@ public:
 
     // Adds to `draws` what the weather shows from `camera` at simulation time
     // `time_s`: each deck's sides, opaque, then its sheets, farthest from the
-    // eye's height first, then any rain or snow.
-    void draw(const Camera& camera, double time_s, std::vector<Draw>& draws);
+    // eye's height first, then any rain or snow. At an `opacity` under 1 - a
+    // report's share of the air while it blends (SkyMix) - all of it is faded
+    // by that, the sides translucent too.
+    void draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
+              double opacity = 1.0);
 
     // The haze, and the colour behind everything, from where the camera is
     // at `time_s`: the sky seen through the haze within 4 km, greyed under
@@ -121,5 +124,17 @@ private:
     MeshId precipitation_ = 0;
     bool has_precipitation_ = false;
 };
+
+// **The haze and the colour behind everything, of several skies at once**,
+// each by its share, summing to 1: the extinctions (1 / visibility) and the
+// colours summed by share, the haze's top too, and the station's frame the
+// largest share's.
+struct SkyShare {
+    Sky* sky = nullptr;
+    double share = 0.0;
+};
+Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double time_s);
+Colour mixed_background(const std::vector<SkyShare>& skies, const Camera& camera,
+                        double time_s);
 
 } // namespace glideslope::gfx

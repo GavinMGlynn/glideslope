@@ -4,7 +4,7 @@
 #   cmake -DPROGRAM=<glideslope> -DCLI=<glideslope_cli>
 #         -DSKY=<glideslope_sky_check> -DTERRAIN=<glideslope_terrain_check>
 #         -DDRIVER=<driver> -DWORK=<dir> -DCACHE=<downloads dir> -DDATA=<data dir>
-#         [-DPART=drift|side|cumulonimbus] -P frame_weather.cmake
+#         [-DPART=drift|side|cumulonimbus|blend] -P frame_weather.cmake
 #
 # **Cloud.** A report of broken cloud at 1,500 ft, observed at Hawera on the
 # Taranaki plain. `glideslope_cli sky` gives the deck's base from the DEM's
@@ -59,6 +59,16 @@
 # looking up, the middle tenth of the frame is cloud - the anvil's underside,
 # overhanging where there is no tower - and then sky.
 #
+# **Blend** (`-DPART=blend`, this alone). A clear sky's report, and one of
+# overcast at 1,500 ft blended in over the flight's five minutes from 10 s
+# (`--metar-then`), as a flight's next report is (world::ReportedWeather).
+# Looking up from 30 m below the overcast's base, at the station: at the
+# start the frame is sky, the clear report's alone; at 311 s, past the blend,
+# cloud, the overcast's alone. 75, 150 and 225 s into the blend the client says it drew two
+# reports' skies at shares 0.25, 0.5 and 0.75 - the blend's fraction gone, as
+# the air is - and each frame is between the two, further on the way to the
+# overcast at each: the sky blends, it does not step.
+#
 # The DEM's tiles and the geoid come from CACHE: without the network the test
 # is skipped (exit 77) unless GLIDESLOPE_REQUIRE_NETWORK is set.
 
@@ -74,6 +84,8 @@ set(_dry "METAR NZHA 180800Z 27012KT 6000 BKN015 14/10 Q1016")
 set(_mist "METAR NZNP 180800Z 27008KT 3000 BR NSC 12/11 Q1015")
 set(_northerly "METAR NZHA 180800Z 36012KT 9999 BKN015 14/10 Q1016")
 set(_storm "METAR NZHA 180800Z 27012KT 9999 FEW030CB 14/10 Q1016")
+set(_cloudless "METAR NZHA 180800Z 27012KT 9999 SKC 14/10 Q1016")
+set(_overcast "METAR NZHA 180830Z 27012KT 9999 OVC015 14/10 Q1016")
 
 file(MAKE_DIRECTORY "${WORK}")
 set(ENV{GLIDESLOPE_CACHE} "${CACHE}")
@@ -180,6 +192,56 @@ function(judge name)
 endfunction()
 
 set(_at_station --station "${_station_lat},${_station_lon}")
+if(PART STREQUAL "blend")
+  set(_eye "${_station_lat},${_station_lon},${_below}")
+  set(_up "${_station_lat},${_station_lon},${_below_up}")
+  set(_then --metar-then "${_overcast}" --metar-then-at 10)
+  shoot(blend-0 "${_eye}" "${_up}" "${_cloudless}" ${_at_station} ${_then})
+  shoot(blend-301 "${_eye}" "${_up}" "${_cloudless}" ${_at_station} ${_then} --shot-at 37320)
+  if(NOT _said_blend-0 MATCHES "the sky of 1 reports at [0-9.]+ s: 1\\.000000\n")
+      message(FATAL_ERROR "at 0 s, not the clear report's sky alone:\n${_said_blend-0}")
+  endif()
+  if(NOT _said_blend-301 MATCHES "the sky of 1 reports at 311\\.000 s: 1\\.000000\n")
+      message(FATAL_ERROR "at 301 s, not the overcast's sky alone:\n${_said_blend-301}")
+  endif()
+  judge(blend-0 sky)
+  judge(blend-301 cloud)
+  set(_before -1)
+  foreach(_at 75 150 225)
+      math(EXPR _tick "(${_at} + 10) * 120")
+      math(EXPR _t "${_at} + 10")
+      shoot(blend-${_at} "${_eye}" "${_up}" "${_cloudless}" ${_at_station} ${_then}
+            --shot-at ${_tick})
+      # The overcast's share the blend's fraction gone, the clear's the rest,
+      # the fainter first.
+      if(_at EQUAL 75)
+          set(_shares "0\\.250000 0\\.750000")
+      elseif(_at EQUAL 150)
+          set(_shares "0\\.500000 0\\.500000")
+      else()
+          set(_shares "0\\.250000 0\\.750000")
+      endif()
+      if(NOT _said_blend-${_at} MATCHES "the sky of 2 reports at ${_t}\\.000 s: ${_shares}\n")
+          message(FATAL_ERROR "at ${_at} s, not the two reports' skies at their shares:\n"
+                              "${_said_blend-${_at}}")
+      endif()
+      glideslope_execute_process(COMMAND "${SKY}" "${WORK}/weather-blend-${_at}-${DRIVER}.bmp" between
+                                         "${WORK}/weather-blend-0-${DRIVER}.bmp"
+                                         "${WORK}/weather-blend-301-${DRIVER}.bmp"
+                      RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+      message(STATUS "blend-${_at}: ${_out}")
+      if(NOT _rc EQUAL 0 OR NOT _out MATCHES "between: ([0-9]+)\\.([0-9][0-9][0-9]) of the way")
+          message(FATAL_ERROR "at ${_at} s: ${_out}${_err}")
+      endif()
+      math(EXPR _along "${CMAKE_MATCH_1} * 1000 + 1${CMAKE_MATCH_2} - 1000")
+      if(NOT _along GREATER _before)
+          message(FATAL_ERROR "at ${_at} s the frame is ${_along} thousandths of the way to "
+                              "the overcast, no further than ${_before} before")
+      endif()
+      set(_before ${_along})
+  endforeach()
+  return()
+endif()
 if(PART STREQUAL "cumulonimbus")
   # A few cumulonimbus at 3,000 ft: its tower from there to the anvil's base,
   # 8,300 m above sea level, and its anvil from there to the tropopause's

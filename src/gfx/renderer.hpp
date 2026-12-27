@@ -72,6 +72,9 @@ struct Draw {
     // Blended over what is behind it by its alpha, after everything opaque,
     // in the order given, and hiding nothing behind it.
     bool translucent = false;
+    // Its alpha times this: a translucent draw faded, as a sky blending into
+    // the next report's is (gfx::Sky::draw).
+    float opacity = 1.0f;
     // **Lit as it is drawn**: the unit vector towards the sun, in ECEF. Each
     // vertex's colour is times how much light its normal catches
     // (gfx::light_on), the normal turned with the placement, so a mesh lit so

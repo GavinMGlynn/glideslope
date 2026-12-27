@@ -810,6 +810,24 @@ sim::Conditions ReportedWeather::at(double latitude_deg, double longitude_deg,
     return c;
 }
 
+std::vector<ReportShare> ReportedWeather::shares(double time_s) const {
+    std::vector<ReportShare> out;
+    double rest = 1.0;
+    for (const ReportedWeather* c = this; c != nullptr; c = c->before_.get()) {
+        // As `at` weighs it: the latest wholly once its blend has ended.
+        const double w =
+            !c->before_ || c->blend_seconds_ <= 0.0
+                ? 1.0
+                : std::clamp((time_s - c->changed_at_s_) / c->blend_seconds_, 0.0, 1.0);
+        out.push_back({&c->current_, rest * w});
+        rest *= 1.0 - w;
+        if (w >= 1.0) {
+            break;
+        }
+    }
+    return out;
+}
+
 WeatherFetch::WeatherFetch(std::string station, std::string time, Fetch fetch,
                            std::chrono::milliseconds retry_wait)
     : report_(std::async(std::launch::async,
@@ -904,6 +922,48 @@ sim::Conditions StationsWeather::at(double latitude_deg, double longitude_deg, d
         }
     }
     return c;
+}
+
+std::vector<ReportShare> StationsWeather::shares(double latitude_deg, double longitude_deg,
+                                                 double time_s) const {
+    const std::vector<double> w = station_weights(places(), latitude_deg, longitude_deg);
+    std::vector<ReportShare> out;
+    if (w.empty()) {
+        return out;
+    }
+    const std::size_t most =
+        static_cast<std::size_t>(std::max_element(w.begin(), w.end()) - w.begin());
+    for (std::size_t i = 0; i < stations_.size(); ++i) {
+        // The nearer's alone outside the band, as `at` flies it.
+        const double share = w[most] >= 1.0 ? (i == most ? 1.0 : 0.0) : w[i];
+        if (share <= 0.0) {
+            continue;
+        }
+        for (const ReportShare& r : stations_[i]->shares(time_s)) {
+            out.push_back({r.report, share * r.share});
+        }
+    }
+    return out;
+}
+
+std::vector<ReportShare> StationSlots::Stations::shares(double latitude_deg,
+                                                        double longitude_deg,
+                                                        double time_s) const {
+    std::vector<ReportShare> out = stations->shares(latitude_deg, longitude_deg, time_s);
+    if (!from || blend_s <= 0.0) {
+        return out;
+    }
+    const double w = std::clamp((time_s - at_s) / blend_s, 0.0, 1.0);
+    if (w >= 1.0) {
+        return out;
+    }
+    for (ReportShare& r : out) {
+        r.share *= w;
+    }
+    for (const ReportShare& r : from->shares(latitude_deg, longitude_deg, time_s)) {
+        out.push_back({r.report, (1.0 - w) * r.share});
+    }
+    return out;
 }
 
 namespace {

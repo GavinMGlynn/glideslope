@@ -561,6 +561,12 @@ public:
         return frontend::air_ground(collision_, air_tiles_, geoid_.get());
     }
     gfx::Station weather_station() const;
+    // **Each report's share of the air where she is**, now (weather_time_s):
+    // what the sky is drawn of, each report's by its share - every station's
+    // she flies, and every report each blends from (world::ReportShare).
+    std::vector<world::ReportShare> sky_shares() const;
+    // Where a report's station is, for drawing its sky.
+    gfx::Station station_of(const world::WeatherReport& report) const;
 
     // Simulation time, seconds.
     double time_s() const {

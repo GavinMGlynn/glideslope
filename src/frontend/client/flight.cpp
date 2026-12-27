@@ -1068,15 +1068,34 @@ const world::WeatherReport* Flight::weather_report() const {
 }
 
 gfx::Station Flight::weather_station() const {
+    return weather_ ? station_of(weather_->report()) : gfx::Station{};
+}
+
+gfx::Station Flight::station_of(const world::WeatherReport& report) const {
+    const world::SurfaceReport& surface = report.surface;
     gfx::Station s;
-    if (weather_) {
-        const world::SurfaceReport& surface = weather_->report().surface;
-        s.latitude_deg = surface.latitude_deg;
-        s.longitude_deg = surface.longitude_deg;
-        s.elevation_m = surface.elevation_m;
-        s.geoid_m = geoid_->undulation(surface.latitude_deg, surface.longitude_deg);
-    }
+    s.latitude_deg = surface.latitude_deg;
+    s.longitude_deg = surface.longitude_deg;
+    s.elevation_m = surface.elevation_m;
+    s.geoid_m = geoid_->undulation(surface.latitude_deg, surface.longitude_deg);
     return s;
+}
+
+std::vector<world::ReportShare> Flight::sky_shares() const {
+    const double t = weather_time_s();
+    const double lat = aircraft_->property("position/lat-geod-deg");
+    const double lon = aircraft_->property("position/long-gc-deg");
+    // The stations she flies: the server's, or her own around her.
+    if (server_stations_flown_ && server_stations_flown_->any()) {
+        return server_stations_flown_->shares(lat, lon, t);
+    }
+    if (stations_ && stations_->any()) {
+        return stations_->shares(lat, lon, t);
+    }
+    if (weather_) {
+        return weather_->shares(t);
+    }
+    return {};
 }
 
 double Flight::sea_level_ft() const {

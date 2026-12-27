@@ -23,7 +23,7 @@ constexpr SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
 struct Transform {
     std::array<float, 16> clip_from_local{};
     std::array<float, 4> uv_transform{1.0f, 1.0f, 0.0f, 0.0f};
-    std::array<float, 4> eye{};
+    std::array<float, 4> eye{0.0f, 0.0f, 0.0f, 1.0f}; // w, the opacity
     std::array<float, 16> station_from_local{};
     // The sun in the mesh's own frame, and 1 to light by it; 0, unlit.
     std::array<float, 4> light{};
@@ -694,7 +694,7 @@ void Renderer::render(const Camera& camera, std::span<const Draw> draws,
                             camera.position.y - draw.placement.origin.y,
                             camera.position.z - draw.placement.origin.z};
             transform.eye = {static_cast<float>(eye.x), static_cast<float>(eye.y),
-                             static_cast<float>(eye.z), 1.0f};
+                             static_cast<float>(eye.z), draw.opacity};
             transform.station_from_local =
                 station_from_local(haze.station, draw.placement).m;
             if (draw.sun) {
