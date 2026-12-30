@@ -63,6 +63,18 @@ Colour mix(const Colour& a, const Colour& b, double t) {
 
 } // namespace
 
+double rain_extinction_per_m(const world::Falling& falling) {
+    if (falling.what != world::Precipitation::rain) {
+        return 0.0;
+    }
+    const double rate_mm_per_h = falling.intensity < 0 ? 1.0 : falling.intensity > 0 ? 15.0 : 5.0;
+    return 0.3 * std::pow(rate_mm_per_h, 0.63) / 1000.0;
+}
+
+double shaft_alpha(const world::Falling& falling) {
+    return 1.0 - std::exp(-rain_extinction_per_m(falling) * shaft_depth_m);
+}
+
 Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
          std::uint64_t seed, const world::WindsAloft* aloft)
     : renderer_(renderer), station_(station) {
@@ -177,6 +189,15 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
         sides_[d].reset();
     }
     side_middles_[d].clear();
+    if (d == 0 && shafts_) {
+        renderer_.remove_mesh(*shafts_);
+        shafts_.reset();
+    }
+    const double shaft = d == 0 ? shaft_alpha(falling_) : 0.0;
+    // Below the lowest ground the deck could be over: the terrain hides the
+    // shaft below the ground it stands on.
+    const double foot_m = std::min(station_.elevation_m, 0.0) - 50.0;
+    Mesh shafts;
     // Upright from base to top where the pattern crosses a half, its edge's
     // middle, as the sheets' alpha does: their base's colour below, their
     // top's above, so that a side meets each sheet in its colour.
@@ -222,9 +243,33 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
         }
         mesh.indices.insert(mesh.indices.end(),
                             {base, base + 1, base + 2, base + 1, base + 3, base + 2});
+        if (shaft > 0.0) {
+            // The rain below it, the colour of the base it falls from.
+            const auto first = static_cast<std::uint32_t>(shafts.vertices.size());
+            for (const bool top : {false, true}) {
+                const double height = top ? deck.base_m : foot_m;
+                for (const auto& [east, north] : {std::array<double, 2>{east0, north0},
+                                                  std::array<double, 2>{east1, north1}}) {
+                    const world::Ecef p = world::to_ecef(
+                        {station_.latitude_deg + north / metres_per_degree,
+                         station_.longitude_deg + east / metres_east, height + station_.geoid_m});
+                    Vertex v;
+                    v.position = {static_cast<float>(p.x - origin.x),
+                                  static_cast<float>(p.y - origin.y),
+                                  static_cast<float>(p.z - origin.z)};
+                    v.colour = {below.r, below.g, below.b, static_cast<float>(shaft)};
+                    shafts.vertices.push_back(v);
+                }
+            }
+            shafts.indices.insert(shafts.indices.end(), {first, first + 1, first + 2, first + 1,
+                                                         first + 3, first + 2});
+        }
     }
     if (!mesh.indices.empty()) {
         sides_[d] = renderer_.add_mesh(mesh);
+    }
+    if (!shafts.indices.empty()) {
+        shafts_ = renderer_.add_mesh(shafts);
     }
 }
 
@@ -277,6 +322,9 @@ Sky::~Sky() {
     }
     if (has_precipitation_) {
         renderer_.remove_mesh(precipitation_);
+    }
+    if (shafts_) {
+        renderer_.remove_mesh(*shafts_);
     }
 }
 
@@ -407,6 +455,15 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
         // What is over a place is the texture's at the place upwind of it.
         d.uv_transform = {1.0f, 1.0f, static_cast<float>(-east / (2.0 * texture_half_m)),
                           static_cast<float>(north / (2.0 * texture_half_m))};
+        d.translucent = true;
+        d.opacity = faded;
+        draws.push_back(d);
+    }
+    // The rain shafts, carried as the lowest deck's sides are, blended over
+    // what is behind them.
+    if (shafts_) {
+        Draw d = sides_draw(0, time_s);
+        d.mesh = *shafts_;
         d.translucent = true;
         d.opacity = faded;
         draws.push_back(d);

@@ -2858,6 +2858,20 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
     set_tests_properties(a_cloud_seen_level_from_a_gap_beside_it_shows_its_side_up_to_its_top_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+    # **Rain below a cloud is seen from afar, as a shaft**: from a gap, down
+    # through the rain under a cloud's edge, the ground is greyed towards the
+    # cloud's base by as much as the rain's rate makes it; in drizzle and
+    # snow, not (cmake/frame_weather.cmake, PART=shaft).
+    add_test(NAME rain_below_a_cloud_is_seen_from_afar_as_a_shaft_as_thick_as_its_rate_makes_it_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
+            -DSKY=$<TARGET_FILE:glideslope_sky_check>
+            -DTERRAIN=$<TARGET_FILE:glideslope_terrain_check>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=shaft
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
+    set_tests_properties(rain_below_a_cloud_is_seen_from_afar_as_a_shaft_as_thick_as_its_rate_makes_it_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
     # **A cumulonimbus towers to an anvil that spreads past it**: under the
     # anvil, clear of the tower, looking up is cloud; clear of both it is sky
     # (cmake/frame_weather.cmake, PART=cumulonimbus).
