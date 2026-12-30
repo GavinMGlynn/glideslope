@@ -444,6 +444,25 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
             draws.push_back(d);
         }
     }
+    // The rain shafts, carried as the lowest deck's sides are, blended over
+    // what is behind them. Translucent draws hide nothing, so they are
+    // blended in order, farthest first: from below the lowest base the
+    // shafts are nearer than the sheets above them, and go after; from
+    // above it every sheet between the eye and a shaft is nearer, and goes
+    // after it.
+    const bool shafts_first = !decks_.empty() && h >= decks_.front().base_m;
+    const auto add_shafts = [&] {
+        if (shafts_) {
+            Draw d = sides_draw(0, time_s);
+            d.mesh = *shafts_;
+            d.translucent = true;
+            d.opacity = faded;
+            draws.push_back(d);
+        }
+    };
+    if (shafts_first) {
+        add_shafts();
+    }
     for (const std::size_t i : order) {
         const std::size_t deck = i / 2;
         const double east = drifts_[deck].east_mps * time_s - baked_[deck][0];
@@ -459,14 +478,8 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
         d.opacity = faded;
         draws.push_back(d);
     }
-    // The rain shafts, carried as the lowest deck's sides are, blended over
-    // what is behind them.
-    if (shafts_) {
-        Draw d = sides_draw(0, time_s);
-        d.mesh = *shafts_;
-        d.translucent = true;
-        d.opacity = faded;
-        draws.push_back(d);
+    if (!shafts_first) {
+        add_shafts();
     }
 
     // Rain or snow, below the lowest cloud.

@@ -3325,9 +3325,10 @@ downloads and a server for anyone: the first goal's world, widened.
       and stations as the air does since 2026-12-27; the haze is lit by the
       sun, brighter towards it and grey under overcast, since 2026-12-28;
       rain is seen from afar as shafts under the lowest deck's edges, as
-      thick as its intensity makes them, since 2026-12-30 (under overcast,
-      the report's haze). Still slab-sided, not rounded; the sky behind
-      the haze unlit.
+      thick as its intensity makes them, since 2026-12-30. Still
+      slab-sided, not rounded; the sky behind the haze unlit; under
+      overcast, and in drizzle and snow, what falls is drawn only within
+      20 m, the haze beyond.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*

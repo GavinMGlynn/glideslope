@@ -18,12 +18,13 @@ open:
   - It is the colour of the base it falls from: the cumulonimbus's darker
     base under a cumulonimbus.
   - It drifts with the deck's sides and is made again with them.
-  - It is drawn translucent after the sheets, faded with its sky as a
-    report blends.
+  - It is drawn translucent, faded with its sky as a report blends: after
+    the sheets from below the lowest base, where they are nearer; before them
+    from above it, where every sheet between is nearer (found in review).
 - **How thick a shaft is**: its alpha is 1 - exp(-s d), with d = 1,000 m and
   s the rain's extinction.
   - s = 0.3 R^0.63 per km, with R the rain's rate in mm/h. This is within
-    the range Montero-Martinez and Garcia-Garcia (2024), *The influence of
+    the range Montero-Martinez and Garcia-Garcia (2025), *The influence of
     rainfall on the extinction coefficient and the meteorological optical
     range*, Atmosfera 39, doi:10.20937/ATM.53491, give from Atlas (1953) and
     Miers (1983) for rain from mixed-phase (Bergeron) cloud: the coefficient
@@ -43,8 +44,9 @@ open:
   - It measures how far FRAME's colour lies along the line from DRY's colour
     to the cloud base's.
   - The median must be within 0.05 of ALPHA. A translucent wall of the base's
-    colour over what is behind lies exactly its alpha along that line, short
-    of the haze between.
+    colour over what is behind lies its alpha along that line, less what the
+    haze between moves the wall's own colour off the base's: here, with 640 m
+    of 10 km air, 0.003 at most.
 
 ## Verification
 
@@ -93,6 +95,12 @@ streaks' judge among them.
   edge.
 - **The rain's rate is one per intensity**, not measured. A report says only
   light, moderate or heavy.
+- **The order from above is not pinned.** From high over a cloud looking
+  down past its edge (1,560 m above the ground, 1,880 m of thick cloud), a
+  shaft drawn after the sheets and one drawn before gave the same frame, so
+  no shot tells the orders apart; why the shaft is not seen through the
+  sheets there was not found. The order follows from translucent draws
+  hiding nothing and blending in the order given.
 - **Only a heavy rain's shafts are shown 3,000 s on.** The other intensities
   go through the same mesh and draw.
 - **Shown on the terrain screen, over the Taranaki plain**, from one view.
