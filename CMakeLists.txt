@@ -423,6 +423,8 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
                                               Cesium3DTilesContent CesiumGltfContent
                                               unofficial::sqlite3::sqlite3)
     glideslope_shaders(glideslope_gfx
+        src/gfx/shaders/background.vert
+        src/gfx/shaders/background.frag
         src/gfx/shaders/mesh.vert
         src/gfx/shaders/mesh.frag)
     glideslope_configure(glideslope_gfx)

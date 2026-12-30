@@ -40,6 +40,22 @@ struct HazeBlock {
 };
 static_assert(sizeof(HazeBlock) == 48);
 
+// The background's: the direction through the frame's middle and its right
+// and top edges' offsets from it, in ECEF, for the vertex shader; the base,
+// the scattered and the sun for the fragment shader.
+struct BackgroundFrame {
+    std::array<float, 4> forward{};
+    std::array<float, 4> right{};
+    std::array<float, 4> up{};
+};
+static_assert(sizeof(BackgroundFrame) == 48);
+struct BackgroundBlock {
+    std::array<float, 4> base{};
+    std::array<float, 4> scattered{};
+    std::array<float, 4> sun{};
+};
+static_assert(sizeof(BackgroundBlock) == 48);
+
 // Koschmieder's: the extinction at which 5% of a contrast is left at `v`.
 float extinction(double visibility_m) {
     return std::isfinite(visibility_m) && visibility_m > 0.0
@@ -215,6 +231,47 @@ SDL_GPUGraphicsPipeline* make_mesh_pipeline(SDL_GPUDevice* device, Layering laye
     return pipeline;
 }
 
+// The background's pipeline: one triangle, no vertex buffer, no depth tested
+// or written, nothing blended - drawn first, over the cleared frame.
+SDL_GPUGraphicsPipeline* make_background_pipeline(SDL_GPUDevice* device) {
+    SDL_GPUShader* vertex = make_shader(device, shaders::background_vertex);
+    SDL_GPUShader* fragment = nullptr;
+    try {
+        fragment = make_shader(device, shaders::background_fragment);
+    } catch (...) {
+        SDL_ReleaseGPUShader(device, vertex);
+        throw;
+    }
+    SDL_GPUColorTargetDescription colour{};
+    colour.format = colour_format;
+    SDL_GPUGraphicsPipelineCreateInfo info{};
+    info.vertex_shader = vertex;
+    info.fragment_shader = fragment;
+    info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    info.depth_stencil_state.enable_depth_test = false;
+    info.depth_stencil_state.enable_depth_write = false;
+    info.target_info.color_target_descriptions = &colour;
+    info.target_info.num_color_targets = 1;
+    info.target_info.depth_stencil_format = depth_format;
+    info.target_info.has_depth_stencil_target = true;
+    SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    SDL_ReleaseGPUShader(device, vertex);
+    SDL_ReleaseGPUShader(device, fragment);
+    if (pipeline == nullptr) {
+        throw sdl_error("the background pipeline would not build");
+    }
+    return pipeline;
+}
+
+// Whether `background` is lit: drawn per pixel rather than cleared to.
+bool lit(const Background& background) {
+    return background.sun.has_value() &&
+           (background.scattered.r > 0.0f || background.scattered.g > 0.0f ||
+            background.scattered.b > 0.0f);
+}
+
 } // namespace
 
 double haze_light(const Haze& haze, const world::Ecef& towards) {
@@ -232,6 +289,21 @@ Colour haze_seen(const Haze& haze, const world::Ecef& towards) {
     const auto light = static_cast<float>(haze_light(haze, towards));
     return {std::min(1.0f, haze.colour.r * light), std::min(1.0f, haze.colour.g * light),
             std::min(1.0f, haze.colour.b * light), haze.colour.a};
+}
+
+Colour background_seen(const Background& background, const world::Ecef& towards) {
+    if (!lit(background)) {
+        return background.base;
+    }
+    const world::Ecef& sun = *background.sun;
+    const double mu = towards.x * sun.x + towards.y * sun.y + towards.z * sun.z;
+    const double g = haze_asymmetry;
+    const auto p =
+        static_cast<float>((1.0 - g * g) / std::pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+    const Colour& b = background.base;
+    const Colour& s = background.scattered;
+    return {std::min(1.0f, b.r + s.r * p), std::min(1.0f, b.g + s.g * p),
+            std::min(1.0f, b.b + s.b * p), 1.0f};
 }
 
 Renderer::Renderer(const std::string& driver, SDL_Window* window, int width, int height)
@@ -271,6 +343,7 @@ Renderer::Renderer(const std::string& driver, SDL_Window* window, int width, int
         overlay_pipeline_ = make_mesh_pipeline(device_, Layering::overlay, false);
         lit_pipeline_ = make_mesh_pipeline(device_, Layering::opaque, true);
         lit_translucent_pipeline_ = make_mesh_pipeline(device_, Layering::translucent, true);
+        background_pipeline_ = make_background_pipeline(device_);
         // Linear within and between mip levels, clamped at the edges: imagery
         // tiles meet their neighbours, and must not wrap into them.
         SDL_GPUSamplerCreateInfo sampler{};
@@ -336,6 +409,10 @@ void Renderer::release() {
     }
     SDL_ReleaseGPUBuffer(device_, overlay_.vertices);
     SDL_ReleaseGPUBuffer(device_, overlay_.indices);
+    if (background_pipeline_ != nullptr) {
+        SDL_ReleaseGPUGraphicsPipeline(device_, background_pipeline_);
+        background_pipeline_ = nullptr;
+    }
     if (overlay_pipeline_ != nullptr) {
         SDL_ReleaseGPUGraphicsPipeline(device_, overlay_pipeline_);
     }
@@ -616,7 +693,8 @@ void Renderer::upload(GpuMesh& gpu, const Mesh& mesh, bool reuse) {
 }
 
 void Renderer::render(const Camera& camera, std::span<const Draw> draws,
-                      const Mesh* overlay, const Haze& haze, const Colour& background) {
+                      const Mesh* overlay, const Haze& haze,
+                      const Background& background) {
     // First, before anything of this frame is asked for: the frame two
     // before it is drawn (in_flight_).
     if (SDL_GPUFence*& oldest = in_flight_[next_in_flight_]; oldest != nullptr) {
@@ -637,7 +715,8 @@ void Renderer::render(const Camera& camera, std::span<const Draw> draws,
 
     SDL_GPUColorTargetInfo target{};
     target.texture = target_;
-    target.clear_color = {background.r, background.g, background.b, background.a};
+    target.clear_color = {background.base.r, background.base.g, background.base.b,
+                          background.base.a};
     target.load_op = SDL_GPU_LOADOP_CLEAR;
     target.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPUDepthStencilTargetInfo depth{};
@@ -648,6 +727,35 @@ void Renderer::render(const Camera& camera, std::span<const Draw> draws,
     depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &target, 1, &depth);
+
+    const double aspect = static_cast<double>(width_) / static_cast<double>(height_);
+    if (lit(background)) {
+        // Through (x, y) in device coordinates the camera looks along
+        // -back + x aspect / f right + y / f up, f the projection's.
+        const double f = 1.0 / std::tan(camera.vertical_fov_rad / 2.0);
+        const auto column = [&](std::size_t c, double scale) {
+            const auto& m = camera.world_from_camera.m;
+            return std::array<float, 4>{static_cast<float>(m[c * 3] * scale),
+                                        static_cast<float>(m[c * 3 + 1] * scale),
+                                        static_cast<float>(m[c * 3 + 2] * scale), 0.0f};
+        };
+        BackgroundFrame frame;
+        frame.right = column(0, aspect / f);
+        frame.up = column(1, 1.0 / f);
+        frame.forward = column(2, -1.0);
+        const Colour& b = background.base;
+        const Colour& sc = background.scattered;
+        const world::Ecef& sun = *background.sun;
+        BackgroundBlock block;
+        block.base = {b.r, b.g, b.b, 1.0f};
+        block.scattered = {sc.r, sc.g, sc.b, 0.0f};
+        block.sun = {static_cast<float>(sun.x), static_cast<float>(sun.y),
+                     static_cast<float>(sun.z), 0.0f};
+        SDL_BindGPUGraphicsPipeline(pass, background_pipeline_);
+        SDL_PushGPUVertexUniformData(commands, 0, &frame, sizeof frame);
+        SDL_PushGPUFragmentUniformData(commands, 0, &block, sizeof block);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    }
 
     // The haze, and the eye's height above its station.
     const world::Ecef eye_in_station =
@@ -671,9 +779,8 @@ void Renderer::render(const Camera& camera, std::span<const Draw> draws,
     }
     SDL_PushGPUFragmentUniformData(commands, 0, &haze_block, sizeof haze_block);
 
-    const Mat4f clip_from_camera = projection(
-        camera.vertical_fov_rad,
-        static_cast<double>(width_) / static_cast<double>(height_), camera.near_m);
+    const Mat4f clip_from_camera =
+        projection(camera.vertical_fov_rad, aspect, camera.near_m);
     const auto draw_all = [&](bool translucent) {
         SDL_GPUGraphicsPipeline* bound = nullptr;
         for (const Draw& draw : draws) {

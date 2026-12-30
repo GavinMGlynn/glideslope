@@ -29,13 +29,21 @@
 // eye and all the ground in view within the haze's layer. The reference's
 // ground then fades by Koschmieder's law into the haze's colour (gfx::Haze):
 // at a distance d, exp(-ln 20 d / V) of its contrast with the haze is left. The
-// sky is not compared - under haze it is no longer the clear sky's colour - and
-// nor is the skyline, which far ground and hazy sky need not show. The ground
+// skyline is not compared, which far ground and hazy sky need not show. The
 // must match the faded reference as closely as tinted ground matches the
 // clear one; all ground at V or beyond must be within 8 of the haze's colour
 // in every channel, at the 99th percentile - hidden; and ground within V/3,
 // which keeps over a third of its contrast, must differ from the haze by at
 // least 15 in some channel on average - seen.
+//
+// The sky above the skyline, in the open air (S of 1, no cloud above), is the
+// background gfx::Sky makes (gfx::background_through): the clear sky through
+// the haze within 4 km, lit along each pixel's ray as the haze is. Each pixel
+// of it whose eight neighbours are sky too must be within 8 of that in every
+// channel, at the 99th percentile; and held to the background unlit - one
+// colour from every side - it must not be, so the shot tests its light. At
+// least 1% of the frame must be such sky. Under cloud the sky is not compared:
+// what is seen there is the deck's base, drawn, not the background.
 //
 // The haze is lit (gfx::haze_light): its colour, seen along each pixel's ray,
 // is brighter towards the terrain's sun and dimmer away from it. `sunlit=S`
@@ -453,6 +461,20 @@ int main(int argc, char** argv) {
     haze.sunlit = sunlit;
     const auto unlit_bytes = bytes({unlit.r, unlit.g, unlit.b, 1.0f});
     std::vector<std::array<std::uint8_t, 3>> haze_here(ground_here.size());
+    // The sky behind the haze, in the open air, as gfx::Sky makes it; and the
+    // same unlit, one colour from every side.
+    const bool sky_compared = hazy && sunlit == 1.0;
+    glideslope::gfx::Background background;
+    std::array<std::uint8_t, 3> background_unlit{};
+    if (sky_compared) {
+        background = glideslope::gfx::background_through(haze, visibility, 0.0);
+        glideslope::gfx::Haze plain = haze;
+        plain.sun.reset();
+        const glideslope::gfx::Colour b =
+            glideslope::gfx::background_through(plain, visibility, 0.0).base;
+        background_unlit = bytes({b.r, b.g, b.b, 1.0f});
+    }
+    std::vector<std::array<std::uint8_t, 3>> sky_here(ground_here.size());
     const auto sky = bytes(
         {glideslope::gfx::sky.r, glideslope::gfx::sky.g, glideslope::gfx::sky.b, 1.0f});
     ImageryTiles imagery(cache);
@@ -474,6 +496,14 @@ int main(int argc, char** argv) {
                 const auto hit = cast(ground, region, camera.position, d, pixel);
                 const auto at = static_cast<std::size_t>(y * frame.width + x);
                 std::array<std::uint8_t, 3> rgb = sky;
+                if (sky_compared) {
+                    const glideslope::gfx::Colour b =
+                        glideslope::gfx::background_seen(background, d);
+                    sky_here[at] = bytes({b.r, b.g, b.b, 1.0f});
+                    if (!hit) {
+                        rgb = sky_here[at];
+                    }
+                }
                 if (hit) {
                     const Ecef up =
                         glideslope::gfx::up_at(hit->latitude_deg, hit->longitude_deg);
@@ -793,6 +823,59 @@ int main(int argc, char** argv) {
         hidden_and_seen = p99 <= 8 && near_mean >= 15.0;
     }
 
+    // The sky behind the haze, lit: away from the skyline, where every
+    // neighbour is sky too.
+    bool sky_lit = true;
+    if (sky_compared) {
+        std::vector<int> off_lit;
+        std::vector<int> off_unlit;
+        for (int y = 1; y + 1 < rows; ++y) {
+            for (int x = 1; x + 1 < frame.width; ++x) {
+                bool open = true;
+                for (int dy = -1; dy <= 1 && open; ++dy) {
+                    for (int dx = -1; dx <= 1 && open; ++dx) {
+                        open = ground_here[static_cast<std::size_t>((y + dy) * frame.width +
+                                                                    x + dx)] == 0;
+                    }
+                }
+                if (!open) {
+                    continue;
+                }
+                const auto i = static_cast<std::size_t>(y * frame.width + x);
+                const auto* f = &frame.rgba[i * 4];
+                int lit_off = 0;
+                int unlit_off = 0;
+                for (std::size_t c = 0; c < 3; ++c) {
+                    lit_off = std::max(lit_off, std::abs(static_cast<int>(f[c]) -
+                                                         static_cast<int>(sky_here[i][c])));
+                    unlit_off =
+                        std::max(unlit_off, std::abs(static_cast<int>(f[c]) -
+                                                     static_cast<int>(background_unlit[c])));
+                }
+                off_lit.push_back(lit_off);
+                off_unlit.push_back(unlit_off);
+            }
+        }
+        std::sort(off_lit.begin(), off_lit.end());
+        std::sort(off_unlit.begin(), off_unlit.end());
+        const int lit_p99 = off_lit.empty() ? 255 : off_lit[off_lit.size() * 99 / 100];
+        const int unlit_p99 =
+            off_unlit.empty() ? 0 : off_unlit[off_unlit.size() * 99 / 100];
+        std::printf("the sky behind the haze in %.1f%% of the frame (at least 1%%), the "
+                    "99th percentile %d from it lit (at most 8); held to it unlit "
+                    "instead, %d (over 8)\n",
+                    100.0 * static_cast<double>(off_lit.size()) / pixels, lit_p99,
+                    unlit_p99);
+        if (off_lit.size() < compared / 100) {
+            fail("the view is not a test of the sky behind the haze: too little of it");
+        }
+        if (unlit_p99 <= 8) {
+            fail("the view is not a test of the sky's light: lit, it is too near the "
+                 "unlit");
+        }
+        sky_lit = lit_p99 <= 8;
+    }
+
     if (ground_share < 0.1 || ground_share > 0.9) {
         fail("the view is not a test of anything: ground in " +
              std::to_string(100.0 * ground_share) + "% of it");
@@ -801,7 +884,7 @@ int main(int argc, char** argv) {
                                    skyline_worst <= tolerances.skyline &&
                                    agreement >= tolerances.agreement);
     if (!geometry || mean > tolerances.mean_difference ||
-        p95 > tolerances.p95_difference || !aligned || !hidden_and_seen) {
+        p95 > tolerances.p95_difference || !aligned || !hidden_and_seen || !sky_lit) {
         fail(std::string("the frame does not match the ") +
              (with_imagery ? "DEM and imagery" : "DEM") +
              " ray-cast from the same eye");

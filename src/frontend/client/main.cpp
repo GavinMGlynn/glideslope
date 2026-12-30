@@ -4363,7 +4363,7 @@ static int run_program(int argc, char** argv) {
             pass_part(pass_times.terrain);
             std::vector<glideslope::gfx::Draw> drawn = draws;
             glideslope::gfx::Haze haze;
-            glideslope::gfx::Colour background = glideslope::gfx::sky;
+            glideslope::gfx::Background background;
             {
                 const double sky_time_s =
                     flight ? flight->weather_time_s()

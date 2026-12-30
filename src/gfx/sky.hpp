@@ -67,6 +67,20 @@ inline constexpr double shaft_depth_m = 1000.0;
 double rain_extinction_per_m(const world::Falling& falling);
 double shaft_alpha(const world::Falling& falling);
 
+// **The sky behind the haze, lit.** Beyond everything drawn the eye sees the
+// clear sky through as much haze as lies within 4 km of it: of the sky's
+// colour, t = exp(-ln 20 x 4,000 / `visibility_m`) is left, and the rest is
+// the haze's, lit along each direction as the haze on the ground is
+// (haze_light): of its light, haze_scattered times its sunlit is the sun's,
+// scattered by the phase function, the rest the same from every side. Under
+// cloud all of that is greyed towards the cloud's base by the lowest deck
+// above's `cover`. So the Background's base is
+//   (1 - cover) ((1 - t) (1 - f) haze + t sky) + cover cloud_base,
+// and what it scatters (1 - cover) (1 - t) f haze, towards `haze.sun`.
+// Averaged over every direction it is the one colour the frame was cleared
+// to before.
+Background background_through(const Haze& haze, double visibility_m, double cover);
+
 class Sky {
 public:
     // The weather `metar` reports at `station`, its cloud drawn from `seed`
@@ -90,9 +104,9 @@ public:
 
     // The haze, and the colour behind everything, from where the camera is
     // at `time_s`: the sky seen through the haze within 4 km, greyed under
-    // cloud as much as the lowest deck above covers it.
+    // cloud as much as the lowest deck above covers it (background_through).
     Haze haze(const Camera& camera, double time_s) const;
-    Colour background(const Camera& camera, double time_s) const;
+    Background background(const Camera& camera, double time_s) const;
 
     // How far into cloud the camera is at `time_s`: 0 clear of it, 1 inside.
     double cloud_at(const Camera& camera, double time_s) const;
@@ -162,15 +176,16 @@ private:
 
 // **The haze and the colour behind everything, of several skies at once**,
 // each by its share, summing to 1: the extinctions (1 / visibility) and the
-// colours summed by share, and the haze's top too, as a height above sea
-// level - each sky's is above its own station - given from the station with
-// the largest share, whose frame it is.
+// colours summed by share - the background's base and what it scatters
+// alike, towards the largest share's sun - and the haze's top too, as a
+// height above sea level - each sky's is above its own station - given from
+// the station with the largest share, whose frame it is.
 struct SkyShare {
     Sky* sky = nullptr;
     double share = 0.0;
 };
 Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double time_s);
-Colour mixed_background(const std::vector<SkyShare>& skies, const Camera& camera,
-                        double time_s);
+Background mixed_background(const std::vector<SkyShare>& skies, const Camera& camera,
+                            double time_s);
 
 } // namespace glideslope::gfx
