@@ -182,8 +182,9 @@ public:
     // Draws one frame, from `camera`, into the offscreen target, and to the
     // window if there is one: over `background`, the opaque draws, then the
     // translucent ones, through `haze`. With no draws it is the background
-    // alone, lit per pixel if it is lit at all. `overlay`, if given, is in clip space and drawn over everything,
-    // with no depth test and no haze: the HUD.
+    // alone, lit per pixel if it is lit at all. `overlay`, if given, is in
+    // clip space and drawn over everything, with no depth test and no haze:
+    // the HUD.
     void render(const Camera& camera, std::span<const Draw> draws,
                 const Mesh* overlay = nullptr, const Haze& haze = {},
                 const Background& background = {});

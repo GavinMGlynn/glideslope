@@ -77,8 +77,9 @@ double shaft_alpha(const world::Falling& falling);
 // above's `cover`. So the Background's base is
 //   (1 - cover) ((1 - t) (1 - f) haze + t sky) + cover cloud_base,
 // and what it scatters (1 - cover) (1 - t) f haze, towards `haze.sun`.
-// Averaged over every direction it is the one colour the frame was cleared
-// to before.
+// Before each channel is clamped at 1, it averages over every direction to
+// the one colour the frame was cleared to before, since the phase function
+// averages 1.
 Background background_through(const Haze& haze, double visibility_m, double cover);
 
 class Sky {
