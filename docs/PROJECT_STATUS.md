@@ -785,10 +785,11 @@ are the risks the phase order is built around:
   the share (0.68 of the way at half), and the skies are not sorted among
   each other's sheets. Since 2026-12-28 the haze is lit by the terrain's
   fixed sun, north-west and 45 degrees up: brighter towards it, dimmer away,
-  and the cloud base's grey under overcast, the same from every side; but
-  the sky behind everything is still one colour, so away from the sun the
-  hazy ground meets a lighter sky at the skyline, and there is no time of
-  day. Rain and snow fall as streaks within 20 m of the eye. Since
+  and the cloud base's grey under overcast, the same from every side; and
+  since 2026-12-31 the sky behind the haze is lit the same way, per pixel,
+  so the hazy ground and the sky meet in one colour at the skyline, and the
+  sky round the sun is its scattered light, white. There is still no time
+  of day, and the cloud's own sheets and sides are not lit. Rain and snow fall as streaks within 20 m of the eye. Since
   2026-12-30 rain is seen from afar too: a shaft hangs below each edge of
   the lowest deck, as thick as the rain's intensity makes it (a quarter of
   what is behind hidden in light rain, four fifths in heavy). But an
