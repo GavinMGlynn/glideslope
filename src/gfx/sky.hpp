@@ -52,7 +52,7 @@ inline constexpr double in_cloud_visibility_m = 30.0;
 // for the rain's extinction s.
 //
 // The extinction is a power law in the rain's rate R, s = 0.3 R^0.63 per km,
-// R in mm/h: within what Montero-Martinez and Garcia-Garcia (2024,
+// R in mm/h: within what Montero-Martinez and Garcia-Garcia (2025,
 // Atmosfera 39, doi:10.20937/ATM.53491) give from Atlas (1953) and Miers
 // (1983) for rain from mixed-phase (Bergeron) cloud, its coefficient 0.25 to
 // 0.32 for widespread rain and its exponent 0.55 to 0.70. The rate is one for
