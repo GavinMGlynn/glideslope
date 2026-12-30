@@ -3,9 +3,9 @@
 // The renderer: one SDL_GPU device, over Vulkan, Direct3D 12 or Metal.
 //
 // It draws meshes placed on the Earth into an offscreen colour target with a
-// float depth buffer, over the sky's clear colour, blits that to the window if
-// there is one, and can read a frame back off the GPU. Positions are
-// camera-relative and depth is reversed; see gfx/scene.hpp.
+// float depth buffer, over the colour behind everything (Background), blits
+// that to the window if there is one, and can read a frame back off the GPU.
+// Positions are camera-relative and depth is reversed; see gfx/scene.hpp.
 
 #include "gfx/scene.hpp"
 
@@ -88,6 +88,28 @@ double haze_light(const Haze& haze, const world::Ecef& towards);
 // channel at most 1.
 Colour haze_seen(const Haze& haze, const world::Ecef& towards);
 
+// **The colour behind everything**, where no draw is: the sky through the
+// haze. Seen along a direction it is `base`, plus `scattered` times the haze's
+// phase function at the angle from `sun` (as haze_light's: Henyey and
+// Greenstein's, asymmetry haze_asymmetry, made to average 1 over every
+// direction), each channel at most 1. With no sun, or nothing scattered, it is
+// `base` from every side, and the frame is cleared to it; otherwise it is
+// drawn per pixel (shaders/background.frag). gfx::Sky makes one from its haze
+// (background_through, gfx/sky.hpp); the default is the clear sky.
+struct Background {
+    Colour base = sky;
+    Colour scattered{0.0f, 0.0f, 0.0f, 0.0f};
+    std::optional<world::Ecef> sun{};
+
+    Background() = default;
+    // One colour from every side; implicit, so a colour is a background.
+    Background(const Colour& colour) : base(colour) {}
+};
+
+// What `background` is seen as along `towards`, a unit vector in ECEF; the
+// shader works the same out per pixel.
+Colour background_seen(const Background& background, const world::Ecef& towards);
+
 using MeshId = std::size_t;
 using TextureId = std::size_t;
 
@@ -160,11 +182,11 @@ public:
     // Draws one frame, from `camera`, into the offscreen target, and to the
     // window if there is one: over `background`, the opaque draws, then the
     // translucent ones, through `haze`. With no draws it is the background
-    // alone. `overlay`, if given, is in clip space and drawn over everything,
+    // alone, lit per pixel if it is lit at all. `overlay`, if given, is in clip space and drawn over everything,
     // with no depth test and no haze: the HUD.
     void render(const Camera& camera, std::span<const Draw> draws,
                 const Mesh* overlay = nullptr, const Haze& haze = {},
-                const Colour& background = sky);
+                const Background& background = {});
 
     // The last frame rendered, read back from the GPU.
     Frame capture();
@@ -200,6 +222,8 @@ private:
     // The same, for a mesh lit as it is drawn: its normals a vertex each.
     SDL_GPUGraphicsPipeline* lit_pipeline_ = nullptr;
     SDL_GPUGraphicsPipeline* lit_translucent_pipeline_ = nullptr;
+    // The background, lit per pixel: one triangle over the frame, no depth.
+    SDL_GPUGraphicsPipeline* background_pipeline_ = nullptr;
     // One normal, of nothing, which an unlit mesh's pipeline reads for every
     // vertex (as the instance's): the shader's normal is there, unused.
     SDL_GPUBuffer* no_normal_ = nullptr;

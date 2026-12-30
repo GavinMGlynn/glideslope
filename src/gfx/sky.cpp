@@ -392,22 +392,44 @@ Haze Sky::haze_of(const Camera& camera, double time_s, bool grey) const {
     return h;
 }
 
-Colour Sky::background(const Camera& camera, double time_s) const {
+Background background_through(const Haze& haze, double visibility_m, double cover) {
+    const double clear = std::exp(-std::log(20.0) * 4000.0 / visibility_m);
+    const double f = haze.sun ? haze_scattered * haze.sunlit : 0.0;
+    const double hazy = (1.0 - clear) * (1.0 - cover);
+    const auto sum = [&](double c, double s, double b) {
+        return static_cast<float>(hazy * (1.0 - f) * c + clear * (1.0 - cover) * s +
+                                  cover * b);
+    };
+    const Colour& c = haze.colour;
+    Background out;
+    const auto d = [](float v) { return static_cast<double>(v); };
+    out.base = {sum(d(c.r), d(sky.r), d(cloud_base.r)), sum(d(c.g), d(sky.g), d(cloud_base.g)),
+                sum(d(c.b), d(sky.b), d(cloud_base.b)), 1.0f};
+    if (f > 0.0) {
+        const auto lit = [&](float v) {
+            return static_cast<float>(hazy * f * static_cast<double>(v));
+        };
+        out.scattered = {lit(c.r), lit(c.g), lit(c.b), 0.0f};
+        out.sun = haze.sun;
+    }
+    return out;
+}
+
+Background Sky::background(const Camera& camera, double time_s) const {
     // Not greyed by the decks above here as well as below.
     const Haze h = haze_of(camera, time_s, false);
     // The sky seen through as much haze as lies within 4 km of the eye.
     const double eye = local(camera).z;
     const double v = eye < haze_top_m_ ? h.below_m : h.above_m;
-    const Colour hazy = mix(h.colour, sky, std::exp(-std::log(20.0) * 4000.0 / v));
     // Under cloud, the sky beyond the decks' disc is as grey as the lowest deck
     // above is covered.
     const double at = height(camera);
     for (const world::CloudDeck& deck : decks_) {
         if (deck.base_m > at) {
-            return mix(hazy, cloud_base, deck.cover);
+            return background_through(h, v, deck.cover);
         }
     }
-    return hazy;
+    return background_through(h, v, 0.0);
 }
 
 void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
@@ -607,22 +629,31 @@ Haze mixed_haze(const std::vector<SkyShare>& skies, const Camera& camera, double
     return out;
 }
 
-Colour mixed_background(const std::vector<SkyShare>& skies, const Camera& camera,
-                        double time_s) {
+Background mixed_background(const std::vector<SkyShare>& skies, const Camera& camera,
+                            double time_s) {
     if (skies.empty()) {
-        return sky;
+        return {};
     }
-    float r = 0.0f;
-    float g = 0.0f;
-    float b = 0.0f;
+    Background out;
+    out.base = {0.0f, 0.0f, 0.0f, 1.0f};
+    double most = -1.0;
     for (const SkyShare& s : skies) {
-        const Colour c = s.sky->background(camera, time_s);
+        const Background b = s.sky->background(camera, time_s);
         const auto w = static_cast<float>(s.share);
-        r += w * c.r;
-        g += w * c.g;
-        b += w * c.b;
+        out.base.r += w * b.base.r;
+        out.base.g += w * b.base.g;
+        out.base.b += w * b.base.b;
+        out.scattered.r += w * b.scattered.r;
+        out.scattered.g += w * b.scattered.g;
+        out.scattered.b += w * b.scattered.b;
+        // Every sky's sun is the terrain's; the largest share's is taken, as
+        // mixed_haze takes its frame.
+        if (b.sun && s.share > most) {
+            out.sun = b.sun;
+            most = s.share;
+        }
     }
-    return {r, g, b, 1.0f};
+    return out;
 }
 
 } // namespace glideslope::gfx
