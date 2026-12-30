@@ -12,8 +12,11 @@
 # where it has a gap. Over thick cloud, from 30 m below the base, the frame
 # looking straight up is cloud and looking down is the ground; from 30 m above
 # the base, looking level, it is a whiteout. In the gap, from 30 m above the
-# base, looking up, it is clear sky. So the base is drawn within 30 m - 100 ft - of where the report puts it,
-# and broken: cloud and gaps where the deck has them.
+# base, looking up, the middle tenth of the frame - straight up - is clear
+# sky. So the base is drawn within 30 m - 100 ft - of where the report puts
+# it, and broken: cloud and gaps where the deck has them. (Every shot looking
+# up for clear sky judges its middle: towards its corners nearest the sun, 45
+# degrees up, the sky behind the haze is the sun's scattered light, white.)
 #
 # **Visibility.** A report of 3,000 m in mist, observed on Taranaki's eastern
 # slope, seen from 465 m above the slope looking down it: glideslope_terrain_
@@ -25,8 +28,12 @@
 # the sun, brighter than its colour there at the most, and everywhere
 # brighter than away from it. Under overcast at 5,000 ft the sun's light does
 # not reach it: down the slope again it is the cloud base's grey, lit the
-# same from every side, as the reference is with sunlit=0. Each frame held to the unlit haze - or under overcast
-# to the open air's - fails, so the shots tell them apart.
+# same from every side, as the reference is with sunlit=0. Each frame held
+# to the unlit haze - or under overcast to the open air's - fails, so the
+# shots tell them apart. In the open air the sky above the skyline is held to
+# the background gfx::Sky makes, lit along each pixel's direction as the haze
+# is (gfx::background_through): within 8 at the 99th percentile, and not so
+# held to it unlit.
 #
 # **Rain.** The same report in heavy rain, and dry: streaks, lighter than what
 # is behind them.
