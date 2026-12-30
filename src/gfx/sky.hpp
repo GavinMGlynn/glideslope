@@ -45,6 +45,28 @@ inline constexpr Colour in_cloud{0.78f, 0.79f, 0.81f, 1.0f};
 // Visibility inside cloud.
 inline constexpr double in_cloud_visibility_m = 30.0;
 
+// **Rain seen from afar**: below the lowest deck's sides, where it rains, a
+// shaft - an upright wall along the same outline, from the deck's base down
+// past the lowest ground, the terrain hiding what is below it. Its alpha is
+// what `shaft_depth_m` of rain hides of what is behind it, 1 - exp(-s d),
+// for the rain's extinction s.
+//
+// The extinction is a power law in the rain's rate R, s = 0.3 R^0.63 per km,
+// R in mm/h: within what Montero-Martinez and Garcia-Garcia (2024,
+// Atmosfera 39, doi:10.20937/ATM.53491) give from Atlas (1953) and Miers
+// (1983) for rain from mixed-phase (Bergeron) cloud, its coefficient 0.25 to
+// 0.32 for widespread rain and its exponent 0.55 to 0.70. The rate is one for
+// each intensity, a choice within the American Meteorological Society's
+// bands (light under 2.5 mm/h, moderate to 7.6, heavy over): 1 mm/h light, 5
+// moderate, 15 heavy. So rain's visibility, where 5% is left, is 10 km in
+// light rain, 3.6 km in moderate and 1.8 km in heavy. Drizzle and snow have
+// no shaft. The depth, 1,000 m, is a choice, standing for the rain between a
+// shaft's near wall and its far one.
+inline constexpr double shaft_depth_m = 1000.0;
+// Per metre; nothing for drizzle, snow or none.
+double rain_extinction_per_m(const world::Falling& falling);
+double shaft_alpha(const world::Falling& falling);
+
 class Sky {
 public:
     // The weather `metar` reports at `station`, its cloud drawn from `seed`
@@ -59,7 +81,8 @@ public:
 
     // Adds to `draws` what the weather shows from `camera` at simulation time
     // `time_s`: each deck's sides, opaque, then its sheets, farthest from the
-    // eye's height first, then any rain or snow. At an `opacity` under 1 - a
+    // eye's height first, then the rain shafts, then any rain or snow
+    // falling round the eye. At an `opacity` under 1 - a
     // report's share of the air while it blends (SkyShare) - all of it is faded
     // by that, the sides translucent too.
     void draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
@@ -127,6 +150,9 @@ private:
     std::vector<std::optional<MeshId>> sides_;
     // The middle of each side's foot, from its deck's base sheet's origin.
     std::vector<std::vector<world::Ecef>> side_middles_;
+    // The rain shafts below the lowest deck's sides: none where nothing
+    // falls, or it is not rain, or the deck has no edge within reach.
+    std::optional<MeshId> shafts_;
     std::vector<Sheet> sheets_; // two to a deck, base first
     std::vector<Placement> placements_;
     world::Falling falling_;

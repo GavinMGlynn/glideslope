@@ -4,6 +4,7 @@
 //   glideslope_sky_check FRAME.bmp cloud|sky centre
 //   glideslope_sky_check FRAME.bmp rain DRY.bmp
 //   glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp
+//   glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA
 //
 // FRAME is what `glideslope --screen terrain --imagery off --metar ... --shot`
 // wrote; the rows the DEM's notice is drawn on, along its bottom, are left
@@ -26,6 +27,13 @@
 //             colour to TO's FRAME's lies, 0 at FROM and 1 at TO; the median
 //             said, which must be strictly between - 0.05 to 0.95 - over at
 //             least half of the pixels: neither the one sky nor the other.
+//   shaft     a rain shaft over the middle tenth of the frame: at each of its
+//             pixels whose colour in DRY, the same view with nothing falling,
+//             is 30 or more from the cloud base's (gfx::cloud_base), how far
+//             FRAME's lies along the line from DRY's to the cloud base's, 0
+//             at DRY and 1 at the cloud base; the median, over at least half
+//             of those pixels, within 0.05 of ALPHA - the shaft's alpha, a
+//             wall of the base's colour laid over what is behind it.
 //
 // With `centre`, cloud and sky judge the middle tenth of the frame's width
 // and height alone, about the line of sight: what is straight ahead.
@@ -35,6 +43,7 @@
 
 #include "gfx/hud.hpp"
 #include "gfx/renderer.hpp"
+#include "gfx/sky.hpp"
 #include "world/dem.hpp"
 
 #include <SDL3/SDL.h>
@@ -91,15 +100,17 @@ int main(int argc, char** argv) {
     const std::string kind = argc >= 3 ? argv[2] : "";
     const bool rain = kind == "rain" && argc == 4;
     const bool between = kind == "between" && argc == 5;
+    const bool shaft = kind == "shaft" && argc == 5;
     const bool centre = argc == 4 && std::string(argv[3]) == "centre" &&
                         (kind == "cloud" || kind == "sky");
-    if (!rain && !centre && !between &&
+    if (!rain && !centre && !between && !shaft &&
         !(argc == 3 && (kind == "cloud" || kind == "sky" || kind == "whiteout" ||
                         kind == "ground"))) {
         std::fputs("usage: glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground\n"
                    "       glideslope_sky_check FRAME.bmp cloud|sky centre\n"
                    "       glideslope_sky_check FRAME.bmp rain DRY.bmp\n"
-                   "       glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp\n",
+                   "       glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp\n"
+                   "       glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA\n",
                    stderr);
         return 2;
     }
@@ -116,10 +127,11 @@ int main(int argc, char** argv) {
     }
     // The pixels judged: every one above the notice, or the middle tenth.
     std::vector<std::size_t> judged;
-    const int x0 = centre ? frame.width * 9 / 20 : 0;
-    const int x1 = centre ? frame.width * 11 / 20 : frame.width;
-    const int y0 = centre ? frame.height * 9 / 20 : 0;
-    const int y1 = centre ? std::min(rows, frame.height * 11 / 20) : rows;
+    const bool middle = centre || shaft;
+    const int x0 = middle ? frame.width * 9 / 20 : 0;
+    const int x1 = middle ? frame.width * 11 / 20 : frame.width;
+    const int y0 = middle ? frame.height * 9 / 20 : 0;
+    const int y1 = middle ? std::min(rows, frame.height * 11 / 20) : rows;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             judged.push_back(static_cast<std::size_t>(y * frame.width + x));
@@ -181,6 +193,48 @@ int main(int argc, char** argv) {
                     median[0], median[1], median[2], 100.0 * s);
         if (s < 0.99 || !grey(median.data())) {
             fail("the frame is not a whiteout");
+        }
+    } else if (shaft) {
+        const glideslope::gfx::Frame dry = load(argv[3]);
+        if (dry.width != frame.width || dry.height != frame.height) {
+            fail("the frames are not the same size");
+        }
+        char* end = nullptr;
+        const double alpha = std::strtod(argv[4], &end);
+        if (end == argv[4] || *end != '\0' || alpha < 0.0 || alpha > 1.0) {
+            fail(std::string("not an alpha: ") + argv[4], 2);
+        }
+        const glideslope::gfx::Colour base = glideslope::gfx::cloud_base;
+        const std::array<double, 3> to{static_cast<double>(base.r) * 255.0,
+                                       static_cast<double>(base.g) * 255.0,
+                                       static_cast<double>(base.b) * 255.0};
+        std::vector<double> along;
+        for (const std::size_t i : judged) {
+            double apart = 0.0;
+            double dot = 0.0;
+            for (std::size_t c = 0; c < 3; ++c) {
+                const double d = to[c] - dry.rgba[i * 4 + c];
+                apart += d * d;
+                dot += (frame.rgba[i * 4 + c] - dry.rgba[i * 4 + c]) * d;
+            }
+            if (apart >= 30.0 * 30.0) {
+                along.push_back(dot / apart);
+            }
+        }
+        if (along.size() * 2 < judged.size()) {
+            fail("what is behind is the cloud base's colour over most of the frame's middle");
+        }
+        std::nth_element(along.begin(), along.begin() + static_cast<long>(along.size() / 2),
+                         along.end());
+        const double median = along[along.size() / 2];
+        std::printf("a shaft: %.3f of the way from the dry frame to the cloud base's colour, "
+                    "the median over %.2f%% of the frame's middle (%.3f to %.3f)\n",
+                    median,
+                    100.0 * static_cast<double>(along.size()) /
+                        static_cast<double>(judged.size()),
+                    alpha - 0.05, alpha + 0.05);
+        if (std::abs(median - alpha) > 0.05) {
+            fail("the frame does not show the rain shaft's alpha");
         }
     } else if (between) {
         const glideslope::gfx::Frame from = load(argv[3]);

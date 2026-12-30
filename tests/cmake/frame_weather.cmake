@@ -4,7 +4,7 @@
 #   cmake -DPROGRAM=<glideslope> -DCLI=<glideslope_cli>
 #         -DSKY=<glideslope_sky_check> -DTERRAIN=<glideslope_terrain_check>
 #         -DDRIVER=<driver> -DWORK=<dir> -DCACHE=<downloads dir> -DDATA=<data dir>
-#         [-DPART=drift|side|cumulonimbus|blend] -P frame_weather.cmake
+#         [-DPART=drift|side|shaft|cumulonimbus|blend] -P frame_weather.cmake
 #
 # **Cloud.** A report of broken cloud at 1,500 ft, observed at Hawera on the
 # Taranaki plain. `glideslope_cli sky` gives the deck's base from the DEM's
@@ -57,6 +57,15 @@
 # shot the client says the cloud's density at the middle of every side within
 # 20 km, from where each is drawn: 5th to 95th percentile within 0.3 to 0.7,
 # the median within 0.45 to 0.55, so the sides stand at the cloud's edge.
+# **Rain shafts** (`-DPART=shaft`, this alone): from the side's gap 100 m below the base,
+# looking down at the ground 250 m past the cloud's edge, the shaft under
+# the cloud lies over it. The same report in light, moderate and heavy rain,
+# in drizzle and in snow, is held to it dry (glideslope_sky_check shaft): the
+# middle tenth of the frame is the shaft's alpha of the way from the dry
+# frame's colour to the cloud base's - 0.259, 0.563 and 0.808, the
+# extinction 0.3 R^0.63 per km through 1,000 m at 1, 5 and 15 mm/h (gfx/
+# sky.hpp) - within 0.05; in drizzle and snow, none. And heavy rain again
+# 3,000 s on: the shafts carried with the sides.
 #
 # **Cumulonimbus** (`-DPART=cumulonimbus`, this alone). A few cumulonimbus
 # at 3,000 ft, its tower 0.188 of the sky to the anvil's base at 8,300 m
@@ -291,7 +300,7 @@ if(PART STREQUAL "cumulonimbus")
   judge(no-anvil sky centre)
   return()
 endif()
-if(PART STREQUAL "side")
+if(PART STREQUAL "side" OR PART STREQUAL "shaft")
   # Level, from a gap at the deck's middle height, at a cloud 400 to 900 m off:
   # its side, where between the sheets alone the line of sight would pass
   # through to the distance. And up past where its top is, from the same
@@ -331,30 +340,59 @@ if(PART STREQUAL "side")
       set(_into "${CMAKE_MATCH_2}")
       set(_past "${CMAKE_MATCH_3}")
       message(STATUS "${_seconds} s on, beside at ${_beside}, cloud from ${CMAKE_MATCH_4} m")
-      shoot(side-${_seconds} "${_beside},${_middle}" "${_into},${_middle}" "${_broken}"
-            ${_at_station} ${_later})
-      judge(side-${_seconds} cloud centre)
-      # Where the sides stand: at the cloud's edge, as the sheets draw it.
-      if(NOT _said_side-${_seconds} MATCHES "([0-9]+) of the cloud's sides within 20 km, the cloud's density at their middles ([01])\\.([0-9][0-9][0-9]) to ([01])\\.([0-9][0-9][0-9]) \\(5th to 95th percentile\\), median ([01])\\.([0-9][0-9][0-9])")
-          message(FATAL_ERROR "${_seconds} s on, the shot did not say where the cloud's "
-                              "sides stand:\n${_said_side-${_seconds}}")
+      if(PART STREQUAL "side")
+          shoot(side-${_seconds} "${_beside},${_middle}" "${_into},${_middle}" "${_broken}"
+                ${_at_station} ${_later})
+          judge(side-${_seconds} cloud centre)
+          # Where the sides stand: at the cloud's edge, as the sheets draw it.
+          if(NOT _said_side-${_seconds} MATCHES "([0-9]+) of the cloud's sides within 20 km, the cloud's density at their middles ([01])\\.([0-9][0-9][0-9]) to ([01])\\.([0-9][0-9][0-9]) \\(5th to 95th percentile\\), median ([01])\\.([0-9][0-9][0-9])")
+              message(FATAL_ERROR "${_seconds} s on, the shot did not say where the cloud's "
+                                  "sides stand:\n${_said_side-${_seconds}}")
+          endif()
+          set(_sides ${CMAKE_MATCH_1})
+          math(EXPR _low "${CMAKE_MATCH_2} * 1000 + 1${CMAKE_MATCH_3} - 1000")
+          math(EXPR _high "${CMAKE_MATCH_4} * 1000 + 1${CMAKE_MATCH_5} - 1000")
+          math(EXPR _median "${CMAKE_MATCH_6} * 1000 + 1${CMAKE_MATCH_7} - 1000")
+          message(STATUS "${_seconds} s on, ${_sides} sides within 20 km: the cloud's density at "
+                         "their middles ${_low} to ${_high} thousandths, median ${_median}")
+          if(_sides LESS 100 OR _low LESS 300 OR _high GREATER 700 OR _median LESS 450 OR
+             _median GREATER 550)
+              message(FATAL_ERROR "${_seconds} s on, the cloud's sides are not at its edge: "
+                                  "${_sides} within 20 km (100 at least), its density at their "
+                                  "middles ${_low} to ${_high} thousandths (within 300 to 700), "
+                                  "median ${_median} (within 450 to 550)")
+          endif()
+          shoot(over-side-${_seconds} "${_beside},${_middle}" "${_past},${_top}" "${_broken}"
+                ${_at_station} ${_later})
+          judge(over-side-${_seconds} sky centre)
+          continue()
       endif()
-      set(_sides ${CMAKE_MATCH_1})
-      math(EXPR _low "${CMAKE_MATCH_2} * 1000 + 1${CMAKE_MATCH_3} - 1000")
-      math(EXPR _high "${CMAKE_MATCH_4} * 1000 + 1${CMAKE_MATCH_5} - 1000")
-      math(EXPR _median "${CMAKE_MATCH_6} * 1000 + 1${CMAKE_MATCH_7} - 1000")
-      message(STATUS "${_seconds} s on, ${_sides} sides within 20 km: the cloud's density at "
-                     "their middles ${_low} to ${_high} thousandths, median ${_median}")
-      if(_sides LESS 100 OR _low LESS 300 OR _high GREATER 700 OR _median LESS 450 OR
-         _median GREATER 550)
-          message(FATAL_ERROR "${_seconds} s on, the cloud's sides are not at its edge: "
-                              "${_sides} within 20 km (100 at least), its density at their "
-                              "middles ${_low} to ${_high} thousandths (within 300 to 700), "
-                              "median ${_median} (within 450 to 550)")
+      # Rain shafts: from 100 m below the base, down at the ground 250 m past
+      # the cloud's edge, through the shaft under it. Each report the same
+      # but for what falls, held to the dry: in rain the shaft's alpha,
+      # 1 - exp(-0.3 R^0.63) at R of 1, 5 and 15 mm/h; drizzle and snow none.
+      math(EXPR _shaft_eye_mm "${_base} - 100000")
+      metres(${_shaft_eye_mm} _shaft_eye)
+      metres(${_ground} _ground_text)
+      if(_seconds EQUAL 0)
+          set(_falls "light:-RA :0.259" "moderate:RA :0.563" "heavy:+RA :0.808"
+                     "drizzle:DZ :0" "snow:SN :0")
+      else()
+          set(_falls "heavy:+RA :0.808")
       endif()
-      shoot(over-side-${_seconds} "${_beside},${_middle}" "${_past},${_top}" "${_broken}"
-            ${_at_station} ${_later})
-      judge(over-side-${_seconds} sky centre)
+      shoot(shaft-dry-${_seconds} "${_beside},${_shaft_eye}" "${_into},${_ground_text}"
+            "${_broken}" ${_at_station} ${_later})
+      foreach(_fall IN LISTS _falls)
+          string(REPLACE ":" ";" _fall "${_fall}")
+          list(GET _fall 0 _name)
+          list(GET _fall 1 _what)
+          list(GET _fall 2 _alpha)
+          string(REPLACE "9999 " "9999 ${_what}" _report "${_broken}")
+          shoot(shaft-${_name}-${_seconds} "${_beside},${_shaft_eye}" "${_into},${_ground_text}"
+                "${_report}" ${_at_station} ${_later})
+          judge(shaft-${_name}-${_seconds} shaft "${WORK}/weather-shaft-dry-${_seconds}-${DRIVER}.bmp"
+                ${_alpha})
+      endforeach()
   endforeach()
   return()
 endif()

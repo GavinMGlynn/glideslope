@@ -1829,7 +1829,7 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **The lessons-screen test comes back to pull requests**: on CI the
       scripted pilot flying her turns well was debriefed to hold her bank
       steadier, three times (2026-12-25), so it runs nightly
-      only. *Verification: it passes seven nights in a row and moves back,
+      only; again on main's Windows debug on 2026-12-29. *Verification: it passes seven nights in a row and moves back,
       or its cause is named and fixed.*
 - [ ] **The quit-mid-refresh tests come back to pull requests**: on CI's
       runners a quit during a refused or stalled weather refresh ended more
@@ -1840,7 +1840,8 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
 - [ ] **The HTTPS redirect test comes back to pull requests**: github.com
       answered its fetch with 429 Too Many Requests on CI's macOS twice
       (2026-12-25), so it runs nightly only; and again on main's macOS debug
-      that evening, and on 2026-12-27 (run 52102802703: 429). *Verification: it passes seven
+      that evening, on 2026-12-27 (run 52102802703: 429), and on 12-28 and
+      12-29 (429). *Verification: it passes seven
       nights in a row and moves back, or it fetches its redirect from a host
       that does not throttle CI's runners.*
 - [x] **A client joining an F-35B on her key is told her brakes and her held
@@ -3322,9 +3323,11 @@ downloads and a server for anyone: the first goal's world, widened.
       level from a gap; cumulonimbus towers into an anvil, seen overhead
       where its tower is not, since 2026-12-26; the sky blends between reports
       and stations as the air does since 2026-12-27; the haze is lit by the
-      sun, brighter towards it and grey under overcast, since 2026-12-28.
-      Still slab-sided, not rounded; the sky behind the haze unlit; rain
-      within 20 m.
+      sun, brighter towards it and grey under overcast, since 2026-12-28;
+      rain is seen from afar as shafts under the lowest deck's edges, as
+      thick as its intensity makes them, since 2026-12-30 (under overcast,
+      the report's haze). Still slab-sided, not rounded; the sky behind
+      the haze unlit.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*

@@ -776,7 +776,8 @@ are the risks the phase order is built around:
   (since 2026-12-26) towers to 2,700 m under the tropopause in cells about as
   wide as they are deep, and spreads there into an anvil that is over all of
   its tower and past it; but its towers are the same slabs, the anvil is
-  not drawn spreading downwind, and nothing flashes or rains under it.
+  not drawn spreading downwind, nothing flashes, and it rains under it
+  only where it is the lowest deck.
   Since 2026-12-27 the sky blends as the air does: each report's sky is
   drawn at its share of the air - a new report over the flight's five
   minutes, and stations across their 20 km band - with the haze mixed by the
@@ -787,7 +788,12 @@ are the risks the phase order is built around:
   and the cloud base's grey under overcast, the same from every side; but
   the sky behind everything is still one colour, so away from the sun the
   hazy ground meets a lighter sky at the skyline, and there is no time of
-  day. Rain and snow fall only within 20 m of the eye. All of it is
+  day. Rain and snow fall as streaks within 20 m of the eye. Since
+  2026-12-30 rain is seen from afar too: a shaft hangs below each edge of
+  the lowest deck, as thick as the rain's intensity makes it (a quarter of
+  what is behind hidden in light rain, four fifths in heavy). But an
+  overcast deck has no edges, so no shafts; drizzle and snow have none; and
+  a shaft is a hard-edged wall, the same thickness top to foot. All of it is
   a tail in `COMPLETION_PLAN.md`, "weather seen as it is".
 - **Thermals do not know the ground.** They rise as strongly over the sea as
   over a sunlit field, and the terrain's lift is linear theory seen along the
