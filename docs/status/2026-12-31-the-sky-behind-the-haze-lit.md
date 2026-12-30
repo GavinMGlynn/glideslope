@@ -33,8 +33,9 @@ The item stays open:
     of the lowest deck above, as before.
   - So the base is (1 - cover) ((1 - t) (1 - f) haze + t sky) + cover
     cloud_base, and what it scatters is (1 - cover) (1 - t) f haze.
-  - Averaged over every direction it is the colour the frame was cleared to
-    before. Towards the sun the phase function is 18.9, so the sky round
+  - Before each channel is clamped at 1, it averages over every direction
+    to the colour the frame was cleared to before, since the phase function
+    averages 1. That is the algebra; no test measures the average. Towards the sun the phase function is 18.9, so the sky round
     the sun is white; at right angles to it, 0.28.
 - **Several skies at once** (`gfx::mixed_background`): the base and what is
   scattered are each summed by share, towards the largest share's sun.
@@ -65,7 +66,8 @@ Each was seen failing on a deliberate bug, then reverted:
 - **Up the frame flipped alone**: 105 towards the sun. Away from it the
   shot is nearly symmetric about the sun's plane and the flip is 2, so only
   the sunward shot tells the frame's up from its down. That sign is the one
-  the GPU backends differ in.
+  the GPU backends differ in. The bugs were seen on Vulkan; the test passed
+  on Windows on Direct3D 12 as well as Vulkan, and Metal is CI's.
 
 **Four judges of clear sky looking up now judge the frame's middle tenth**
 (`sky centre`): the gap's, the drift's two, and the blend's clear report
@@ -75,7 +77,8 @@ sun's scattered light, white, and so not "blue 60 above red". Each shot
 claims only that straight up is clear, which is the middle of its frame.
 
 The weather and sky tests on Vulkan passed; the three with the judges
-changed passed again after the change.
+changed passed again after the change, and on Windows passed 7 of 7 on
+Direct3D 12 and Vulkan.
 
 ## Not shown
 
