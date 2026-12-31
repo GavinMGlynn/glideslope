@@ -804,8 +804,12 @@ are the risks the phase order is built around:
   in heavy). But an overcast deck has no edges, so no shafts; drizzle and
   snow have none; and a shaft is a hard-edged wall, the same thickness top
   to foot.
-- **Thermals do not know the ground.** They rise as strongly over the sea as
-  over a sunlit field, and the terrain's lift is linear theory seen along the
+- **Thermals know only land from water.** Since 2027-01-01 none rises from
+  open water, the sea or a lake in the Copernicus water body mask, and the
+  sink between them thins with them, so over the open sea the air neither
+  rises nor sinks. Over land they rise as strongly from a forest as from a
+  sunlit field. A mask that arrives in flight steps the air, where the
+  terrain's lift fades in. The terrain's lift is linear theory seen along the
   wind only: no rotor, and no lee waves trapped under a stable layer. A tail
   in `COMPLETION_PLAN.md`.
 - **Weather is the nearer station's where asked for.** A server, or the

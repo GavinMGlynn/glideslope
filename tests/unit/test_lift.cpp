@@ -1096,3 +1096,138 @@ GLIDESLOPE_TEST(ground_arriving_in_flight_comes_in_over_seconds_and_steps_the_wi
     }
     check(flown == 6u * 7200u, "six flights of 7,200 steps, " + std::to_string(flown));
 }
+
+// **Thermals rise only from land.** A coast running north and south through
+// the pattern's origin, the sea east of it, and the wind carrying the
+// thermals 3 m/s out to sea. Over every point 20 m apart in a block of air
+// three cells square, at heights from a tenth to nine tenths of the layer,
+// every five minutes for an hour:
+// - **far out at sea** - farther than a thermal is carried in its life, and
+//   than its cell reaches - the air neither rises nor sinks: exactly none;
+// - **far inland** it is the thermals' air without the coast, exactly;
+// - **between them**, out to sea, thermals that rose from the coast are
+//   carried on, and some air rises;
+// and walking across the coast in metre steps, and standing over it a second
+// at a time, the air steps no more than the thermals' own bound
+// (a_thermal_grows_lives_and_fades...): the sink between thermals eases out
+// to sea with them.
+GLIDESLOPE_TEST(thermals_rise_only_from_land_and_across_the_coast_the_air_steps_nothing) {
+    using glideslope::world::thermal_spacing_m;
+    using glideslope::world::thermal_updraught;
+    const std::uint64_t seed = 0xc0a57;
+    const double spacing = thermal_spacing_m(allens);
+    constexpr double drift = 3.0;
+    constexpr double life_s = 1200.0;
+    glideslope::world::ThermalFeet feet;
+    feet.land = [](double east_m, double) { return east_m < 0.0; };
+    feet.drift_east_mps = drift;
+    // Where the pattern is, over a place `east` metres from the coast, at a time.
+    const auto at = [&](double east, double north, double z, double time_s) {
+        return Enu{east - drift * time_s, north, z};
+    };
+    const double carried = drift * life_s + 2.0 * spacing;
+    const double block = 3.0 * spacing;
+    int at_sea = 0;
+    int inland = 0;
+    int between = 0;
+    int rising_between = 0;
+    double most_at_sea = 0.0;
+    double most_inland = 0.0;
+    for (double time_s = 0.0; time_s <= 3600.0; time_s += 300.0) {
+        for (const double ratio : {0.1, 0.3, 0.5, 0.7, 0.9}) {
+            const double z = ratio * allens.depth_m;
+            for (double north = 0.0; north < block; north += 20.0) {
+                for (double e = 0.0; e < block; e += 20.0) {
+                    const Enu sea = at(carried + 100.0 + e, north, z, time_s);
+                    most_at_sea = std::max(
+                        most_at_sea, std::abs(thermal_updraught(seed, allens, sea, time_s, feet)));
+                    ++at_sea;
+                    const Enu land = at(-2.0 * spacing - 100.0 - e, north, z, time_s);
+                    most_inland = std::max(
+                        most_inland,
+                        std::abs(thermal_updraught(seed, allens, land, time_s, feet) -
+                                 thermal_updraught(seed, allens, land, time_s)));
+                    ++inland;
+                    const Enu off = at(200.0 + e, north, z, time_s);
+                    rising_between +=
+                        thermal_updraught(seed, allens, off, time_s, feet) > 0.5 ? 1 : 0;
+                    ++between;
+                }
+            }
+        }
+    }
+    // 13 moments, 5 heights, and a block 3 cells square in 20 m steps.
+    const int across = static_cast<int>(std::ceil(block / 20.0));
+    const int expected = 13 * 5 * across * across;
+    check(at_sea == expected && inland == expected && between == expected,
+          "every point of each block was asked of: " + std::to_string(at_sea) + ", " +
+              std::to_string(inland) + " and " + std::to_string(between) + " of " +
+              std::to_string(expected));
+    check(most_at_sea == 0.0, "far out at sea the air neither rises nor sinks: at most " +
+                                  std::to_string(most_at_sea) + " m/s");
+    check(most_inland == 0.0, "far inland it is the thermals' air without the coast: " +
+                                  std::to_string(most_inland) + " m/s apart at most");
+    check(rising_between > expected / 100,
+          "just out to sea thermals carried off the coast still rise: " +
+              std::to_string(rising_between) + " points over 0.5 m/s");
+
+    // Across the coast, a metre at a time, and over it a second at a time.
+    double most_step = 0.0;
+    long steps = 0;
+    for (const double time_s : {300.0, 900.0, 1500.0}) {
+        for (const double north : {0.0, 0.37 * spacing, 1.61 * spacing}) {
+            const double z = 0.4 * allens.depth_m;
+            double last = thermal_updraught(seed, allens, at(-carried, north, z, time_s),
+                                            time_s, feet);
+            for (double e = -carried + 1.0; e <= carried; e += 1.0) {
+                const double w =
+                    thermal_updraught(seed, allens, at(e, north, z, time_s), time_s, feet);
+                most_step = std::max(most_step, std::abs(w - last));
+                last = w;
+                ++steps;
+            }
+        }
+    }
+    // Over it a second at a time, with no drift, so that what changes is the
+    // thermals' lives and the sink's easing alone - the coast through a cell,
+    // so that one generation of its thermals rises from land and the next
+    // may not: held to the same walk with no coast, whose air changes only
+    // with the lives. Every point 0.1 of a cell apart over four cells across
+    // the coast and three along it, for a thermal's whole life and more.
+    glideslope::world::ThermalFeet still;
+    const double coast = 0.37 * spacing;
+    still.land = [coast](double east_m, double) { return east_m < coast; };
+    double most_tick = 0.0;
+    double most_tick_plain = 0.0;
+    long ticks = 0;
+    for (int i = -20; i <= 20; ++i) {
+        for (int j = 0; j <= 30; ++j) {
+            const Enu p{0.1 * i * spacing, 0.1 * j * spacing, 0.4 * allens.depth_m};
+            double last = thermal_updraught(seed, allens, p, 0.0, still);
+            double last_plain = thermal_updraught(seed, allens, p, 0.0);
+            for (double time_s = 1.0; time_s <= 1500.0; time_s += 1.0) {
+                const double w = thermal_updraught(seed, allens, p, time_s, still);
+                const double plain = thermal_updraught(seed, allens, p, time_s);
+                most_tick = std::max(most_tick, std::abs(w - last));
+                most_tick_plain = std::max(most_tick_plain, std::abs(plain - last_plain));
+                last = w;
+                last_plain = plain;
+                ++ticks;
+            }
+        }
+    }
+    check(steps > 3L * 3L * 2L * 3600L && ticks == 41L * 31L * 1500L,
+          "the walks were walked: " + std::to_string(steps) + " metres and " +
+              std::to_string(ticks) + " seconds");
+    check(most_step < 0.1, "across the coast the air changes by under 0.1 m/s a metre: " +
+                               std::to_string(most_step));
+    std::printf("  at sea %.3g m/s at most; inland %.3g apart; %d of %d just offshore over "
+                "0.5 m/s; across the coast %.4f m/s a metre; %.4f a second (%.4f with no "
+                "coast)\n",
+                most_at_sea, most_inland, rising_between, expected, most_step, most_tick,
+                most_tick_plain);
+    check(most_tick < most_tick_plain + 0.005,
+          "over it, by no more a second than the thermals' lives change it with no "
+          "coast, and 0.005 m/s: " +
+              std::to_string(most_tick) + " against " + std::to_string(most_tick_plain));
+}

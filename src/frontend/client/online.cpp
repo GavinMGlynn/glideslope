@@ -408,7 +408,8 @@ void Online::hear(Flight& flight) {
                 // flight flies it on its own clock.
                 air_geoid_ = flight.geoid();
                 server_air_ = std::make_shared<frontend::HeardAir>(
-                    air_geoid_.get(), flight.air_ground(), [this] { return session_now_s_; });
+                    air_geoid_.get(), flight.air_ground(), [this] { return session_now_s_; },
+                    flight.air_water());
             }
             std::string why;
             const bool taken = server_air_->said(said, &why);

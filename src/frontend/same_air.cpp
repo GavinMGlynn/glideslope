@@ -344,7 +344,7 @@ bool HeardAir::heard(const net::Weather& weather, const std::optional<net::Weath
         return true;
     }
     if (!slots_) {
-        slots_ = std::make_shared<world::StationSlots>(geoid_, ground_);
+        slots_ = std::make_shared<world::StationSlots>(geoid_, ground_, water_);
         air_ = std::make_shared<SessionClocked>(slots_, clock_);
     }
     changed_at_s_[weather.station] = weather.changed_at_s;
@@ -412,6 +412,22 @@ world::GroundAt air_ground(const std::shared_ptr<world::CollisionGround>& collis
             throw world::GroundNotHad("the ground's tiles there are being fetched");
         }
         return ground->height_above_geoid(lat, lon);
+    };
+}
+
+world::WaterAt air_water(const std::shared_ptr<world::CollisionGround>& collision,
+                         std::shared_ptr<world::TilesAhead> ahead,
+                         const world::Geoid* geoid) {
+    const std::shared_ptr<const world::RunwaySurfaces> runways(collision,
+                                                               &collision->runways());
+    auto ground = std::make_shared<world::CollisionGround>(
+        std::make_shared<world::Dem>(ahead->coverage(), *ahead, geoid), runways);
+    return [ground = std::move(ground), ahead = std::move(ahead)](double lat, double lon) {
+        if (!ahead->water_had(lat, lon)) {
+            throw world::GroundNotHad("the ground's water mask there is being fetched");
+        }
+        const world::Water w = ground->water(lat, lon);
+        return w == world::Water::ocean || w == world::Water::lake;
     };
 }
 

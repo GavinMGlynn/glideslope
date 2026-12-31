@@ -214,6 +214,12 @@ Lift lift_of(const WeatherReport& report);
 // The ground's height above sea level at a place, for the air over it.
 using GroundAt = std::function<double(double latitude_deg, double longitude_deg)>;
 
+// **Whether a place is open water** - the sea, or a lake - for the thermals
+// that rise only from land (world/lift.hpp, ThermalFeet). Throws
+// std::runtime_error where that is not known yet, and the place is taken as
+// land until it is.
+using WaterAt = std::function<bool(double latitude_deg, double longitude_deg)>;
+
 // The air's motion a report describes at a place and time beyond its mean
 // wind - reported wind shear, microbursts, gusts and turbulence
 // (world/air_motion.hpp), thermals and the terrain's lift (world/lift.hpp) -
@@ -239,7 +245,8 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
                                 const GroundAt& ground, sim::Conditions mean,
                                 double latitude_deg, double longitude_deg,
                                 double height_msl_m, double time_s,
-                                GroundLift* ground_lift = nullptr);
+                                GroundLift* ground_lift = nullptr,
+                                const WaterAt& water = {});
 
 // A station's weather now: its latest METAR, and Open-Meteo's winds aloft over
 // it for the hour `time` ("YYYY-MM-DDTHH:00", UTC). Throws as fetch_metar and
@@ -306,9 +313,10 @@ public:
     // client to fly it again.
     // `changed_at_s` is when it took over, which nothing flown depends on
     // until a new report blends in from it: what is said of it
-    // (changed_at_s).
+    // (changed_at_s). `water` says where thermals do not rise from; without
+    // it they rise from everywhere.
     ReportedWeather(WeatherReport report, const Geoid* geoid, double blend_seconds,
-                    GroundAt ground = {}, double changed_at_s = 0.0);
+                    GroundAt ground = {}, double changed_at_s = 0.0, WaterAt water = {});
 
     // A new report, blending in from simulation time `now_s`.
     void update(WeatherReport report, double now_s);
@@ -406,6 +414,7 @@ private:
     WeatherReport current_;
     Lift current_lift_;
     GroundAt ground_;
+    WaterAt water_;
     // The ground's lift over `ground_`, shared with what it blends from.
     std::shared_ptr<GroundLift> ground_lift_;
     double changed_at_s_ = 0.0;
@@ -499,8 +508,9 @@ inline constexpr std::size_t most_stations = 32;
 // as a first report is.
 class StationSlots : public sim::Weather {
 public:
-    explicit StationSlots(const Geoid* geoid, GroundAt ground = {})
-        : geoid_(geoid), ground_(std::move(ground)), air_(std::make_shared<Stations>()) {
+    explicit StationSlots(const Geoid* geoid, GroundAt ground = {}, WaterAt water = {})
+        : geoid_(geoid), ground_(std::move(ground)), water_(std::move(water)),
+          air_(std::make_shared<Stations>()) {
         air_->stations = std::make_shared<StationsWeather>(std::vector<std::shared_ptr<ReportedWeather>>{});
     }
 
@@ -561,6 +571,7 @@ public:
 private:
     const Geoid* geoid_;
     GroundAt ground_;
+    WaterAt water_;
     std::vector<std::shared_ptr<ReportedWeather>> slots_;
     std::shared_ptr<Stations> air_;
     double set_changed_at_s_ = -std::numeric_limits<double>::infinity();

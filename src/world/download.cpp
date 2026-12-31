@@ -487,6 +487,24 @@ bool DownloadedTiles::cached(DemDataset dataset, DemCell cell) const {
     return there(path_of(dataset, dem_tile_name(dataset, cell)));
 }
 
+bool DownloadedTiles::water_mask_cached(DemDataset dataset, DemCell cell) const {
+    return there(path_of(dataset, dem_water_mask_name(dataset, cell)));
+}
+
+std::shared_ptr<const ByteSource>
+DownloadedTiles::open_cached_water_mask(DemDataset dataset, DemCell cell) const {
+    const std::filesystem::path path =
+        path_of(dataset, dem_water_mask_name(dataset, cell));
+    if (!there(path)) {
+        throw DemError(path.string() + " is not in the cache");
+    }
+    try {
+        return std::make_shared<FileSource>(path);
+    } catch (const ByteSourceError& e) {
+        throw DemError(e.what());
+    }
+}
+
 std::shared_ptr<const ByteSource> DownloadedTiles::open_cached(DemDataset dataset,
                                                                DemCell cell) const {
     const std::filesystem::path path = path_of(dataset, dem_tile_name(dataset, cell));
@@ -536,9 +554,23 @@ int TilesAhead::failed() const {
     return failed_;
 }
 
+int TilesAhead::water_fetched() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return water_fetched_;
+}
+
+int TilesAhead::water_failed() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return water_failed_;
+}
+
 int TilesAhead::waiting() const {
     const std::lock_guard<std::mutex> lock(mutex_);
-    return static_cast<int>(pending_.size());
+    int heights = 0;
+    for (const auto& [key, pending] : pending_) {
+        heights += std::get<2>(key) ? 0 : 1;
+    }
+    return heights;
 }
 
 double TilesAhead::fetching_s() const {
@@ -556,7 +588,7 @@ bool TilesAhead::cell_had(DemCell cell) {
     // corner about every aircraft at every step.
     {
         const std::lock_guard<std::mutex> lock(mutex_);
-        if (not_yet(key)) {
+        if (not_yet({cell.latitude, cell.longitude, false})) {
             return false;
         }
     }
@@ -569,7 +601,7 @@ bool TilesAhead::cell_had(DemCell cell) {
     return false;
 }
 
-bool TilesAhead::not_yet(const std::pair<int, int>& key) const {
+bool TilesAhead::not_yet(const Key& key) const {
     if (pending_.contains(key)) {
         return true;
     }
@@ -577,14 +609,14 @@ bool TilesAhead::not_yet(const std::pair<int, int>& key) const {
     return failed != failed_at_.end() && now_() - failed->second < std::chrono::minutes(1);
 }
 
-void TilesAhead::ask(DemCell cell) {
-    const std::pair<int, int> key{cell.latitude, cell.longitude};
+void TilesAhead::ask(DemCell cell, bool water) {
+    const Key key{cell.latitude, cell.longitude, water};
     const std::lock_guard<std::mutex> lock(mutex_);
     if (not_yet(key)) {
         return;
     }
     pending_[key] = true;
-    asked_.push_back(cell);
+    asked_.push_back({cell, water});
     wake_.notify_one();
 }
 
@@ -592,15 +624,51 @@ std::shared_ptr<const ByteSource> TilesAhead::open(DemDataset dataset, DemCell c
     return look_.open_cached(dataset, cell);
 }
 
-std::shared_ptr<const ByteSource> TilesAhead::open_water_mask(DemDataset, DemCell) {
-    throw DemError("the air's ground reads no water mask");
+std::shared_ptr<const ByteSource> TilesAhead::open_water_mask(DemDataset dataset,
+                                                              DemCell cell) {
+    return look_.open_cached_water_mask(dataset, cell);
+}
+
+bool TilesAhead::take_away_water_mask(DemDataset dataset, DemCell cell,
+                                      const std::optional<FileIdentity>& read) {
+    look_.take_away_water_mask(dataset, cell, read);
+    water_had_.erase({cell.latitude, cell.longitude});
+    ask(cell, true);
+    return false;
+}
+
+bool TilesAhead::water_had(double latitude_deg, double longitude_deg) {
+    DemCell cell;
+    cell.latitude = static_cast<int>(std::clamp(std::floor(latitude_deg), -90.0, 89.0));
+    double wrapped = std::fmod(longitude_deg + 180.0, 360.0);
+    if (wrapped < 0.0) {
+        wrapped += 360.0;
+    }
+    cell.longitude = std::min(179, static_cast<int>(std::floor(wrapped)) - 180);
+    const std::pair<int, int> key{cell.latitude, cell.longitude};
+    if (water_had_.contains(key)) {
+        return true;
+    }
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (not_yet({cell.latitude, cell.longitude, true})) {
+            return false;
+        }
+    }
+    const DemDataset dataset = coverage_.at(cell);
+    if (dataset == DemDataset::none || look_.water_mask_cached(dataset, cell)) {
+        water_had_[key] = true;
+        return true;
+    }
+    ask(cell, true);
+    return false;
 }
 
 bool TilesAhead::take_away(DemDataset dataset, DemCell cell,
                            const std::optional<FileIdentity>& read) {
     look_.take_away(dataset, cell, read);
     had_.erase({cell.latitude, cell.longitude});
-    ask(cell);
+    ask(cell, false);
     // Not had anew now: the Dem's query fails, and the tile comes later.
     return false;
 }
@@ -626,20 +694,25 @@ bool TilesAhead::had(double latitude_deg, double longitude_deg) {
 void TilesAhead::fetch_loop() {
     const FetchesGivenUp given_up(give_up_);
     for (;;) {
-        DemCell cell;
+        Asked asked;
         {
             std::unique_lock<std::mutex> lock(mutex_);
             wake_.wait(lock, [this] { return stop_ || !asked_.empty(); });
             if (stop_) {
                 return;
             }
-            cell = asked_.front();
+            asked = asked_.front();
             asked_.pop_front();
         }
+        const DemCell cell = asked.cell;
         bool ok = false;
         const auto began = std::chrono::steady_clock::now();
         try {
-            tiles_.open(coverage_.at(cell), cell);
+            if (asked.water) {
+                tiles_.open_water_mask(coverage_.at(cell), cell);
+            } else {
+                tiles_.open(coverage_.at(cell), cell);
+            }
             ok = true;
         } catch (const std::exception&) {
             ok = false;
@@ -647,13 +720,15 @@ void TilesAhead::fetch_loop() {
         const double took_s =
             std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
         const std::lock_guard<std::mutex> lock(mutex_);
-        const std::pair<int, int> key{cell.latitude, cell.longitude};
-        fetching_s_ += took_s;
+        const Key key{cell.latitude, cell.longitude, asked.water};
         pending_.erase(key);
-        if (ok) {
-            ++fetched_;
+        if (asked.water) {
+            ++(ok ? water_fetched_ : water_failed_);
         } else {
-            ++failed_;
+            fetching_s_ += took_s;
+            ++(ok ? fetched_ : failed_);
+        }
+        if (!ok) {
             failed_at_[key] = now_();
         }
     }

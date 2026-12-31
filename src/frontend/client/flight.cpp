@@ -161,7 +161,8 @@ Flight::Flight(const std::filesystem::path& data, const std::filesystem::path& c
         // station's does.
         weather_refresh_s_ = start.weather_refresh_s;
         stations_ = std::make_shared<world::StationSlots>(
-            geoid_.get(), frontend::air_ground(collision_, air_tiles_, geoid_.get()));
+            geoid_.get(), frontend::air_ground(collision_, air_tiles_, geoid_.get()),
+            frontend::air_water(collision_, air_tiles_, geoid_.get()));
         const std::pair<double, double> at{start.latitude_deg, start.longitude_deg};
         world::StationsFound found = world::fetch_stations_weather(
             {at}, world::utc_hour(std::chrono::system_clock::now()), fetch_);
@@ -196,7 +197,8 @@ Flight::Flight(const std::filesystem::path& data, const std::filesystem::path& c
         // tile not had yet is fetched ahead, never waited for in a step.
         weather_ = std::make_shared<world::ReportedWeather>(
             std::move(report), geoid_.get(), weather_blend_seconds,
-            frontend::air_ground(collision_, air_tiles_, geoid_.get()));
+            frontend::air_ground(collision_, air_tiles_, geoid_.get()), 0.0,
+            frontend::air_water(collision_, air_tiles_, geoid_.get()));
         aircraft_->set_weather(weather_);
     }
     // **Started once her weather is hers**, so that she is trimmed in it

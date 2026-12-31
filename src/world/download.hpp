@@ -20,6 +20,7 @@
 #include <optional>
 #include <stdexcept>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <string>
 #include <string_view>
@@ -247,6 +248,10 @@ public:
     bool cached(DemDataset dataset, DemCell cell) const;
     // The tile from the cache, never fetched; DemError if it is not there.
     std::shared_ptr<const ByteSource> open_cached(DemDataset dataset, DemCell cell) const;
+    // The same of its water body mask.
+    bool water_mask_cached(DemDataset dataset, DemCell cell) const;
+    std::shared_ptr<const ByteSource> open_cached_water_mask(DemDataset dataset,
+                                                             DemCell cell) const;
 
 private:
     std::filesystem::path path_of(DemDataset dataset, const std::string& name) const;
@@ -352,10 +357,17 @@ public:
     // Whether the ground's height at a place can be read without fetching;
     // if not, its tiles are asked for.
     bool had(double latitude_deg, double longitude_deg);
+    // **Whether the water body mask at a place can be read** without
+    // fetching; if not, it is asked for, after any heights asked before it.
+    // Where there is no tile it is had: the sea. A mask that cannot be
+    // fetched fails apart from the heights, which are had without it.
+    bool water_had(double latitude_deg, double longitude_deg);
 
-    // Tiles fetched, and fetches that failed, so far.
+    // Tiles fetched, and fetches that failed, so far; the water masks' apart.
     int fetched() const;
     int failed() const;
+    int water_fetched() const;
+    int water_failed() const;
     // Tiles asked for and not yet fetched or failed: being fetched, or
     // waiting their turn.
     int waiting() const;
@@ -379,28 +391,40 @@ public:
                                                       DemCell cell) override;
     bool take_away(DemDataset dataset, DemCell cell,
                    const std::optional<FileIdentity>& read) override;
+    bool take_away_water_mask(DemDataset dataset, DemCell cell,
+                              const std::optional<FileIdentity>& read) override;
 
 private:
-    void ask(DemCell cell);
+    // A cell's heights, or its water body mask.
+    struct Asked {
+        DemCell cell;
+        bool water = false;
+    };
+    using Key = std::tuple<int, int, bool>;
+    void ask(DemCell cell, bool water = false);
     // Asked for and not answered, or failed within the minute; `mutex_` held.
-    bool not_yet(const std::pair<int, int>& key) const;
+    bool not_yet(const Key& key) const;
     bool cell_had(DemCell cell);
     void fetch_loop();
 
     const DemCoverage coverage_; // a copy: it may outlive what it was made from
     Clock now_;
-    // Read on the asking thread only: cells known to be had.
+    // Read on the asking thread only: cells whose heights, and whose masks,
+    // are known to be had.
     std::map<std::pair<int, int>, bool> had_;
+    std::map<std::pair<int, int>, bool> water_had_;
     DownloadedTiles look_;
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
-    std::deque<DemCell> asked_;
-    // Cells asked for and not yet answered, and when each failed.
-    std::map<std::pair<int, int>, bool> pending_;
-    std::map<std::pair<int, int>, std::chrono::steady_clock::time_point> failed_at_;
+    std::deque<Asked> asked_;
+    // Asked for and not yet answered, and when each failed.
+    std::map<Key, bool> pending_;
+    std::map<Key, std::chrono::steady_clock::time_point> failed_at_;
     int fetched_ = 0;
     int failed_ = 0;
+    int water_fetched_ = 0;
+    int water_failed_ = 0;
     double fetching_s_ = 0.0;
     bool stop_ = false;
     // Set as it is let go: the fetch under way is given up (FetchesGivenUp).
