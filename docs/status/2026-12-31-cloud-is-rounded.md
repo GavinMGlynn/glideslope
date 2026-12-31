@@ -89,7 +89,8 @@ Each was seen failing on a deliberate bug, then reverted:
   again**: 3,000 s on, over the side, 0% of the frame's middle sky, where
   95% must be.
 
-The weather and sky tests on Vulkan passed 58 of 58.
+The weather and sky tests on Vulkan passed 58 of 58, and on Windows the
+weather tests passed 10 of 10 on Direct3D 12 and Vulkan.
 
 ## Not shown
 
