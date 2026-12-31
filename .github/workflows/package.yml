@@ -203,10 +203,12 @@ jobs:
           path: frame-linux-${{ matrix.label }}.bmp
           if-no-files-found: error
 
-  # **The AppImage, as one file, on the same stock machines.** It mounts
-  # itself with FUSE, which a desktop has (Ubuntu's ships fuse3) and a stock
-  # container has not: these are given /dev/fuse, and fuse3 installed - after
-  # the image has been run once extracted, without FUSE. The runtime is
+  # **The AppImage, as one file, on the same stock machines.** First on the
+  # stock image untouched, extracted (APPIMAGE_EXTRACT_AND_RUN=1), since it
+  # has no fusermount3: every check but the frame. Then mounted, as a desktop
+  # runs it: FUSE 3 is what a desktop has (Ubuntu's ships fuse3) and a stock
+  # container has not, so fuse3 is installed, with /dev/fuse given to the
+  # container, and every check runs again, with the frame. The runtime is
   # static, so no libfuse2 is asked for.
   linux-appimage-elsewhere:
     name: Linux AppImage, run on ${{ matrix.image }}
@@ -231,6 +233,14 @@ jobs:
         shell: bash
         run: chmod +x "$GITHUB_WORKSPACE"/tools/*.sh
 
+      - name: Run the one file extracted, on the stock image
+        shell: bash
+        run: |
+          ! command -v fusermount3 > /dev/null \
+            || { echo "::error::this stock image has fusermount3; the run is not without FUSE"; exit 1; }
+          APPIMAGE_EXTRACT_AND_RUN=1 "$GITHUB_WORKSPACE/tools/check_linux_package.sh" appimage \
+            downloaded/glideslope-*-x86_64.AppImage
+
       - name: FUSE 3, as a desktop has it
         shell: bash
         run: |
@@ -246,7 +256,7 @@ jobs:
             apt-get update && apt-get install -y --no-install-recommends fuse3
           fi
 
-      - name: Run the one file
+      - name: Run the one file, mounted
         shell: bash
         run: |
           "$GITHUB_WORKSPACE/tools/check_linux_package.sh" appimage \

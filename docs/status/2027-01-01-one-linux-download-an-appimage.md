@@ -6,15 +6,16 @@ inside a read-only image that mounts itself when it is run. The file runs the
 client; `... cli` and `... server` run the other two programs with the
 arguments after. The package workflow makes it from the tarball and runs it as
 one file on stock Rocky Linux 9 and Ubuntu 24.04 containers: every check the
-tarball has, through the one file.
+tarball has, through the one file. It runs twice: first extracted on the
+untouched image, then mounted, as a desktop runs it.
 
 **Not shown.**
 - **Rocky's desktop is not confirmed to have FUSE 3.** The image mounts with
   `fusermount3`. Ubuntu's desktop ships it by default and libfuse2 is not
   needed; nobody here has opened a fresh Rocky 9 Workstation to see. Where it
   is missing: `dnf install fuse3`, or run the file with
-  `--appimage-extract-and-run`. CI's containers are given `/dev/fuse` and
-  `fuse3`, since a stock container has neither.
+  `--appimage-extract-and-run`. For the mounted run, CI's containers are
+  given `/dev/fuse` and `fuse3`, since a stock container has neither.
 - **No desktop has opened it** from a file manager or a browser download.
   The `.desktop` entry and the icon are inside it, but no desktop
   integration was tried.
@@ -65,7 +66,11 @@ tarball has, through the one file.
   an empty `XDG_CACHE_HOME`, and must be found there afterwards.
 - **package.yml**: the Rocky 9 build job makes the AppImage after cpack and
   uploads it. A new job, `linux-appimage-elsewhere`, runs it on both stock
-  images, with `--device /dev/fuse` and `fuse3` installed. ci.yml's
+  images:
+  - first untouched: `APPIMAGE_EXTRACT_AND_RUN=1`, every check but the
+    frame, after confirming that the image has no `fusermount3`;
+  - then mounted: `--device /dev/fuse` and `fuse3` installed, every check and
+    the frame. ci.yml's
   `changes` filter now counts the new files as the build, so changing them
   runs the package workflow.
 
@@ -84,10 +89,12 @@ of this branch:
 | Client headless on Vulkan from the mounted AppImage | drew its frame: HUD, attribution and Sydney's weather |
 | AppImage with `fusermount3` off the PATH | refused, with the runtime's own advice |
 | The same, with `APPIMAGE_EXTRACT_AND_RUN=1` | ran |
+| The whole AppImage check, extracted (`APPIMAGE_EXTRACT_AND_RUN=1`) | passed |
 
-On CI: the package workflow's run on this pull request. Its tarball and
-AppImage jobs on `rockylinux/rockylinux:9` and `ubuntu:24.04` must be green,
-with a frame from each.
+On CI: the package workflow in pull request #607's full run, whose green
+"CI passed" lands it. Its tarball and AppImage jobs on
+`rockylinux/rockylinux:9` and `ubuntu:24.04`, each with a frame. The run's id
+is recorded on the pull request.
 
 **Seen failing**, each introduced, watched fail, and reverted:
 
@@ -98,3 +105,4 @@ with a frame from each.
 | `data/` left out of the image | JSBSim could not open `…/glideslope/data/jsbsim/aircraft/c172p/c172p.xml` |
 | The runtime's pinned SHA-256 changed by one digit | `make_appimage: … is not the file pinned` |
 | The runtime's licence left out | `no licenses/AppImage-runtime.txt` |
+| The cache-in-image bug again, run extracted (where the copy is writable, so the height works) | `the AppImage kept no cache under XDG_CACHE_HOME/glideslope` |
