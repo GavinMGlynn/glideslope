@@ -1,9 +1,16 @@
 # What falls, seen out to where it can be (2026-12-31)
 
-This is the last part of Phase 15's "Weather seen as it is", after drift,
+This is the ninth part of Phase 15's "Weather seen as it is", after drift,
 sides, cumulonimbus, the blend between reports, lit haze, rain shafts, the
 lit sky and the rounded cloud. Under overcast, and in drizzle and snow, what
 fell had been drawn only within 20 m of the eye, the haze beyond.
+
+The item stays open. Its text asks for rain out to the visibility. This
+draws streaks out to where one can still be seen, 223 m in moderate rain,
+and leaves the rest to the visibility's haze, which Garg and Nayar say is
+all rain farther off amounts to. Whether that is the item's rain out to the
+visibility is the owner's call (from the review). Also open: far off fewer
+fall than the air holds, and an overcast deck has no shafts.
 
 ## What now works
 
@@ -93,5 +100,13 @@ The frames' short streaks were 7, 12 and 25, under each least.
   raindrop is 1 to 3 mm. So they are seen as far as quads that size would
   be, not as far as drops would be: z_m for a drop 1 mm in radius in this
   frame is 0.4 m.
-- **Drizzle and snow have no shaft** under a deck's edge, as before.
+- **Drizzle and snow have no shaft** under a deck's edge, and an overcast
+  deck, having no edges, has none, as before.
+- **Every streak is made again each frame**, up to 8 levels of up to 6,000,
+  behind the eye as well as before it: none is culled to the view. How long
+  that takes is not measured.
+- **The frame's short-streak count is a proxy**: a run of one or two
+  lighter pixels may also be a streak the ground or another streak cuts
+  short. Its least is set between what the deliberate bug showed and what
+  the draw shows.
 - **Only a 320x240 frame is shot.**
