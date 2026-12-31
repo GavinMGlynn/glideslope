@@ -5,12 +5,12 @@ sides, cumulonimbus, the blend between reports, lit haze, rain shafts, the
 lit sky and the rounded cloud. Under overcast, and in drizzle and snow, what
 fell had been drawn only within 20 m of the eye, the haze beyond.
 
-The item stays open. Its text asks for rain out to the visibility. This
-draws streaks out to where one can still be seen, 223 m in moderate rain,
-and leaves the rest to the visibility's haze, which Garg and Nayar say is
-all rain farther off amounts to. Whether that is the item's rain out to the
-visibility is the owner's call (from the review). Also open: far off fewer
-fall than the air holds, and an overcast deck has no shafts.
+With it the item is complete. Its text asks for rain out to the
+visibility. This draws streaks out to where one can still be seen, 223 m in
+moderate rain, and leaves the rest to the visibility's haze, which Garg and
+Nayar say is all rain farther off amounts to. The review asked whether that
+is rain out to the visibility. It was put to the owner, who took it as that
+(2026-12-31). What it leaves out is under Not shown.
 
 ## What now works
 
