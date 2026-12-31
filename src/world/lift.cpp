@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <map>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace glideslope::world {
 
@@ -393,6 +395,9 @@ TerrainSpectrum terrain_spectrum(const TerrainAlong& terrain) {
         h[static_cast<std::size_t>(j)] =
             (h[static_cast<std::size_t>(j)] - s.reference_m) * weight;
     }
+    for (int i = 0; i <= half; ++i) {
+        s.upwind[static_cast<std::size_t>(i)] = h[static_cast<std::size_t>(half - i)];
+    }
 
     // Each wavenumber but the mean, which has no slope, and the highest,
     // which is not seen. In the transform the aircraft is at its start: the
@@ -414,13 +419,84 @@ TerrainSpectrum terrain_spectrum(const TerrainAlong& terrain) {
 
 namespace {
 
+using Complex = std::complex<double>;
+
+// **The lower layer's displacement**, cos(m u) + q sin(m u) / m for m^2 =
+// `mu`, as `value` times e^`log_scale`: where the layer is evanescent, mu < 0
+// and p = sqrt(-mu), it grows as e^(p u), which is taken out of it so that
+// nothing past what a double holds is ever made.
+struct Scaled {
+    Complex value;
+    double log_scale = 0.0;
+};
+Scaled lower_layer(double mu, Complex q, double u) {
+    if (mu > 0.0) {
+        const double m = std::sqrt(mu);
+        return {std::cos(m * u) + q * (std::sin(m * u) / m), 0.0};
+    }
+    if (mu == 0.0) {
+        return {1.0 + q * u, 0.0};
+    }
+    const double p = std::sqrt(-mu);
+    const Complex r = q / p;
+    return {0.5 * ((1.0 + r) + (1.0 - r) * std::exp(-2.0 * p * u)), p * u};
+}
+
+// The upper layer's q: sqrt(k^2 - l2^2) where the wave dies away above, and
+// -i sqrt(l2^2 - k^2) where it carries its energy up, e^(-q z) = e^(i m z).
+Complex upper_q(double k, double l2) {
+    const double d = k * k - l2 * l2;
+    return d >= 0.0 ? Complex(std::sqrt(d), 0.0) : Complex(0.0, -std::sqrt(-d));
+}
+
+// **The displacement of wavenumber `k`** at `z` above the waves' base, for
+// unit terrain, in two layers matched `depth` above the base: below it
+// F(depth - z) / F(depth), F the lower layer's (above) - the displacement
+// and its slope matched, -q times it, at the top - and above it
+// e^(-q (z - depth)) / F(depth).
+Complex two_layer_displacement(double k, double z, double l1, double l2, double depth) {
+    const Complex q = upper_q(k, l2);
+    const double mu = l1 * l1 - k * k;
+    const Scaled top = lower_layer(mu, q, depth);
+    if (z < depth) {
+        const Scaled at = lower_layer(mu, q, depth - z);
+        return std::exp(at.log_scale - top.log_scale) * at.value / top.value;
+    }
+    return std::exp(-q * (z - depth) - top.log_scale) / top.value;
+}
+
+// A trapped wave: its wavenumber, and the residue of the displacement's
+// resonance there at the height asked - the displacement near it goes as
+// residue / (k - wavenumber).
+struct Trapped {
+    double k = 0.0;
+    double residue = 0.0;
+};
+
+Trapped trapped_at(double k, double z, double l1, double l2, double depth) {
+    const double mu = l1 * l1 - k * k; // m1^2, above nought between l2 and l1
+    const double m = std::sqrt(mu);
+    const double q = std::sqrt(k * k - l2 * l2);
+    const double c = std::cos(m * depth);
+    const double s = std::sin(m * depth) / m;
+    // d/dk of F(depth) = c + q s: dc/dk = k H s, ds/dk = -k (H c - s) / m^2,
+    // dq/dk = k / q.
+    const double slope = k * depth * s - k * q * (depth * c - s) / mu + k * s / q;
+    const double shape = z < depth ? std::cos(m * (depth - z)) +
+                                         q * std::sin(m * (depth - z)) / m
+                                   : std::exp(-q * (z - depth));
+    return {k, shape / slope};
+}
+
 // The slope of the displaced air under the aircraft, from the terrain's
 // transform - `spectrum(k, re, im)` giving each wavenumber's - over the ground
 // `beneath_m` and the terrain's median `reference_m`; times the wind, the
-// vertical wind.
-template <typename Spectrum>
-double updraught_of(const Spectrum& spectrum, double reference_m, double beneath_m,
-                    double height_msl_m, double speed_mps, double buoyancy_frequency) {
+// vertical wind. `upwind(i)` is the terrain i samples upwind, less the
+// median, tapered, which a trapped wave is made from.
+template <typename Spectrum, typename Upwind>
+double updraught_of(const Spectrum& spectrum, const Upwind& upwind, double reference_m,
+                    double beneath_m, double height_msl_m, double speed_mps,
+                    const Scorer& scorer) {
     constexpr int size = transform_size;
     constexpr double ground_fade_m = 500.0;
     // The height in the waves: above the median, but near the ground above the
@@ -429,34 +505,129 @@ double updraught_of(const Spectrum& spectrum, double reference_m, double beneath
     const double base =
         reference_m + (beneath_m - reference_m) * std::exp(-above_ground / ground_fade_m);
     const double z = std::max(0.0, height_msl_m - base);
-    const double l = buoyancy_frequency > 0.0 ? buoyancy_frequency / speed_mps : 0.0;
+    const double depth = scorer.top_msl_m - base;
 
-    // Each positive wavenumber with its negative, the complex conjugate.
+    if (scorer.lower_per_m == scorer.upper_per_m || !(depth > 0.0)) {
+        // **One layer.**
+        const double l = depth > 0.0 ? scorer.lower_per_m : scorer.upper_per_m;
+        // Each positive wavenumber with its negative, the complex conjugate.
+        double slope = 0.0;
+        for (int k = 1; k < size / 2; ++k) {
+            double re = 0.0;
+            double im = 0.0;
+            spectrum(static_cast<std::size_t>(k), re, im);
+            const double kappa = 2.0 * pi * k / (size * terrain_sample_spacing_m);
+            double er = 0.0;
+            double ei = 0.0;
+            if (kappa < l) {
+                const double m = std::sqrt(l * l - kappa * kappa);
+                er = std::cos(m * z);
+                ei = std::sin(m * z);
+            } else {
+                er = std::exp(-std::sqrt(kappa * kappa - l * l) * z);
+            }
+            // The real part of i kappa h(k) e^(i m z).
+            slope -= kappa * (re * ei + im * er);
+        }
+        return speed_mps * slope * 2.0 / size;
+    }
+
+    // **Two layers.** Each trapped wave's resonance is taken out of the sum -
+    // residue (1 / (k - k*) - 1 / (k + k*)) at each wavenumber, the negative's
+    // with it - and put back as the integral over every wavenumber makes it
+    // of the terrain: a wave downwind of each sample, none upwind, -2 k* U
+    // residue cos(k* x) per metre of height x upwind (half of it beneath).
+    // What is left is smooth, and the transform's sum takes it as in one
+    // layer. The integral's indentation below the resonance, which puts the
+    // wave downwind, is the radiation condition (Scorer 1949, section 7).
+    const double l1 = scorer.lower_per_m;
+    const double l2 = scorer.upper_per_m;
+    std::vector<Trapped> trapped;
+    for (const double k : trapped_wavenumbers(scorer, depth)) {
+        trapped.push_back(trapped_at(k, z, l1, l2, depth));
+    }
+    const auto smooth = [&](double kappa) {
+        Complex e = two_layer_displacement(kappa, z, l1, l2, depth);
+        for (const Trapped& t : trapped) {
+            e -= t.residue * 2.0 * t.k / (kappa * kappa - t.k * t.k);
+        }
+        return e;
+    };
     double slope = 0.0;
     for (int k = 1; k < size / 2; ++k) {
         double re = 0.0;
         double im = 0.0;
         spectrum(static_cast<std::size_t>(k), re, im);
         const double kappa = 2.0 * pi * k / (size * terrain_sample_spacing_m);
-        double er = 0.0;
-        double ei = 0.0;
-        if (kappa < l) {
-            const double m = std::sqrt(l * l - kappa * kappa);
-            er = std::cos(m * z);
-            ei = std::sin(m * z);
-        } else {
-            er = std::exp(-std::sqrt(kappa * kappa - l * l) * z);
+        // On a resonance itself what is left is its limit, taken from either
+        // side: the two halves cancel nearer than this.
+        bool on = false;
+        for (const Trapped& t : trapped) {
+            on = on || std::abs(kappa - t.k) < 1e-9 * t.k;
         }
-        // The real part of i kappa h(k) e^(i m z).
-        slope -= kappa * (re * ei + im * er);
+        const Complex e = on ? 0.5 * (smooth(kappa * (1.0 + 1e-6)) + smooth(kappa * (1.0 - 1e-6)))
+                             : smooth(kappa);
+        slope -= kappa * (re * e.imag() + im * e.real());
     }
-    return speed_mps * slope * 2.0 / size;
+    double w = speed_mps * slope * 2.0 / size;
+    for (const Trapped& t : trapped) {
+        double sum = 0.5 * upwind(std::size_t{0});
+        for (int i = 1; i <= terrain_samples / 2; ++i) {
+            sum += upwind(static_cast<std::size_t>(i)) *
+                   std::cos(t.k * i * terrain_sample_spacing_m);
+        }
+        w -= 2.0 * t.k * speed_mps * t.residue * terrain_sample_spacing_m * sum;
+    }
+    return w;
 }
 
 } // namespace
 
+Scorer one_layer(double buoyancy_frequency, double speed_mps) {
+    const double l =
+        buoyancy_frequency > 0.0 && speed_mps > 0.0 ? buoyancy_frequency / speed_mps : 0.0;
+    return {l, l, 0.0};
+}
+
+std::vector<double> trapped_wavenumbers(const Scorer& scorer, double depth_m) {
+    const double l1 = scorer.lower_per_m;
+    const double l2 = scorer.upper_per_m;
+    std::vector<double> found;
+    if (!(l1 > l2) || !(depth_m > 0.0)) {
+        return found;
+    }
+    // In m1, from 0 to sqrt(l1^2 - l2^2): F(H) = cos(m1 H) + q sin(m1 H) / m1,
+    // q = sqrt(l1^2 - l2^2 - m1^2), has one root in each ((n - 1/2) pi, n pi)
+    // / H, where its cosine and sine differ in sign, and none in the first
+    // quarter, where neither does - the last only if F changes sign before
+    // the end.
+    const double most = std::sqrt(l1 * l1 - l2 * l2);
+    const auto f = [&](double m) {
+        const double q = std::sqrt(std::max(0.0, most * most - m * m));
+        return std::cos(m * depth_m) + q * std::sin(m * depth_m) / m;
+    };
+    for (int n = 1;; ++n) {
+        double low = (n - 0.5) * pi / depth_m;
+        if (!(low < most)) {
+            break;
+        }
+        double high = std::min(n * pi / depth_m, most);
+        const bool low_positive = f(low) > 0.0;
+        if ((f(high) > 0.0) == low_positive) {
+            break;
+        }
+        for (int i = 0; i < 200 && high - low > 1e-15 * high; ++i) {
+            const double mid = 0.5 * (low + high);
+            ((f(mid) > 0.0) == low_positive ? low : high) = mid;
+        }
+        const double m = 0.5 * (low + high);
+        found.push_back(std::sqrt(l1 * l1 - m * m));
+    }
+    return found;
+}
+
 double terrain_updraught(const TerrainSpectrum& spectrum, double beneath_m,
-                         double height_msl_m, double speed_mps, double buoyancy_frequency) {
+                         double height_msl_m, double speed_mps, const Scorer& scorer) {
     if (speed_mps < 1.0) {
         return 0.0;
     }
@@ -465,16 +636,29 @@ double terrain_updraught(const TerrainSpectrum& spectrum, double beneath_m,
             re = spectrum.re[k];
             im = spectrum.im[k];
         },
-        spectrum.reference_m, beneath_m, height_msl_m, speed_mps, buoyancy_frequency);
+        [&](std::size_t i) { return spectrum.upwind[i]; }, spectrum.reference_m, beneath_m,
+        height_msl_m, speed_mps, scorer);
+}
+
+double terrain_updraught(const TerrainSpectrum& spectrum, double beneath_m,
+                         double height_msl_m, double speed_mps, double buoyancy_frequency) {
+    return terrain_updraught(spectrum, beneath_m, height_msl_m, speed_mps,
+                             one_layer(buoyancy_frequency, speed_mps));
 }
 
 double terrain_updraught(const TerrainAlong& terrain, double height_msl_m,
-                         double speed_mps, double buoyancy_frequency) {
+                         double speed_mps, const Scorer& scorer) {
     if (speed_mps < 1.0) {
         return 0.0;
     }
     return terrain_updraught(terrain_spectrum(terrain), terrain(0.0), height_msl_m, speed_mps,
-                             buoyancy_frequency);
+                             scorer);
+}
+
+double terrain_updraught(const TerrainAlong& terrain, double height_msl_m,
+                         double speed_mps, double buoyancy_frequency) {
+    return terrain_updraught(terrain, height_msl_m, speed_mps,
+                             one_layer(buoyancy_frequency, speed_mps));
 }
 
 namespace {
@@ -590,6 +774,14 @@ const GroundLift::Place* GroundLift::place(std::size_t direction, long row, long
 double GroundLift::updraught(double latitude_deg, double longitude_deg, double height_msl_m,
                              double wind_north_mps, double wind_east_mps,
                              double buoyancy_frequency, double time_s) {
+    return updraught(latitude_deg, longitude_deg, height_msl_m, wind_north_mps, wind_east_mps,
+                     one_layer(buoyancy_frequency, std::hypot(wind_north_mps, wind_east_mps)),
+                     time_s);
+}
+
+double GroundLift::updraught(double latitude_deg, double longitude_deg, double height_msl_m,
+                             double wind_north_mps, double wind_east_mps, const Scorer& scorer,
+                             double time_s) {
     const double speed = std::hypot(wind_north_mps, wind_east_mps);
     if (speed < 1.0) {
         return 0.0;
@@ -652,7 +844,13 @@ double GroundLift::updraught(double latitude_deg, double longitude_deg, double h
             im = weight[0] * corner[0]->spectrum.im[k] + weight[1] * corner[1]->spectrum.im[k] +
                  weight[2] * corner[2]->spectrum.im[k] + weight[3] * corner[3]->spectrum.im[k];
         },
-        reference, corners_m, height_msl_m, speed, buoyancy_frequency);
+        [&](std::size_t i) {
+            return weight[0] * corner[0]->spectrum.upwind[i] +
+                   weight[1] * corner[1]->spectrum.upwind[i] +
+                   weight[2] * corner[2]->spectrum.upwind[i] +
+                   weight[3] * corner[3]->spectrum.upwind[i];
+        },
+        reference, corners_m, height_msl_m, speed, scorer);
 }
 
 } // namespace glideslope::world

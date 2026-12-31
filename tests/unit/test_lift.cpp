@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -1253,4 +1254,203 @@ GLIDESLOPE_TEST(thermals_rise_only_from_land_and_across_the_coast_the_air_steps_
           "over it, by no more a second than the thermals' lives change it with no "
           "coast, and 0.005 m/s: " +
               std::to_string(most_tick) + " against " + std::to_string(most_tick_plain));
+}
+
+namespace {
+
+// A ridge with nothing beyond it: 300 m, cos^2 over 3 km each side of its
+// crest, and level ground at 0 m everywhere else, so its samples' median is
+// nought and the taper at their ends touches none of it.
+double compact_ridge(double x) {
+    constexpr double half_width = 3000.0;
+    return std::abs(x) < half_width ? 300.0 * std::pow(std::cos(0.5 * pi * x / half_width), 2)
+                                    : 0.0;
+}
+
+// Gauss-Legendre's nodes and weights on [-1, 1], by Newton's method on the
+// Legendre polynomial.
+void gauss_legendre(int n, std::vector<double>& node, std::vector<double>& weight) {
+    node.assign(static_cast<std::size_t>(n), 0.0);
+    weight.assign(static_cast<std::size_t>(n), 0.0);
+    for (int i = 0; i < n; ++i) {
+        double x = std::cos(pi * (i + 0.75) / (n + 0.5));
+        double derivative = 0.0;
+        for (int it = 0; it < 100; ++it) {
+            double p0 = 1.0;
+            double p1 = x;
+            for (int j = 2; j <= n; ++j) {
+                const double p2 = ((2.0 * j - 1.0) * x * p1 - (j - 1.0) * p0) / j;
+                p0 = p1;
+                p1 = p2;
+            }
+            derivative = n * (x * p1 - p0) / (x * x - 1.0);
+            const double step = p1 / derivative;
+            x -= step;
+            if (std::abs(step) < 1e-15) {
+                break;
+            }
+        }
+        node[static_cast<std::size_t>(i)] = x;
+        weight[static_cast<std::size_t>(i)] = 2.0 / ((1.0 - x * x) * derivative * derivative);
+    }
+}
+
+} // namespace
+
+GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ridge_and_none_upwind) {
+    namespace world = glideslope::world;
+    using Complex = std::complex<double>;
+    // Scorer's two layers: a stable layer 3 km deep under air a quarter as
+    // stable, in a 15 m/s wind, over flat ground at sea level with one ridge.
+    constexpr double wind = 15.0;
+    constexpr double depth = 3000.0;
+    const double l1 = 0.02 / wind;
+    const double l2 = 0.005 / wind;
+    const world::Scorer scorer{l1, l2, depth};
+    check((l1 * l1 - l2 * l2) * depth * depth > pi * pi / 4.0,
+          "the lower layer enough the stabler to trap a wave");
+
+    // **Scorer's wavelength**, worked out here: the root of tan(m1 H) = -m1/q
+    // in m1, between pi/2 and pi over H, where it must lie, by bisection on
+    // the tangent's own form.
+    const double most = std::sqrt(l1 * l1 - l2 * l2);
+    check(most * depth > pi / 2.0 && most * depth < 3.0 * pi / 2.0,
+          "one trapped wave, no more: m1's most times H between pi/2 and 3 pi/2");
+    double low = 0.5 * pi / depth + 1e-12;
+    double high = std::min(pi / depth, most) - 1e-12;
+    const auto residual = [&](double m) {
+        return std::tan(m * depth) + m / std::sqrt(most * most - m * m);
+    };
+    for (int i = 0; i < 200; ++i) {
+        const double mid = 0.5 * (low + high);
+        (residual(mid) > 0.0 ? high : low) = mid;
+    }
+    const double m1 = 0.5 * (low + high);
+    const double scorers_k = std::sqrt(l1 * l1 - m1 * m1);
+    const double scorers_wavelength = 2.0 * pi / scorers_k;
+    const std::vector<double> trapped = world::trapped_wavenumbers(scorer, depth);
+    check(trapped.size() == 1, "one wave trapped, not " + std::to_string(trapped.size()));
+    check(std::abs(trapped[0] - scorers_k) < 1e-9 * scorers_k,
+          "the program's trapped wavenumber is Scorer's: " + std::to_string(trapped[0]) +
+              " against " + std::to_string(scorers_k));
+
+    const auto lift = [&](double x, double height) {
+        return world::terrain_updraught([x](double along) { return compact_ridge(x + along); },
+                                        height, wind, scorer);
+    };
+
+    // **The wavelength flown**: the vertical wind 2,500 m up, every 50 m from
+    // 6 to 21 km downwind of the crest, and the distance between its upward
+    // crossings of nought.
+    std::vector<double> crossings;
+    double before = lift(6000.0, 2500.0);
+    double strongest = std::abs(before);
+    int walked = 1;
+    for (double x = 6050.0; x <= 21000.0; x += 50.0) {
+        const double w = lift(x, 2500.0);
+        ++walked;
+        strongest = std::max(strongest, std::abs(w));
+        if (before < 0.0 && w >= 0.0) {
+            crossings.push_back(x - 50.0 * w / (w - before));
+        }
+        before = w;
+    }
+    check(walked == 301, "301 places walked, not " + std::to_string(walked));
+    check(crossings.size() >= 2,
+          "at least two upward crossings to measure a wavelength between, not " +
+              std::to_string(crossings.size()));
+    const double flown = (crossings.back() - crossings.front()) /
+                         static_cast<double>(crossings.size() - 1);
+    std::printf("Scorer's wavelength %.1f m, flown %.1f m over %zu crossings; strongest %.3f m/s\n",
+                scorers_wavelength, flown, crossings.size(), strongest);
+    check(std::abs(flown - scorers_wavelength) < 0.01 * scorers_wavelength,
+          "the waves flown downwind at Scorer's wavelength, within 1%");
+    check(strongest > 1.0, "the waves downwind over 1 m/s");
+
+    // **The whole of it, against the integral worked out here**: the
+    // vertical wind is (1/pi) Re of the integral over k > 0 of i k U h(k)
+    // E(k) e^(ikx), E the two layers' displacement. Here E is taken a little
+    // below the real axis, k - i 2e-8, which puts the resonance where the
+    // radiation condition has it, and the integral is by Gauss-Legendre over
+    // panels, fine about the resonance - no residue, no transform.
+    std::vector<double> node;
+    std::vector<double> weight;
+    gauss_legendre(16, node, weight);
+    const double nyquist = pi / world::terrain_sample_spacing_m;
+    std::vector<double> edges;
+    for (int i = 0; i <= 2000; ++i) {
+        edges.push_back(nyquist * i / 2000.0);
+    }
+    for (int i = 0; i <= 60; ++i) {
+        const double f = std::pow(10.0, -9.0 + 7.0 * i / 60.0);
+        edges.push_back(scorers_k * (1.0 - f));
+        edges.push_back(scorers_k * (1.0 + f));
+    }
+    edges.push_back(scorers_k);
+    std::sort(edges.begin(), edges.end());
+    const auto displacement = [&](Complex k, double z) {
+        const Complex q = std::sqrt(k * k - l2 * l2);
+        const Complex m = std::sqrt(l1 * l1 - k * k);
+        const auto f = [&](double u) { return std::cos(m * u) + q * std::sin(m * u) / m; };
+        return z < depth ? f(depth - z) / f(depth) : std::exp(-q * (z - depth)) / f(depth);
+    };
+    const auto integral = [&](double x, double z) {
+        Complex sum = 0.0;
+        for (std::size_t p = 0; p + 1 < edges.size(); ++p) {
+            const double a = edges[p];
+            const double b = edges[p + 1];
+            if (!(b > a)) {
+                continue;
+            }
+            for (std::size_t g = 0; g < node.size(); ++g) {
+                const double k = 0.5 * (b - a) * node[g] + 0.5 * (a + b);
+                // The samples' transform, those with ground in them: the
+                // aircraft at x, the crest -x from it.
+                Complex h = 0.0;
+                for (int j = -12; j <= 12; ++j) {
+                    const double at = j * world::terrain_sample_spacing_m;
+                    h += compact_ridge(at) * std::exp(Complex(0.0, -k * (at - x)));
+                }
+                h *= world::terrain_sample_spacing_m;
+                sum += 0.5 * (b - a) * weight[g] * Complex(0.0, k) * wind * h *
+                       displacement(Complex(k, -2e-8), z);
+            }
+        }
+        return sum.real() / pi;
+    };
+    double worst = 0.0;
+    double upwind_most = 0.0;
+    int compared = 0;
+    for (double x = -18000.0; x <= 21000.0; x += 3000.0) {
+        for (const double z : {1000.0, 2500.0, 4000.0}) {
+            const double program = lift(x, z);
+            const double worked = integral(x, z);
+            worst = std::max(worst, std::abs(program - worked));
+            if (x <= -8000.0) {
+                upwind_most = std::max(upwind_most, std::abs(program));
+            }
+            ++compared;
+        }
+    }
+    std::printf("against the integral: %d places, worst %.4f m/s; upwind at most %.4f m/s\n",
+                compared, worst, upwind_most);
+    check(compared == 14 * 3, "14 places by 3 heights compared, not " + std::to_string(compared));
+    check(worst < 0.02, "within 0.02 m/s of the integral everywhere");
+    check(upwind_most < 0.1, "no wave 8 km and more upwind: under 0.1 m/s");
+
+    // **Too weak a layer traps nothing**, and the same l above and below is
+    // one layer, to the last bit.
+    check(world::trapped_wavenumbers({l2 * 1.05, l2, depth}, depth).empty(),
+          "a lower layer only 5% the stabler traps nothing");
+    const world::Scorer one_l = world::one_layer(l1 * wind, wind);
+    for (const double x : {-9000.0, 0.0, 4000.0}) {
+        const double one =
+            world::terrain_updraught([x](double along) { return compact_ridge(x + along); },
+                                     2500.0, wind, l1 * wind);
+        check(world::terrain_updraught([x](double along) { return compact_ridge(x + along); },
+                                       2500.0, wind,
+                                       world::Scorer{one_l.lower_per_m, one_l.upper_per_m,
+                                                     depth}) == one,
+              "one layer's l above and below is one layer, to the last bit");
+    }
 }

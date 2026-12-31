@@ -149,6 +149,41 @@ inline constexpr double terrain_sample_spacing_m = 250.0;
 double terrain_updraught(const TerrainAlong& terrain, double height_msl_m,
                          double speed_mps, double buoyancy_frequency);
 
+// **Lee waves trapped under a stable layer: Scorer's two layers** (Scorer
+// 1949, Q. J. R. Meteorol. Soc. 75, 41). The air's Scorer parameter, l = N/U,
+// is `lower_per_m` below `top_msl_m` and `upper_per_m` above it. In each
+// layer the displacement of a wavenumber k goes as e^(+-i m z), m^2 = l^2 -
+// k^2, and the two are matched at the top, the displacement and its slope
+// the same each side; above, it carries its energy up or dies away, as in
+// one layer. Where the lower layer's l is enough the greater - (l1^2 -
+// l2^2) H^2 > pi^2 / 4, H the layer's depth - some wavenumbers between l2
+// and l1 are trapped: they die away above the top and are reflected from
+// it, a resonance where tan(m1 H) = -m1 / q, q^2 = k^2 - l2^2. Each such
+// wave goes on downwind of the terrain that makes it, undiminished, and is
+// not upwind of it: a lee wave train, at the wavelength 2 pi / k of the
+// resonance. Its share is worked out exactly, by the residue of the
+// resonance, from the terrain upwind; the rest is the transform's sum as in
+// one layer (lift.cpp). A layer of the same l above and below, or the top
+// at or below the ground, is one layer, the same to the last bit as
+// terrain_updraught with N = l U.
+struct Scorer {
+    double lower_per_m = 0.0;
+    double upper_per_m = 0.0;
+    double top_msl_m = 0.0;
+};
+
+// One layer: l = N / U above and below, none in a wind under 1 m/s.
+Scorer one_layer(double buoyancy_frequency, double speed_mps);
+
+// terrain_updraught in Scorer's two layers.
+double terrain_updraught(const TerrainAlong& terrain, double height_msl_m,
+                         double speed_mps, const Scorer& scorer);
+
+// **The wavenumbers two layers trap**, radians a metre, longest wave first,
+// for a lower layer `depth_m` deep: each root of tan(m1 H) = -m1 / q between
+// l2 and l1. None for one layer, or a lower layer too weak or too shallow.
+std::vector<double> trapped_wavenumbers(const Scorer& scorer, double depth_m);
+
 // The terrain's transform: its samples, and as many again of level ground
 // beyond them (lift.cpp says why).
 inline constexpr int terrain_transform_size = 2 * terrain_samples;
@@ -161,6 +196,9 @@ struct TerrainSpectrum {
     double reference_m = 0.0;
     std::array<double, terrain_transform_size / 2> re{};
     std::array<double, terrain_transform_size / 2> im{};
+    // The samples less the median, tapered, from beneath (0) to the farthest
+    // upwind: what a trapped wave is made of.
+    std::array<double, terrain_samples / 2 + 1> upwind{};
 };
 TerrainSpectrum terrain_spectrum(const TerrainAlong& terrain);
 
@@ -168,6 +206,8 @@ TerrainSpectrum terrain_spectrum(const TerrainAlong& terrain);
 // the same to the last bit, given terrain_spectrum(terrain) and terrain(0).
 double terrain_updraught(const TerrainSpectrum& spectrum, double beneath_m,
                          double height_msl_m, double speed_mps, double buoyancy_frequency);
+double terrain_updraught(const TerrainSpectrum& spectrum, double beneath_m,
+                         double height_msl_m, double speed_mps, const Scorer& scorer);
 
 // **How far apart the places are whose terrain is transformed**, degrees of
 // latitude and of longitude: 1/480, 232 m north and south, and less east
@@ -227,6 +267,10 @@ public:
     double updraught(double latitude_deg, double longitude_deg, double height_msl_m,
                      double wind_north_mps, double wind_east_mps, double buoyancy_frequency,
                      double time_s);
+    // The same in Scorer's two layers.
+    double updraught(double latitude_deg, double longitude_deg, double height_msl_m,
+                     double wind_north_mps, double wind_east_mps, const Scorer& scorer,
+                     double time_s);
 
     // The ground beneath a place at `time_s`, blended from the four places
     // about it - the ground at the place itself would step where it alone is
@@ -241,7 +285,7 @@ public:
     // How many times a place's ground was not had, all told.
     std::size_t not_had() const { return not_had_; }
 
-    // **The most transforms kept**, 2,048 of 4 kB: past that all are let go
+    // **The most transforms kept**, 2,048 of 5 kB: past that all are let go
     // and made again as they are wanted.
     static constexpr std::size_t most_kept = 2048;
 
