@@ -129,6 +129,33 @@ struct Outline {
 };
 std::vector<Outline> outline(const std::vector<double>& values, int size, double level);
 
+// **Cloud is rounded above its flat base.** A deck's cloud is upright from its
+// base to `rounded_from` of its depth; above that its edge draws in, on a
+// quarter circle as deep as the rest of the deck, to the top: at height h the
+// cloud is where the pattern is cloudy (0.5 or more) for `rounding_inset_m`
+// all round, the deck's cloudy area shrunk by that. So a cloud's top is as
+// much smaller than its base all round as the dome is deep: a broken deck
+// 300 m deep draws in 180 m. Narrower than that, a cloud comes to a ridge
+// below the top. The shape is a choice: cumulus is flat-based and
+// dome-topped, and a quarter circle is the simplest dome. A cumulonimbus's
+// tower and its anvil are not rounded: the tower meets its anvil, which is
+// flat-topped where it spreads.
+inline constexpr double rounded_from = 0.4;
+
+// How far in from its base's edge a deck's cloud is at `height_m` above sea
+// level: 0 to `rounded_from` of its depth, and for a cumulonimbus's tower or
+// anvil; then R (1 - sqrt(1 - u^2)), R = (1 - rounded_from) times its depth
+// and u how far up the dome, 0 to 1.
+double rounding_inset_m(const CloudDeck& deck, double height_m);
+
+// Whether a place `height_m` above sea level, metres east and north of the
+// station, is in a deck's rounded cloud at `time_s`: within the deck's
+// heights, and cloudy at the place and at 32 places round it at the inset
+// there. This is the shape's definition, sampled; gfx::Sky draws it from a
+// distance field instead.
+bool in_rounded_cloud(const CloudPattern& pattern, const CloudDeck& deck, double east_m,
+                      double north_m, double height_m, const Drift& drift, double time_s);
+
 enum class Precipitation { none, drizzle, rain, snow };
 
 struct Falling {

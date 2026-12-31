@@ -770,12 +770,15 @@ are the risks the phase order is built around:
   with the drawn terrain: collision is always the DEM's.
 - **The weather seen is a sketch of it.** Cloud decks are a sheet at the
   base and one at the top, over a disc 60 km across the station, with
-  upright sides between them along each cloud's edge (since 2026-12-26):
-  slab-sided, not rounded, one shade from base to top, and lit by nothing.
+  sides between them along each cloud's edge (since 2026-12-26): upright
+  from the flat base, and since 2026-12-31 drawn in above 40% of the depth
+  on a quarter circle, so a cloud's top is smaller than its base by the
+  dome's depth all round (180 m on a 300 m deck); shaded from the base's
+  grey to the top's white, and lit by nothing.
   They drift with the wind at their height (since 2026-12-25). Cumulonimbus
   (since 2026-12-26) towers to 2,700 m under the tropopause in cells about as
   wide as they are deep, and spreads there into an anvil that is over all of
-  its tower and past it; but its towers are the same slabs, the anvil is
+  its tower and past it; but its towers are upright slabs, the anvil is
   not drawn spreading downwind, nothing flashes, and it rains under it
   only where it is the lowest deck.
   Since 2026-12-27 the sky blends as the air does: each report's sky is

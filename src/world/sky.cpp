@@ -253,4 +253,38 @@ std::vector<Outline> outline(const std::vector<double>& values, int size, double
     return lines;
 }
 
+double rounding_inset_m(const CloudDeck& deck, double height_m) {
+    if (deck.cumulonimbus || deck.anvil) {
+        return 0.0;
+    }
+    const double depth = deck.top_m - deck.base_m;
+    const double radius = (1.0 - rounded_from) * depth;
+    if (!(radius > 0.0)) {
+        return 0.0;
+    }
+    const double u = std::clamp((height_m - deck.base_m - rounded_from * depth) / radius, 0.0, 1.0);
+    return radius * (1.0 - std::sqrt(1.0 - u * u));
+}
+
+bool in_rounded_cloud(const CloudPattern& pattern, const CloudDeck& deck, double east_m,
+                      double north_m, double height_m, const Drift& drift, double time_s) {
+    if (height_m < deck.base_m || height_m > deck.top_m ||
+        pattern.density(east_m, north_m, drift, time_s) < 0.5) {
+        return false;
+    }
+    const double r = rounding_inset_m(deck, height_m);
+    if (r <= 0.0) {
+        return true;
+    }
+    constexpr double pi = 3.14159265358979323846;
+    for (int k = 0; k < 32; ++k) {
+        const double a = 2.0 * pi * k / 32.0;
+        if (pattern.density(east_m + r * std::sin(a), north_m + r * std::cos(a), drift,
+                            time_s) < 0.5) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace glideslope::world

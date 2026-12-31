@@ -5,6 +5,7 @@
 //   glideslope_sky_check FRAME.bmp rain DRY.bmp
 //   glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp
 //   glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA
+//   glideslope_sky_check FRAME.bmp silhouette CLEAR.bmp DEGREES
 //
 // FRAME is what `glideslope --screen terrain --imagery off --metar ... --shot`
 // wrote; the rows the DEM's notice is drawn on, along its bottom, are left
@@ -34,6 +35,13 @@
 //             at DRY and 1 at the cloud base; the median, over at least half
 //             of those pixels, within 0.05 of ALPHA - the shaft's alpha, a
 //             wall of the base's colour laid over what is behind it.
+//   silhouette  where a cloud's top is seen against the sky, the frame shot
+//             looking level: in each column of the middle tenth of the frame,
+//             the highest pixel that differs from CLEAR, the same view with no
+//             cloud, by more than 30 in a channel, as degrees up from level
+//             through the camera's 60-degree field (gfx::Camera); the median
+//             over the columns, every one of which must have one, within 1.0
+//             of DEGREES - four pixels of a 240-pixel frame.
 //
 // With `centre`, cloud and sky judge the middle tenth of the frame's width
 // and height alone, about the line of sight: what is straight ahead.
@@ -50,6 +58,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -101,16 +110,18 @@ int main(int argc, char** argv) {
     const bool rain = kind == "rain" && argc == 4;
     const bool between = kind == "between" && argc == 5;
     const bool shaft = kind == "shaft" && argc == 5;
+    const bool silhouette = kind == "silhouette" && argc == 5;
     const bool centre = argc == 4 && std::string(argv[3]) == "centre" &&
                         (kind == "cloud" || kind == "sky");
-    if (!rain && !centre && !between && !shaft &&
+    if (!rain && !centre && !between && !shaft && !silhouette &&
         !(argc == 3 && (kind == "cloud" || kind == "sky" || kind == "whiteout" ||
                         kind == "ground"))) {
         std::fputs("usage: glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground\n"
                    "       glideslope_sky_check FRAME.bmp cloud|sky centre\n"
                    "       glideslope_sky_check FRAME.bmp rain DRY.bmp\n"
                    "       glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp\n"
-                   "       glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA\n",
+                   "       glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA\n"
+                   "       glideslope_sky_check FRAME.bmp silhouette CLEAR.bmp DEGREES\n",
                    stderr);
         return 2;
     }
@@ -235,6 +246,45 @@ int main(int argc, char** argv) {
                     alpha - 0.05, alpha + 0.05);
         if (std::abs(median - alpha) > 0.05) {
             fail("the frame does not show the rain shaft's alpha");
+        }
+    } else if (silhouette) {
+        const glideslope::gfx::Frame clear = load(argv[3]);
+        if (clear.width != frame.width || clear.height != frame.height) {
+            fail("the frames are not the same size");
+        }
+        char* end = nullptr;
+        const double expected = std::strtod(argv[4], &end);
+        if (end == argv[4] || *end != '\0' || !(expected > -90.0 && expected < 90.0)) {
+            fail(std::string("not an angle in degrees: ") + argv[4], 2);
+        }
+        const double half = std::tan(glideslope::gfx::Camera{}.vertical_fov_rad / 2.0);
+        std::vector<double> up;
+        for (int x = frame.width * 9 / 20; x < frame.width * 11 / 20; ++x) {
+            for (int y = 0; y < rows; ++y) {
+                const auto i = static_cast<std::size_t>(y * frame.width + x);
+                int apart = 0;
+                for (std::size_t c = 0; c < 3; ++c) {
+                    apart = std::max(apart, std::abs(frame.rgba[i * 4 + c] - clear.rgba[i * 4 + c]));
+                }
+                if (apart > 30) {
+                    up.push_back(std::atan((1.0 - 2.0 * (y + 0.5) / frame.height) * half) * 180.0 /
+                                 3.14159265358979323846);
+                    break;
+                }
+            }
+        }
+        const auto columns = static_cast<std::size_t>(frame.width * 11 / 20 - frame.width * 9 / 20);
+        if (up.size() != columns) {
+            fail("no cloud in " + std::to_string(columns - up.size()) + " of the " +
+                 std::to_string(columns) + " columns of the frame's middle");
+        }
+        std::nth_element(up.begin(), up.begin() + static_cast<long>(up.size() / 2), up.end());
+        const double median = up[up.size() / 2];
+        std::printf("the cloud's silhouette %.2f degrees up, the median over the middle "
+                    "tenth's %zu columns (%.2f to %.2f)\n",
+                    median, columns, expected - 1.0, expected + 1.0);
+        if (std::abs(median - expected) > 1.0) {
+            fail("the frame does not show the cloud's silhouette where its shape puts it");
         }
     } else if (between) {
         const glideslope::gfx::Frame from = load(argv[3]);

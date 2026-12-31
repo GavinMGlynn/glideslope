@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 
 namespace glideslope::gfx {
 
@@ -57,6 +58,95 @@ float lerp(float a, float b, double t) {
     return a + (b - a) * static_cast<float>(t);
 }
 
+// How many metres a texel of a deck's texture is across.
+constexpr double texel_m = 2.0 * texture_half_m / texture_size;
+
+// **The distance field of an outline** over a `size` by `size` grid, in
+// texels: at each grid point the distance to the nearest of `lines`. Found
+// exactly at the points round each line, and carried across the grid by dead
+// reckoning (Grevera 2004, Computer Vision and Image Understanding 95): each
+// point keeps the nearest place on a line any neighbour has found, and its
+// distance to that, in a pass forwards and one back. With no lines, every
+// distance is infinite.
+std::vector<double> outline_distance(const std::vector<world::Outline>& lines, int size) {
+    const auto n = static_cast<std::size_t>(size) * static_cast<std::size_t>(size);
+    std::vector<double> distance(n, std::numeric_limits<double>::infinity());
+    std::vector<std::array<double, 2>> nearest(n, {0.0, 0.0});
+    const auto index = [size](int x, int y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(size) +
+               static_cast<std::size_t>(x);
+    };
+    for (const world::Outline& line : lines) {
+        const double dx = line.x1 - line.x0;
+        const double dy = line.y1 - line.y0;
+        const double length2 = dx * dx + dy * dy;
+        const auto cx = static_cast<int>(std::floor((line.x0 + line.x1) / 2.0));
+        const auto cy = static_cast<int>(std::floor((line.y0 + line.y1) / 2.0));
+        for (int y = std::max(0, cy - 1); y <= std::min(size - 1, cy + 2); ++y) {
+            for (int x = std::max(0, cx - 1); x <= std::min(size - 1, cx + 2); ++x) {
+                const double t =
+                    length2 > 0.0
+                        ? std::clamp(((x - line.x0) * dx + (y - line.y0) * dy) / length2, 0.0,
+                                     1.0)
+                        : 0.0;
+                const double px = line.x0 + t * dx;
+                const double py = line.y0 + t * dy;
+                const double d = std::hypot(x - px, y - py);
+                const std::size_t i = index(x, y);
+                if (d < distance[i]) {
+                    distance[i] = d;
+                    nearest[i] = {px, py};
+                }
+            }
+        }
+    }
+    const auto pass = [&](int from, int to, int step) {
+        const int ahead[4][2] = {{-step, -step}, {0, -step}, {step, -step}, {-step, 0}};
+        for (int y = from; y != to; y += step) {
+            for (int x = from; x != to; x += step) {
+                const std::size_t i = index(x, y);
+                for (const auto& [ox, oy] : ahead) {
+                    const int nx = x + ox;
+                    const int ny = y + oy;
+                    if (nx < 0 || ny < 0 || nx >= size || ny >= size) {
+                        continue;
+                    }
+                    const std::size_t j = index(nx, ny);
+                    if (!std::isfinite(distance[j])) {
+                        continue;
+                    }
+                    const double d = std::hypot(x - nearest[j][0], y - nearest[j][1]);
+                    if (d < distance[i]) {
+                        distance[i] = d;
+                        nearest[i] = nearest[j];
+                    }
+                }
+            }
+        }
+    };
+    pass(0, size, 1);
+    pass(size - 1, -1, -1);
+    return distance;
+}
+
+// A grid's value at (x, y) in its own coordinates, between its points,
+// clamped at its edges.
+double bilinear(const std::vector<float>& grid, int size, double x, double y) {
+    x = std::clamp(x, 0.0, size - 1.0);
+    y = std::clamp(y, 0.0, size - 1.0);
+    const auto x0 = std::min(static_cast<int>(x), size - 2);
+    const auto y0 = std::min(static_cast<int>(y), size - 2);
+    const double fx = x - x0;
+    const double fy = y - y0;
+    const auto at = [&](int xx, int yy) {
+        return static_cast<double>(grid[static_cast<std::size_t>(yy) *
+                                            static_cast<std::size_t>(size) +
+                                        static_cast<std::size_t>(xx)]);
+    };
+    return (at(x0, y0) * (1.0 - fx) + at(x0 + 1, y0) * fx) * (1.0 - fy) +
+           (at(x0, y0 + 1) * (1.0 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+}
+
 Colour mix(const Colour& a, const Colour& b, double t) {
     return {lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t), 1.0f};
 }
@@ -93,6 +183,8 @@ Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
         patterns_.emplace_back(seed, deck);
         drifts_.push_back(world::deck_drift(deck, metar, aloft));
         textures_.push_back(no_texture);
+        top_textures_.push_back(no_texture);
+        distances_.emplace_back();
         sides_.emplace_back();
         side_middles_.emplace_back();
         baked_.push_back({0.0, 0.0});
@@ -180,6 +272,30 @@ void Sky::bake(std::size_t d, double east_m, double north_m) {
     }
     textures_[d] = renderer_.add_texture(texture_size, texture_size, rgba.data());
     baked_[d] = {east_m, north_m};
+    // How far each texel is inside the cloud from its base's edge.
+    const std::vector<double> apart =
+        outline_distance(world::outline(density, texture_size, 0.5), texture_size);
+    distances_[d].resize(density.size());
+    for (std::size_t i = 0; i < density.size(); ++i) {
+        const double metres = std::min(apart[i] * texel_m, 1e9);
+        distances_[d][i] = static_cast<float>(density[i] >= 0.5 ? metres : -metres);
+    }
+    // The top, where the deck is rounded: its cloud shrunk by the dome's
+    // inset there, coming in across the texel inside that edge, so that
+    // nothing of it stands out past the dome's top ring.
+    if (top_textures_[d] != no_texture) {
+        renderer_.remove_texture(top_textures_[d]);
+        top_textures_[d] = no_texture;
+    }
+    const double top_inset = world::rounding_inset_m(decks_[d], decks_[d].top_m);
+    if (top_inset > 0.0) {
+        for (std::size_t i = 0; i < density.size(); ++i) {
+            const double alpha = std::clamp(
+                (static_cast<double>(distances_[d][i]) - top_inset) / texel_m, 0.0, 1.0);
+            rgba[i * 4 + 3] = static_cast<std::uint8_t>(std::lround(alpha * 255.0));
+        }
+        top_textures_[d] = renderer_.add_texture(texture_size, texture_size, rgba.data());
+    }
     make_sides(d, density);
 }
 
@@ -198,10 +314,76 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
     // shaft below the ground it stands on.
     const double foot_m = std::min(station_.elevation_m, 0.0) - 50.0;
     Mesh shafts;
-    // Upright from base to top where the pattern crosses a half, its edge's
-    // middle, as the sheets' alpha does: their base's colour below, their
-    // top's above, so that a side meets each sheet in its colour.
+    // From the base where the pattern crosses a half, its edge's middle, as
+    // the base sheet's alpha does, up to the top: upright where the deck is
+    // not rounded, and above `rounded_from` of its depth drawn in on the
+    // dome (world::rounding_inset_m), each ring's ends where the distance
+    // field says the cloud is as far in as the dome's inset there. Their
+    // base's colour below, their top's above, so that a side meets each sheet
+    // in its colour.
     const world::CloudDeck& deck = decks_[d];
+    const bool rounded = world::rounding_inset_m(deck, deck.top_m) > 0.0;
+    std::vector<double> ring_heights{deck.base_m};
+    if (rounded) {
+        // Evenly round the quarter circle, 15 degrees apart, not evenly up
+        // it: near the top the dome is nearly flat, and rings evenly up it
+        // would cut its corner by 30 m. So a chord is at most R (1 - cos 7.5
+        // degrees) inside it, 1.5 m on a 300 m deck.
+        constexpr int dome_rings = 6;
+        const double depth = deck.top_m - deck.base_m;
+        for (int k = 0; k <= dome_rings; ++k) {
+            const double u = std::sin(pi / 2.0 * k / dome_rings);
+            ring_heights.push_back(deck.base_m +
+                                   depth * (world::rounded_from + (1.0 - world::rounded_from) * u));
+        }
+    } else {
+        ring_heights.push_back(deck.top_m);
+    }
+    // A ring's end: from the base's, along the distance field's rise,
+    // as far in as the inset - or to where it rises no more, a ridge, if the
+    // cloud is narrower than that.
+    const auto drawn_in = [&](double east, double north,
+                              double inset) -> std::array<double, 2> {
+        if (inset <= 0.0) {
+            return {east, north};
+        }
+        const double step = texel_m / 2.0;
+        double ue = distance_baked(d, east + step, north) - distance_baked(d, east - step, north);
+        double un = distance_baked(d, east, north + step) - distance_baked(d, east, north - step);
+        const double length = std::hypot(ue, un);
+        if (!(length > 0.0)) {
+            return {east, north};
+        }
+        ue /= length;
+        un /= length;
+        const auto at = [&](double t) {
+            return distance_baked(d, east + ue * t, north + un * t);
+        };
+        const double march = texel_m / 4.0;
+        double best_t = 0.0;
+        double best = at(0.0);
+        double before = 0.0;
+        for (double t = march; t <= 3.0 * inset + texel_m; t += march) {
+            const double here = at(t);
+            if (here >= inset) {
+                double lo = before;
+                double hi = t;
+                for (int i = 0; i < 10; ++i) {
+                    const double mid = (lo + hi) / 2.0;
+                    (at(mid) >= inset ? hi : lo) = mid;
+                }
+                return {east + ue * hi, north + un * hi};
+            }
+            if (here > best) {
+                best = here;
+                best_t = t;
+            } else if (t - best_t > 2.0 * march) {
+                break;
+            }
+            before = t;
+        }
+        return {east + ue * best_t, north + un * best_t};
+    };
     const double metres_east = metres_per_degree * std::cos(station_.latitude_deg * radians);
     const world::Ecef origin = placements_[2 * d].origin;
     const Colour below = deck.cumulonimbus ? Colour{0.45f, 0.47f, 0.52f, 1.0f} : cloud_base;
@@ -226,11 +408,14 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
                  station_.longitude_deg + east / metres_east, deck.base_m + station_.geoid_m});
             side_middles_[d].push_back({p.x - origin.x, p.y - origin.y, p.z - origin.z});
         }
-        for (const bool top : {false, true}) {
-            const double height = top ? deck.top_m : deck.base_m;
-            const Colour colour = top ? cloud_top : below;
-            for (const auto& [east, north] :
+        for (std::size_t k = 0; k < ring_heights.size(); ++k) {
+            const double height = ring_heights[k];
+            const double up = (height - deck.base_m) / (deck.top_m - deck.base_m);
+            const Colour colour = mix(below, cloud_top, up);
+            const double inset = world::rounding_inset_m(deck, height);
+            for (const auto& [east_b, north_b] :
                  {std::array<double, 2>{east0, north0}, std::array<double, 2>{east1, north1}}) {
+                const auto [east, north] = drawn_in(east_b, north_b, inset);
                 const world::Ecef p = world::to_ecef(
                     {station_.latitude_deg + north / metres_per_degree,
                      station_.longitude_deg + east / metres_east, height + station_.geoid_m});
@@ -241,8 +426,10 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
                 mesh.vertices.push_back(v);
             }
         }
-        mesh.indices.insert(mesh.indices.end(),
-                            {base, base + 1, base + 2, base + 1, base + 3, base + 2});
+        for (std::uint32_t k = 0; k + 1 < ring_heights.size(); ++k) {
+            const std::uint32_t a = base + 2 * k;
+            mesh.indices.insert(mesh.indices.end(), {a, a + 1, a + 2, a + 1, a + 3, a + 2});
+        }
         if (shaft > 0.0) {
             // The rain below it, the colour of the base it falls from.
             const auto first = static_cast<std::uint32_t>(shafts.vertices.size());
@@ -271,6 +458,21 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
     if (!shafts.indices.empty()) {
         shafts_ = renderer_.add_mesh(shafts);
     }
+}
+
+double Sky::distance_baked(std::size_t d, double east_m, double north_m) const {
+    if (distances_[d].empty()) {
+        return 0.0;
+    }
+    const double x = (east_m / (2.0 * texture_half_m) + 0.5) * texture_size - 0.5;
+    const double y = (0.5 - north_m / (2.0 * texture_half_m)) * texture_size - 0.5;
+    return bilinear(distances_[d], texture_size, x, y);
+}
+
+double Sky::distance_in(std::size_t d, double east_m, double north_m, double time_s) const {
+    // What is over a place is the texture's at the place upwind of it.
+    return distance_baked(d, east_m - (drifts_[d].east_mps * time_s - baked_[d][0]),
+                          north_m - (drifts_[d].north_mps * time_s - baked_[d][1]));
 }
 
 Draw Sky::sides_draw(std::size_t d, double time_s) const {
@@ -320,6 +522,11 @@ Sky::~Sky() {
     for (const TextureId texture : textures_) {
         renderer_.remove_texture(texture);
     }
+    for (const TextureId texture : top_textures_) {
+        if (texture != no_texture) {
+            renderer_.remove_texture(texture);
+        }
+    }
     if (has_precipitation_) {
         renderer_.remove_mesh(precipitation_);
     }
@@ -347,8 +554,13 @@ double Sky::cloud_at(const Camera& camera, double time_s) const {
         const double inside = smoothstep(
             std::min(h - decks_[d].base_m, decks_[d].top_m - h) / cloud_edge_m);
         if (inside > 0.0) {
-            most = std::max(most,
-                            inside * patterns_[d].density(at.x, at.y, drifts_[d], time_s));
+            double density = patterns_[d].density(at.x, at.y, drifts_[d], time_s);
+            // Rounded: inside the dome by as much as inside the base or top.
+            const double inset = world::rounding_inset_m(decks_[d], h);
+            if (inset > 0.0 && density > 0.0) {
+                density *= smoothstep((distance_in(d, at.x, at.y, time_s) - inset) / cloud_edge_m);
+            }
+            most = std::max(most, inside * density);
         }
     }
     return most;
@@ -492,7 +704,8 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
         Draw d;
         d.mesh = sheets_[i].mesh;
         d.placement = placements_[i];
-        d.texture = textures_[deck];
+        d.texture = i % 2 == 1 && top_textures_[deck] != no_texture ? top_textures_[deck]
+                                                                    : textures_[deck];
         // What is over a place is the texture's at the place upwind of it.
         d.uv_transform = {1.0f, 1.0f, static_cast<float>(-east / (2.0 * texture_half_m)),
                           static_cast<float>(north / (2.0 * texture_half_m))};
