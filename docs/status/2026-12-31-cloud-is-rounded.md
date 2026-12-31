@@ -140,3 +140,8 @@ weather tests passed 10 of 10 on Direct3D 12 and Vulkan.
   item, and its seven nights begin again on 2026-12-31.
 - Main's scheduled run of 12-30 (52846551141) failed only on the HTTPS
   redirect test (nightly only, 429), as on its push run that day.
+- This PR's first draft run (52896174302) had Linux debug shard 8 of 15
+  cut off at 60 minutes, 133 of its 136 tests done. Its tests ran at 1.42
+  times their measured cost, as #599's shard 15 had at 1.40. That is a
+  second time for one cause, so it is a Phase 14a item: the Linux debug
+  table measured again. None of this PR's tests were in that shard.

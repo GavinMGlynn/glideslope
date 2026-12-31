@@ -3110,6 +3110,13 @@ The pipeline: its length, its caches and what it costs a pull request.
       shard cut off at its limit for a week of runs on main.* Done
       2026-12-22: 683 macOS test jobs on main since 2026-12-14, none cut off
       (the longest 41.6 of 45 minutes); the table measured whole again.
+- [ ] **Linux debug shards are cut off at 60 minutes on slow runners**:
+      twice a shard ran its tests at 1.4 times their cost in
+      tests/ci_costs/linux-debug.txt (measured 2026-12-06) and was cut off
+      near its end (#599 shard 15, 12-30, 1.40; #601 shard 8, 12-31, 1.42,
+      11,467 s of tests measured at 8,068). *Verification: the table measured
+      again, nothing in it unmeasured, and no Linux debug shard cut off at
+      its limit for a week of runs on main and pull requests.*
 
 ---
 
