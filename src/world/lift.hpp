@@ -179,7 +179,7 @@ Scorer one_layer(double buoyancy_frequency, double speed_mps);
 double terrain_updraught(const TerrainAlong& terrain, double height_msl_m,
                          double speed_mps, const Scorer& scorer);
 
-// **The wavenumbers two layers trap**, radians a metre, longest wave first,
+// **The wavenumbers two layers trap**, radians a metre, shortest wave first,
 // for a lower layer `depth_m` deep: each root of tan(m1 H) = -m1 / q between
 // l2 and l1. None for one layer, or a lower layer too weak or too shallow.
 std::vector<double> trapped_wavenumbers(const Scorer& scorer, double depth_m);

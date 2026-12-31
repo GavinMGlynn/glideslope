@@ -73,6 +73,11 @@ over a 300 m ridge 6 km wide on level ground:
     is 0.02.
   - From 8 km upwind and beyond, the program's air moves at most
     0.059 m/s; the bound is 0.1.
+- **A resonance on one of the transform's own wavenumbers**: the top set at
+  4,222.9 m, where the 24th is trapped (m1 H = pi - atan(m1/q)), so the sum
+  meets it head on and takes its limit from either side. At 6, 12 and 18
+  km downwind, 1 km up, the program is within 0.0023 m/s of the integral,
+  its panels graded about both resonances.
 - A lower layer only 5% the stabler traps nothing. The same l above and
   below is the one-layer lift, to the last bit.
 - **Cost**, in a release build here, from a place's transform: 1.34 us a
@@ -91,6 +96,10 @@ above the inversion:
 - Over a ridge 9 km upwind, 2,000 m up, at 13 places: the report's air
   (`with_air_motion`) moves as the two layers make it, within 1e-9. Two
   layers and one are up to 1.709 m/s apart.
+- With the wind above 4,200 m turned to blow from the east, it is one
+  layer: near a critical level, where the wind along it falls under half
+  the wind 1 km up, linear theory does not hold and l^2 grows without
+  bound, so the fit is not used.
 - Without the forecast the report is one layer, as before.
 
 `a_warm_afternoons_report_lifts_the_air_in_thermals_and_over_its_ridges`
@@ -110,10 +119,12 @@ sink near the slopes still pass their 0.25 m/s bounds.
 | The train 2% off its resonance's wavenumber | flown at 5,858.9 m, not within 1% of 5,968.9 |
 | The fit taking the deepest top, not the nearest | its top not at 3,000 m |
 | The report's air flying one layer | not as its two layers make it, at the first place |
+| No limit taken on a resonance that is one of the wavenumbers | the lift there not a number |
+| Two layers fitted where the wind turns against itself aloft | not one layer |
 
-A sixth bug, starting the root's bisection in m1's first quarter, was not a
-bug: that interval holds the same single root, and the test passed. It is not
-counted.
+A tenth change tried, starting the root's bisection in m1's first quarter,
+was not a bug: that interval holds the same single root, and the test passed.
+It is not in the table.
 
 The selftest's hash cannot move: the simulation links no world code.
 
@@ -131,5 +142,8 @@ The selftest's hash cannot move: the simulation links no world code.
 - **Along the wind only**, as before: nothing across it.
 - **Two layers, not more**: a profile with two inversions is fitted with
   one top.
+- **Nearing a critical level the waves are one layer's**, which is no
+  better there: the wind stopping or turning aloft is beyond linear theory
+  either way.
 - **No real forecast is shown trapping a wave here.** Both tests' profiles
   were written for them.

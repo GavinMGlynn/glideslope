@@ -1388,13 +1388,13 @@ GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ri
     }
     edges.push_back(scorers_k);
     std::sort(edges.begin(), edges.end());
-    const auto displacement = [&](Complex k, double z) {
+    const auto displacement = [&](Complex k, double z, double h_top) {
         const Complex q = std::sqrt(k * k - l2 * l2);
         const Complex m = std::sqrt(l1 * l1 - k * k);
         const auto f = [&](double u) { return std::cos(m * u) + q * std::sin(m * u) / m; };
-        return z < depth ? f(depth - z) / f(depth) : std::exp(-q * (z - depth)) / f(depth);
+        return z < h_top ? f(h_top - z) / f(h_top) : std::exp(-q * (z - h_top)) / f(h_top);
     };
-    const auto integral = [&](double x, double z) {
+    const auto integral = [&](double x, double z, double h_top) {
         Complex sum = 0.0;
         for (std::size_t p = 0; p + 1 < edges.size(); ++p) {
             const double a = edges[p];
@@ -1413,7 +1413,7 @@ GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ri
                 }
                 h *= world::terrain_sample_spacing_m;
                 sum += 0.5 * (b - a) * weight[g] * Complex(0.0, k) * wind * h *
-                       displacement(Complex(k, -2e-8), z);
+                       displacement(Complex(k, -2e-8), z, h_top);
             }
         }
         return sum.real() / pi;
@@ -1424,7 +1424,7 @@ GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ri
     for (double x = -18000.0; x <= 21000.0; x += 3000.0) {
         for (const double z : {1000.0, 2500.0, 4000.0}) {
             const double program = lift(x, z);
-            const double worked = integral(x, z);
+            const double worked = integral(x, z, depth);
             worst = std::max(worst, std::abs(program - worked));
             if (x <= -8000.0) {
                 upwind_most = std::max(upwind_most, std::abs(program));
@@ -1437,6 +1437,41 @@ GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ri
     check(compared == 14 * 3, "14 places by 3 heights compared, not " + std::to_string(compared));
     check(worst < 0.02, "within 0.02 m/s of the integral everywhere");
     check(upwind_most < 0.1, "no wave 8 km and more upwind: under 0.1 m/s");
+
+    // **A resonance on one of the transform's own wavenumbers**: the top
+    // set where the 24th, 2 pi 24 / (512 x 250 m), is trapped - m1 H = pi -
+    // atan(m1 / q) - so the sum meets it head on and takes its limit. Edges
+    // about the new resonance are added to the integral's panels.
+    {
+        const double on_k = 2.0 * pi * 24.0 / (512.0 * world::terrain_sample_spacing_m);
+        const double on_m = std::sqrt(l1 * l1 - on_k * on_k);
+        const double on_depth = (pi - std::atan(on_m / std::sqrt(on_k * on_k - l2 * l2))) / on_m;
+        const std::vector<double> on_trapped =
+            world::trapped_wavenumbers({l1, l2, on_depth}, on_depth);
+        check(std::any_of(on_trapped.begin(), on_trapped.end(),
+                          [&](double k) { return std::abs(k - on_k) < 1e-9 * on_k; }),
+              "a resonance within a billionth of the 24th wavenumber");
+        for (const double k : on_trapped) {
+            for (int i = 0; i <= 60; ++i) {
+                const double f = std::pow(10.0, -9.0 + 7.0 * i / 60.0);
+                edges.push_back(k * (1.0 - f));
+                edges.push_back(k * (1.0 + f));
+            }
+            edges.push_back(k);
+        }
+        std::sort(edges.begin(), edges.end());
+        double on_worst = 0.0;
+        for (const double x : {6000.0, 12000.0, 18000.0}) {
+            const double program = world::terrain_updraught(
+                [x](double along) { return compact_ridge(x + along); }, 1000.0, wind,
+                world::Scorer{l1, l2, on_depth});
+            check(std::isfinite(program), "the lift on the resonance a number");
+            on_worst = std::max(on_worst, std::abs(program - integral(x, 1000.0, on_depth)));
+        }
+        std::printf("on the 24th wavenumber (top %.1f m): worst %.4f m/s from the integral\n",
+                    on_depth, on_worst);
+        check(on_worst < 0.02, "on the resonance, within 0.02 m/s of the integral");
+    }
 
     // **What it costs**, printed: a place's transform made once, the lift
     // from it 20,000 times in each.
@@ -1570,6 +1605,18 @@ GLIDESLOPE_TEST(a_forecast_inversion_under_neutral_air_is_fitted_as_two_layers_w
     check(flown == 13, "13 places flown, not " + std::to_string(flown));
     std::printf("two layers against one, downwind: %.3f m/s apart at most\n", most_apart);
     check(most_apart > 0.5, "the two layers' waves are not one layer's");
+
+    // **Not near a critical level**: the same forecast with the wind above
+    // 4,200 m turned to blow from the east is one layer.
+    world::WeatherReport turned = report;
+    for (world::AloftLevel& level : turned.aloft->levels) {
+        if (level.height_m >= 4200.0) {
+            level.wind_east_mps = -10.0;
+        }
+    }
+    const world::Lift turned_lift = world::lift_of(turned);
+    check(turned_lift.scorer.lower_per_m == turned_lift.scorer.upper_per_m,
+          "with the wind turning against itself aloft, one layer");
 
     // **No forecast, no layers**: the standard atmosphere is one layer.
     world::WeatherReport bare = report;
