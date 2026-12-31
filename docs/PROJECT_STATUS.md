@@ -810,8 +810,12 @@ are the risks the phase order is built around:
   rises nor sinks. Over land they rise as strongly from a forest as from a
   sunlit field. A mask that arrives in flight steps the air, where the
   terrain's lift fades in. The terrain's lift is linear theory seen along the
-  wind only: no rotor, and no lee waves trapped under a stable layer. A tail
-  in `COMPLETION_PLAN.md`.
+  wind only, with no rotor. **Lee waves are trapped under a stable layer**
+  (2027-01-01): where the forecast's temperatures and winds fit two of
+  Scorer's layers that trap a wave, its train runs downwind of the terrain
+  at the two-layer wavelength, worked out exactly, and is not upwind. Only
+  the terrain within 32 km upwind makes it, the lowest kilometre's
+  stability is not in the fit, and the wind's curvature is left out.
 - **Weather is the nearer station's where asked for.** A server, or the
   window's flight on its own, given `--weather around` finds the stations within
   200 km of every aircraft (aviationweather.gov's `bbox=`), flies each

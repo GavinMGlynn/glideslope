@@ -544,7 +544,7 @@ GLIDESLOPE_TEST(
             [&](double along) {
                 return ground(lat, lon + along / (metres_per_degree * cosine));
             },
-            height, wind, lift.buoyancy_frequency);
+            height, wind, lift.scorer);
         const Enu drifted{(lon + 106.0) * metres_per_degree * cosine -
                               lift.drift_east_mps * time_s,
                           -lift.drift_north_mps * time_s, 150.0};
@@ -1438,6 +1438,28 @@ GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ri
     check(worst < 0.02, "within 0.02 m/s of the integral everywhere");
     check(upwind_most < 0.1, "no wave 8 km and more upwind: under 0.1 m/s");
 
+    // **What it costs**, printed: a place's transform made once, the lift
+    // from it 20,000 times in each.
+    {
+        const world::TerrainSpectrum spectrum =
+            world::terrain_spectrum([](double along) { return compact_ridge(9000.0 + along); });
+        const auto time = [&](const world::Scorer& layers) {
+            double sum = 0.0;
+            const auto start = std::chrono::steady_clock::now();
+            for (int i = 0; i < 20000; ++i) {
+                sum += world::terrain_updraught(spectrum, 0.0, 1000.0 + 0.1 * i, wind, layers);
+            }
+            const std::chrono::duration<double, std::micro> took =
+                std::chrono::steady_clock::now() - start;
+            check(std::isfinite(sum), "the lift is a number");
+            return took.count() / 20000.0;
+        };
+        const double one_us = time(world::one_layer(l1 * wind, wind));
+        const double two_us = time(scorer);
+        std::printf("a lift from its transform: %.2f us in one layer, %.2f us in two\n", one_us,
+                    two_us);
+    }
+
     // **Too weak a layer traps nothing**, and the same l above and below is
     // one layer, to the last bit.
     check(world::trapped_wavenumbers({l2 * 1.05, l2, depth}, depth).empty(),
@@ -1453,4 +1475,109 @@ GLIDESLOPE_TEST(two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ri
                                                      depth}) == one,
               "one layer's l above and below is one layer, to the last bit");
     }
+}
+
+GLIDESLOPE_TEST(a_forecast_inversion_under_neutral_air_is_fitted_as_two_layers_whose_waves_the_air_flies) {
+    namespace world = glideslope::world;
+    world::WeatherReport report;
+    report.surface.metar = world::parse_metar("KXYZ 182100Z 27019KT 9999 SKC 20/04 A3002");
+    report.surface.latitude_deg = 35.0;
+    report.surface.longitude_deg = -106.0;
+    report.surface.elevation_m = 0.0;
+    report.air_seed = world::air_seed_of(report.surface.metar);
+    // Isothermal to 1,500 m, warming 4 C to 3,000 m - an inversion - and
+    // cooling at the dry adiabatic above it, neutral; a westerly of 10 m/s
+    // to 3,000 m and 20 m/s above 4,200 m.
+    world::WindsAloft aloft;
+    aloft.latitude_deg = 35.0;
+    aloft.longitude_deg = -106.0;
+    const struct {
+        double pressure;
+        double height;
+        double temperature;
+        double east;
+    } levels[] = {{1000.0, 100.0, 20.0, 10.0},
+                  {850.0, 1500.0, 20.0, 10.0},
+                  {700.0, 3000.0, 24.0, 10.0},
+                  {600.0, 4200.0, 24.0 - 0.0098 * 1200.0, 20.0},
+                  {500.0, 5600.0, 24.0 - 0.0098 * 2600.0, 20.0},
+                  {400.0, 7200.0, 24.0 - 0.0098 * 4200.0, 20.0}};
+    for (const auto& l : levels) {
+        world::AloftLevel level;
+        level.pressure_hpa = l.pressure;
+        level.height_m = l.height;
+        level.temperature_c = l.temperature;
+        level.wind_east_mps = l.east;
+        aloft.levels.push_back(level);
+    }
+    report.aloft = aloft;
+    const world::Lift lift = world::lift_of(report);
+
+    // Worked out here: l^2 in each 250 m from 1 to 7 km; below 3 km N^2 is
+    // g/T (dT/dz + 0.0098) in a 10 m/s wind, above it nought.
+    double lower = 0.0;
+    for (int i = 0; i < 8; ++i) {
+        const double from = 1000.0 + 250.0 * i;
+        const auto t = [](double h) {
+            return h <= 1500.0 ? 20.0 : 20.0 + 4.0 * (h - 1500.0) / 1500.0;
+        };
+        const double n2 = 9.80665 / (0.5 * (t(from) + t(from + 250.0)) + 273.15) *
+                          ((t(from + 250.0) - t(from)) / 250.0 + 0.0098);
+        lower += n2 / 100.0;
+    }
+    lower = std::sqrt(lower / 8.0);
+    std::printf("fitted: l1 %.6g (worked %.6g), l2 %.3g, top %.0f m; one layer's N %.5f\n",
+                lift.scorer.lower_per_m, lower, lift.scorer.upper_per_m, lift.scorer.top_msl_m,
+                lift.buoyancy_frequency);
+    check(lift.scorer.top_msl_m == 3000.0, "the two layers meet at the inversion's top, 3,000 m");
+    check(std::abs(lift.scorer.lower_per_m - lower) < 1e-9 * lower,
+          "the lower layer's l the root mean square of its own");
+    check(lift.scorer.upper_per_m < 1e-7, "the neutral air above has no l");
+    const std::vector<double> trapped =
+        world::trapped_wavenumbers(lift.scorer, lift.scorer.top_msl_m);
+    check(trapped.size() == 2, "it traps two waves, not " + std::to_string(trapped.size()));
+    std::printf("trapped wavelengths %.0f and %.0f m\n", 2.0 * pi / trapped[0],
+                2.0 * pi / trapped[1]);
+
+    // **The air flies them**: over a ridge 9 km upwind, 300 m high, the
+    // report's air moves as two layers make it, and not as one.
+    constexpr double metres_per_degree = 111319.49;
+    const double cosine = std::cos(35.0 * pi / 180.0);
+    const world::GroundAt ground = [&](double, double lon) {
+        return compact_ridge((lon + 106.0) * metres_per_degree * cosine + 9000.0);
+    };
+    const double wind = std::hypot(lift.wind_north_mps, lift.wind_east_mps);
+    double most_apart = 0.0;
+    int flown = 0;
+    for (double x = 0.0; x <= 12000.0; x += 1000.0) {
+        const double lon = -106.0 + x / (metres_per_degree * cosine);
+        const double height = 2000.0;
+        const glideslope::sim::Conditions c = world::with_air_motion(
+            report, lift, ground, world::conditions_at(report, height), 35.0, lon, height, 0.0);
+        const auto along = [&](double a) {
+            return ground(35.0, lon + a / (metres_per_degree * cosine));
+        };
+        const double two = world::terrain_updraught(along, height, wind, lift.scorer);
+        const double one = world::terrain_updraught(along, height, wind, lift.buoyancy_frequency);
+        const Enu drifted{x - lift.drift_east_mps * 0.0, 0.0, height};
+        const double rising =
+            world::thermal_updraught(report.air_seed, lift.convection, drifted, 0.0);
+        check(std::abs(-c.wind_down_mps - (two + rising)) < 1e-9,
+              "the report's air rises as its two layers make it, at " + std::to_string(x));
+        most_apart = std::max(most_apart, std::abs(two - one));
+        ++flown;
+    }
+    check(flown == 13, "13 places flown, not " + std::to_string(flown));
+    std::printf("two layers against one, downwind: %.3f m/s apart at most\n", most_apart);
+    check(most_apart > 0.5, "the two layers' waves are not one layer's");
+
+    // **No forecast, no layers**: the standard atmosphere is one layer.
+    world::WeatherReport bare = report;
+    bare.aloft.reset();
+    const world::Lift plain = world::lift_of(bare);
+    const world::Scorer one = world::one_layer(
+        plain.buoyancy_frequency, std::hypot(plain.wind_north_mps, plain.wind_east_mps));
+    check(plain.scorer.lower_per_m == one.lower_per_m &&
+              plain.scorer.upper_per_m == one.upper_per_m,
+          "without a forecast, one layer as before");
 }

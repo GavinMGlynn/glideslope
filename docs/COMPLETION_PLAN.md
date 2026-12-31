@@ -3346,11 +3346,12 @@ downloads and a server for anyone: the first goal's world, widened.
       out to where a streak or flake can still be seen in the frame (223 m
       in moderate rain, 82 m in snow), the haze beyond, since 2026-12-31.
       The owner took that as rain out to the visibility (2026-12-31).
-- [ ] **Thermals from the ground beneath them, and lee waves trapped under a
+- [x] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
-      day, and trapped lee waves at the two-layer wavelength.* Since
-      2027-01-01 no thermal rises from the sea or a lake. The trapped lee
-      waves are not built.
+      day, and trapped lee waves at the two-layer wavelength.* Done
+      2027-01-01: no thermal rises from the sea or a lake, and a forecast's
+      inversion is fitted as Scorer's two layers, whose waves are flown
+      downwind of a ridge within 1% of their wavelength.
 - [ ] **One Linux download for every distribution** — an AppImage or Flatpak.
       *Verification: one file runs on a fresh Ubuntu and a fresh Rocky.*
 - [ ] **Free buildings for the default scenery.** *Verification: a source
