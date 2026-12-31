@@ -313,27 +313,27 @@ GLIDESLOPE_TEST(a_get_follows_every_kind_of_redirect_to_the_file_and_reads_its_h
         check(r.headers.count("location") == 0,
               how + ": none of the redirect's headers kept, its Location among them");
     };
-    int followed = 0;
     for (const int status : {301, 302, 303, 307, 308}) {
         OneRequestServer file_server(served);
         OneRequestServer asked(redirect(status, file_server.url("/the/file")));
         const HttpResponse r = http_get(get(asked.url("/raw/file")));
         const std::string how = "a " + std::to_string(status);
         fetched(r, how);
+        check(asked.head().rfind("GET /raw/file HTTP/1.1\r\n", 0) == 0,
+              how + ": the file asked for first where it was asked:\n" + asked.head());
         check(file_server.head().rfind("GET /the/file HTTP/1.1\r\n", 0) == 0,
               how + ": the file asked for where it pointed:\n" + file_server.head());
-        ++followed;
     }
     {
         OneRequestServer file_server(served);
         OneRequestServer second(redirect(307, file_server.url("/the/file")));
         OneRequestServer first(redirect(302, second.url("/again")));
         fetched(http_get(get(first.url("/raw/file"))), "two redirects in a row");
-        check(second.asked() && file_server.asked(), "two redirects in a row: each asked");
-        ++followed;
+        check(second.head().rfind("GET /again HTTP/1.1\r\n", 0) == 0 &&
+                  file_server.head().rfind("GET /the/file HTTP/1.1\r\n", 0) == 0,
+              "two redirects in a row: each asked for where the one before pointed:\n" +
+                  second.head() + "\n" + file_server.head());
     }
-    check(followed == 6, "six fetches followed: the five redirects and two in a row, not " +
-                             std::to_string(followed));
 }
 
 GLIDESLOPE_TEST(a_post_follows_no_redirect_so_its_key_goes_nowhere_else) {

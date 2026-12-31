@@ -21,14 +21,16 @@ address was throttled, not the client's redirect.
   - and two redirects in a row, 302 then 307, across three servers;
   - each fetch must end 200 with the file byte for byte, the file's
     headers and none of a redirect's (its Location), and each server
-    asked; six fetches, counted.
+    asked for the path the one before pointed at.
 - The test is off tests/cmake/nightly_tests.cmake (8 entries, from 9), and
   renamed: it no longer goes through HTTPS. The cost tables carry the new
   name.
 
 ## Verification
 
-On Linux debug (libcurl) it passes, in 0.04 s. Seen failing on deliberate
+It passes on Linux debug (libcurl), in 0.04 s, and on Windows release
+(WinHTTP), built by tools/windows_build.sh. macOS (NSURLSession) is run only
+by CI's macOS jobs, on this pull request's full run. Seen failing on deliberate
 bugs in src/platform/http_curl.cpp, each then reverted:
 
 | Bug | Failure |
@@ -37,7 +39,6 @@ bugs in src/platform/http_curl.cpp, each then reverted:
 | Each response's headers kept, not cleared at a status line | a 301: none of the redirect's headers kept, its Location among them |
 | At most one redirect followed | two redirects in a row: Maximum (1) redirects followed |
 
-WinHTTP and NSURLSession are run by CI's Windows and macOS jobs.
 
 ## Not shown
 
