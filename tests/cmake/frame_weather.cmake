@@ -64,6 +64,12 @@
 # shot the client says the cloud's density at the middle of every side within
 # 20 km, from where each is drawn: 5th to 95th percentile within 0.3 to 0.7,
 # the median within 0.45 to 0.55, so the sides stand at the cloud's edge.
+# And rounded: `sky` says, from the same place at the deck's middle height
+# looking level, the highest line of sight meeting the rounded cloud
+# (world::in_rounded_cloud, sampled from the pattern) and the one were its
+# sides upright, at least 2 degrees apart. Shot so with the cloud and again
+# with none, the cloud's top is seen against the sky within 1 degree of the
+# rounded line, in the median column of the middle tenth.
 # **Rain shafts** (`-DPART=shaft`, this alone): from the side's gap 100 m below the base,
 # looking down at the ground 250 m past the cloud's edge, the shaft under
 # the cloud lies over it. The same report in light, moderate and heavy rain,
@@ -372,6 +378,31 @@ if(PART STREQUAL "side" OR PART STREQUAL "shaft")
           shoot(over-side-${_seconds} "${_beside},${_middle}" "${_past},${_top}" "${_broken}"
                 ${_at_station} ${_later})
           judge(over-side-${_seconds} sky centre)
+          # Rounded: from the same place level, the cloud's top seen against
+          # the sky where its shape puts it, and not where upright sides would.
+          if(NOT _said MATCHES "its silhouette from there level at [0-9.]+ m: ([0-9.]+) degrees up, ([0-9.]+) were its sides upright")
+              message(FATAL_ERROR "${_seconds} s on, no silhouette said:\n${_said}")
+          endif()
+          set(_rounded_up ${CMAKE_MATCH_1})
+          set(_upright_up ${CMAKE_MATCH_2})
+          message(STATUS "${_seconds} s on, the silhouette ${_rounded_up} degrees up, "
+                         "${_upright_up} were the sides upright")
+          # Hundredths of a degree apart: twice the 1.0 allowed at least.
+          string(REPLACE "." "" _rounded_centi "${_rounded_up}")
+          string(REPLACE "." "" _upright_centi "${_upright_up}")
+          math(EXPR _apart "${_upright_centi} - ${_rounded_centi}")
+          if(_apart LESS 200)
+              message(FATAL_ERROR "${_seconds} s on, the view is not a test of the cloud's "
+                                  "shape: ${_rounded_up} degrees rounded, ${_upright_up} "
+                                  "upright (2.00 apart at least)")
+          endif()
+          string(REPLACE "BKN015" "NSC" _cloudless_here "${_broken}")
+          shoot(silhouette-${_seconds} "${_beside},${_middle}" "${_into},${_middle}" "${_broken}"
+                ${_at_station} ${_later})
+          shoot(silhouette-clear-${_seconds} "${_beside},${_middle}" "${_into},${_middle}"
+                "${_cloudless_here}" ${_at_station} ${_later})
+          judge(silhouette-${_seconds} silhouette
+                "${WORK}/weather-silhouette-clear-${_seconds}-${DRIVER}.bmp" ${_rounded_up})
           continue()
       endif()
       # Rain shafts: from 100 m below the base, down at the ground 250 m past

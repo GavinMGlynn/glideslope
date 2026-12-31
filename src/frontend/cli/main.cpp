@@ -2161,6 +2161,41 @@ int sky(const std::filesystem::path& data, std::string_view report,
                                     "cloud from %.0f m\n",
                                     at[0], at[1], into[0], into[1], half[0], half[1], hit);
                         beside = true;
+                        // **Its silhouette**: from there at the deck's middle
+                        // height, looking level towards it, the highest line
+                        // of sight, in hundredths of a degree, that meets the
+                        // cloud within 3 km - rounded (world::in_rounded_
+                        // cloud), and as it would be were its sides upright.
+                        const world::CloudDeck& deck = decks.front();
+                        const double middle = (deck.base_m + deck.top_m) / 2.0;
+                        const auto meets = [&](double up_deg, bool rounded) {
+                            const double rise = std::tan(up_deg * 3.14159265358979323846 / 180.0);
+                            for (double s = 0.0; s <= 3000.0; s += 2.0) {
+                                const double h = middle + s * rise;
+                                if (h > deck.top_m) {
+                                    return false;
+                                }
+                                const double e = e0 + s * ue;
+                                const double n = n0 + s * un;
+                                if (rounded ? world::in_rounded_cloud(pattern, deck, e, n, h,
+                                                                      drift, seconds)
+                                            : pattern.density(e, n, drift, seconds) >= 0.5) {
+                                    return true;
+                                }
+                            }
+                            return false;
+                        };
+                        const auto silhouette = [&](bool rounded) {
+                            for (int c = 4500; c >= 0; --c) {
+                                if (meets(c / 100.0, rounded)) {
+                                    return c / 100.0;
+                                }
+                            }
+                            return 0.0;
+                        };
+                        std::printf("its silhouette from there level at %.3f m: %.2f degrees "
+                                    "up, %.2f were its sides upright\n",
+                                    middle, silhouette(true), silhouette(false));
                     }
                 }
             }

@@ -10,9 +10,11 @@
 // the disc, which stays where it is: the texture covers the disc and 15 km
 // more all round, moved under the sheets as the cloud drifts, and is made
 // again from the pattern where the drift has carried it each time the drift
-// since it was made passes 12 km. Inside a deck where it is cloudy the haze
-// is the cloud: 30 m of
-// visibility, its grey. Rain falls as streaks and snow as flakes through a box
+// since it was made passes 12 km. Between the sheets each cloud has sides,
+// opaque, from its base's edge to its top: upright, and above 40% of the
+// deck's depth drawn in on the dome world::rounding_inset_m gives, the top
+// sheet's texture the cloud shrunk by as much. Inside a deck where it is
+// cloudy the haze is the cloud: 30 m of visibility, its grey. Rain falls as streaks and snow as flakes through a box
 // 40 m across about the eye, below the lowest cloud - fixed in the world, so
 // the eye moves through them - at 7 m/s for rain, 3 for drizzle and 1 for
 // snow.
@@ -146,6 +148,12 @@ private:
     // and its sides where that pattern is the cloud's edge.
     void bake(std::size_t d, double east_m, double north_m);
     void make_sides(std::size_t d, const std::vector<double>& density);
+    // How far a place, metres east and north of the station at `time_s`, is
+    // inside deck `d`'s cloud from its edge (negative outside), from the
+    // distance field made with its texture.
+    double distance_in(std::size_t d, double east_m, double north_m, double time_s) const;
+    // The same, at a place in the texture's own metres, as it was made.
+    double distance_baked(std::size_t d, double east_m, double north_m) const;
     // Deck `d`'s sides as drawn at `time_s`: carried as its texture is.
     Draw sides_draw(std::size_t d, double time_s) const;
 
@@ -158,6 +166,13 @@ private:
     std::vector<world::CloudPattern> patterns_;
     std::vector<world::Drift> drifts_;
     std::vector<TextureId> textures_;
+    // The top sheet's texture, where a deck is rounded: its cloud shrunk by
+    // the dome's inset at the top. Otherwise no_texture, and the top sheet
+    // takes the base's.
+    std::vector<TextureId> top_textures_;
+    // How far each texel of each deck's texture is inside its cloud from the
+    // edge, metres, negative outside: the base's outline's distance field.
+    std::vector<std::vector<float>> distances_;
     // How far each deck's texture has its pattern carried, east and north.
     std::vector<std::array<double, 2>> baked_;
     // Each deck's sides, base to top along its outline: none where it has

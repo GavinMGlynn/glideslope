@@ -1815,7 +1815,9 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       runs nightly only. *Verification: it
       passes seven nights in a row and moves back, or its cause is named and
       fixed.* The 2026-12-23 nightly failed it again (+16 against -6..+12
-      after a 1,261 ms pass, run 51444956473): seven nights from 2026-12-24.
+      after a 1,261 ms pass, run 51444956473), and the 2026-12-30 nightly
+      (-193 steps from the server's count, run 52854016778): seven nights
+      from 2026-12-31.
 - [ ] **The F-35B's STOVL law on both ends at her full loading comes back to
       pull requests**: on CI's macOS one word in about 1,530 had her law on
       one end alone, past what her selecting input allows (2026-12-19 and
@@ -3327,8 +3329,9 @@ downloads and a server for anyone: the first goal's world, widened.
       rain is seen from afar as shafts under the lowest deck's edges, as
       thick as its intensity makes them, since 2026-12-30; the sky behind
       the haze is lit as the haze is, brighter towards the sun, since
-      2026-12-31. Still slab-sided, not rounded; under overcast, and in
-      drizzle and snow, what falls is drawn only within 20 m, the haze
+      2026-12-31; cloud is flat-based and dome-topped since 2026-12-31, its
+      silhouette within 1 degree of the shape's. Still under overcast, and
+      in drizzle and snow, what falls is drawn only within 20 m, the haze
       beyond.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
