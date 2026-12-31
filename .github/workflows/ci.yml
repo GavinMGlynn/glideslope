@@ -175,7 +175,7 @@ env:
 #     Linux debug went from 15 to 18 on 2026-12-31: two of its shards were
 #     cut off at 60 on runners 1.40 and 1.42 times slower than its table
 #     (#599's run 52733079865, #601's 52896174302). Its table measured again,
-#     each test its longest of 22 runs, the pull requests' tests came to 1.39
+#     each test its longest of 21 runs, the pull requests' tests came to 1.39
 #     times what they had, and each of 15 held 53.8 minutes of work, over 45.
 #   - Build and test are separate steps, so each one's time is in plain view.
 #

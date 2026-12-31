@@ -21,17 +21,18 @@ tests, and with the job's setup, past 60.
 
 ## What changed
 
-- **The table**, measured with `tools/ci_test_costs.py --finished` from 22
+- **The table**, measured with `tools/ci_test_costs.py --finished` from 21
   runs, each test its longest:
   - ten green full pull-request runs from 12-25 to 12-31 (52912356754,
     52876796159, 52750002510, 52733079865, 52159472533, 52116397173,
     51871874956, 51842817768, 51815233711, 51770596430);
   - #601's cut-off draft run, 52896174302, the tests its shards finished;
-  - the scheduled runs of 12-21 to 12-30 (52846551141, 52622792296,
+  - ten scheduled runs, 12-21 to 12-30 (52846551141, 52622792296,
     52416689700, 52165919166, 52000232362, 51847811404, 51666023901,
-    51437329909, 51171406570, 50918423515): every day of the gust sweep,
-    and the nightly-labelled tests. Day 1's last run before 12-24's cancelled
-    one is 50918423515.
+    51437329909, 51171406570, 50918423515), for the nightly-labelled tests
+    and the gust sweep, a seventh of which a debug preset runs each night.
+    Between them they hold each of its seven days: 12-21's run
+    (50918423515) is there for day 1, whose next run was due after 12-30.
   - Only Linux debug's table is taken; the tool's figures for the other
     presets were put back.
 - **Every test Linux debug runs is measured**: 2,546 of the build's 2,552.
@@ -39,7 +40,7 @@ tests, and with the job's setup, past 60.
   runs (the debug presets leave timing out on every event). No name in it is
   no longer a test. Of the earlier figures, 1,369 went up and 413 down;
   20 tests are new to it.
-- **Taking each test's longest of 22 runs makes the table a slow runner's.**
+- **Taking each test's longest of 21 runs makes the table a slow runner's.**
   A pull request's 1,948 tests came to 159,861 s against 115,380: 1.39
   times, as the two cut-off shards ran at 1.40 and 1.42.
 - **Linux debug from 15 shards to 18** (ci.yml): at 15 each held 53.8
@@ -69,7 +70,7 @@ tests, and with the job's setup, past 60.
   account's 40 jobs at once, so these wait for a runner. That slows a run
   but does not cut a test off, since a job's limit counts from when it
   starts.
-- **The table is pessimistic on a fast runner.** A test's longest of 22 is
+- **The table is pessimistic on a fast runner.** A test's longest of 21 is
   in the middle 1.14 times its figure before, on the pull requests' runs, so
   a typical shard's tests now take about 39 minutes of its 60.
 - **The other presets' tables were not measured again here.** Their shards

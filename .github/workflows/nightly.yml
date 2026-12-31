@@ -39,7 +39,7 @@ jobs:
   # flying of every lesson put nine past 90 minutes each; twelve since
   # 2026-12-02, when Linux debug's table was measured again on train #485
   # (537 tests' figures raised) and ten held 96.0 each, 80 at twelve;
-  # thirteen since 2026-12-31, when it was measured again from 22 runs, the
+  # thirteen since 2026-12-31, when it was measured again from 21 runs, the
   # slow runners' among them, and twelve held 117.5 each, 108.5 at thirteen - and
   # tests/cmake/ci_shards.cmake deals them on every pull request and fails
   # one that would put a shard past that - so a job that grows fails a pull
