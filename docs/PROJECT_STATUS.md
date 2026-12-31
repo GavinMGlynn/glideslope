@@ -792,13 +792,17 @@ are the risks the phase order is built around:
   since 2026-12-31 the sky behind the haze is lit the same way, per pixel,
   so the hazy ground and the sky meet in one colour at the skyline, and the
   sky round the sun is its scattered light, white. There is still no time
-  of day, and the cloud's own sheets and sides are not lit. Rain and snow fall as streaks within 20 m of the eye. Since
-  2026-12-30 rain is seen from afar too: a shaft hangs below each edge of
-  the lowest deck, as thick as the rain's intensity makes it (a quarter of
-  what is behind hidden in light rain, four fifths in heavy). But an
-  overcast deck has no edges, so no shafts; drizzle and snow have none; and
-  a shaft is a hard-edged wall, the same thickness top to foot. All of it is
-  a tail in `COMPLETION_PLAN.md`, "weather seen as it is".
+  of day, and the cloud's own sheets and sides are not lit. Rain and snow
+  fall as streaks and flakes, since 2026-12-31 out to where one can still
+  be seen in the frame - each thinned as it shrinks under a pixel, as Garg
+  and Nayar (2007) have a drop, and the haze beyond it: 223 m in moderate
+  rain, 82 m in snow, in a 240-line frame - but far off fewer of them than
+  the air holds, each standing for many, and drawn 1.2 cm wide, not a
+  drop's 2 mm. Since 2026-12-30 rain is seen from afar too: a shaft hangs
+  below each edge of the lowest deck, as thick as the rain's intensity
+  makes it (a quarter of what is behind hidden in light rain, four fifths
+  in heavy). But drizzle and snow have none, and a shaft is a hard-edged
+  wall, the same thickness top to foot.
 - **Thermals do not know the ground.** They rise as strongly over the sea as
   over a sunlit field, and the terrain's lift is linear theory seen along the
   wind only: no rotor, and no lee waves trapped under a stable layer. A tail

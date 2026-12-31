@@ -2872,6 +2872,21 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
     set_tests_properties(rain_below_a_cloud_is_seen_from_afar_as_a_shaft_as_thick_as_its_rate_makes_it_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+    # **What falls is drawn out to where it can be seen**: under overcast,
+    # rain, drizzle and snow are drawn out to where a streak or flake leaves
+    # under half a level of the frame (gfx::falling_reach_m), and no
+    # farther, and rain's far streaks are seen in the frame
+    # (cmake/frame_weather.cmake, PART=falling).
+    add_test(NAME what_falls_is_drawn_out_to_where_a_streak_can_still_be_seen_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
+            -DSKY=$<TARGET_FILE:glideslope_sky_check>
+            -DTERRAIN=$<TARGET_FILE:glideslope_terrain_check>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDATA=${GLIDESLOPE_DATA_DIR} -DPART=falling
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_weather.cmake)
+    set_tests_properties(what_falls_is_drawn_out_to_where_a_streak_can_still_be_seen_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
     # **A cumulonimbus towers to an anvil that spreads past it**: under the
     # anvil, clear of the tower, looking up is cloud; clear of both it is sky
     # (cmake/frame_weather.cmake, PART=cumulonimbus).

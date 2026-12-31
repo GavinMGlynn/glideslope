@@ -14,10 +14,11 @@
 // opaque, from its base's edge to its top: upright, and above 40% of the
 // deck's depth drawn in on the dome world::rounding_inset_m gives, the top
 // sheet's texture the cloud shrunk by as much. Inside a deck where it is
-// cloudy the haze is the cloud: 30 m of visibility, its grey. Rain falls as streaks and snow as flakes through a box
-// 40 m across about the eye, below the lowest cloud - fixed in the world, so
-// the eye moves through them - at 7 m/s for rain, 3 for drizzle and 1 for
-// snow.
+// cloudy the haze is the cloud: 30 m of visibility, its grey. Rain falls as
+// streaks and snow as flakes through a box 40 m across about the eye, and
+// boxes each four times as large about it as far as they can be seen
+// (falling_reach_m), below the lowest cloud - fixed in the world, so the eye
+// moves through them - at 7 m/s for rain, 3 for drizzle and 1 for snow.
 
 #include "gfx/renderer.hpp"
 #include "world/metar.hpp"
@@ -69,6 +70,47 @@ inline constexpr double shaft_depth_m = 1000.0;
 double rain_extinction_per_m(const world::Falling& falling);
 double shaft_alpha(const world::Falling& falling);
 
+// **Rain and snow seen as streaks and flakes as far as they can be.** Each
+// streak or flake is drawn as a quad `width_m` across and `length_m` long,
+// at `alpha`. Garg and Nayar (2007, *Vision and Rain*, IJCV 75, section 6.1)
+// show that a drop projecting to less than a pixel changes the pixel by its
+// share of it, falling as 1 / z with distance z (their Eq. 22), and that past
+// where that is too small to see, what falls "only produce[s] aggregate
+// scattering effects similar to fog" - the haze of the report's visibility,
+// which is the visibility in what falls. So here each is drawn at least a
+// pixel each way, its alpha thinned by as much as it is drawn larger, and
+// the haze takes as much again as it takes of anything that far. It is drawn
+// out to where that leaves under half a level of an 8-bit frame, against the
+// greatest contrast, 1: `falling_reach_m`. Beyond, nothing it does is seen
+// but the haze.
+struct FallingLook {
+    double speed_mps = 0.0;
+    double length_m = 0.0;
+    double width_m = 0.0;
+    double alpha = 0.0;
+    int count = 0; // in each 40 m box
+};
+FallingLook falling_look(const world::Falling& falling);
+inline constexpr double falling_least_seen = 0.5 / 255.0;
+// What of a streak's alpha is seen at `distance_m`, in a frame whose focal
+// length is `focal_px` pixels, through a haze of `visibility_m`.
+double falling_seen(double width_m, double length_m, double alpha, double focal_px,
+                    double visibility_m, double distance_m);
+// The farthest a streak is seen at falling_least_seen or more, to a millimetre.
+double falling_reach_m(double width_m, double length_m, double alpha, double focal_px,
+                       double visibility_m);
+
+// What the last draw put out of what falls: how many streaks or flakes, how
+// many of them beyond 20 m, the farthest, and the reach and focal length it
+// was drawn for.
+struct FallingDrawn {
+    std::size_t count = 0;
+    std::size_t beyond_box = 0;
+    double farthest_m = 0.0;
+    double reach_m = 0.0;
+    double focal_px = 0.0;
+};
+
 // **The sky behind the haze, lit.** Beyond everything drawn the eye sees the
 // clear sky through as much haze as lies within 4 km of it: of the sky's
 // colour, t = exp(-ln 20 x 4,000 / `visibility_m`) is left, and the rest is
@@ -119,6 +161,11 @@ public:
     // drawn: about a half where the sides stand at the cloud's edge, as its
     // sheets show it.
     std::vector<double> side_densities(double time_s, double within_m) const;
+
+    // What the last draw put out of what falls.
+    const FallingDrawn& falling_drawn() const {
+        return falling_drawn_;
+    }
 
     // How deck `d` drifts.
     // Where its report is observed.
@@ -188,6 +235,7 @@ private:
     world::Falling falling_;
     MeshId precipitation_ = 0;
     bool has_precipitation_ = false;
+    FallingDrawn falling_drawn_;
 };
 
 // **The haze and the colour behind everything, of several skies at once**,

@@ -38,6 +38,9 @@ constexpr double sides_reach_m = disc_m - fade_m + rebake_m;
 constexpr double cloud_edge_m = 10.0;
 // The box the rain or snow falls through, and how many fall in it.
 constexpr double box_m = 40.0;
+// Levels of lattice at most, each four times the one inside it: the eighth's
+// box is 655 km across, past any visibility.
+constexpr int falling_levels_most = 8;
 
 double smoothstep(double t) {
     t = std::clamp(t, 0.0, 1.0);
@@ -163,6 +166,52 @@ double rain_extinction_per_m(const world::Falling& falling) {
 
 double shaft_alpha(const world::Falling& falling) {
     return 1.0 - std::exp(-rain_extinction_per_m(falling) * shaft_depth_m);
+}
+
+FallingLook falling_look(const world::Falling& falling) {
+    FallingLook look;
+    const bool snow = falling.what == world::Precipitation::snow;
+    look.speed_mps = snow ? 1.0 : falling.what == world::Precipitation::drizzle ? 3.0 : 7.0;
+    look.length_m = snow ? 0.03 : falling.what == world::Precipitation::drizzle ? 0.2 : 0.6;
+    look.width_m = snow ? 0.03 : 0.012;
+    look.count = (snow ? 2000 : 1500) *
+                 (falling.intensity < 0   ? 1
+                  : falling.intensity > 0 ? 4
+                                          : 2) /
+                 2;
+    look.alpha = falling.intensity > 0 ? 0.5 : 0.35;
+    return look;
+}
+
+double falling_seen(double width_m, double length_m, double alpha, double focal_px,
+                    double visibility_m, double distance_m) {
+    const double pixel = distance_m / focal_px;
+    const double thinned = alpha * std::min(1.0, width_m / pixel) * std::min(1.0, length_m / pixel);
+    return thinned * std::exp(-std::log(20.0) * distance_m / visibility_m);
+}
+
+double falling_reach_m(double width_m, double length_m, double alpha, double focal_px,
+                       double visibility_m) {
+    const auto seen = [&](double z) {
+        return falling_seen(width_m, length_m, alpha, focal_px, visibility_m, z) >=
+               falling_least_seen;
+    };
+    // What is seen only falls with distance: halved between one seen and one
+    // not until within a millimetre.
+    double near = 0.0;
+    double far = 1.0;
+    while (seen(far) && far < 1e7) {
+        near = far;
+        far *= 2.0;
+    }
+    if (!seen(near)) {
+        return 0.0;
+    }
+    while (far - near > 1e-3) {
+        const double middle = (near + far) / 2.0;
+        (seen(middle) ? near : far) = middle;
+    }
+    return near;
 }
 
 Sky::Sky(Renderer& renderer, const world::Metar& metar, const Station& station,
@@ -729,77 +778,102 @@ void Sky::draw(const Camera& camera, double time_s, std::vector<Draw>& draws,
         renderer_.remove_mesh(precipitation_);
         has_precipitation_ = false;
     }
+    falling_drawn_ = FallingDrawn{};
     const double lowest = decks_.empty() ? 1e9 : decks_.front().base_m;
     if (falling_.what == world::Precipitation::none || h >= lowest) {
         return;
     }
-    const bool snow = falling_.what == world::Precipitation::snow;
-    const double speed = snow                                             ? 1.0
-                         : falling_.what == world::Precipitation::drizzle ? 3.0
-                                                                          : 7.0;
-    const double length = snow                                             ? 0.03
-                          : falling_.what == world::Precipitation::drizzle ? 0.2
-                                                                           : 0.6;
-    const double width = snow ? 0.03 : 0.012;
-    const int count = (snow ? 2000 : 1500) *
-                      (falling_.intensity < 0   ? 1
-                       : falling_.intensity > 0 ? 4
-                                                : 2) /
-                      2;
-    const float alpha = falling_.intensity > 0 ? 0.5f : 0.35f;
+    const FallingLook look = falling_look(falling_);
+    const double focal_px = static_cast<double>(renderer_.height()) /
+                            (2.0 * std::tan(camera.vertical_fov_rad / 2.0));
+    const double reach =
+        falling_reach_m(look.width_m, look.length_m, look.alpha, focal_px, visibility_m_);
+    falling_drawn_.focal_px = focal_px;
+    falling_drawn_.reach_m = reach;
 
-    // In a frame at the station's axes, its origin the box's corner nearest
-    // below the eye, so the floats stay small.
     const world::Ecef eye = local(camera);
-    const world::Ecef corner{std::floor(eye.x / box_m) * box_m,
-                             std::floor(eye.y / box_m) * box_m,
+    // The mesh's origin: the eye's place rounded to the innermost box, in
+    // the station's frame, so the floats stay small.
+    const world::Ecef origin{std::floor(eye.x / box_m) * box_m, std::floor(eye.y / box_m) * box_m,
                              std::floor(eye.z / box_m) * box_m};
-    const world::Ecef offset = frame_.world_from_local * corner;
-    Placement placement;
-    placement.world_from_local = frame_.world_from_local;
-    placement.origin = {frame_.origin.x + offset.x, frame_.origin.y + offset.y,
-                        frame_.origin.z + offset.z};
-    const world::Ecef e{eye.x - corner.x, eye.y - corner.y, eye.z - corner.z};
     Mesh mesh;
-    const auto wrap = [](double v, double centre) {
-        return centre + (v - centre - box_m * std::floor((v - centre) / box_m + 0.5));
-    };
-    for (int i = 0; i < count; ++i) {
-        const auto k = static_cast<std::uint64_t>(i);
-        // Where it is in the lattice of boxes, falling.
-        const double x0 = world::seeded_uniform(0x7261696eULL, k, 0) * box_m - corner.x;
-        const double y0 = world::seeded_uniform(0x7261696eULL, k, 1) * box_m - corner.y;
-        const double z0 = world::seeded_uniform(0x7261696eULL, k, 2) * box_m -
-                          speed * time_s - corner.z;
-        const double x = wrap(x0, e.x);
-        const double y = wrap(y0, e.y);
-        const double z = wrap(z0, e.z);
-        // Across the line of sight, level.
-        double ax = -(y - e.y);
-        double ay = x - e.x;
-        const double across = std::hypot(ax, ay);
-        if (across < 1e-6) {
-            continue;
+    // The lattice within 20 m of the eye, then each four times its size, the
+    // one inside it left out, until a level's box reaches past the reach.
+    double inner = 0.0;
+    for (int level = 0; level < falling_levels_most; ++level) {
+        const double box = box_m * std::pow(4.0, level);
+        const std::uint64_t seed = std::uint64_t{0x7261696e} + static_cast<std::uint64_t>(level);
+        const world::Ecef corner{std::floor(eye.x / box) * box, std::floor(eye.y / box) * box,
+                                 std::floor(eye.z / box) * box};
+        const world::Ecef e{eye.x - corner.x, eye.y - corner.y, eye.z - corner.z};
+        const auto wrap = [box](double v, double centre) {
+            return centre + (v - centre - box * std::floor((v - centre) / box + 0.5));
+        };
+        for (int i = 0; i < look.count; ++i) {
+            const auto k = static_cast<std::uint64_t>(i);
+            // Where it is in the lattice of boxes, falling, from the eye.
+            const double x = wrap(world::seeded_uniform(seed, k, 0) * box - corner.x, e.x) - e.x;
+            const double y = wrap(world::seeded_uniform(seed, k, 1) * box - corner.y, e.y) - e.y;
+            const double z = wrap(world::seeded_uniform(seed, k, 2) * box -
+                                      look.speed_mps * time_s - corner.z,
+                                  e.z) -
+                             e.z;
+            if (std::abs(x) < inner / 2.0 && std::abs(y) < inner / 2.0 &&
+                std::abs(z) < inner / 2.0) {
+                continue;
+            }
+            const double distance = std::sqrt(x * x + y * y + z * z);
+            const double across = std::hypot(x, y);
+            if (distance > reach || across < 1e-6 ||
+                station_.elevation_m + eye.z + z + look.length_m > lowest) {
+                continue;
+            }
+            // At least a pixel each way, its alpha thinned by as much as it
+            // is drawn larger (Garg and Nayar 2007, Eq. 22).
+            const double pixel = distance / focal_px;
+            const double width = std::max(look.width_m, pixel);
+            const double length = std::max(look.length_m, pixel);
+            const double alpha =
+                look.alpha * (look.width_m / width) * (look.length_m / length);
+            // Across the line of sight, level.
+            const double ax = -y * width / 2.0 / across;
+            const double ay = x * width / 2.0 / across;
+            const double px = eye.x + x;
+            const double py = eye.y + y;
+            const double pz = eye.z + z;
+            const auto base = static_cast<std::uint32_t>(mesh.vertices.size());
+            for (const auto& [dx, dy, dz] :
+                 {std::array<double, 3>{-ax, -ay, 0.0}, std::array<double, 3>{ax, ay, 0.0},
+                  std::array<double, 3>{-ax, -ay, length},
+                  std::array<double, 3>{ax, ay, length}}) {
+                Vertex v;
+                v.position = {static_cast<float>(px + dx - origin.x),
+                              static_cast<float>(py + dy - origin.y),
+                              static_cast<float>(pz + dz - origin.z)};
+                v.colour = {0.85f, 0.87f, 0.90f, static_cast<float>(alpha)};
+                mesh.vertices.push_back(v);
+            }
+            mesh.indices.insert(mesh.indices.end(),
+                                {base, base + 1, base + 2, base + 1, base + 3, base + 2});
+            ++falling_drawn_.count;
+            if (distance > box_m / 2.0) {
+                ++falling_drawn_.beyond_box;
+            }
+            falling_drawn_.farthest_m = std::max(falling_drawn_.farthest_m, distance);
         }
-        ax *= width / 2.0 / across;
-        ay *= width / 2.0 / across;
-        const auto base = static_cast<std::uint32_t>(mesh.vertices.size());
-        for (const auto& [dx, dy, dz] :
-             {std::array<double, 3>{-ax, -ay, 0.0}, std::array<double, 3>{ax, ay, 0.0},
-              std::array<double, 3>{-ax, -ay, length},
-              std::array<double, 3>{ax, ay, length}}) {
-            Vertex v;
-            v.position = {static_cast<float>(x + dx), static_cast<float>(y + dy),
-                          static_cast<float>(z + dz)};
-            v.colour = {0.85f, 0.87f, 0.90f, alpha};
-            mesh.vertices.push_back(v);
+        inner = box;
+        if (box / 2.0 >= reach) {
+            break;
         }
-        mesh.indices.insert(mesh.indices.end(),
-                            {base, base + 1, base + 2, base + 1, base + 3, base + 2});
     }
     if (mesh.indices.empty()) {
         return;
     }
+    const world::Ecef offset = frame_.world_from_local * origin;
+    Placement placement;
+    placement.world_from_local = frame_.world_from_local;
+    placement.origin = {frame_.origin.x + offset.x, frame_.origin.y + offset.y,
+                        frame_.origin.z + offset.z};
     precipitation_ = renderer_.add_mesh(mesh);
     has_precipitation_ = true;
     Draw d;

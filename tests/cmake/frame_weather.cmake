@@ -4,7 +4,7 @@
 #   cmake -DPROGRAM=<glideslope> -DCLI=<glideslope_cli>
 #         -DSKY=<glideslope_sky_check> -DTERRAIN=<glideslope_terrain_check>
 #         -DDRIVER=<driver> -DWORK=<dir> -DCACHE=<downloads dir> -DDATA=<data dir>
-#         [-DPART=drift|side|shaft|cumulonimbus|blend] -P frame_weather.cmake
+#         [-DPART=drift|side|shaft|cumulonimbus|blend|falling] -P frame_weather.cmake
 #
 # **Cloud.** A report of broken cloud at 1,500 ft, observed at Hawera on the
 # Taranaki plain. `glideslope_cli sky` gives the deck's base from the DEM's
@@ -79,6 +79,18 @@
 # extinction 0.3 R^0.63 per km through 1,000 m at 1, 5 and 15 mm/h (gfx/
 # sky.hpp) - within 0.05; in drizzle and snow, none. And heavy rain again
 # 3,000 s on: the shafts carried with the sides.
+#
+# **What falls, out to where it can be seen** (`-DPART=falling`, this alone).
+# Under overcast at 1,500 ft, from 300 m looking across the plain, in light,
+# moderate and heavy rain, drizzle and snow, and with nothing falling. The
+# client says how far a streak or flake can be seen (gfx::falling_reach_m):
+# within 2 mm of the figure worked out here from each one's look, 320x240 at
+# 60 degrees and 6,000 m of visibility. It says how far it drew them: the
+# farthest within the last tenth of that, and none past it. In rain the frame
+# shows streaks one or two pixels long - a 0.6 m streak is that short beyond
+# 50 m, or where the ground or another streak cuts it short - at least 20, 40
+# and 80 of them by intensity: drawn only within the 40 m box about the eye,
+# 7, 12 and 25 were.
 #
 # **Cumulonimbus** (`-DPART=cumulonimbus`, this alone). A few cumulonimbus
 # at 3,000 ft, its tower 0.188 of the sky to the anvil's base at 8,300 m
@@ -223,6 +235,60 @@ function(judge name)
 endfunction()
 
 set(_at_station --station "${_station_lat},${_station_lon}")
+if(PART STREQUAL "falling")
+  # Under overcast, from 300 m looking across the plain, each of what falls
+  # and nothing: what the client drew, and the frame.
+  set(_low "${_station_lat},${_station_lon},300")
+  set(_across "-39.54,174.24,500")
+  set(_overcast_dry "METAR NZHA 180800Z 27012KT 6000 OVC015 14/10 Q1016")
+  shoot(falling-dry "${_low}" "${_across}" "${_overcast_dry}" ${_at_station})
+  # Each: its name, what the report says, the reach worked out from the look
+  # (gfx::falling_look) apart from the program - 320x240 at 60 degrees, a
+  # focal length of 207.846 pixels, 6,000 m of visibility - in millimetres,
+  # and the short streaks the frame must show (rain alone: drizzle's streaks
+  # and snow's flakes are short near the eye too).
+  # The short streaks' least: drawn out to the reach 55, 116 and 243 were
+  # seen; drawn only within the 40 m box, 7, 12 and 25.
+  foreach(_fall "light:-RA :222876:20" "moderate:RA :222876:40"
+                "heavy:+RA :263687:80" "drizzle:DZ :131642:" "snow:SN :81627:")
+      string(REPLACE ":" ";" _fall "${_fall}")
+      list(GET _fall 0 _name)
+      list(GET _fall 1 _what)
+      list(GET _fall 2 _reach_want)
+      list(LENGTH _fall _n)
+      set(_least "")
+      if(_n GREATER 3)
+          list(GET _fall 3 _least)
+      endif()
+      string(REPLACE "6000 " "6000 ${_what}" _report "${_overcast_dry}")
+      shoot(falling-${_name} "${_low}" "${_across}" "${_report}" ${_at_station})
+      if(NOT _said_falling-${_name} MATCHES
+             "([0-9]+) of what falls drawn, ([0-9]+) of them beyond 20 m, the farthest at ([0-9.]+) m, seen to ([0-9.]+) m")
+          message(FATAL_ERROR "${_name}: the client did not say what falls was drawn:\n"
+                              "${_said_falling-${_name}}")
+      endif()
+      set(_beyond "${CMAKE_MATCH_2}")
+      millimetres("${CMAKE_MATCH_3}" _farthest)
+      millimetres("${CMAKE_MATCH_4}" _reach)
+      message(STATUS "${_name}: ${CMAKE_MATCH_1} drawn, ${_beyond} beyond 20 m, the farthest "
+                     "at ${CMAKE_MATCH_3} m, seen to ${CMAKE_MATCH_4} m")
+      math(EXPR _off "${_reach} - ${_reach_want}")
+      if(_off GREATER 2 OR _off LESS -2)
+          message(FATAL_ERROR "${_name}: seen to ${_reach} mm, not the ${_reach_want} its "
+                              "look gives (within 2)")
+      endif()
+      # Drawn out to it, and no farther: the farthest within its last tenth.
+      math(EXPR _tenth "${_reach} * 9 / 10")
+      if(_farthest GREATER _reach OR _farthest LESS _tenth OR _beyond EQUAL 0)
+          message(FATAL_ERROR "${_name}: drawn out to ${_farthest} mm, not within the last "
+                              "tenth of the ${_reach} it is seen to")
+      endif()
+      if(NOT _least STREQUAL "")
+          judge(falling-${_name} streaks "${WORK}/weather-falling-dry-${DRIVER}.bmp" ${_least})
+      endif()
+  endforeach()
+  return()
+endif()
 if(PART STREQUAL "blend")
   set(_eye "${_station_lat},${_station_lon},${_below}")
   set(_up "${_station_lat},${_station_lon},${_below_up}")

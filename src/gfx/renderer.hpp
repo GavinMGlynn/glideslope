@@ -199,6 +199,11 @@ public:
         return presented_;
     }
 
+    // The frame's height, pixels.
+    int height() const {
+        return height_;
+    }
+
 private:
     struct GpuMesh {
         SDL_GPUBuffer* vertices = nullptr;

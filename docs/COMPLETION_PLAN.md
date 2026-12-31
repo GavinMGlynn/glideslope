@@ -3327,7 +3327,7 @@ downloads and a server for anyone: the first goal's world, widened.
       where it looked on every frame, with its tiles let go under a 32 MiB
       bound (release builds; the DEM's blocks already fetched - a cold start
       is the item below).
-- [ ] **Weather seen as it is** — cloud that drifts and has depth, towering
+- [x] **Weather seen as it is** — cloud that drifts and has depth, towering
       cumulonimbus, a sky that blends between reports, lit haze, rain out to the
       visibility. *Verification: each shown in shots within stated tolerances.*
       Cloud drifts with its wind since 2026-12-25 (3.7 and 18.5 km in shots,
@@ -3340,9 +3340,9 @@ downloads and a server for anyone: the first goal's world, widened.
       thick as its intensity makes them, since 2026-12-30; the sky behind
       the haze is lit as the haze is, brighter towards the sun, since
       2026-12-31; cloud is flat-based and dome-topped since 2026-12-31, its
-      silhouette within 1 degree of the shape's. Still under overcast, and
-      in drizzle and snow, what falls is drawn only within 20 m, the haze
-      beyond.
+      silhouette within 1 degree of the shape's; and what falls is drawn
+      out to where a streak or flake can still be seen in the frame, the
+      haze beyond, since 2026-12-31.
 - [ ] **Thermals from the ground beneath them, and lee waves trapped under a
       stable layer.** *Verification: no thermal over open water on a convective
       day, and trapped lee waves at the two-layer wavelength.*
