@@ -23,6 +23,17 @@
 // not nought but -0.1 w*, and above it there are none, so they fade to
 // nothing over the layer's top tenth: the air steps nothing there.
 //
+// **Only from land.** Where the ground beneath is known (ThermalFeet), a
+// thermal rises only where its foot, when it began, was not open water, and
+// it is carried on for the rest of its life wherever the wind takes it, as
+// one rising off a coast is carried out to sea. The sink between thermals is
+// as much less as fewer thermals rise about it: each cell's share of the
+// sink is whether its thermal rose from land, eased from one thermal's to
+// the next's as each fades and the next grows, and a place takes the cells'
+// shares about it bilinearly, so that crossing a coast steps nothing. Over
+// open water, farther from land than a thermal is carried in its life, the
+// air neither rises nor sinks.
+//
 // **Ridge lift and mountain waves** are linear theory: air of buoyancy
 // frequency N crossing terrain h(x) at a speed U is displaced upwards by
 //   eta(k, z) = h(k) e^(i m z),   m = sign(k) sqrt(l^2 - k^2),   l = N / U,
@@ -97,6 +108,8 @@ struct Thermal {
     double north = 0.0;
     double gain = 0.0;
     double life = 0.0;
+    // When it began to rise, on the same clock.
+    double born_s = 0.0;
 };
 Thermal thermal_in_cell(std::uint64_t seed, const Convection& convection, double east,
                         double north, double time_s);
@@ -107,6 +120,20 @@ Thermal thermal_in_cell(std::uint64_t seed, const Convection& convection, double
 // to it as alive as it is.
 double thermal_updraught(std::uint64_t seed, const Convection& convection,
                          const Enu& position, double time_s);
+
+// **The ground thermals rise from**: whether a place - metres east and north
+// of where the pattern's origin is at time 0 - is land a thermal may rise
+// from, and how the pattern drifts, so that a thermal standing at a pattern
+// position p began at p + drift times when it was born.
+struct ThermalFeet {
+    std::function<bool(double east_m, double north_m)> land;
+    double drift_east_mps = 0.0;
+    double drift_north_mps = 0.0;
+};
+
+// The same, rising only from `feet`'s land (above).
+double thermal_updraught(std::uint64_t seed, const Convection& convection,
+                         const Enu& position, double time_s, const ThermalFeet& feet);
 
 // The terrain along the wind: the ground's height above sea level `along_m`
 // metres downwind of the aircraft (upwind negative).

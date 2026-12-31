@@ -74,24 +74,82 @@ std::uint64_t cell_index(std::int64_t column, std::int64_t row) {
            static_cast<std::uint64_t>(row);
 }
 
-// The thermal of one cell at a time.
-Thermal cell_thermal(std::uint64_t seed, double spacing, std::int64_t column,
-                     std::int64_t row, double time_s) {
-    const std::uint64_t s = seed ^ thermal_salt;
-    const std::uint64_t cell = cell_index(column, row);
+// Which of a cell's thermals rises at a time, and how far through its life.
+struct CellGeneration {
+    std::int64_t generation = 0;
+    double phase = 0.0;  // 0 born, 1 gone
+    double offset = 0.0; // of a life: its generations out of step with the next cell's
+};
+
+CellGeneration cell_generation(std::uint64_t s, std::uint64_t cell, double time_s) {
+    CellGeneration g;
     // Each cell's generations are out of step with its neighbours'.
-    const double age = time_s / thermal_life_s + seeded_uniform(s, cell, 0);
+    g.offset = seeded_uniform(s, cell, 0);
+    const double age = time_s / thermal_life_s + g.offset;
     const double generation = std::floor(age);
-    const double f = age - generation;
-    const auto g = static_cast<std::uint64_t>(static_cast<std::int64_t>(generation));
+    g.phase = age - generation;
+    g.generation = static_cast<std::int64_t>(generation);
+    return g;
+}
+
+// One generation's thermal of a cell: where it stands, how strong, and when
+// it began; not how alive.
+Thermal generation_thermal(std::uint64_t s, std::uint64_t cell, double spacing,
+                           std::int64_t column, std::int64_t row, std::int64_t generation,
+                           double offset) {
+    const auto g = static_cast<std::uint64_t>(generation);
     Thermal t;
     t.east =
         (static_cast<double>(column) + seeded_uniform(s, cell, 4 * g + 1)) * spacing;
     t.north = (static_cast<double>(row) + seeded_uniform(s, cell, 4 * g + 2)) * spacing;
     t.gain = least_gain + (most_gain - least_gain) * seeded_uniform(s, cell, 4 * g + 3);
-    t.life =
-        std::min(smoothstep(f / thermal_ramp), smoothstep((1.0 - f) / thermal_ramp));
+    t.born_s = (static_cast<double>(generation) - offset) * thermal_life_s;
     return t;
+}
+
+// The thermal of one cell at a time.
+Thermal cell_thermal(std::uint64_t seed, double spacing, std::int64_t column,
+                     std::int64_t row, double time_s) {
+    const std::uint64_t s = seed ^ thermal_salt;
+    const std::uint64_t cell = cell_index(column, row);
+    const CellGeneration g = cell_generation(s, cell, time_s);
+    Thermal t = generation_thermal(s, cell, spacing, column, row, g.generation, g.offset);
+    t.life = std::min(smoothstep(g.phase / thermal_ramp),
+                      smoothstep((1.0 - g.phase) / thermal_ramp));
+    return t;
+}
+
+// Whether a thermal rose from land: its foot where it began.
+bool rose_from_land(const Thermal& t, const ThermalFeet& feet) {
+    return feet.land(t.east + feet.drift_east_mps * t.born_s,
+                     t.north + feet.drift_north_mps * t.born_s);
+}
+
+// **A cell's share of the sink between thermals**: 1 if its thermal rose
+// from land, 0 if not, eased to the mean of its and the one before's as it
+// grows and of its and the one after's as it fades - so that between two
+// generations, where neither is alive, the share is the same from either
+// side.
+double cell_sink_share(std::uint64_t seed, double spacing, std::int64_t column,
+                       std::int64_t row, double time_s, const ThermalFeet& feet) {
+    const std::uint64_t s = seed ^ thermal_salt;
+    const std::uint64_t cell = cell_index(column, row);
+    const CellGeneration g = cell_generation(s, cell, time_s);
+    const auto land = [&](std::int64_t generation) {
+        return rose_from_land(
+                   generation_thermal(s, cell, spacing, column, row, generation, g.offset),
+                   feet)
+                   ? 1.0
+                   : 0.0;
+    };
+    const double life = std::min(smoothstep(g.phase / thermal_ramp),
+                                 smoothstep((1.0 - g.phase) / thermal_ramp));
+    const double now = land(g.generation);
+    if (life >= 1.0) {
+        return now;
+    }
+    const double other = g.phase < 0.5 ? land(g.generation - 1) : land(g.generation + 1);
+    return now * life + 0.5 * (now + other) * (1.0 - life);
 }
 
 // The terrain's transform: its samples, and as many again of level ground
@@ -243,15 +301,37 @@ Thermal thermal_in_cell(std::uint64_t seed, const Convection& c, double east,
     return cell_thermal(seed, spacing, column, row, time_s);
 }
 
-double thermal_updraught(std::uint64_t seed, const Convection& c, const Enu& position,
-                         double time_s) {
+namespace {
+
+double thermals_at(std::uint64_t seed, const Convection& c, const Enu& position,
+                   double time_s, const ThermalFeet* feet) {
     if (c.depth_m <= 0.0 || c.velocity_mps <= 0.0 || position.up <= 0.0 ||
         position.up >= c.depth_m) {
         return 0.0;
     }
     const double z = position.up;
-    const double sink = environment_sink(c, z);
     const double spacing = thermal_spacing_m(c);
+    double sink = environment_sink(c, z);
+    if (feet != nullptr) {
+        // The cells' shares about the place, bilinearly between their centres.
+        const double u = position.east / spacing - 0.5;
+        const double v = position.north / spacing - 0.5;
+        const double u0 = std::floor(u);
+        const double v0 = std::floor(v);
+        const double a = u - u0;
+        const double b = v - v0;
+        const auto c0 = static_cast<std::int64_t>(u0);
+        const auto r0 = static_cast<std::int64_t>(v0);
+        const double s00 = cell_sink_share(seed, spacing, c0, r0, time_s, *feet);
+        const double s10 = cell_sink_share(seed, spacing, c0 + 1, r0, time_s, *feet);
+        const double s01 = cell_sink_share(seed, spacing, c0, r0 + 1, time_s, *feet);
+        const double s11 = cell_sink_share(seed, spacing, c0 + 1, r0 + 1, time_s, *feet);
+        // All land is the sink as it is, exactly.
+        if (s00 < 1.0 || s10 < 1.0 || s01 < 1.0 || s11 < 1.0) {
+            sink *= (1.0 - a) * (1.0 - b) * s00 + a * (1.0 - b) * s10 +
+                    (1.0 - a) * b * s01 + a * b * s11;
+        }
+    }
     const auto column = static_cast<std::int64_t>(std::floor(position.east / spacing));
     const auto row = static_cast<std::int64_t>(std::floor(position.north / spacing));
     // An updraft reaches no further than twice its radius, never as far as a
@@ -261,7 +341,7 @@ double thermal_updraught(std::uint64_t seed, const Convection& c, const Enu& pos
         for (std::int64_t dc = -1; dc <= 1; ++dc) {
             const Thermal t =
                 cell_thermal(seed, spacing, column + dc, row + dr, time_s);
-            if (t.life <= 0.0) {
+            if (t.life <= 0.0 || (feet != nullptr && !rose_from_land(t, *feet))) {
                 continue;
             }
             const double distance =
@@ -275,6 +355,18 @@ double thermal_updraught(std::uint64_t seed, const Convection& c, const Enu& pos
     // ground falling away beneath her - met a step in the wind.
     const double top = 0.1 * c.depth_m;
     return w * std::min(1.0, (c.depth_m - z) / top);
+}
+
+} // namespace
+
+double thermal_updraught(std::uint64_t seed, const Convection& c, const Enu& position,
+                         double time_s) {
+    return thermals_at(seed, c, position, time_s, nullptr);
+}
+
+double thermal_updraught(std::uint64_t seed, const Convection& c, const Enu& position,
+                         double time_s, const ThermalFeet& feet) {
+    return thermals_at(seed, c, position, time_s, feet.land ? &feet : nullptr);
 }
 
 TerrainSpectrum terrain_spectrum(const TerrainAlong& terrain) {

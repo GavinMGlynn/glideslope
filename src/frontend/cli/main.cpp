@@ -2976,9 +2976,12 @@ public:
             // so that each step flown forward is held to the server's
             // moment for it (`gust_clock_`).
             glideslope::world::GroundAt beneath;
+            glideslope::world::WaterAt water;
             if (ground && !connect_air.no_ground_lift) {
                 beneath = glideslope::frontend::air_ground(ground->collision, ground->air_tiles,
                                                    ground->geoid.get());
+                water = glideslope::frontend::air_water(ground->collision, ground->air_tiles,
+                                                        ground->geoid.get());
                 if (connect_air.ground_held_steps > 0) {
                     beneath = [this, had = std::move(beneath)](double lat, double lon) {
                         const double height = had(lat, lon);
@@ -2986,6 +2989,13 @@ public:
                             throw glideslope::world::GroundNotHad("held for a test");
                         }
                         return height;
+                    };
+                    water = [this, had = std::move(water)](double lat, double lon) {
+                        const bool open = had(lat, lon);
+                        if (!arrived_at_step_) {
+                            throw glideslope::world::GroundNotHad("held for a test");
+                        }
+                        return open;
                     };
                 }
             }
@@ -2998,7 +3008,7 @@ public:
                 }
                 air_asked_at_s_ = t;
                 return t;
-            });
+            }, water);
         }
         if (!air_->heard(w, aloft, &why)) {
             return false;

@@ -560,6 +560,10 @@ public:
     world::GroundAt air_ground() const {
         return frontend::air_ground(collision_, air_tiles_, geoid_.get());
     }
+    // Where its thermals do not rise from (frontend::air_water).
+    world::WaterAt air_water() const {
+        return frontend::air_water(collision_, air_tiles_, geoid_.get());
+    }
     gfx::Station weather_station() const;
     // **Each report's share of the air where she is**, now (weather_time_s):
     // what the sky is drawn of, each report's by its share - every station's

@@ -11,6 +11,7 @@
 #include "net/told.hpp"
 #include "sim/fixed_step.hpp"
 #include "world/digest.hpp"
+#include "world/lift.hpp"
 #include "world/metar.hpp"
 #include "world/weather.hpp"
 
@@ -26,6 +27,7 @@
 #include <functional>
 #include <future>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1438,4 +1440,171 @@ GLIDESLOPE_TEST(a_station_given_reports_quicker_than_a_blend_keeps_a_bounded_cha
                 updates, most, chain.size(), same, compared);
     check(compared == 15, "every point compared: " + std::to_string(compared));
     check(same == compared, "the joiner flies the server's air at every point");
+}
+
+// **On a convective day off Sydney no thermal rises over the sea**, through
+// the air's own ground (frontend::air_water) over the Sydney tile's water
+// body mask, as the server and every client read it:
+// - the mask's ocean and lakes are water to it, and its rivers and land are
+//   not, at every point 0.01 degrees apart over the tile, each kind found;
+// - a cell whose mask is not cached is not had: GroundNotHad, the mask asked
+//   for apart from the heights - refused here, which fails it alone;
+// - an afternoon's report at Sydney with thermals 900 m deep, drifting out to
+//   sea on a westerly: over the Tasman, 28 km and more offshore, from 300 to
+//   800 m every two minutes for an hour, the air neither rises nor sinks -
+//   exactly none; over the land north-west of the airport it does, as it
+//   does with no water said at all.
+// Without the Sydney tile and its mask downloaded it reports itself skipped.
+GLIDESLOPE_TEST(on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea) {
+    namespace world = glideslope::world;
+    const std::filesystem::path downloads(GLIDESLOPE_TEST_DOWNLOADS_DIR);
+    const std::string tile = "Copernicus_DSM_COG_10_S34_00_E151_00_DEM.tif";
+    const std::string mask = "Copernicus_DSM_COG_10_S34_00_E151_00_WBM.tif";
+    if (!std::filesystem::exists(downloads / tile) ||
+        !std::filesystem::exists(downloads / mask)) {
+        glideslope::test::skip("the Sydney tile or its water body mask was not fetched");
+    }
+    const auto read = [](const std::filesystem::path& f) {
+        std::ifstream in(f, std::ios::binary);
+        return std::string{std::istreambuf_iterator<char>(in), {}};
+    };
+    const world::DemCoverage coverage(read(data() / "dem" / "coverage.txt"));
+    // A cache holding the tile and its mask, and nothing fetched.
+    const std::filesystem::path cache =
+        std::filesystem::temp_directory_path() / "glideslope_air_water_sydney";
+    std::filesystem::remove_all(cache);
+    std::filesystem::create_directories(cache / "copernicus-dem-30m");
+    for (const std::string& f : {tile, mask}) {
+        std::filesystem::copy_file(downloads / f, cache / "copernicus-dem-30m" / f);
+    }
+    std::atomic<int> asked{0};
+    const world::Fetch refuse = [&](const std::string&) {
+        ++asked;
+        glideslope::platform::HttpResponse r;
+        r.status = 404;
+        return r;
+    };
+    world::DirectoryTiles tiles(downloads);
+    auto collision = std::make_shared<world::CollisionGround>(
+        std::make_shared<world::Dem>(coverage, tiles, nullptr),
+        std::make_shared<const world::RunwaySurfaces>(std::vector<world::RunwayStrip>{}));
+    world::Dem dem(coverage, tiles, nullptr);
+    {
+        auto ahead = std::make_shared<world::TilesAhead>(coverage, cache, refuse);
+        const world::WaterAt water = glideslope::frontend::air_water(collision, ahead, nullptr);
+
+        // The mask, kind by kind.
+        std::map<world::Water, int> kinds;
+        int wrong = 0;
+        int points = 0;
+        for (int i = 0; i < 100; ++i) {
+            for (int j = 0; j < 100; ++j) {
+                const double lat = -34.0 + 0.005 + 0.01 * i;
+                const double lon = 151.0 + 0.005 + 0.01 * j;
+                const world::Water w = dem.water(lat, lon);
+                ++kinds[w];
+                ++points;
+                const bool open = w == world::Water::ocean || w == world::Water::lake;
+                wrong += water(lat, lon) == open ? 0 : 1;
+            }
+        }
+        std::printf("  the tile's mask at %d points: %d ocean, %d lake, %d river, %d none\n",
+                    points, kinds[world::Water::ocean], kinds[world::Water::lake],
+                    kinds[world::Water::river], kinds[world::Water::none]);
+        check(points == 10000 && wrong == 0,
+              "the air's water is the mask's ocean and lakes at every point: " +
+                  std::to_string(wrong) + " of " + std::to_string(points) + " otherwise");
+        check(kinds[world::Water::ocean] > 0 && kinds[world::Water::lake] > 0 &&
+                  kinds[world::Water::river] > 0 && kinds[world::Water::none] > 0,
+              "and every kind the mask holds was met");
+        check(water(-33.5, 152.5), "the sea beyond the tile, which has no tile, is water");
+
+        // A cell whose mask is not cached.
+        bool not_had = false;
+        try {
+            water(-34.5, 150.5);
+        } catch (const world::GroundNotHad&) {
+            not_had = true;
+        }
+        check(not_had, "a cell whose mask is not cached is not had");
+        while (ahead->water_failed() == 0) {
+            std::this_thread::yield();
+        }
+        check(ahead->water_failed() == 1 && ahead->water_fetched() == 0 &&
+                  ahead->failed() == 0 && ahead->fetched() == 0 && asked.load() == 1,
+              "its mask was asked for alone, once, and its failure is the mask's");
+        check(ahead->had(-33.9, 151.1), "the cached tile's heights are had without it");
+
+        // The afternoon.
+        world::WeatherReport report;
+        report.surface.metar =
+            world::parse_metar("YSSY 020400Z 27006KT 9999 FEW050 33/10 Q1010");
+        report.surface.latitude_deg = -33.9461;
+        report.surface.longitude_deg = 151.1772;
+        report.surface.elevation_m = 6.0;
+        report.air_seed = world::air_seed_of(report.surface.metar);
+        world::WindsAloft aloft;
+        aloft.latitude_deg = report.surface.latitude_deg;
+        aloft.longitude_deg = report.surface.longitude_deg;
+        const struct {
+            double pressure, height, temperature, east;
+        } levels[] = {{925.0, 800.0, 26.0, 4.0},
+                      {850.0, 1500.0, 21.0, 5.0},
+                      {700.0, 3100.0, 9.0, 8.0},
+                      {600.0, 4300.0, 2.0, 11.0}};
+        for (const auto& l : levels) {
+            world::AloftLevel level;
+            level.pressure_hpa = l.pressure;
+            level.height_m = l.height;
+            level.temperature_c = l.temperature;
+            level.wind_east_mps = l.east;
+            aloft.levels.push_back(level);
+        }
+        report.aloft = aloft;
+        const world::Lift lift = world::lift_of(report);
+        check(lift.convection.velocity_mps > 0.0 && lift.convection.depth_m > 850.0 &&
+                  lift.drift_east_mps > 0.0,
+              "the afternoon has thermals 850 m deep and more, drifting out to sea: " +
+                  std::to_string(lift.convection.depth_m) + " m, w* " +
+                  std::to_string(lift.convection.velocity_mps) + " m/s, drift " +
+                  std::to_string(lift.drift_east_mps) + " m/s east");
+        world::ReportedWeather over_water(report, nullptr, 0.0, {}, 0.0, water);
+        world::ReportedWeather anywhere(report, nullptr, 0.0, {}, 0.0);
+        double most_at_sea = 0.0;
+        double most_over_land = 0.0;
+        int at_sea = 0;
+        int over_land = 0;
+        int as_anywhere = 0;
+        for (double t = 0.0; t <= 3600.0; t += 120.0) {
+            for (double h = 300.0; h <= 800.0; h += 100.0) {
+                for (int i = 0; i < 20; ++i) {
+                    for (int j = 0; j < 20; ++j) {
+                        const double lat = -33.95 + 0.03 * i;
+                        const double sea_lon = 151.6 + 0.04 * j;
+                        most_at_sea = std::max(
+                            most_at_sea,
+                            std::abs(over_water.at(lat, sea_lon, h, t).wind_down_mps));
+                        ++at_sea;
+                        const double land_lat = -33.9 + 0.015 * i;
+                        const double land_lon = 151.0 + 0.0075 * j;
+                        const double w = -over_water.at(land_lat, land_lon, h, t).wind_down_mps;
+                        most_over_land = std::max(most_over_land, w);
+                        as_anywhere +=
+                            w == -anywhere.at(land_lat, land_lon, h, t).wind_down_mps ? 1 : 0;
+                        ++over_land;
+                    }
+                }
+            }
+        }
+        std::printf("  at sea, %d places and moments: at most %.3g m/s; over the land, %d: "
+                    "up to %.2f m/s, %d as with no water said\n",
+                    at_sea, most_at_sea, over_land, most_over_land, as_anywhere);
+        check(at_sea == 31 * 6 * 400 && over_land == at_sea,
+              "every place and moment was asked of");
+        check(most_at_sea == 0.0, "over the Tasman the air neither rises nor sinks: " +
+                                      std::to_string(most_at_sea) + " m/s at most");
+        check(most_over_land > 1.0 && as_anywhere > over_land * 9 / 10,
+              "over the land thermals rise, as with no water said");
+    }
+    std::filesystem::remove_all(cache);
 }

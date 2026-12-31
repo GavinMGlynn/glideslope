@@ -163,6 +163,14 @@ std::string describe(const net::TerrainDataset& dataset);
 world::GroundAt air_ground(const std::shared_ptr<world::CollisionGround>& collision,
                            std::shared_ptr<world::TilesAhead> ahead,
                            const world::Geoid* geoid);
+// **Where the air's thermals do not rise from**: the collision ground's water
+// body mask - the sea or a lake, a runway being land - where `ahead` has
+// it; elsewhere world::GroundNotHad, the mask asked for, and the place taken
+// as land until it comes. A river is land: a thermal's foot is wider than
+// most rivers the mask marks.
+world::WaterAt air_water(const std::shared_ptr<world::CollisionGround>& collision,
+                         std::shared_ptr<world::TilesAhead> ahead,
+                         const world::Geoid* geoid);
 bool same_ground(const net::TerrainDataset& a, const net::TerrainDataset& b);
 
 
@@ -203,8 +211,10 @@ private:
 // because an aircraft given no weather keeps the last it was given.
 class HeardAir {
 public:
-    HeardAir(const world::Geoid* geoid, world::GroundAt ground, std::function<double()> clock)
-        : geoid_(geoid), ground_(std::move(ground)), clock_(std::move(clock)) {}
+    HeardAir(const world::Geoid* geoid, world::GroundAt ground, std::function<double()> clock,
+             world::WaterAt water = {})
+        : geoid_(geoid), ground_(std::move(ground)), water_(std::move(water)),
+          clock_(std::move(clock)) {}
 
     // **A METAR these rules cannot read is refused**, and the air flown
     // before it kept: false, with why. A server of this version never sends
@@ -242,6 +252,7 @@ public:
 private:
     const world::Geoid* geoid_;
     world::GroundAt ground_;
+    world::WaterAt water_;
     std::function<double()> clock_;
     std::shared_ptr<world::StationSlots> slots_;
     // When each slot's weather took over, as its server said.

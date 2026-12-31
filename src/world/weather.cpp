@@ -556,7 +556,7 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
                                 const GroundAt& ground, sim::Conditions mean,
                                 double latitude_deg, double longitude_deg,
                                 double height_msl_m, double time_s,
-                                GroundLift* ground_lift) {
+                                GroundLift* ground_lift, const WaterAt& water) {
     // **The runway is the report's only near its station**: beyond what a
     // METAR's present weather reaches, dry unless another report says so.
     if (sim::distance_m(latitude_deg, longitude_deg, report.surface.latitude_deg,
@@ -686,8 +686,29 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
         const Enu drifted{from_station.east - lift.drift_east_mps * time_s,
                           from_station.north - lift.drift_north_mps * time_s,
                           height_msl_m - beneath};
-        mean.wind_down_mps -=
-            thermal_updraught(report.air_seed, lift.convection, drifted, time_s);
+        if (water) {
+            // Rising only from land: a place on the pattern's clock is from
+            // the station, on the same flat Earth.
+            ThermalFeet feet;
+            feet.drift_east_mps = lift.drift_east_mps;
+            feet.drift_north_mps = lift.drift_north_mps;
+            const double station_cosine = std::cos(report.surface.latitude_deg * radians);
+            feet.land = [&](double east_m, double north_m) {
+                try {
+                    return !water(report.surface.latitude_deg + north_m / metres_per_degree,
+                                  report.surface.longitude_deg +
+                                      east_m / (metres_per_degree * station_cosine));
+                } catch (const std::runtime_error&) {
+                    // Not known yet: land, as without the water.
+                    return true;
+                }
+            };
+            mean.wind_down_mps -= thermal_updraught(report.air_seed, lift.convection,
+                                                    drifted, time_s, feet);
+        } else {
+            mean.wind_down_mps -=
+                thermal_updraught(report.air_seed, lift.convection, drifted, time_s);
+        }
     }
 
     // The terrain's lift, along the wind through the aircraft.
@@ -712,9 +733,10 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
 }
 
 ReportedWeather::ReportedWeather(WeatherReport report, const Geoid* geoid,
-                                 double blend_seconds, GroundAt ground, double changed_at_s)
+                                 double blend_seconds, GroundAt ground, double changed_at_s,
+                                 WaterAt water)
     : current_(std::move(report)), current_lift_(lift_of(current_)),
-      ground_(std::move(ground)),
+      ground_(std::move(ground)), water_(std::move(water)),
       ground_lift_(ground_ ? std::make_shared<GroundLift>(ground_) : nullptr),
       changed_at_s_(changed_at_s), geoid_(geoid),
       blend_seconds_(blend_seconds) {}
@@ -780,7 +802,8 @@ sim::Conditions ReportedWeather::at(double latitude_deg, double longitude_deg,
                            : height_m;
     sim::Conditions now =
         with_air_motion(current_, current_lift_, ground_, conditions_at(current_, msl),
-                        latitude_deg, longitude_deg, msl, time_s, ground_lift_.get());
+                        latitude_deg, longitude_deg, msl, time_s, ground_lift_.get(),
+                        water_);
     // Still wet from the rain before, near the station.
     if (time_s < wet_until_s_ && now.runway_condition == sim::dry_runway &&
         sim::distance_m(latitude_deg, longitude_deg, current_.surface.latitude_deg,
@@ -1021,7 +1044,7 @@ void StationSlots::set(std::size_t slot, std::optional<WeatherReport> report,
     }
     if (report) {
         s = std::make_shared<ReportedWeather>(std::move(*report), geoid_, blend_s, ground_,
-                                              changed_at_s);
+                                              changed_at_s, water_);
     } else {
         s.reset();
     }
