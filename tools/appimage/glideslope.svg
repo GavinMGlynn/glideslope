@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Glideslope's icon: an aircraft on the approach path to a runway. -->
+  <clipPath id="tile"><rect width="256" height="256" rx="48"/></clipPath>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="#1d3a5f"/>
+    <rect y="196" width="256" height="60" fill="#3d6b47"/>
+    <path d="M100 204 L156 204 L180 240 L76 240 Z" fill="#4a4f57"/>
+    <path d="M126 210 h4 v6 h-4z M126 222 h4 v9 h-4z" fill="#f2f2f2"/>
+    <path d="M10 104 L128 204" stroke="#f5c542" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 20"/>
+    <g transform="translate(58 145) rotate(40)">
+      <path d="M-34 0 L30 0 L38 -4 L30 -8 L-34 -8 Z" fill="#f2f2f2"/>
+      <path d="M-4 -4 L-16 -40 L-6 -40 L14 -4 Z M-4 -4 L-16 32 L-6 32 L14 -4 Z" fill="#f2f2f2"/>
+      <path d="M-34 -4 L-42 -22 L-36 -22 L-26 -4 Z M-34 -4 L-42 14 L-36 14 L-26 -4 Z" fill="#f2f2f2"/>
+    </g>
+  </g>
+</svg>

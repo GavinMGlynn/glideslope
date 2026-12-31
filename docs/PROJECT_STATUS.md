@@ -33,7 +33,9 @@ ahead of an aircraft and let go behind it, shown with the imagery off.** JSBSim 
 built and linked and steps at a fixed 120 Hz, and glideslope's Cessna 172P lands
 inside its tolerance on all nine published-figure checks; its state can be
 captured and restored; `glideslope_cli selftest` flies a fixed five-minute log
-and every package flies it; the five release builds fly every check to the same
+and every package flies it - on Linux the tarball and, since 2027-01-01, the
+same folder as one AppImage, each run on stock Rocky 9 and Ubuntu 24.04; the
+five release builds fly every check to the same
 numbers. `glideslope_cli height LAT LON` gives the Copernicus DEM's height
 anywhere, fetching the tiles and geoid it needs, and the client's flight stands
 the Cessna on that ground. The client flies it from the keyboard, joysticks,

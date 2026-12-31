@@ -277,6 +277,7 @@ cmake --preset linux-release      # or linux-debug, macos-*, windows-*
 cmake --build --preset linux-release
 ctest --preset linux-release
 cpack --preset linux-release      # a package; macos-release, windows-release
+tools/make_appimage.sh build/linux-release/glideslope-*-linux-x86_64.tar.gz   # Linux's as one file
 ```
 
 The first configure builds Cesium Native's dependencies through vcpkg: most of
