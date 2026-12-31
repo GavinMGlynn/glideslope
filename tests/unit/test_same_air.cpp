@@ -1446,7 +1446,8 @@ GLIDESLOPE_TEST(a_station_given_reports_quicker_than_a_blend_keeps_a_bounded_cha
 // the air's own ground (frontend::air_water) over the Sydney tile's water
 // body mask, as the server and every client read it:
 // - the mask's ocean and lakes are water to it, and its rivers and land are
-//   not, at every point 0.01 degrees apart over the tile, each kind found;
+//   not, at every point 0.0096 degrees apart over the tile, clear of its
+//   edges, each kind found;
 // - a cell whose mask is not cached is not had: GroundNotHad, the mask asked
 //   for apart from the heights - refused here, which fails it alone;
 // - an afternoon's report at Sydney with thermals 900 m deep, drifting out to
@@ -1499,8 +1500,10 @@ GLIDESLOPE_TEST(on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea) {
         int points = 0;
         for (int i = 0; i < 100; ++i) {
             for (int j = 0; j < 100; ++j) {
-                const double lat = -34.0 + 0.005 + 0.01 * i;
-                const double lon = 151.0 + 0.005 + 0.01 * j;
+                // Within the tile, clear of its edges, where the next
+                // cell's mask - not cached - is near enough to be read.
+                const double lat = -34.0 + 0.02 + 0.0096 * i;
+                const double lon = 151.0 + 0.02 + 0.0096 * j;
                 const world::Water w = dem.water(lat, lon);
                 ++kinds[w];
                 ++points;

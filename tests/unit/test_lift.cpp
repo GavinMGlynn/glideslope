@@ -1216,16 +1216,39 @@ GLIDESLOPE_TEST(thermals_rise_only_from_land_and_across_the_coast_the_air_steps_
             }
         }
     }
-    check(steps > 3L * 3L * 2L * 3600L && ticks == 41L * 31L * 1500L,
+    // The rule the second-by-second walk is for: a cell across the coast
+    // whose thermal rose from land in one generation and from the sea in the
+    // next, or the other way, within the walk.
+    int turns = 0;
+    for (int column = -2; column <= 1; ++column) {
+        for (int row = 0; row <= 2; ++row) {
+            const double east = (column + 0.5) * spacing;
+            const double north = (row + 0.5) * spacing;
+            glideslope::world::Thermal last =
+                glideslope::world::thermal_in_cell(seed, allens, east, north, 0.0);
+            for (double time_s = 1.0; time_s <= 1500.0; time_s += 1.0) {
+                const glideslope::world::Thermal t =
+                    glideslope::world::thermal_in_cell(seed, allens, east, north, time_s);
+                if (t.born_s != last.born_s && (t.east < coast) != (last.east < coast)) {
+                    ++turns;
+                }
+                last = t;
+            }
+        }
+    }
+    check(turns > 0, "within the walk a cell's thermals turned from land to sea or back: " +
+                         std::to_string(turns));
+    std::printf("  at sea %.3g m/s at most; inland %.3g apart; %d of %d just offshore over "
+                "0.5 m/s; across the coast %.4f m/s a metre; %.4f a second (%.4f with no "
+                "coast); %d turns of a cell between land and sea\n",
+                most_at_sea, most_inland, rising_between, expected, most_step, most_tick,
+                most_tick_plain, turns);
+    const auto per_walk = static_cast<long>(std::floor(2.0 * carried));
+    check(steps == 3L * 3L * per_walk && ticks == 41L * 31L * 1500L,
           "the walks were walked: " + std::to_string(steps) + " metres and " +
               std::to_string(ticks) + " seconds");
     check(most_step < 0.1, "across the coast the air changes by under 0.1 m/s a metre: " +
                                std::to_string(most_step));
-    std::printf("  at sea %.3g m/s at most; inland %.3g apart; %d of %d just offshore over "
-                "0.5 m/s; across the coast %.4f m/s a metre; %.4f a second (%.4f with no "
-                "coast)\n",
-                most_at_sea, most_inland, rising_between, expected, most_step, most_tick,
-                most_tick_plain);
     check(most_tick < most_tick_plain + 0.005,
           "over it, by no more a second than the thermals' lives change it with no "
           "coast, and 0.005 m/s: " +

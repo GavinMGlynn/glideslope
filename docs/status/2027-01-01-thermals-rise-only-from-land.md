@@ -41,7 +41,11 @@ frequency, seen along the wind only.
     without it. Its count is apart from the tiles' (`water_fetched`,
     `water_failed`).
   - Until a place's mask is had, the place is taken as land, as before.
-  - A mask is asked for only when the weather has thermals.
+  - A mask is asked for only when the weather has thermals. As with the
+    heights, the cells within 0.01 degrees of the place are all asked of,
+    since near a cell's edge the next cell's mask is read.
+- `glideslope_cli selftest`'s hash cannot move: the simulation links no
+  `world/` code (cmake/Layering.cmake). It is 5b8493497b1073e2 here.
 - Without a water check, as in a flight with no ground, thermals rise from
   everywhere, as before.
 
@@ -62,12 +66,15 @@ frequency, seen along the wind only.
   - Each block is a 3-cell square, every 20 m, at five heights, every five
     minutes for an hour. The test asserts each was asked at every point.
   - The time walk covers every point 0.1 of a cell apart over 4 by 3 cells,
-    every second for 1,500 s: 1,906,500 seconds walked.
+    every second for 1,500 s: 1,906,500 seconds walked. The test asserts
+    that within it a cell's thermals turned between land and sea: twice.
+  - The metre walk's count is asserted exactly.
 - `on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea`
   (test_same_air.cpp) goes through `frontend::air_water` over the
   downloaded Sydney tile and its mask:
-  - **The air's water against the mask**: at 10,000 points 0.01 degrees
-    apart, the mask has 5,621 ocean, 203 lake, 217 river and 3,959 none.
+  - **The air's water against the mask**: at 10,000 points 0.0096 degrees
+    apart, clear of the tile's edges, the mask has 5,641 ocean, 225 lake,
+    213 river and 3,921 none.
     The air's water is ocean or lake at every one, and every kind was met.
   - **A cell whose mask is not cached** is not had. Its mask was asked for
     alone, once, was refused, and failed on its own; the cached tile's
@@ -87,7 +94,8 @@ Seen failing on deliberate bugs, then reverted:
 | The sink not thinned | Far out at sea the air sank 0.123 m/s |
 | The sink's share not eased between generations | Over the coast the air stepped 0.128 m/s in a second, against 0.027 with no coast |
 | A thermal's foot taken where it is now, not where it began | Far inland the air was 3.43 m/s from the thermals' without the coast |
-| A river taken as open water | 217 of 10,000 points not the mask's ocean and lakes |
+| The sink's share taken from the nearest cell, not bilinearly | Across the coast the air stepped 0.128 m/s in a metre |
+| A river taken as open water | 217 of 10,000 points not the mask's ocean and lakes (at the first spacing, 0.01 degrees) |
 | The weather not passing the water on | Over the Tasman the air moved 2.47 m/s |
 
 ## Not shown

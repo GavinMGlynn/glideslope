@@ -638,13 +638,26 @@ bool TilesAhead::take_away_water_mask(DemDataset dataset, DemCell cell,
 }
 
 bool TilesAhead::water_had(double latitude_deg, double longitude_deg) {
-    DemCell cell;
-    cell.latitude = static_cast<int>(std::clamp(std::floor(latitude_deg), -90.0, 89.0));
-    double wrapped = std::fmod(longitude_deg + 180.0, 360.0);
-    if (wrapped < 0.0) {
-        wrapped += 360.0;
+    // The cells about the place, as had() asks of them: within half a sample
+    // of a cell's edge the Dem reads the next cell's mask.
+    constexpr double margin = 0.01;
+    bool all = true;
+    for (const double lat : {latitude_deg - margin, latitude_deg + margin}) {
+        for (const double lon : {longitude_deg - margin, longitude_deg + margin}) {
+            DemCell cell;
+            cell.latitude = static_cast<int>(std::clamp(std::floor(lat), -90.0, 89.0));
+            double wrapped = std::fmod(lon + 180.0, 360.0);
+            if (wrapped < 0.0) {
+                wrapped += 360.0;
+            }
+            cell.longitude = static_cast<int>(std::floor(wrapped)) - 180;
+            all = cell_water_had(cell) && all;
+        }
     }
-    cell.longitude = std::min(179, static_cast<int>(std::floor(wrapped)) - 180);
+    return all;
+}
+
+bool TilesAhead::cell_water_had(DemCell cell) {
     const std::pair<int, int> key{cell.latitude, cell.longitude};
     if (water_had_.contains(key)) {
         return true;

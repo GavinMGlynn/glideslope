@@ -405,6 +405,7 @@ private:
     // Asked for and not answered, or failed within the minute; `mutex_` held.
     bool not_yet(const Key& key) const;
     bool cell_had(DemCell cell);
+    bool cell_water_had(DemCell cell);
     void fetch_loop();
 
     const DemCoverage coverage_; // a copy: it may outlive what it was made from
