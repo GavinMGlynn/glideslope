@@ -552,11 +552,16 @@ Lift lift_of(const WeatherReport& report) {
     // at least 1 m/s - and the two layers nearest it, by least squares, of
     // tops from 2 to 6 km every 250 m: each layer's l^2 the mean of its own.
     // They are the waves' layers if they trap a wave, (l1^2 - l2^2) H^2 >
-    // pi^2 / 4, H the top's height above the station.
+    // pi^2 / 4, H the top's height above the station. **Not where the wind
+    // falls away aloft**: where it is under half the wind 1 km up anywhere
+    // from 1 to 7 km, along it - nearing a critical level, where it stops or
+    // turns - linear theory does not hold and l^2 grows without bound, so the
+    // waves stay one layer's.
     if (report.aloft && !report.aloft->levels.empty() && speed >= 1.0) {
         constexpr double pi = 3.14159265358979323846;
         constexpr int slices = 24; // 1 to 7 km
         std::array<double, slices> l2s{};
+        bool falls_away = false;
         for (int i = 0; i < slices; ++i) {
             const double from = 1000.0 + 250.0 * i;
             const double t_low = temperature(ground + from);
@@ -564,11 +569,11 @@ Lift lift_of(const WeatherReport& report) {
             const double n2_here = gravity / (0.5 * (t_low + t_high) + 273.15) *
                                    ((t_high - t_low) / 250.0 + dry_lapse);
             const sim::Conditions at = conditions_at(report, ground + from + 125.0);
-            const double along = std::max(
-                1.0, (at.wind_north_mps * lift.wind_north_mps +
-                      at.wind_east_mps * lift.wind_east_mps) /
-                         speed);
-            l2s[static_cast<std::size_t>(i)] = n2_here / (along * along);
+            const double along = (at.wind_north_mps * lift.wind_north_mps +
+                                  at.wind_east_mps * lift.wind_east_mps) /
+                                 speed;
+            falls_away = falls_away || along < 0.5 * speed;
+            l2s[static_cast<std::size_t>(i)] = n2_here / std::max(1.0, along * along);
         }
         double nearest = std::numeric_limits<double>::infinity();
         Scorer fitted;
@@ -592,9 +597,10 @@ Lift lift_of(const WeatherReport& report) {
             }
         }
         const double depth = fitted.top_msl_m - ground;
-        if ((fitted.lower_per_m * fitted.lower_per_m - fitted.upper_per_m * fitted.upper_per_m) *
-                depth * depth >
-            pi * pi / 4.0) {
+        if (!falls_away &&
+            (fitted.lower_per_m * fitted.lower_per_m - fitted.upper_per_m * fitted.upper_per_m) *
+                    depth * depth >
+                pi * pi / 4.0) {
             lift.scorer = fitted;
         }
     }

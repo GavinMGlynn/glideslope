@@ -204,7 +204,8 @@ sim::Conditions conditions_at(const WeatherReport& report, double height_msl_m);
 // the waves are made in (world/lift.hpp): that one layer, but where the
 // forecast's temperatures and winds trap a wave - the two layers nearest its
 // l^2 = N^2 / U^2 from 1 to 7 km above the station, by least squares, with a
-// top 2 to 6 km up, if they trap one (lift_of says how).
+// top 2 to 6 km up, if they trap one, and not where the wind along it falls
+// under half the wind 1 km up (lift_of says how).
 struct Lift {
     Convection convection;
     double drift_north_mps = 0.0;
