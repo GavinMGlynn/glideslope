@@ -266,6 +266,16 @@ double rounding_inset_m(const CloudDeck& deck, double height_m) {
     return radius * (1.0 - std::sqrt(1.0 - u * u));
 }
 
+double rounding_height_m(const CloudDeck& deck, double inset_m) {
+    const double depth = deck.top_m - deck.base_m;
+    const double radius = (1.0 - rounded_from) * depth;
+    if (!(radius > 0.0) || deck.cumulonimbus || deck.anvil) {
+        return deck.top_m;
+    }
+    const double c = 1.0 - std::clamp(inset_m / radius, 0.0, 1.0);
+    return deck.base_m + depth * rounded_from + radius * std::sqrt(1.0 - c * c);
+}
+
 bool in_rounded_cloud(const CloudPattern& pattern, const CloudDeck& deck, double east_m,
                       double north_m, double height_m, const Drift& drift, double time_s) {
     if (height_m < deck.base_m || height_m > deck.top_m ||

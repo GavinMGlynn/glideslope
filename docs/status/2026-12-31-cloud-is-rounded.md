@@ -34,7 +34,13 @@ what falls is drawn only within 20 m of the eye, the haze beyond.
     40%, and six more 15 degrees apart round the quarter circle.
     - Each ring's ends start from the base's outline and move along the
       field's rise, to where the field reaches the dome's inset at that
-      height, or to a ridge.
+      height.
+    - Where the cloud is narrower than that, the field peaks first, at a
+      ridge. The ring's end then goes to the ridge, at the lower height
+      where the dome's inset is only as far in as the ridge
+      (`world::rounding_height_m`). So the rings above meet there and the
+      sides close over the ridge. Found in review: they had stood on up to
+      the top, a fin along the ridge.
     - The rings are spaced round the circle, not evenly up it, because near
       the top the dome is nearly flat. Rings evenly up it cut its corner by
       about 30 m, and the silhouette sat 0.6 degrees low. Spaced round the
@@ -115,6 +121,15 @@ weather tests passed 10 of 10 on Direct3D 12 and Vulkan.
   so a cloud's dome is as coarse as its outline.
 - **The sides are lit by nothing**, shaded only from the base's colour to
   the top's, as before.
+- **The ridge is not shot.** The one cloud shot is wide enough for its
+  dome; a cloud narrower than about 360 m goes through the same code.
+- **The whiteout following the dome is not shot.** The shot inside the
+  cloud is 30 m above the base, below the dome.
+- **Neighbouring sides meet within a fraction of a millimetre, not
+  exactly.** The outline works out a shared crossing from each of its two
+  cells, and the two can differ in their last bits.
+- **`glideslope_cli sky` takes about 1.1 s** in a debug build with the
+  silhouette, which scans down from 45 degrees by hundredths.
 
 ## CI, 2026-12-30
 

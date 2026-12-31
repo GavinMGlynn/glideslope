@@ -341,18 +341,19 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
     }
     // A ring's end: from the base's, along the distance field's rise,
     // as far in as the inset - or to where it rises no more, a ridge, if the
-    // cloud is narrower than that.
+    // cloud is narrower than that. With how far in it is: the inset, or the
+    // ridge's distance, less.
     const auto drawn_in = [&](double east, double north,
-                              double inset) -> std::array<double, 2> {
+                              double inset) -> std::array<double, 3> {
         if (inset <= 0.0) {
-            return {east, north};
+            return {east, north, inset};
         }
         const double step = texel_m / 2.0;
         double ue = distance_baked(d, east + step, north) - distance_baked(d, east - step, north);
         double un = distance_baked(d, east, north + step) - distance_baked(d, east, north - step);
         const double length = std::hypot(ue, un);
         if (!(length > 0.0)) {
-            return {east, north};
+            return {east, north, 0.0};
         }
         ue /= length;
         un /= length;
@@ -372,7 +373,7 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
                     const double mid = (lo + hi) / 2.0;
                     (at(mid) >= inset ? hi : lo) = mid;
                 }
-                return {east + ue * hi, north + un * hi};
+                return {east + ue * hi, north + un * hi, inset};
             }
             if (here > best) {
                 best = here;
@@ -382,7 +383,7 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
             }
             before = t;
         }
-        return {east + ue * best_t, north + un * best_t};
+        return {east + ue * best_t, north + un * best_t, std::max(0.0, best)};
     };
     const double metres_east = metres_per_degree * std::cos(station_.latitude_deg * radians);
     const world::Ecef origin = placements_[2 * d].origin;
@@ -409,13 +410,19 @@ void Sky::make_sides(std::size_t d, const std::vector<double>& density) {
             side_middles_[d].push_back({p.x - origin.x, p.y - origin.y, p.z - origin.z});
         }
         for (std::size_t k = 0; k < ring_heights.size(); ++k) {
-            const double height = ring_heights[k];
-            const double up = (height - deck.base_m) / (deck.top_m - deck.base_m);
-            const Colour colour = mix(below, cloud_top, up);
-            const double inset = world::rounding_inset_m(deck, height);
+            const double inset = world::rounding_inset_m(deck, ring_heights[k]);
             for (const auto& [east_b, north_b] :
                  {std::array<double, 2>{east0, north0}, std::array<double, 2>{east1, north1}}) {
-                const auto [east, north] = drawn_in(east_b, north_b, inset);
+                const auto [east, north, reached] = drawn_in(east_b, north_b, inset);
+                // At a ridge, the cloud ends below this ring's height: where
+                // the dome's inset is only as far in as the ridge. So the
+                // rings above it meet there, and the sides close over the
+                // ridge rather than standing on to the top.
+                const double height = reached < inset
+                                          ? world::rounding_height_m(deck, reached)
+                                          : ring_heights[k];
+                const Colour colour =
+                    mix(below, cloud_top, (height - deck.base_m) / (deck.top_m - deck.base_m));
                 const world::Ecef p = world::to_ecef(
                     {station_.latitude_deg + north / metres_per_degree,
                      station_.longitude_deg + east / metres_east, height + station_.geoid_m});

@@ -148,6 +148,11 @@ inline constexpr double rounded_from = 0.4;
 // and u how far up the dome, 0 to 1.
 double rounding_inset_m(const CloudDeck& deck, double height_m);
 
+// The other way about: the height above sea level at which a rounded deck's
+// cloud is `inset_m` in from its base's edge, from `rounded_from` of its
+// depth (no inset) to its top (the dome's whole depth, or more).
+double rounding_height_m(const CloudDeck& deck, double inset_m);
+
 // Whether a place `height_m` above sea level, metres east and north of the
 // station, is in a deck's rounded cloud at `time_s`: within the deck's
 // heights, and cloudy at the place and at 32 places round it at the inset
