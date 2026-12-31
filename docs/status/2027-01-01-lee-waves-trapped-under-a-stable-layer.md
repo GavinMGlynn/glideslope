@@ -147,3 +147,17 @@ The selftest's hash cannot move: the simulation links no world code.
   either way.
 - **No real forecast is shown trapping a wave here.** Both tests' profiles
   were written for them.
+
+## CI's shard costs
+
+This item's two tests and #604's two were in no `tests/ci_costs/` table, so
+each counted as 60 s. With all four, the nightly's gust-sweep dealing of
+Linux release reached 45.0 min per shard, at the 75% of 60 that
+`every_linux_release_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once`
+refuses (#606's draft run 53037518546). Each table now has all four:
+- measured where CI ran them (#604's runs 53007027825 and 53037027435,
+  #606's draft 53037518546);
+- elsewhere, estimated at the longest the test took on any preset, rounded
+  up, with a dated line saying so.
+
+The shard tests pass locally, 10 of 10.
