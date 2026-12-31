@@ -6,6 +6,7 @@
 //   glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp
 //   glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA
 //   glideslope_sky_check FRAME.bmp silhouette CLEAR.bmp DEGREES
+//   glideslope_sky_check FRAME.bmp streaks DRY.bmp LEAST
 //
 // FRAME is what `glideslope --screen terrain --imagery off --metar ... --shot`
 // wrote; the rows the DEM's notice is drawn on, along its bottom, are left
@@ -42,6 +43,12 @@
 //             through the camera's 60-degree field (gfx::Camera); the median
 //             over the columns, every one of which must have one, within 1.0
 //             of DEGREES - four pixels of a 240-pixel frame.
+//   streaks   rain streaks seen far off: in each column, each run of pixels
+//             one after another lighter than in DRY, the same view with
+//             nothing falling, is a streak seen; those one or two pixels
+//             long, at least LEAST of them. A streak 0.6 m long is that short
+//             only beyond 0.6 m times the focal length over 2.5 pixels: 50 m
+//             in a 240-pixel frame, past the 40 m box about the eye.
 //
 // With `centre`, cloud and sky judge the middle tenth of the frame's width
 // and height alone, about the line of sight: what is straight ahead.
@@ -111,9 +118,10 @@ int main(int argc, char** argv) {
     const bool between = kind == "between" && argc == 5;
     const bool shaft = kind == "shaft" && argc == 5;
     const bool silhouette = kind == "silhouette" && argc == 5;
+    const bool streaks = kind == "streaks" && argc == 5;
     const bool centre = argc == 4 && std::string(argv[3]) == "centre" &&
                         (kind == "cloud" || kind == "sky");
-    if (!rain && !centre && !between && !shaft && !silhouette &&
+    if (!rain && !centre && !between && !shaft && !silhouette && !streaks &&
         !(argc == 3 && (kind == "cloud" || kind == "sky" || kind == "whiteout" ||
                         kind == "ground"))) {
         std::fputs("usage: glideslope_sky_check FRAME.bmp cloud|sky|whiteout|ground\n"
@@ -121,7 +129,8 @@ int main(int argc, char** argv) {
                    "       glideslope_sky_check FRAME.bmp rain DRY.bmp\n"
                    "       glideslope_sky_check FRAME.bmp between FROM.bmp TO.bmp\n"
                    "       glideslope_sky_check FRAME.bmp shaft DRY.bmp ALPHA\n"
-                   "       glideslope_sky_check FRAME.bmp silhouette CLEAR.bmp DEGREES\n",
+                   "       glideslope_sky_check FRAME.bmp silhouette CLEAR.bmp DEGREES\n"
+                   "       glideslope_sky_check FRAME.bmp streaks DRY.bmp LEAST\n",
                    stderr);
         return 2;
     }
@@ -246,6 +255,41 @@ int main(int argc, char** argv) {
                     alpha - 0.05, alpha + 0.05);
         if (std::abs(median - alpha) > 0.05) {
             fail("the frame does not show the rain shaft's alpha");
+        }
+    } else if (streaks) {
+        const glideslope::gfx::Frame dry = load(argv[3]);
+        if (dry.width != frame.width || dry.height != frame.height) {
+            fail("the frames are not the same size");
+        }
+        const long least = std::stol(argv[4]);
+        const auto lighter = [&](int x, int y) {
+            const auto i = static_cast<std::size_t>(y * frame.width + x) * 4;
+            int sum = 0;
+            for (std::size_t c = 0; c < 3; ++c) {
+                sum += frame.rgba[i + c] - dry.rgba[i + c];
+            }
+            return sum > 0;
+        };
+        long short_runs = 0;
+        long runs = 0;
+        for (int x = 0; x < frame.width; ++x) {
+            int run = 0;
+            for (int y = 0; y <= rows; ++y) {
+                if (y < rows && lighter(x, y)) {
+                    ++run;
+                    continue;
+                }
+                if (run > 0) {
+                    ++runs;
+                    short_runs += run <= 2 ? 1 : 0;
+                }
+                run = 0;
+            }
+        }
+        std::printf("streaks seen: %ld, %ld of them one or two pixels long (at least %ld)\n",
+                    runs, short_runs, least);
+        if (short_runs < least) {
+            fail("the frame does not show rain falling far off");
         }
     } else if (silhouette) {
         const glideslope::gfx::Frame clear = load(argv[3]);

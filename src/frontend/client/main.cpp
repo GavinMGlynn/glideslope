@@ -5072,6 +5072,20 @@ static int run_program(int argc, char** argv) {
                     std::printf("\n");
                     std::fflush(stdout);
                 }
+                // **What falls, drawn** by the sky with the largest share:
+                // how far it is seen (gfx::falling_reach_m) and how far it
+                // was drawn.
+                if (!skies_drawn.empty()) {
+                    const glideslope::gfx::FallingDrawn& f =
+                        skies_drawn.back().sky->falling_drawn();
+                    if (f.reach_m > 0.0) {
+                        std::printf("glideslope: at the shot, %zu of what falls drawn, %zu of "
+                                    "them beyond 20 m, the farthest at %.3f m, seen to %.3f m "
+                                    "at a focal length of %.1f pixels\n",
+                                    f.count, f.beyond_box, f.farthest_m, f.reach_m, f.focal_px);
+                        std::fflush(stdout);
+                    }
+                }
                 // Of the sky with the largest share.
                 if (!skies_drawn.empty()) {
                     std::vector<double> at =
