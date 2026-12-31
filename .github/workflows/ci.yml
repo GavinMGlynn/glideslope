@@ -2148,7 +2148,7 @@ jobs:
           fi
           changed=$(git diff --name-only "$BASE" "$HEAD")
           echo "$changed"
-          if echo "$changed" | grep -Eq '^(CMakeLists\.txt|CMakePresets\.json|cmake/|ext/|assets/|\.gitmodules|vcpkg\.json|vcpkg-configuration\.json|\.github/workflows/package\.yml|\.github/actions/|src/frontend/)'; then
+          if echo "$changed" | grep -Eq '^(CMakeLists\.txt|CMakePresets\.json|cmake/|ext/|assets/|\.gitmodules|vcpkg\.json|vcpkg-configuration\.json|\.github/workflows/package\.yml|\.github/actions/|src/frontend/|tools/appimage/|tools/make_appimage\.sh|tools/check_linux_package\.sh|tools/package_weather\.sh)'; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"

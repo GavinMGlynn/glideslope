@@ -17,6 +17,10 @@
 # seconds of the flight screen in Sydney's weather and writes its frame -
 # uploaded, one from every platform.
 #
+# **On Linux the package is also one file**, an AppImage of the same folder
+# (tools/make_appimage.sh), run as one file on the same stock machines:
+# tools/check_linux_package.sh runs both forms' checks.
+#
 # **The weather is somebody else's**: a weather service that does not answer
 # (a timeout, a refused connection, a 5xx, a 429) is a `::warning::` and the
 # weather part skipped, through tools/package_weather.sh; every other check
@@ -133,19 +137,30 @@ jobs:
           source /opt/rh/gcc-toolset-14/enable
           cmake --build --preset linux-release
           cpack --preset linux-release
+      # The same folder as one file (tools/make_appimage.sh says how, and
+      # pins its tools).
+      - name: The AppImage
+        run: tools/make_appimage.sh build/linux-release/glideslope-*-linux-x86_64.tar.gz
 
       - uses: actions/upload-artifact@v7
         with:
           name: package-linux
           path: build/linux-release/glideslope-*-linux-x86_64.tar.gz*
           if-no-files-found: error
-      # The weather checks' script, for the stock containers below: they
-      # check nothing out (a bare image may have no git), so it goes beside
-      # the package as an artifact of its own.
       - uses: actions/upload-artifact@v7
         with:
-          name: package-weather-script
-          path: tools/package_weather.sh
+          name: package-linux-appimage
+          path: build/linux-release/glideslope-*-x86_64.AppImage*
+          if-no-files-found: error
+      # The checks' scripts, for the stock containers below: they check
+      # nothing out (a bare image may have no git), so they go beside the
+      # package as an artifact of their own.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-check-scripts
+          path: |
+            tools/check_linux_package.sh
+            tools/package_weather.sh
           if-no-files-found: error
 
   # **Machines that have never had a toolchain on them.** Unpacking on the
@@ -167,80 +182,81 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: package-linux, path: downloaded }
       - uses: actions/download-artifact@v8
-        with: { name: package-weather-script, path: tools }
-      - name: The weather checks' script, runnable
+        with: { name: package-check-scripts, path: tools }
+      - name: The checks' scripts, runnable
         shell: bash
-        run: chmod +x "$GITHUB_WORKSPACE/tools/package_weather.sh"
+        run: chmod +x "$GITHUB_WORKSPACE"/tools/*.sh
 
+      # tools/check_linux_package.sh says what is checked: the programs run
+      # out of the unpacked copy, the aircraft, the selftest, a download, the
+      # weather, the licences and a frame.
       - name: Unpack somewhere else and run it
         shell: bash
         run: |
-          set -euo pipefail
-          cd downloaded
-          sha256sum -c glideslope-*-linux-x86_64.tar.gz.sha256
-          file=$(ls glideslope-*-linux-x86_64.tar.gz)
-          version=${file#glideslope-}; version=${version%%-linux-x86_64.tar.gz}
-          mkdir -p /tmp/elsewhere
-          tar xzf "$file" -C /tmp/elsewhere
-          cd /tmp/elsewhere/glideslope-"$version"-linux-x86_64
-          ls -la
-          said=$(./glideslope_cli --version)
-          echo "said: $said"
-          test "$said" = "glideslope_cli $version" \
-            || { echo "::error::expected 'glideslope_cli $version'"; exit 1; }
-          ./glideslope_cli aircraft c172p
-          ./glideslope_cli selftest
-          # Downloads go through the system's libcurl, which a stock Ubuntu
-          # container does not have: there it must say so, and then work once
-          # libcurl is installed.
-          export GLIDESLOPE_CACHE=/tmp/glideslope-cache
-          if ! ./glideslope_cli height -33.9461 151.1772 > height.txt 2>&1; then
-            cat height.txt
-            grep -q "install libcurl" height.txt \
-              || { echo "::error::the height failed for another reason"; exit 1; }
-            apt-get update && apt-get install -y --no-install-recommends libcurl4t64 ca-certificates
-            ./glideslope_cli height -33.9461 151.1772 > height.txt
-          fi
-          cat height.txt
-          h=$(awk '/above sea level/ {print $(NF-1)}' height.txt)
-          awk -v h="$h" 'BEGIN { exit !(h > 6.224 && h < 6.244) }' \
-            || { echo "::error::Sydney airport at $h m, not 6.234 m"; exit 1; }
-          # The weather is somebody else's: a service that does not answer is
-          # a warning and a skipped check here, and nothing else is
-          # (tools/package_weather.sh says what is told from what).
-          "$GITHUB_WORKSPACE/tools/package_weather.sh" cli ./glideslope_cli
-          # The licences of what is linked in travel with it.
-          for licence in JSBSim expat GeographicLib SDL CesiumNative vcpkg/s2geometry vcpkg/openssl; do
-            test -s "licenses/$licence.txt" || { echo "::error::no licenses/$licence.txt"; exit 1; }
-          done
-          # A frame needs a Vulkan driver, which a machine with a GPU has and a
-          # stock container does not: Mesa's lavapipe, installed for it. And
-          # gdb: the client flies under it, so that a crash - one segfault here
-          # on ubuntu:24.04 in run 35336574744, gone when run again - leaves
-          # every thread's stack in the log. Its status is the client's.
-          if command -v dnf > /dev/null; then
-            printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf
-            # Four attempts, as the tarball's build makes: with the floor, a
-            # container whose every mirror crawls fails where it once waited.
-            for attempt in 1 2 3 4; do
-              dnf install -y --setopt=install_weak_deps=False mesa-vulkan-drivers vulkan-loader gdb && break
-              [ $attempt = 4 ] && { echo "::error::dnf would not complete in four attempts"; exit 1; }
-              echo "::warning::dnf attempt $attempt failed; clearing the cache and retrying"
-              dnf clean all || true; sleep $((attempt * 15))
-            done
-          else
-            apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 gdb
-          fi
-          "$GITHUB_WORKSPACE/tools/package_weather.sh" frame \
-            gdb -q -batch -return-child-result -ex "handle SIGPIPE nostop noprint pass" \
-            -ex run -ex "thread apply all bt" --args \
-            ./glideslope --headless --gpu-driver vulkan --size 640x480 --screen flight \
-            --weather YSSY --shot-at 600 --shot "$GITHUB_WORKSPACE/frame-linux-${{ matrix.label }}.bmp"
+          "$GITHUB_WORKSPACE/tools/check_linux_package.sh" tarball \
+            downloaded/glideslope-*-linux-x86_64.tar.gz \
+            "$GITHUB_WORKSPACE/frame-linux-${{ matrix.label }}.bmp"
 
       - uses: actions/upload-artifact@v7
         with:
           name: frame-linux-${{ matrix.label }}
           path: frame-linux-${{ matrix.label }}.bmp
+          if-no-files-found: error
+
+  # **The AppImage, as one file, on the same stock machines.** It mounts
+  # itself with FUSE, which a desktop has (Ubuntu's ships fuse3) and a stock
+  # container has not: these are given /dev/fuse, and fuse3 installed - after
+  # the image has been run once extracted, without FUSE. The runtime is
+  # static, so no libfuse2 is asked for.
+  linux-appimage-elsewhere:
+    name: Linux AppImage, run on ${{ matrix.image }}
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'rockylinux/rockylinux:9', label: rocky9 }
+          - { image: 'ubuntu:24.04', label: ubuntu24 }
+    container:
+      image: ${{ matrix.image }}
+      options: --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: package-linux-appimage, path: downloaded }
+      - uses: actions/download-artifact@v8
+        with: { name: package-check-scripts, path: tools }
+      - name: The checks' scripts, runnable
+        shell: bash
+        run: chmod +x "$GITHUB_WORKSPACE"/tools/*.sh
+
+      - name: FUSE 3, as a desktop has it
+        shell: bash
+        run: |
+          if command -v dnf > /dev/null; then
+            printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf
+            for attempt in 1 2 3 4; do
+              dnf install -y --setopt=install_weak_deps=False fuse3 && break
+              [ $attempt = 4 ] && { echo "::error::dnf would not complete in four attempts"; exit 1; }
+              echo "::warning::dnf attempt $attempt failed; clearing the cache and retrying"
+              dnf clean all || true; sleep $((attempt * 15))
+            done
+          else
+            apt-get update && apt-get install -y --no-install-recommends fuse3
+          fi
+
+      - name: Run the one file
+        shell: bash
+        run: |
+          "$GITHUB_WORKSPACE/tools/check_linux_package.sh" appimage \
+            downloaded/glideslope-*-x86_64.AppImage \
+            "$GITHUB_WORKSPACE/frame-linux-appimage-${{ matrix.label }}.bmp"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frame-linux-appimage-${{ matrix.label }}
+          path: frame-linux-appimage-${{ matrix.label }}.bmp
           if-no-files-found: error
 
   macos:

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Glideslope
+Comment=A multiplayer flight simulator over the real world's terrain and weather
+Exec=glideslope
+Icon=glideslope
+Categories=Game;Simulation;
+Terminal=false

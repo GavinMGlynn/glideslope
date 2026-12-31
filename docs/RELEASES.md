@@ -1,8 +1,8 @@
 # Releases
 
-**There are no releases yet.** Nothing has been tagged or published, and there
-is nothing in a download that flies: the only program is `glideslope_cli`, which
-reports its version.
+**There are no releases yet.** Nothing has been tagged or published; the
+packages below are built and run by every pull request that could change them,
+and kept as workflow artifacts.
 
 ## What a download is
 
@@ -12,16 +12,22 @@ platform and keeps it as a workflow artifact:
 | Platform | File | Built on |
 | --- | --- | --- |
 | Linux x86_64 | `glideslope-<version>-linux-x86_64.tar.gz` | Rocky Linux 9, gcc-toolset-14 |
+| Linux x86_64, one file | `glideslope-<version>-x86_64.AppImage` | the same tarball, by `tools/make_appimage.sh` |
 | macOS arm64 | `glideslope-<version>-macos-arm64.tar.gz` | macOS 15, AppleClang |
 | Windows x64 | `glideslope-<version>-windows-x64.zip` | Windows, MSVC |
 
 Each has a `.sha256` file beside it, and unpacks to one folder of the same name
-holding `glideslope_cli`, `LICENSE` and `README.md`. Nothing is installed; the
-program runs from wherever the folder is.
+holding the three programs (`glideslope`, `glideslope_cli` and
+`glideslope_server`), their `data/`, the licences, `LICENSE` and `README.md`.
+Nothing is installed; the programs run from wherever the folder is.
+
+**The AppImage is that same folder as one file**, which mounts itself when run:
+`glideslope-<version>-x86_64.AppImage` runs the client, and `... cli` and
+`... server` the other two, each with its own arguments after.
 
 Every run of the workflow also unpacks each package somewhere other than where
-it was built, and runs it: the Linux tarball in stock Rocky Linux 9 and Ubuntu
-24.04 containers with no toolchain, and the macOS and Windows packages from a
+it was built, and runs it: the Linux tarball and the AppImage in stock Rocky
+Linux 9 and Ubuntu 24.04 containers with no toolchain, and the macOS and Windows packages from a
 separate directory on their own runner. A package that does not run fails the
 workflow.
 
@@ -33,6 +39,11 @@ been seen.
 
 - **Linux:** nothing. The tarball needs a C library at least as new as Rocky
   Linux 9's and the system's C++ runtime, both of which a desktop install has.
+  The AppImage needs the same, and FUSE 3's `fusermount3` to mount itself
+  (the `fuse3` package: on Ubuntu's desktop by default; not confirmed for
+  Rocky's, where it is `dnf install fuse3`). It asks for no libfuse2. Without
+  FUSE it runs extracted: `--appimage-extract-and-run`, or
+  `APPIMAGE_EXTRACT_AND_RUN=1`.
 - **Windows:** the program is not signed, so a copy downloaded through a browser
   may draw a SmartScreen warning. It needs no Visual C++ redistributable: the
   runtime is linked in, and the workflow checks the program does not ask for it.

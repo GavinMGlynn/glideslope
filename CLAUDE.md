@@ -167,6 +167,7 @@ cmake --preset linux-debug                # or linux-release, macos-*, windows-*
 cmake --build --preset linux-debug
 ctest --preset linux-debug
 cpack --preset linux-release              # a package; macos-release, windows-release
+tools/make_appimage.sh build/linux-release/glideslope-*-linux-x86_64.tar.gz  # Linux's as one file
 ```
 
 The development machines are native Windows 11 for rendering work and WSL

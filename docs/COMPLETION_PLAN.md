@@ -1827,7 +1827,10 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       requests**: on CI her first words were placed -10 and then +21 steps
       off, past each bound (2026-12-24 and 12-25), as the plain join's were;
       it runs nightly only. *Verification: it passes seven nights in a row
-      and moves back, or its cause is named and fixed.*
+      and moves back, or its cause is named and fixed.* The 2026-12-31
+      nightly failed it again (-353 steps from the server's count, run
+      53048179903), as the plain join's -193 the night before: seven nights
+      from 2027-01-01.
 - [ ] **The lessons-screen test comes back to pull requests**: on CI the
       scripted pilot flying her turns well was debriefed to hold her bank
       steadier, three times (2026-12-25), so it runs nightly
@@ -3352,8 +3355,12 @@ downloads and a server for anyone: the first goal's world, widened.
       2027-01-01: no thermal rises from the sea or a lake, and a forecast's
       inversion is fitted as Scorer's two layers, whose waves are flown
       downwind of a ridge within 1% of their wavelength.
-- [ ] **One Linux download for every distribution** — an AppImage or Flatpak.
-      *Verification: one file runs on a fresh Ubuntu and a fresh Rocky.*
+- [x] **One Linux download for every distribution** — an AppImage or Flatpak.
+      *Verification: one file runs on a fresh Ubuntu and a fresh Rocky.* Done
+      2027-01-01: an AppImage of the Linux package, run as one file on stock
+      Rocky 9 and Ubuntu 24.04 by every package run. Named: it mounts with
+      FUSE 3, which Rocky's desktop is not confirmed to have; without it,
+      `--appimage-extract-and-run`.
 - [ ] **Free buildings for the default scenery.** *Verification: a source
       recorded in `ASSETS.md`, and a shot of a city shows its buildings.*
 - [ ] **Every aircraft heard as herself** — recordings of each type, or of

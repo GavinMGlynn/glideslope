@@ -1,0 +1,16 @@
+#!/bin/sh
+# AppRun - the AppImage's entry point: one file, three programs.
+#
+#   glideslope-VERSION-x86_64.AppImage [ARGS...]          the client
+#   glideslope-VERSION-x86_64.AppImage cli [ARGS...]      glideslope_cli
+#   glideslope-VERSION-x86_64.AppImage server [ARGS...]   glideslope_server
+#
+# The package's folder is inside, as the tarball unpacks it: the programs find
+# data/ beside themselves, and keep their cache under XDG_CACHE_HOME, so the
+# image being read-only changes nothing they do.
+here="${APPDIR:-$(dirname "$(readlink -f "$0")")}/glideslope"
+case "${1:-}" in
+    cli)    shift; exec "$here/glideslope_cli" "$@" ;;
+    server) shift; exec "$here/glideslope_server" "$@" ;;
+    *)      exec "$here/glideslope" "$@" ;;
+esac
