@@ -78,19 +78,6 @@ GLIDESLOPE_TEST(an_https_get_fetches_a_pinned_file_byte_for_byte) {
           "the ETag is the body's MD5");
 }
 
-GLIDESLOPE_TEST(an_https_get_follows_redirects_to_the_file) {
-    // GitHub answers a raw file with a redirect to another host. This is the
-    // commit that added the licence, which is unchanged since.
-    const HttpResponse r =
-        first_get(get("https://github.com/GavinMGlynn/glideslope/raw/"
-                      "966bb9f5e826bd653f05ae97f10d5bcd432596fa/LICENSE"));
-    check(r.status == 200,
-          "status 200 after the redirect, not " + std::to_string(r.status));
-    check(glideslope::world::sha256_hex(r.body) ==
-              "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
-          "the licence, byte for byte");
-}
-
 GLIDESLOPE_TEST(an_http_error_status_is_a_response_and_a_failed_request_is_an_error) {
     const HttpResponse missing =
         first_get(get("https://copernicus-dem-30m.s3.amazonaws.com/no-such-file-here"));
@@ -296,6 +283,57 @@ GLIDESLOPE_TEST(a_post_sends_its_body_and_headers_byte_for_byte_and_reads_the_an
     check(r.status == 200 &&
               std::string(r.body.begin(), r.body.end()) == answer_body,
           "the answer read back");
+}
+
+GLIDESLOPE_TEST(a_get_follows_every_kind_of_redirect_to_the_file_and_reads_its_headers) {
+    // A file served by one server, asked of another that answers "it is over
+    // there" - each of HTTP's five redirects, and two in a row - as GitHub
+    // answers a raw file with a redirect to another host. Both servers are on
+    // the loopback address, so nothing leaves the machine and nothing
+    // throttles it (github.com answered CI's macOS runners 429).
+    std::string file;
+    for (int i = 0; i < 3000; ++i) {
+        file += static_cast<char>(i * 7 % 256);
+    }
+    const std::string served = "HTTP/1.1 200 OK\r\nContent-Length: " +
+                               std::to_string(file.size()) +
+                               "\r\nX-Hop: the file's\r\nConnection: close\r\n\r\n" + file;
+    const auto redirect = [](int status, const std::string& to) {
+        return "HTTP/1.1 " + std::to_string(status) + " Moved\r\nLocation: " + to +
+               "\r\nX-Hop: the redirect's\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    };
+    const auto fetched = [&](const HttpResponse& r, const std::string& how) {
+        check(r.status == 200, how + ": status 200 after the redirect, not " +
+                                   std::to_string(r.status));
+        check(std::string(r.body.begin(), r.body.end()) == file,
+              how + ": the file, byte for byte (" + std::to_string(r.body.size()) + " bytes of " +
+                  std::to_string(file.size()) + ")");
+        check(r.headers.count("x-hop") == 1 && r.headers.at("x-hop") == "the file's",
+              how + ": the headers are the file's, not the redirect's");
+        check(r.headers.count("location") == 0,
+              how + ": none of the redirect's headers kept, its Location among them");
+    };
+    int followed = 0;
+    for (const int status : {301, 302, 303, 307, 308}) {
+        OneRequestServer file_server(served);
+        OneRequestServer asked(redirect(status, file_server.url("/the/file")));
+        const HttpResponse r = http_get(get(asked.url("/raw/file")));
+        const std::string how = "a " + std::to_string(status);
+        fetched(r, how);
+        check(file_server.head().rfind("GET /the/file HTTP/1.1\r\n", 0) == 0,
+              how + ": the file asked for where it pointed:\n" + file_server.head());
+        ++followed;
+    }
+    {
+        OneRequestServer file_server(served);
+        OneRequestServer second(redirect(307, file_server.url("/the/file")));
+        OneRequestServer first(redirect(302, second.url("/again")));
+        fetched(http_get(get(first.url("/raw/file"))), "two redirects in a row");
+        check(second.asked() && file_server.asked(), "two redirects in a row: each asked");
+        ++followed;
+    }
+    check(followed == 6, "six fetches followed: the five redirects and two in a row, not " +
+                             std::to_string(followed));
 }
 
 GLIDESLOPE_TEST(a_post_follows_no_redirect_so_its_key_goes_nowhere_else) {

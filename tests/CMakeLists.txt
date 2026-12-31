@@ -1050,7 +1050,7 @@ set(GLIDESLOPE_UNIT_TESTS
     sha256_and_md5_give_the_published_digests
     sha256_and_md5_pad_every_length_around_a_block_boundary_and_hash_in_pieces
     an_https_get_fetches_a_pinned_file_byte_for_byte
-    an_https_get_follows_redirects_to_the_file
+    a_get_follows_every_kind_of_redirect_to_the_file_and_reads_its_headers
     an_http_error_status_is_a_response_and_a_failed_request_is_an_error
     a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it
     the_dem_meets_surveyed_airfields_and_coastlines_within_its_stated_accuracy
@@ -1652,9 +1652,6 @@ foreach(_t IN LISTS GLIDESLOPE_UNIT_TESTS)
     set_tests_properties(${_t} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
 set_tests_properties(${GLIDESLOPE_GUST_SWEEP_SEEDS} PROPERTIES LABELS gust_sweep)
-# Nightly only (tests/cmake/nightly_tests.cmake): github.com answered its
-# redirect with 429 on CI's macOS twice, in one run and its rerun.
-set_tests_properties(an_https_get_follows_redirects_to_the_file PROPERTIES LABELS nightly)
 # **Unit tests the cost tables have not measured yet**, each about a second
 # (1.25 s the most seen, the 32-station join on a debug runner, 2026-11-21):
 # costed so - an estimate of a release runner's seconds, twelve times that

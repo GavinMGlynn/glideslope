@@ -1839,13 +1839,15 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       both run nightly only. The refused case failed again on main's macOS
       debug that evening. *Verification: they pass seven nights in a row
       and move back, or the cause is named and fixed.*
-- [ ] **The HTTPS redirect test comes back to pull requests**: github.com
+- [x] **The HTTPS redirect test comes back to pull requests**: github.com
       answered its fetch with 429 Too Many Requests on CI's macOS twice
       (2026-12-25), so it runs nightly only; and again on main's macOS debug
       that evening, on 2026-12-27 (run 52102802703: 429), and on 12-28,
-      12-29 and 12-30 (429). *Verification: it passes seven
+      12-29, 12-30 and 12-31 (429). *Verification: it passes seven
       nights in a row and moves back, or it fetches its redirect from a host
-      that does not throttle CI's runners.*
+      that does not throttle CI's runners.* Done 2027-01-01: it fetches
+      each of the five redirects, and two in a row, from servers of its own
+      on the loopback address, on every pull request again.
 - [x] **A client joining an F-35B on her key is told her brakes and her held
       selector** (2026-12-15, protocol 36): `GIVEN_STATE` now says the
       brakes and selector the server holds her on, and the command-line
