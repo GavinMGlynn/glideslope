@@ -801,8 +801,10 @@ are the risks the phase order is built around:
   drop's 2 mm. Since 2026-12-30 rain is seen from afar too: a shaft hangs
   below each edge of the lowest deck, as thick as the rain's intensity
   makes it (a quarter of what is behind hidden in light rain, four fifths
-  in heavy). But drizzle and snow have none, and a shaft is a hard-edged
-  wall, the same thickness top to foot.
+  in heavy). But an overcast deck has no edges, so no shafts; drizzle and
+  snow have none; and a shaft is a hard-edged wall, the same thickness top
+  to foot. All of it is a tail in `COMPLETION_PLAN.md`, "weather seen as it
+  is".
 - **Thermals do not know the ground.** They rise as strongly over the sea as
   over a sunlit field, and the terrain's lift is linear theory seen along the
   wind only: no rotor, and no lee waves trapped under a stable layer. A tail
