@@ -200,7 +200,11 @@ sim::Conditions conditions_at(const WeatherReport& report, double height_msl_m);
 // carries the thermals, the layer's halfway up; and the wind and the air's
 // buoyancy frequency the terrain's waves are made in - the wind 1,000 m above
 // the station, and the frequency between 1,000 and 4,000 m above it, from the
-// temperatures' lapse there against the dry adiabatic.
+// temperatures' lapse there against the dry adiabatic. **Scorer's layers**
+// the waves are made in (world/lift.hpp): that one layer, but where the
+// forecast's temperatures and winds trap a wave - the two layers nearest its
+// l^2 = N^2 / U^2 from 1 to 7 km above the station, by least squares, with a
+// top 2 to 6 km up, if they trap one (lift_of says how).
 struct Lift {
     Convection convection;
     double drift_north_mps = 0.0;
@@ -208,6 +212,7 @@ struct Lift {
     double wind_north_mps = 0.0;
     double wind_east_mps = 0.0;
     double buoyancy_frequency = 0.0; // radians a second
+    Scorer scorer;
 };
 Lift lift_of(const WeatherReport& report);
 

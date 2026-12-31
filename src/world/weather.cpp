@@ -6,6 +6,8 @@
 #include "world/json.hpp"
 
 #include <algorithm>
+#include <array>
+#include <limits>
 #include <thread>
 #include <utility>
 #include <cctype>
@@ -541,6 +543,61 @@ Lift lift_of(const WeatherReport& report) {
     const double mean_k = 0.5 * (low + high) + 273.15;
     const double n2 = gravity / mean_k * ((high - low) / 3000.0 + dry_lapse);
     lift.buoyancy_frequency = n2 > 0.0 ? std::sqrt(n2) : 0.0;
+    const double speed = std::hypot(lift.wind_north_mps, lift.wind_east_mps);
+    lift.scorer = one_layer(lift.buoyancy_frequency, speed);
+
+    // **Two layers, where they trap a wave.** The Scorer parameter's square,
+    // l^2 = N^2 / U^2, every 250 m from 1 to 7 km above the station - N from
+    // the lapse across each 250 m, U the wind there along the wind 1 km up,
+    // at least 1 m/s - and the two layers nearest it, by least squares, of
+    // tops from 2 to 6 km every 250 m: each layer's l^2 the mean of its own.
+    // They are the waves' layers if they trap a wave, (l1^2 - l2^2) H^2 >
+    // pi^2 / 4, H the top's height above the station.
+    if (report.aloft && !report.aloft->levels.empty() && speed >= 1.0) {
+        constexpr double pi = 3.14159265358979323846;
+        constexpr int slices = 24; // 1 to 7 km
+        std::array<double, slices> l2s{};
+        for (int i = 0; i < slices; ++i) {
+            const double from = 1000.0 + 250.0 * i;
+            const double t_low = temperature(ground + from);
+            const double t_high = temperature(ground + from + 250.0);
+            const double n2_here = gravity / (0.5 * (t_low + t_high) + 273.15) *
+                                   ((t_high - t_low) / 250.0 + dry_lapse);
+            const sim::Conditions at = conditions_at(report, ground + from + 125.0);
+            const double along = std::max(
+                1.0, (at.wind_north_mps * lift.wind_north_mps +
+                      at.wind_east_mps * lift.wind_east_mps) /
+                         speed);
+            l2s[static_cast<std::size_t>(i)] = n2_here / (along * along);
+        }
+        double nearest = std::numeric_limits<double>::infinity();
+        Scorer fitted;
+        for (int below = 4; below <= 20; ++below) { // tops 2 to 6 km
+            double lower = 0.0;
+            double upper = 0.0;
+            for (int i = 0; i < slices; ++i) {
+                (i < below ? lower : upper) += l2s[static_cast<std::size_t>(i)];
+            }
+            lower /= below;
+            upper /= slices - below;
+            double error = 0.0;
+            for (int i = 0; i < slices; ++i) {
+                const double d = l2s[static_cast<std::size_t>(i)] - (i < below ? lower : upper);
+                error += d * d;
+            }
+            if (error < nearest) {
+                nearest = error;
+                fitted = {std::sqrt(std::max(0.0, lower)), std::sqrt(std::max(0.0, upper)),
+                          ground + 1000.0 + 250.0 * below};
+            }
+        }
+        const double depth = fitted.top_msl_m - ground;
+        if ((fitted.lower_per_m * fitted.lower_per_m - fitted.upper_per_m * fitted.upper_per_m) *
+                depth * depth >
+            pi * pi / 4.0) {
+            lift.scorer = fitted;
+        }
+    }
     return lift;
 }
 
@@ -716,8 +773,8 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
     if (ground && ground_lift != nullptr) {
         mean.wind_down_mps -=
             ground_lift->updraught(latitude_deg, longitude_deg, height_msl_m,
-                                   lift.wind_north_mps, lift.wind_east_mps,
-                                   lift.buoyancy_frequency, time_s);
+                                   lift.wind_north_mps, lift.wind_east_mps, lift.scorer,
+                                   time_s);
     } else if (ground && across >= 1.0) {
         const double north = lift.wind_north_mps / across;
         const double east = lift.wind_east_mps / across;
@@ -727,7 +784,7 @@ sim::Conditions with_air_motion(const WeatherReport& report, const Lift& lift,
                               east * along_m / (metres_per_degree * cosine));
         };
         mean.wind_down_mps -=
-            terrain_updraught(terrain, height_msl_m, across, lift.buoyancy_frequency);
+            terrain_updraught(terrain, height_msl_m, across, lift.scorer);
     }
     return mean;
 }
