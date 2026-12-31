@@ -803,8 +803,7 @@ are the risks the phase order is built around:
   makes it (a quarter of what is behind hidden in light rain, four fifths
   in heavy). But an overcast deck has no edges, so no shafts; drizzle and
   snow have none; and a shaft is a hard-edged wall, the same thickness top
-  to foot. All of it is a tail in `COMPLETION_PLAN.md`, "weather seen as it
-  is".
+  to foot.
 - **Thermals do not know the ground.** They rise as strongly over the sea as
   over a sunlit field, and the terrain's lift is linear theory seen along the
   wind only: no rotor, and no lee waves trapped under a stable layer. A tail
