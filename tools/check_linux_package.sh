@@ -20,6 +20,7 @@
 #     answer is a warning and that check skipped, and nothing else is;
 #   - the licences of what is linked in travel with it (and, in the AppImage,
 #     the runtime's);
+#   - all three programs are there, without debugging information;
 #   - given FRAME.bmp, the client flies five seconds of the flight screen
 #     headless in Sydney's weather, under gdb, on Mesa's lavapipe (installed,
 #     as root, with dnf or apt-get), and writes its frame there.
@@ -120,8 +121,14 @@ done
 # The programs are beside their licences. Debugging information made the
 # download six times the size (CMakeLists.txt takes it out).
 for program in glideslope glideslope_cli glideslope_server; do
-    grep -qa '\.debug_info' "$(dirname "$licences")/$program" \
-        && fail "$program carries debugging information"
+    [[ -x "$(dirname "$licences")/$program" ]] || fail "no $program to run"
+    found=0
+    grep -qa '\.debug_info' "$(dirname "$licences")/$program" || found=$?
+    case $found in
+        0) fail "$program carries debugging information" ;;
+        1) ;;
+        *) fail "$program could not be read" ;;
+    esac
 done
 
 [[ -n "$frame" ]] || { echo "check_linux_package: $name runs (no frame asked for)"; exit 0; }
