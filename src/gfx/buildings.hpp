@@ -75,6 +75,12 @@ public:
         std::size_t failed = 0;    // tiles that failed, ever
         std::size_t failed_downloading = 0; // of them, because a fetch failed past its tries
         std::size_t forced = 0;    // forced ears in the tiles drawn
+        // **What is held**: the tiles on the GPU, whether or not in range, and
+        // their meshes' bytes; and those put there and let go again, ever.
+        std::size_t held = 0;
+        std::size_t held_bytes = 0;
+        std::size_t let_go = 0;
+        std::size_t let_go_bytes = 0;
     };
     Counts counts() const;
 

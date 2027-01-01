@@ -2843,6 +2843,15 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_buildings.cmake)
     set_tests_properties(a_shot_of_sydneys_centre_shows_its_buildings_and_their_credit_on_${_driver}
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 1300)
+    # **An eye flown low across Sydney**, its memory level as the buildings
+    # come and go. See cmake/buildings_route.cmake.
+    add_test(NAME an_eye_flown_low_across_sydney_keeps_its_memory_level_as_buildings_come_and_go_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DDRIVER=${_driver}
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/buildings_route.cmake)
+    set_tests_properties(an_eye_flown_low_across_sydney_keeps_its_memory_level_as_buildings_come_and_go_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900)
     add_test(NAME a_shot_of_mount_taranaki_matches_the_dem_ray_cast_from_the_same_eye_on_${_driver}
         COMMAND ${CMAKE_COMMAND}
             -DPROGRAM=$<TARGET_FILE:glideslope> -DCHECK=$<TARGET_FILE:glideslope_terrain_check>

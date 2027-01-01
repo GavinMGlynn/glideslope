@@ -38,10 +38,10 @@ account. Every picture on this page is a real frame written by the client's
 It is deliberately **not** a scored or competitive game: no leaderboards, no
 replays that prove a result, no deterministic simulation.
 
-> **Status, 2027-01-01.** **505 of the 521 items** of the
+> **Status, 2027-01-01.** **506 of the 521 items** of the
 > [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a named
-> verification: Phases 0 to 11 whole, and the rest nearly. Of the 16 left,
-> one is the last of Phase 15 ([what is coming](#whats-coming)), two
+> verification: Phases 0 to 11 whole, and the rest nearly. Of the 15 left,
+> none is in Phase 15 ([what is coming](#whats-coming)): two
 > are postponed for want of an Apple
 > account and public hosting, six are tests moved to the nightly run, each
 > waiting out its seven clean nights, and seven wait on a week or a month of
@@ -162,13 +162,12 @@ progress** means much of it runs and the missing part is named.
 
 ## What's coming
 
-The last of Phase 15, and then a first release.
+Phase 15 is done; a first release is next.
 
 - **Release 0.1.0** - the four downloads (a Linux tarball and AppImage, a
   Windows zip, a macOS tarball) with their SHA-256 sums, on a GitHub release.
   Until then the packages are built and run by every pull request and kept
   as workflow artifacts ([`docs/RELEASES.md`](docs/RELEASES.md)).
-- **The buildings' memory over a long flight across a city**, measured.
 - **After that**: the tests moved to the nightly run come back to pull
   requests once each has seven clean nights; and, postponed until there is
   an Apple account and hosting for them, a signed and notarised Mac download
@@ -277,8 +276,8 @@ The first commit was on 2026-09-17.
 | Commits | **2,165** (`git rev-list --count HEAD`) |
 | Pull requests merged | **453** (`gh pr list --state merged`) |
 | First-party code | **~284,500 lines**: `src/` 102,400, `tests/` 160,800, `tools/` 21,300 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **2,578** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
-| Completion plan | **505 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
+| Tests | **2,581** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| Completion plan | **506 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
 | Aircraft, lessons | 16 aircraft, all drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |

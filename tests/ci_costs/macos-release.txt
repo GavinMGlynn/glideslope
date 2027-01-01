@@ -1,4 +1,5 @@
-# 2027-01-01: the lakes' two tests estimated, not measured, until a green run measures them: the synthetic lakes at a second or two, the real ones mostly the network's
+# 2027-01-01: the eye flown low across Sydney measured on #612's run 53135186008 on Linux debug and Windows debug (128, 134 and 175 s, from cold); elsewhere estimated from them, a release build at 60 s and macOS's debug at 175
+# 2027-01-01: the real lakes' test measured on that run on Windows debug (7 s); the lakes' tests elsewhere estimated
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 1 s; the live read of Sydney's buildings at 30 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 10 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
 # 2027-01-01: the recorded sounds' five new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s, the touchdown's first samples at 1 s; the recordings' pins at 1 s
 # 2027-01-01: every_get_after_another_goes_over_the_connection_it_left_and_threads_at_once_are_each_answered estimated at 1 s, not measured, until a green run measures it: ten GETs of the loopback
@@ -1043,6 +1044,7 @@
 4 an_engine_stopped_on_the_server_winds_down_in_a_prediction_put_right_as_it_does_flown_once_in_every_aircraft
 1 an_engine_the_leaner_was_leaning_that_stops_is_richened_and_runs_again
 1 an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong
+60 an_eye_flown_low_across_sydney_keeps_its_memory_level_as_buildings_come_and_go_on_metal
 30 an_f15c_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 40 an_f15c_and_a_747_400_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 38 an_f15c_and_a_787_8_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -1804,7 +1806,7 @@
 8 the_circuit_lesson_flown_by_the_book_by_the_first_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
 10 the_circuit_lesson_flown_by_the_book_by_the_last_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
 9 the_circuit_lesson_flown_by_the_book_by_the_middle_third_of_the_aeroplanes_taught_it_leaves_an_empty_debrief
-15 the_cli_counts_where_a_flying_boat_could_be_taught_on_real_lakes_and_names_a_place_on_land
+5 the_cli_counts_where_a_flying_boat_could_be_taught_on_real_lakes_and_names_a_place_on_land
 1 the_cli_flies_a_plan_on_past_its_last_waypoint_to_its_vertical_landing
 1 the_cli_flies_one_published_figure_when_it_is_named
 1 the_cli_hands_the_c172p_at_the_gate_to_the_approach_autopilot_and_it_is_stopped_on_the_runway
