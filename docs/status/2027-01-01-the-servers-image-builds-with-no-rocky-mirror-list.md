@@ -7,8 +7,8 @@ was answering every Rocky 10 repository `# FAILED TO CONSTRUCT FALLBACK`, with
 no mirror in it, for over an hour; Rocky 9's list answered as ever. Trying
 again could not help.
 
-Now each stage of `deploy/Dockerfile` asks for the base repository's index
-first, and where that fails turns its Rocky repositories from the mirror list
+Now each stage of `deploy/Dockerfile` asks for its repositories' indexes
+first, and where any fails turns its Rocky repositories from the mirror list
 to Rocky's own host, `https://dl.rockylinux.org`, the address each repository
 file carries commented out. The packages' signatures are checked either way.
 EPEL's repository, which has a list of its own, is untouched.

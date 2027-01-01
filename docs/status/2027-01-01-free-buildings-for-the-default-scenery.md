@@ -59,6 +59,11 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   - A hole touching its outline at a vertex is joined there, by a bridge of
     no length.
   - A vertex in line with its neighbours is cut away without a triangle.
+  - A point is in line, and two points are one, within a part in a billion
+    of their own scale. Tested exactly, three ears of one building
+    (-33.906,151.239) were forced on CI's macOS release alone (run
+    53111160791): another compiler's arithmetic put a point in line a hair
+    to one side.
   - Roofs are cut in latitude and longitude, scaled to metres about each
     building's own first point. A footprint cut at a tile's edge runs along
     a parallel: straight in degrees, slightly bent in the mesh's plane,
@@ -132,10 +137,13 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   - A vector tile reads back every layer, property kind and ring.
   - The height rules are walked over all 128 combinations in both layers.
   - A building across a tile edge is had in halves making exactly its whole.
-  - 14 polygons, convex, concave, with holes, touching and level holes, in
+  - 15 polygons, convex, concave, with holes, touching and level holes, in
     line and repeated points, and Sydney's building whose courtyard touches
     its outline, are cut from every start in both windings,
     each covering exactly its area with no ear forced.
+    Each is cut again with every vertex moved, by four nanometres at the
+    most, as another platform's rounding moves it; the building macOS forced
+    is one of them.
   - A building's walls face out of it, and out of its courtyard's middle
     too; its roof stands its height above its lowest ground, and its walls
     go below it.
@@ -172,6 +180,7 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   | an unknown ground taken as sea level | every tile within range...: El Alto, 0 of 21 |
   | longitudes not taken across 180 degrees | every tile within range...: Fiji |
   | no second try when a release goes | the buildings archive reads the newest release it can... |
+  | points in line and points repeated tested exactly | every polygon of the set..., its vertices moved: "points repeated" forced an ear |
   | the buildings' credit left off | a shot of Sydney's centre shows its buildings... (its credit lines) |
   | the buildings not drawn | a shot of Sydney's centre shows its buildings... (the share) |
 

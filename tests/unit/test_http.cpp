@@ -742,6 +742,9 @@ private:
             got.erase(0, end + 4); // a GET has no body
             const std::string answer = "HTTP/1.1 200 OK\r\nContent-Length: " +
                                        std::to_string(body_.size()) + "\r\n\r\n" + body_;
+            // Counted before it is sent: the client, once it has read the
+            // last answer, may ask the count before this thread runs again.
+            ++answered_;
             std::size_t sent = 0;
             while (sent < answer.size()) {
                 const auto n = ::send(client, answer.data() + sent,
@@ -751,7 +754,6 @@ private:
                 }
                 sent += static_cast<std::size_t>(n);
             }
-            ++answered_;
         }
     }
 
