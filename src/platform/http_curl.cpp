@@ -13,7 +13,10 @@
 
 #include <cctype>
 #include <csignal>
+#include <map>
 #include <mutex>
+#include <string>
+#include <vector>
 
 namespace glideslope::platform {
 
@@ -51,7 +54,6 @@ enum : int {
     curlshopt_unlockfunc = 4,
     curl_lock_data_dns = 3,
     curl_lock_data_ssl_session = 4,
-    curl_lock_data_connect = 5,
     // One past the last of libcurl's lock data, CURL_LOCK_DATA_LAST.
     curl_lock_data_count = 8,
 };
@@ -68,21 +70,23 @@ struct Curl {
     void (*slist_free_all)(void*) = nullptr;
     const char* (*easy_strerror)(int) = nullptr;
     const char* (*version)() = nullptr;
+    void (*easy_reset)(Handle) = nullptr;
     Handle (*share_init)() = nullptr;
     int (*share_setopt)(Handle, int, ...) = nullptr;
-    // **Every request's connections, DNS and TLS sessions, shared**: a
-    // request after another to the same host goes over the connection the
-    // first left open. Made fresh each time, every one of a cold start's
-    // ranged reads of the DEM opened its own connection to the bucket in
-    // Frankfurt - TCP's handshake, TLS's and slow start, 2.7 s a range from
-    // here (docs/status/2026-12-05-the-client-fetches-only-the-dems-blocks.md).
-    // Null where the system's libcurl cannot share: each request then
-    // connects as before.
+    // **Every request's DNS and TLS sessions, shared** by every handle, as
+    // libcurl supports: a TLS session resumed saves a round trip of its
+    // handshake. Connections are not in it: libcurl does not support sharing
+    // them between threads at once (CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT),
+    // and Cesium Native's workers ask at once; each handle keeps its own,
+    // lent to one request at a time (HandlePool). Null where the system's
+    // libcurl cannot share.
     Handle share = nullptr;
     std::string error;
 };
 
-// libcurl's lock for a kind of shared data, a mutex for each kind.
+// libcurl's lock for a kind of shared data, a mutex for each kind. Only DNS
+// and TLS sessions are shared (curl_lock_data_dns, _ssl_session); libcurl's
+// own share lock, for anything else it locks, takes the first.
 std::mutex& share_mutex(int data) {
     static std::mutex mutexes[curl_lock_data_count];
     return mutexes[data >= 0 && data < curl_lock_data_count ? data : 0];
@@ -142,20 +146,17 @@ const Curl& curl() {
             c.error = "libcurl would not initialise";
             return;
         }
+        c.easy_reset = symbol<void (*)(Handle)>(c.library, "curl_easy_reset");
         c.share_init = symbol<Handle (*)()>(c.library, "curl_share_init");
         c.share_setopt = symbol<int (*)(Handle, int, ...)>(c.library, "curl_share_setopt");
         if (c.share_init != nullptr && c.share_setopt != nullptr) {
             Handle share = c.share_init();
-            // Its connections only where this libcurl shares them (7.57 on);
-            // its DNS and TLS sessions still, for the handshakes they save.
             if (share != nullptr &&
                 c.share_setopt(share, curlshopt_lockfunc, &share_lock) == 0 &&
                 c.share_setopt(share, curlshopt_unlockfunc, &share_unlock) == 0 &&
                 c.share_setopt(share, curlshopt_share, static_cast<long>(curl_lock_data_dns)) == 0 &&
                 c.share_setopt(share, curlshopt_share,
                                static_cast<long>(curl_lock_data_ssl_session)) == 0) {
-                (void)c.share_setopt(share, curlshopt_share,
-                                     static_cast<long>(curl_lock_data_connect));
                 c.share = share;
             }
             // A share that would not be set up is left, never cleaned up:
@@ -243,6 +244,76 @@ std::string http_client() {
 
 namespace {
 
+// **Easy handles kept for the next request, lent one request at a time**: a
+// handle keeps the connections its requests left open, so a request after
+// another to the same host goes over the one the last left - whichever thread
+// asks, since the handle given back last is lent first. A handle is never
+// lent twice at once: libcurl supports a handle on any thread but on one at a
+// time, and does not support one pool of connections for threads asking at
+// once (CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT) - Cesium Native's workers
+// ask at once. Made fresh each time, every one of a cold start's ranged reads
+// of the DEM opened its own connection to the bucket in Frankfurt - TCP's
+// handshake, TLS's and slow start, 2.7 s a range from here
+// (docs/status/2026-12-05-the-client-fetches-only-the-dems-blocks.md); kept
+// on one thread each, the terrain's eight workers, which read the DEM in
+// turn, still opened eight. Where this libcurl has no curl_easy_reset,
+// nothing is kept: each request makes a handle of its own, as before.
+//
+// **Kept by the host they last asked**: a request is lent a handle whose
+// connection is to its own host where one is kept. One pool for every host
+// lent the DEM's reads handles whose connections were to the imagery's host,
+// which Cesium Native's workers were asking at the same time, and the DEM
+// fetch was not halved (docs/status/2027-01-01-a-cold-starts-dem-fetched-
+// over-kept-connections.md).
+class HandlePool {
+public:
+    // The most kept for a host; past it a handle given back is let go.
+    static constexpr std::size_t most = 8;
+    Handle lend(const Curl& c, const std::string& url) {
+        {
+            const std::lock_guard lock(mutex_);
+            auto& kept = kept_[host_of(url)];
+            if (!kept.empty()) {
+                const Handle h = kept.back();
+                kept.pop_back();
+                return h;
+            }
+        }
+        return c.easy_init();
+    }
+    void give_back(const Curl& c, const std::string& url, Handle h) {
+        if (c.easy_reset == nullptr) {
+            c.easy_cleanup(h);
+            return;
+        }
+        c.easy_reset(h);
+        const std::lock_guard lock(mutex_);
+        auto& kept = kept_[host_of(url)];
+        if (kept.size() < most) {
+            kept.push_back(h);
+            return;
+        }
+        c.easy_cleanup(h);
+    }
+    // A URL's scheme, host and port: all of it before its path.
+    static std::string host_of(const std::string& url) {
+        const std::size_t scheme = url.find("://");
+        const std::size_t path = url.find('/', scheme == std::string::npos ? 0 : scheme + 3);
+        return url.substr(0, path);
+    }
+
+private:
+    std::mutex mutex_;
+    std::map<std::string, std::vector<Handle>> kept_;
+};
+
+// Never destroyed: a handle kept is let go only with the process, whose
+// connections close with it.
+HandlePool& handle_pool() {
+    static HandlePool* pool = new HandlePool;
+    return *pool;
+}
+
 // A GET, or a POST of `body` where there is one.
 HttpResponse perform(const HttpRequest& request, const std::string* body) {
     refuse_unsafe_headers(request);
@@ -251,10 +322,11 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
         throw HttpError(request.url + ": given up before it began");
     }
     const Curl& c = curl();
-    const Handle handle = c.easy_init();
+    const Handle handle = handle_pool().lend(c, request.url);
     if (handle == nullptr) {
         throw HttpError("libcurl would not make a handle");
     }
+    const auto let_go = [&] { handle_pool().give_back(c, request.url, handle); };
     Transfer transfer;
     transfer.max_body = request.max_body;
     transfer.request = &request;
@@ -292,7 +364,7 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
         void* grown = c.slist_append(sent, line.c_str());
         if (grown == nullptr) {
             c.slist_free_all(sent);
-            c.easy_cleanup(handle);
+            let_go();
             throw HttpError(request.url + ": libcurl would not take the header " +
                             name);
         }
@@ -310,7 +382,9 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
     const int result = c.easy_perform(handle);
     long status = 0;
     c.easy_getinfo(handle, curlinfo_response_code, &status);
-    c.easy_cleanup(handle);
+    // Given back reset: nothing of this request - its header list, its
+    // buffers, its callbacks' data - is left pointed at.
+    let_go();
     c.slist_free_all(sent);
     if (transfer.given_up) {
         throw HttpError(request.url + ": given up, unfinished");

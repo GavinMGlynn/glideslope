@@ -1,4 +1,4 @@
-# 2027-01-01: every_get_after_the_first_to_a_host_goes_over_the_connection_the_first_left_open estimated at 1 s, not measured, until a green run measures it: ten GETs of the loopback
+# 2027-01-01: every_get_after_another_goes_over_the_connection_it_left_and_threads_at_once_are_each_answered estimated at 1 s, not measured, until a green run measures it: ten GETs of the loopback
 # Earlier: Seconds each test took on CI, the longest of runs 47542718371, 47530392512, 47482963376, 47550976906 (47550976906 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 593 tests these runs did not run keep their earlier figures (2026-12-06)
 # Earlier: Seconds each test took on CI, the longest of runs 45995633461, 45951547919, 45919304743, 46106569461 (45995633461, 46106569461 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 596 tests these runs did not run keep their earlier figures; the seven every-lesson pieces estimated from the six that were: their total over seven, and a fifth more; 8 tests estimated, not measured: every_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once split 8 ways, 174 s each of its 1387; since 2026-11-29 the every-lesson pieces (renamed: her own flying too) estimated 180 s more in a debug build and 150 in a release, the lessons screen 60 s more, and the instructor test of her own flying estimated; the put-back failure test and the squat-switch test estimated (2026-11-29)
 # 2026-12-03: the two tests of the window client's stick joining again (client_rejoin_stick.cmake) estimated, not measured: each at the figure of the window client joining its server started again, the same two servers and client
@@ -836,7 +836,7 @@
 1 a_state_packet_carries_the_clients_own_motion
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
-1 every_get_after_the_first_to_a_host_goes_over_the_connection_the_first_left_open
+1 every_get_after_another_goes_over_the_connection_it_left_and_threads_at_once_are_each_answered
 2 on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea
 1 the_servers_steps_owed_and_round_trip_are_said_within_their_edges
 1 a_plain_join_flies_her_own_count_only_owing_nothing_and_within_twelve_steps
