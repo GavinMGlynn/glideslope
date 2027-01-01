@@ -43,8 +43,17 @@ enum : int {
     curlopt_xferinfofunction = 20219,
     curlopt_writefunction = 20011,
     curlopt_headerfunction = 20079,
+    curlopt_share = 10100,
     curlinfo_response_code = 0x200002,
     curl_global_default = 3,
+    curlshopt_share = 1,
+    curlshopt_lockfunc = 3,
+    curlshopt_unlockfunc = 4,
+    curl_lock_data_dns = 3,
+    curl_lock_data_ssl_session = 4,
+    curl_lock_data_connect = 5,
+    // One past the last of libcurl's lock data, CURL_LOCK_DATA_LAST.
+    curl_lock_data_count = 8,
 };
 
 struct Curl {
@@ -59,8 +68,33 @@ struct Curl {
     void (*slist_free_all)(void*) = nullptr;
     const char* (*easy_strerror)(int) = nullptr;
     const char* (*version)() = nullptr;
+    Handle (*share_init)() = nullptr;
+    int (*share_setopt)(Handle, int, ...) = nullptr;
+    // **Every request's connections, DNS and TLS sessions, shared**: a
+    // request after another to the same host goes over the connection the
+    // first left open. Made fresh each time, every one of a cold start's
+    // ranged reads of the DEM opened its own connection to the bucket in
+    // Frankfurt - TCP's handshake, TLS's and slow start, 2.7 s a range from
+    // here (docs/status/2026-12-05-the-client-fetches-only-the-dems-blocks.md).
+    // Null where the system's libcurl cannot share: each request then
+    // connects as before.
+    Handle share = nullptr;
     std::string error;
 };
+
+// libcurl's lock for a kind of shared data, a mutex for each kind.
+std::mutex& share_mutex(int data) {
+    static std::mutex mutexes[curl_lock_data_count];
+    return mutexes[data >= 0 && data < curl_lock_data_count ? data : 0];
+}
+
+void share_lock(Handle, int data, int, void*) {
+    share_mutex(data).lock();
+}
+
+void share_unlock(Handle, int data, void*) {
+    share_mutex(data).unlock();
+}
 
 template <typename F> F symbol(void* library, const char* name) {
     // dlsym gives an object pointer; POSIX guarantees it converts to a
@@ -106,6 +140,27 @@ const Curl& curl() {
         }
         if (c.global_init(curl_global_default) != 0) {
             c.error = "libcurl would not initialise";
+            return;
+        }
+        c.share_init = symbol<Handle (*)()>(c.library, "curl_share_init");
+        c.share_setopt = symbol<int (*)(Handle, int, ...)>(c.library, "curl_share_setopt");
+        if (c.share_init != nullptr && c.share_setopt != nullptr) {
+            Handle share = c.share_init();
+            // Its connections only where this libcurl shares them (7.57 on);
+            // its DNS and TLS sessions still, for the handshakes they save.
+            if (share != nullptr &&
+                c.share_setopt(share, curlshopt_lockfunc, &share_lock) == 0 &&
+                c.share_setopt(share, curlshopt_unlockfunc, &share_unlock) == 0 &&
+                c.share_setopt(share, curlshopt_share, static_cast<long>(curl_lock_data_dns)) == 0 &&
+                c.share_setopt(share, curlshopt_share,
+                               static_cast<long>(curl_lock_data_ssl_session)) == 0) {
+                (void)c.share_setopt(share, curlshopt_share,
+                                     static_cast<long>(curl_lock_data_connect));
+                c.share = share;
+            }
+            // A share that would not be set up is left, never cleaned up:
+            // nothing uses it, and its cleanup is not among the functions
+            // loaded.
         }
         // Every request is made with CURLOPT_NOSIGNAL, as threads must, and
         // then ignoring SIGPIPE is the program's to do, not libcurl's: TLS
@@ -226,6 +281,9 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
     c.easy_setopt(handle, curlopt_writedata, &transfer);
     c.easy_setopt(handle, curlopt_headerfunction, &on_header);
     c.easy_setopt(handle, curlopt_headerdata, &transfer);
+    if (c.share != nullptr) {
+        c.easy_setopt(handle, curlopt_share, c.share);
+    }
     // The request's own headers, if it has any. libcurl wants "name: value"
     // lines, and owns none of them: the list is freed after the transfer.
     void* sent = nullptr;

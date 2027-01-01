@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -649,4 +650,147 @@ GLIDESLOPE_TEST(a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_
                   "https://api.example/v1/assets/1/endpoint?access_token=(withheld): "
                   "no answer",
           std::string("an HttpError withholds it: ") + error.what());
+}
+
+namespace {
+
+// **A server that keeps its connections**, on the loopback address: every
+// connection is served on a thread of its own, a request after another on
+// it, each answered with `body` and its length and no "Connection: close",
+// until the client closes it; and it counts the connections it accepts.
+class KeptConnectionServer {
+public:
+    explicit KeptConnectionServer(std::string body) : body_(std::move(body)) {
+#ifdef _WIN32
+        WSADATA data;
+        ::WSAStartup(MAKEWORD(2, 2), &data);
+#endif
+        listening_ = ::socket(AF_INET, SOCK_STREAM, 0);
+        check(listening_ != no_socket, "a socket to listen on");
+        sockaddr_in at{};
+        at.sin_family = AF_INET;
+        at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        at.sin_port = 0;
+        check(::bind(listening_, reinterpret_cast<const sockaddr*>(&at), sizeof at) == 0 &&
+                  ::listen(listening_, 16) == 0,
+              "listening on the loopback address");
+        socklen_t size = sizeof at;
+        ::getsockname(listening_, reinterpret_cast<sockaddr*>(&at), &size);
+        port_ = ntohs(at.sin_port);
+        thread_ = std::thread([this] { accept_all(); });
+    }
+    ~KeptConnectionServer() {
+#ifndef _WIN32
+        ::shutdown(listening_, SHUT_RDWR);
+#endif
+        close_socket(listening_);
+        thread_.join();
+        // The client keeps its connections open for its next request: each
+        // is shut down here, or its thread waits on it for good.
+        for (const Socket client : clients_) {
+#ifdef _WIN32
+            ::shutdown(client, SD_BOTH);
+#else
+            ::shutdown(client, SHUT_RDWR);
+#endif
+        }
+        for (std::thread& t : served_) {
+            t.join();
+        }
+        for (const Socket client : clients_) {
+            close_socket(client);
+        }
+    }
+    KeptConnectionServer(const KeptConnectionServer&) = delete;
+    KeptConnectionServer& operator=(const KeptConnectionServer&) = delete;
+    std::string url(const std::string& path) const {
+        return "http://127.0.0.1:" + std::to_string(port_) + path;
+    }
+    int connections() const {
+        return connections_.load();
+    }
+    int answered() const {
+        return answered_.load();
+    }
+
+private:
+    void accept_all() {
+        for (;;) {
+            const Socket client = ::accept(listening_, nullptr, nullptr);
+            if (client == no_socket) {
+                return;
+            }
+            ++connections_;
+            clients_.push_back(client);
+            served_.emplace_back([this, client] { serve(client); });
+        }
+    }
+    void serve(Socket client) {
+        std::string got;
+        char buffer[4096];
+        for (;;) {
+            const std::size_t end = got.find("\r\n\r\n");
+            if (end == std::string::npos) {
+                const auto n = ::recv(client, buffer, static_cast<Length>(sizeof buffer), 0);
+                if (n <= 0) {
+                    break; // the client has closed it
+                }
+                got.append(buffer, static_cast<std::size_t>(n));
+                continue;
+            }
+            got.erase(0, end + 4); // a GET has no body
+            const std::string answer = "HTTP/1.1 200 OK\r\nContent-Length: " +
+                                       std::to_string(body_.size()) + "\r\n\r\n" + body_;
+            std::size_t sent = 0;
+            while (sent < answer.size()) {
+                const auto n = ::send(client, answer.data() + sent,
+                                      static_cast<Length>(answer.size() - sent), 0);
+                if (n <= 0) {
+                    break;
+                }
+                sent += static_cast<std::size_t>(n);
+            }
+            ++answered_;
+        }
+    }
+
+    std::string body_;
+    Socket listening_ = no_socket;
+    unsigned short port_ = 0;
+    std::thread thread_;
+    std::vector<std::thread> served_;
+    std::vector<Socket> clients_; // the accepting thread's, then the destructor's
+    std::atomic<int> connections_{0};
+    std::atomic<int> answered_{0};
+};
+
+} // namespace
+
+// **A GET after another to the same host goes over the connection the
+// first left open**, whichever thread asks: ten GETs of a server that keeps
+// its connections, five from one thread and then five from another, each
+// after the last has been answered, are all answered over one connection.
+// Made with a connection each, a cold start's ranged reads of the DEM paid a
+// new connection to the bucket every time
+// (docs/status/2027-01-01-a-cold-starts-dem-fetched-over-kept-connections.md).
+GLIDESLOPE_TEST(every_get_after_the_first_to_a_host_goes_over_the_connection_the_first_left_open) {
+    KeptConnectionServer server("kept");
+    std::string wrong;
+    const auto five = [&] {
+        for (int i = 0; i < 5; ++i) {
+            HttpRequest request;
+            request.url = server.url("/block-" + std::to_string(i));
+            const HttpResponse r = http_get(request);
+            if (r.status != 200 || std::string(r.body.begin(), r.body.end()) != "kept") {
+                wrong += " a GET answered " + std::to_string(r.status);
+            }
+        }
+    };
+    std::thread(five).join();
+    std::thread(five).join();
+    std::printf("  %d answered over %d connections\n", server.answered(), server.connections());
+    check(wrong.empty(), "every GET answered:" + wrong);
+    check(server.answered() == 10, std::to_string(server.answered()) + " of 10 answered");
+    check(server.connections() == 1,
+          "all ten over one connection, not " + std::to_string(server.connections()));
 }
