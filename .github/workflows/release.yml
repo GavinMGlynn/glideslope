@@ -1,0 +1,98 @@
+# A version's packages, onto a draft release.
+#
+# **Nothing here publishes.** Pushing a tag `v<version>` builds and checks the
+# four packages as every pull request does (package.yml), gathers them with
+# their SHA-256 sums (tools/release_files.sh), and puts them on a *draft*
+# GitHub release with the notes in docs/releases/<version>.md. A draft is seen
+# only by who can write here; a person reads it and publishes it.
+#
+# **Before anything is built** the tag must be the project's version
+# (CMakeLists.txt), have its notes, and be a commit of main.
+#
+# Run on demand, without a tag, it does all of that but the release: the
+# files are kept as the artifact `release-files`.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: The version, its notes and its commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^ +VERSION +([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt | head -1)
+          [ -n "$version" ] || { echo "::error::CMakeLists.txt names no version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and the project's version $version"; exit 1
+          fi
+          [ -s "docs/releases/$version.md" ] \
+            || { echo "::error::no notes in docs/releases/$version.md"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+              || { echo "::error::$GITHUB_SHA is not a commit of main"; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: version
+    uses: ./.github/workflows/package.yml
+    # VCPKG_PAT, with which its Windows job reads vcpkg's packages.
+    secrets: inherit
+
+  draft:
+    name: The draft release
+    needs: [version, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'package-*', path: downloaded }
+      - name: Gather the four packages and their sums
+        run: tools/release_files.sh downloaded "$VERSION" release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+      - name: Put them on a draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # gh makes a second draft beside a first, and leaves one whose
+          # upload failed with the files it has: neither may be there to be
+          # published by mistake.
+          if gh release list --limit 200 --json tagName --jq '.[].tagName' | grep -Fxq "$GITHUB_REF_NAME"; then
+            echo "::error::there is a release, or a draft, of $GITHUB_REF_NAME already"; exit 1
+          fi
+          whole() {
+            gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
+              --title "Glideslope $VERSION" --notes-file "docs/releases/$VERSION.md" \
+              && [ "$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets|length')" = 5 ]
+          }
+          if ! whole; then
+            echo "::error::the draft was not made whole; it is taken away"
+            gh release delete "$GITHUB_REF_NAME" --yes || echo "::error::and could not be: delete it by hand"
+            exit 1
+          fi

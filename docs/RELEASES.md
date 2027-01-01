@@ -1,8 +1,26 @@
 # Releases
 
-**There are no releases yet.** Nothing has been tagged or published; the
-packages below are built and run by every pull request that could change them,
-and kept as workflow artifacts.
+**No version has been released yet.** (`model-sources-r21588`, on the releases
+page, holds source files of aircraft models, not the program.) 0.1.0 is ready to be tagged: its notes are
+[`releases/0.1.0.md`](releases/0.1.0.md). Until then the packages below are
+built and run by every pull request that could change them, and kept as
+workflow artifacts.
+
+## Making one
+
+1. Set the version in `CMakeLists.txt` and write `docs/releases/<version>.md`,
+   by pull request.
+2. Run the `release` workflow by hand on `main`
+   (`gh workflow run release.yml`): it does everything below but the release,
+   and keeps the files as the artifact `release-files`.
+3. Push the tag `v<version>` on that commit. The workflow refuses a tag that
+   is not the project's version, has no notes, or is not on `main`; builds and
+   runs the four packages; and puts them, with `SHA256SUMS`, on a **draft**
+   release that only the project's owner can see.
+4. Read the draft: five files, the four packages and `SHA256SUMS`. Download
+   and open them, and publish it as the latest release. Nothing publishes it
+   for you. Where the draft could not be made whole the workflow takes it away
+   and fails; it refuses a tag that has a release or a draft already.
 
 ## What a download is
 

@@ -111,11 +111,12 @@ fi
 
 "$here/package_weather.sh" cli ./glideslope_cli
 
-expected=(JSBSim expat GeographicLib SDL CesiumNative vcpkg/s2geometry vcpkg/openssl)
+expected=(GPL-2.0 JSBSim expat GeographicLib SDL CesiumNative vcpkg/s2geometry vcpkg/openssl)
 [[ "$form" == appimage ]] && expected+=(AppImage-runtime)
 for licence in "${expected[@]}"; do
     [[ -s "$licences/$licence.txt" ]] || fail "no licenses/$licence.txt"
 done
+[[ -s "$licences/ASSETS.md" ]] || fail "no licenses/ASSETS.md"
 
 [[ -n "$frame" ]] || { echo "check_linux_package: $name runs (no frame asked for)"; exit 0; }
 # A frame needs a Vulkan driver, which a machine with a GPU has and a stock

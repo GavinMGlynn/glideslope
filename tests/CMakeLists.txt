@@ -2345,6 +2345,17 @@ if(NOT WIN32)
     set_tests_properties(the_package_smoke_skips_its_weather_checks_with_a_warning_when_a_weather_service_does_not_answer_and_fails_on_any_other_fault
         PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+# **A release is gathered whole or refused** (tools/release_files.sh, used by
+# release.yml): see cmake/release_files.cmake. Where bash is, as above.
+if(NOT WIN32)
+    add_test(NAME a_releases_four_packages_are_gathered_with_their_sums_and_any_missing_changed_or_doubled_is_refused
+        COMMAND ${CMAKE_COMMAND}
+            -DBASH=${GLIDESLOPE_BASH} -DSCRIPT=${CMAKE_SOURCE_DIR}/tools/release_files.sh
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/release_files
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/release_files.cmake)
+    set_tests_properties(a_releases_four_packages_are_gathered_with_their_sums_and_any_missing_changed_or_doubled_is_refused
+        PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 # How long a program took to end after it said something, read through a
 # pipe (tests/cmake/client_quits_mid_refresh.cmake).
 add_executable(glideslope_exit_timer tools/exit_timer.cpp)

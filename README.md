@@ -276,7 +276,7 @@ The first commit was on 2026-09-17.
 | Commits | **2,165** (`git rev-list --count HEAD`) |
 | Pull requests merged | **453** (`gh pr list --state merged`) |
 | First-party code | **~284,500 lines**: `src/` 102,400, `tests/` 160,800, `tools/` 21,300 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **2,581** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| Tests | **2,582** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
 | Completion plan | **506 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
@@ -444,8 +444,8 @@ models' recorded answers, so the copilot is tested with no key at all.
   screen whenever they are.
 - **Copilot:** Anthropic's Claude and OpenAI's ChatGPT, with the user's own key.
 
-Every source's terms are in [`docs/ASSETS.md`](docs/ASSETS.md), and every
-linked library's licence ships in `licenses/` in a package.
+Every source's terms are in [`docs/ASSETS.md`](docs/ASSETS.md) -
+`licenses/ASSETS.md` in a package, with every linked library's licence beside it.
 
 ## Licence
 
