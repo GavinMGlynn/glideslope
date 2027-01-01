@@ -775,7 +775,12 @@ private:
 // from one thread and then five from another - are answered over one
 // connection; and forty more - ten from each of four threads at once - are
 // each answered with the body asked for, over at most three more: four at
-// once, the first of them on the one already open. Made with a
+// once, the first of them on the one already open. **On macOS the count is
+// bounded, not exact**: NSURLSession says a request is complete before its
+// connection may be lent again, and when is its own affair, so one that
+// follows at once may open another - ten went over three there, and all fifty
+// over seven (CI run 53130361580). There each half of the test is held to
+// half as many connections as GETs, where none kept is one each. Made with a
 // connection each, a cold start's ranged reads of the DEM paid a new
 // connection to the bucket every time; and libcurl does not support one
 // pool of connections for threads asking at once, as Cesium Native's
@@ -815,10 +820,18 @@ GLIDESLOPE_TEST(every_get_after_another_goes_over_the_connection_it_left_and_thr
                 one_after_another, server.answered(), server.connections());
     check(wrong.empty(), "every GET answered whole:" + wrong);
     check(server.answered() == 50, std::to_string(server.answered()) + " of 50 answered");
-    check(one_after_another == 1,
-          "five and five, one thread after another, over one connection, not " +
+#ifdef __APPLE__
+    constexpr int most_one_after_another = 5;
+    constexpr int most_in_all = 25;
+#else
+    constexpr int most_one_after_another = 1;
+    constexpr int most_in_all = 4;
+#endif
+    check(one_after_another <= most_one_after_another,
+          "five and five, one thread after another, over " +
+              std::to_string(most_one_after_another) + " at most, not " +
               std::to_string(one_after_another));
-    check(server.connections() <= 4,
-          "four threads at once over four connections at most, not " +
-              std::to_string(server.connections()));
+    check(server.connections() <= most_in_all,
+          "and four threads at once, over " + std::to_string(most_in_all) +
+              " in all at most, not " + std::to_string(server.connections()));
 }
