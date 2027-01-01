@@ -74,6 +74,20 @@ inline constexpr double water_lane_m = 3000.0;
 std::optional<Runway> water_lane(Terrain& terrain, double latitude_deg, double longitude_deg,
                                  std::string& why);
 
+// **Every place on a lake, and whether she could be taught from it**: the
+// places on a grid `spacing_m` apart, north and east of a place on its water,
+// that are water, joined to it through others that are, and no farther than
+// `within_m` from it - each with the lane `water_lane` finds there, or why
+// it is refused. None where the place given is not water.
+struct LakePlace {
+    double latitude_deg = 0.0;
+    double longitude_deg = 0.0;
+    std::optional<Runway> lane;
+    bool too_short = false; // refused: no way is water_lane_m of water
+};
+std::vector<LakePlace> lake_places(Terrain& terrain, double latitude_deg, double longitude_deg,
+                                   double spacing_m = 1000.0, double within_m = 15000.0);
+
 // **This aeroplane's own figures, for a lesson**, resolved without throwing:
 // what she does not publish reads nought (and `cannot_be_taught` says so).
 // Her take-off speeds are her book's alone - an aeroplane whose take-off

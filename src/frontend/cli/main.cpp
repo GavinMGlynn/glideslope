@@ -99,6 +99,7 @@
 #include <span>
 #include <stdexcept>
 #include <thread>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -692,6 +693,8 @@ void print_usage(std::FILE* out) {
         "  selftest [NAME]           fly NAME's selftest input log (default c172p) "
         "and\n"
         "                            print the hash of its state\n"
+        "  lakes FILE [REGION]       whether a flying boat could be taught at every\n"
+        "                            place on each lake FILE names, or a region's\n"
         "  height LAT LON            the ground's height there, from the Copernicus "
         "DEM,\n"
         "                            fetching what it needs into the cache directory\n"
@@ -1628,6 +1631,94 @@ int height(const std::filesystem::path& data, std::string_view latitude_text,
                 tiles.downloads() == 1 ? "" : "s");
     std::printf("%s\n", glideslope::world::copernicus_dem_notice);
     return 0;
+}
+
+// **Whether a flying boat could be taught on a list of lakes**
+// (sim::lake_places): every place a kilometre apart on each lake of FILE -
+// lines of REGION NAME LAT LON - or of one region of it, to 15 km from the
+// place given, asked for a lane over the collision ground as the server asks;
+// and the share refused, for want of water and for the ground past its ends.
+// Only the ranges of the DEM it reads are fetched.
+int lakes_command(const std::filesystem::path& data, const std::string& file,
+                  const std::string& only) {
+    std::ifstream list(file);
+    if (!list) {
+        throw std::runtime_error("cannot read " + file);
+    }
+    std::ifstream coverage_file(data / "dem" / "coverage.txt", std::ios::binary);
+    if (!coverage_file) {
+        throw std::runtime_error("cannot read " + (data / "dem" / "coverage.txt").string());
+    }
+    const glideslope::world::DemCoverage coverage(
+        std::string(std::istreambuf_iterator<char>(coverage_file), {}));
+    const std::filesystem::path cache = glideslope::platform::cache_directory();
+    glideslope::world::RangedTiles tiles(cache, glideslope::world::http_range_fetch());
+    const glideslope::world::Geoid geoid =
+        glideslope::world::egm2008_geoid(cache, glideslope::world::http_fetch());
+    const auto ground = std::make_shared<glideslope::world::CollisionGround>(
+        std::make_shared<glideslope::world::Dem>(coverage, tiles, &geoid),
+        glideslope::world::runway_surfaces(data));
+    glideslope::sim::FunctionTerrain terrain(
+        [&](double lat, double lon) { return ground->height_above_ellipsoid(lat, lon); },
+        [&](double lat, double lon) {
+            return ground->water(lat, lon) != glideslope::world::Water::none;
+        });
+    struct Counted {
+        std::size_t lakes = 0, places = 0, taught = 0, too_short = 0;
+    };
+    Counted all;
+    std::map<std::string, Counted> regions;
+    bool not_on_water = false; // a line's place on land: said, and the run a failure
+    const auto say = [](const std::string& what, const Counted& c) {
+        const std::size_t not_clear = c.places - c.taught - c.too_short;
+        const double of = c.places > 0 ? 100.0 / static_cast<double>(c.places) : 0.0;
+        std::printf("%-26s %5zu places, %5zu taught; refused %5zu (%.0f%%): %zu too short of "
+                    "water, %zu with ground past the ends\n",
+                    what.c_str(), c.places, c.taught, c.places - c.taught,
+                    static_cast<double>(c.places - c.taught) * of, c.too_short, not_clear);
+        std::fflush(stdout);
+    };
+    for (std::string line; std::getline(list, line);) {
+        std::istringstream in(line);
+        std::string region;
+        std::string name;
+        double lat = 0.0;
+        double lon = 0.0;
+        if (!(in >> region) || region[0] == '#' || (!only.empty() && region != only)) {
+            continue;
+        }
+        if (!(in >> name >> lat >> lon) || std::abs(lat) > 90.0 || std::abs(lon) > 180.0) {
+            throw std::runtime_error(file + ": not REGION NAME LAT LON: " + line);
+        }
+        Counted c;
+        c.lakes = 1;
+        for (const auto& place : glideslope::sim::lake_places(terrain, lat, lon)) {
+            ++c.places;
+            c.taught += place.lane ? 1U : 0U;
+            c.too_short += place.too_short ? 1U : 0U;
+        }
+        if (c.places == 0) {
+            std::fprintf(stderr, "glideslope_cli: %s: %s is not on water\n", file.c_str(),
+                         name.c_str());
+            not_on_water = true;
+            continue;
+        }
+        say(region + " " + name, c);
+        for (Counted* into : {&regions[region], &all}) {
+            into->lakes += c.lakes;
+            into->places += c.places;
+            into->taught += c.taught;
+            into->too_short += c.too_short;
+        }
+    }
+    for (const auto& [region, c] : regions) {
+        say(region + ", " + std::to_string(c.lakes) + " lakes", c);
+    }
+    if (regions.size() > 1) {
+        say("all, " + std::to_string(all.lakes) + " lakes", all);
+    }
+    std::printf("%s\n", glideslope::world::copernicus_dem_notice);
+    return not_on_water ? 1 : 0;
 }
 
 // **Words to a flight plan**, by a language model (copilot/planner.hpp).
@@ -9250,6 +9341,10 @@ static int run_program(int argc, char** argv) {
         }
         if (args.size() == 2 && args[0] == "weather") {
             return weather(std::string(args[1]));
+        }
+        if ((args.size() == 2 || args.size() == 3) && args[0] == "lakes") {
+            return lakes_command(data, std::string(args[1]),
+                                 args.size() == 3 ? std::string(args[2]) : std::string());
         }
         if (args.size() == 3 && args[0] == "height") {
             return height(data, args[1], args[2]);

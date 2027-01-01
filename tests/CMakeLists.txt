@@ -382,6 +382,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_pa28_is_demonstrated_every_lesson_of_her_class_and_handed_over
     the_short_s23_is_demonstrated_every_lesson_of_her_class_and_handed_over
     a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one
+    every_place_on_a_lake_is_asked_for_a_lane_and_refused_for_its_own_reason
     the_s23_circuit_from_water_with_high_ground_behind_its_first_lane_is_not_wrecked
     a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_its_steps
     a_lesson_the_instructor_cannot_demonstrate_is_refused_and_says_why
@@ -6747,6 +6748,13 @@ foreach(_refusal
             -DEXIT=1 "-DSTDERR_MATCHES=${_says}" -P ${GLIDESLOPE_EXPECT_RUN})
 endforeach()
 
+# **Where a flying boat could be taught on real lakes**: see cmake/cli_lakes.cmake.
+add_test(NAME the_cli_counts_where_a_flying_boat_could_be_taught_on_real_lakes_and_names_a_place_on_land
+    COMMAND ${CMAKE_COMMAND}
+        -DPROGRAM=$<TARGET_FILE:glideslope_cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_lakes
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cli_lakes.cmake)
+set_tests_properties(the_cli_counts_where_a_flying_boat_could_be_taught_on_real_lakes_and_names_a_place_on_land
+    PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900)
 add_test(NAME the_cli_refuses_a_height_asked_for_off_the_earth
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:glideslope_cli> "-DARGS=height 91 0" -DEXIT=2

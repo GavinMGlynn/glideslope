@@ -732,6 +732,57 @@ GLIDESLOPE_TEST(a_flying_boat_is_never_taught_on_water_whose_approach_or_departu
           "every way a lane can point, and both its ends, decided by the rule");
 }
 
+// **Every place on a lake is asked, and only the lake's** (sim::lake_places):
+// open sea to 3 km from her is 29 places a kilometre apart, each with a lane;
+// a round lake 2,800 m across on flat ground is 5, each refused for want of
+// water; one of 8 km walled by ground 500 m tall is 49, each refused for the
+// ground past its ends, and a second lake 12 km off is none of them; and a
+// place on land is no lake at all.
+GLIDESLOPE_TEST(every_place_on_a_lake_is_asked_for_a_lane_and_refused_for_its_own_reason) {
+    const double north = glideslope::sim::metres_per_degree_latitude(coast_lat_deg);
+    const double east = glideslope::sim::metres_per_degree_longitude(coast_lat_deg);
+    const auto round_lake = [&](double radius_m, double wall_m) {
+        const auto wet = [=](double lat, double lon) {
+            const double n = (lat - coast_lat_deg) * north;
+            const double e = (lon - coast_lon_deg) * east;
+            return std::hypot(n, e) <= radius_m || std::hypot(n - 12000.0, e) <= radius_m;
+        };
+        return std::make_shared<glideslope::sim::FunctionTerrain>(
+            [=](double lat, double lon) { return wet(lat, lon) ? 0.0 : wall_m; }, wet);
+    };
+    struct Case {
+        const char* what;
+        double radius_m;
+        double wall_m;
+        double within_m;
+        std::size_t places, taught, too_short;
+    };
+    const std::vector<Case> cases = {{"open sea, to 3 km", 1.0e6, 0.0, 3001.0, 29, 29, 0},
+                                     {"2,800 m across, flat shores", 1400.0, 0.0, 15000.0, 5, 0, 5},
+                                     {"8 km across, walled", 4001.0, 500.0, 15000.0, 49, 0, 0}};
+    std::size_t right = 0;
+    for (const Case& c : cases) {
+        const auto lake = round_lake(c.radius_m, c.wall_m);
+        const auto places = glideslope::sim::lake_places(*lake, coast_lat_deg, coast_lon_deg,
+                                                         1000.0, c.within_m);
+        std::size_t taught = 0;
+        std::size_t too_short = 0;
+        for (const auto& p : places) {
+            taught += p.lane ? 1U : 0U;
+            too_short += p.too_short ? 1U : 0U;
+        }
+        const bool ok = places.size() == c.places && taught == c.taught && too_short == c.too_short;
+        std::printf("  %-28s %zu places, %zu taught, %zu too short, %zu not clear%s\n", c.what,
+                    places.size(), taught, too_short, places.size() - taught - too_short,
+                    ok ? "" : "  <- WRONG");
+        right += ok ? 1U : 0U;
+    }
+    const auto lake = round_lake(1400.0, 0.0);
+    const bool none_on_land =
+        glideslope::sim::lake_places(*lake, coast_lat_deg + 5000.0 / north, coast_lon_deg).empty();
+    check(right == cases.size() && none_on_land, "every place of every lake counted by its reason");
+}
+
 // **The S.23's circuit demonstrated from water with high ground behind it**,
 // as CI's run 50228558476 had her off South Head, is flown to the hand-over
 // and not wrecked: a hill 100 m tall from 600 to 2,000 m behind the first
