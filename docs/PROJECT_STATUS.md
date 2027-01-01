@@ -48,7 +48,9 @@ the byte ranges it reads fetched (2026-12-05) - with EOX's Sentinel-2
 cloudless imagery on it - and where that imagery cannot be fetched, on the
 DEM's own colours, the client
 saying so (2026-10-28) - cached imagery gone stale and refused included,
-which crashed it as it closed until 2026-10-30. There
+which crashed it as it closed until 2026-10-30 - and since 2027-01-01 the
+world's buildings standing on it, Overture's from OpenStreetMap and the
+satellite surveys, within 4 km of the eye, seen and never collided with. There
 are sixteen aircraft, fifteen of them drawn from FlightGear models, and a
 server that flies them for up to four clients, each predicting its own and
 drawing the rest (Phase 6, below). The weather is real: METARs and winds aloft, fetched live,

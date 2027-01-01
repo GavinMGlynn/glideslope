@@ -3361,8 +3361,15 @@ downloads and a server for anyone: the first goal's world, widened.
       Rocky 9 and Ubuntu 24.04 by every package run. Named: it mounts with
       FUSE 3, which Rocky's desktop is not confirmed to have; without it,
       `--appimage-extract-and-run`.
-- [ ] **Free buildings for the default scenery.** *Verification: a source
+- [x] **Free buildings for the default scenery.** *Verification: a source
       recorded in `ASSETS.md`, and a shot of a city shows its buildings.*
+      Done 2027-01-01: Overture's buildings from AWS's open data, no key; a
+      shot of Sydney's centre draws 21,490 buildings over 16% of the frame,
+      credited on screen. Seen, never collided with.
+- [ ] **The buildings' memory over a flight across a city** (found
+      2027-01-01): tiles past 6 km are let go, but no test flies past them.
+      *Verification: an eye flown across Sydney low, its memory held level
+      as its buildings come and go.*
 - [ ] **Every aircraft heard as herself** — recordings of each type, or of
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in

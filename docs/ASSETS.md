@@ -17,8 +17,9 @@ Learjet 35A's flight manual and NASA's measurements of the Learjet 23, and
 what is published of the F-35B and the B-2A (for flight models written
 here), the Mosquito FB Mk VI's trials
 and Pilot's Notes (for a flight model written here), the Copernicus DEM, the
-EGM2008 geoid grid, EOX's Sentinel-2 cloudless imagery, METARs from
-aviationweather.gov, winds aloft from Open-Meteo and OurAirports' runways** - the DEM, the geoid, the imagery and the runways fetched
+EGM2008 geoid grid, EOX's Sentinel-2 cloudless imagery, Overture Maps
+Foundation's buildings, METARs from
+aviationweather.gov, winds aloft from Open-Meteo and OurAirports' runways** - the DEM, the geoid, the imagery, the buildings and the runways fetched
 as they are needed, the weather when it is asked for, with one recorded
 response of each weather service committed for the tests, and **eight
 aircraft visual models from FlightGear's aircraft**, converted from their
@@ -808,6 +809,34 @@ EOX's announcement, quoted:
 The Copernicus Sentinel data the mosaic is made from are named in the credit,
 as EOX's text has them.
 
+### Buildings: Overture Maps Foundation's buildings theme
+
+| | |
+| --- | --- |
+| Source | Overture Maps Foundation's tiles of its buildings theme, one PMTiles archive (version 3) of Mapbox Vector Tiles, zoom 0 to 14, on AWS's open data bucket: `https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/<RELEASE>/buildings.pmtiles` (<https://docs.overturemaps.org/examples/overture-tiles/>). Its layers `building` and `building_part` are read, at zoom 14, for each footprint's outline, `height`, `num_floors`, `min_height`, `min_floor`, `has_parts` and `is_underground` (`world/buildings.hpp`) |
+| What it is | OpenStreetMap's buildings, with the footprints Microsoft's Global ML Building Footprints, Google's Open Buildings, Esri's Community Maps and the others named below found where OpenStreetMap has none, merged by Overture: 181 GB for the whole world (release 2026-12-16.0, 16,058,666 tiles) |
+| Version | **The newest release the bucket lists**, asked at most once a day (`world::BuildingArchive`). Overture publishes a release a month and keeps the two newest releases' tiles, taking older ones away, so a pinned release would stop working within two months: the release is chosen at run time, named in the cache, and each range of it is read against the ETag its first range came with (`If-Match`). Read 2027-01-01: releases 2026-11-18.0 and 2026-12-16.0 listed |
+| In the repository | Nothing. The client fetches the ranges its tiles need into `buildings/<RELEASE>/` in the cache directory, and reads them from there after; the tests build their own archives |
+| Licence | **ODbL 1.0** for the theme, Overture's attribution page (<https://docs.overturemaps.org/attribution/>, read 2027-01-01): "Buildings - License for theme: ODbL". The sources it names under it: © OpenStreetMap contributors, under the Open Database License; Esri Community Maps contributors, under CC BY 4.0; Global ML Building Footprints, licensed by Microsoft under the Open Database License; Google Open Buildings, under CC BY 4.0; the USGS 3D Elevation Program; Qian Shi et al., "A First High-quality Vector Data of Buildings in East Asian Countries Based on a Comprehensive Large-scale Mapping Framework", Zenodo, 22 July 2023, doi:10.5281/zenodo.8174931, under CC BY 4.0; work derived from BTN 2024, ign.es, under CC BY 4.0; and information licensed under the Open Government Licence - Vancouver, from the City of Vancouver. What is drawn is a Produced Work under the ODbL: no database is conveyed, and nothing of it is in the repository |
+| Credit | **"Buildings (c) OpenStreetMap contributors, Overture Maps Foundation"**, on every frame with buildings in it (`world::buildings_credit`), in capitals as the client's font has them: the line Overture's own Explore tool shows "to adhere to the requirements of the Open Database License" for data made wholly or in part from OpenStreetMap's. The other sources are credited here, in full. Changes made: footprints are cut to their tiles' edges, raised to flat-roofed blocks from the ground the DEM gives, and lit by the sun |
+
+Overture's attribution page, quoted:
+
+> Some of the data sources we use in Overture datasets require their own
+> attribution, according to their licenses. For example, our Explore tool
+> displays several datasets that are made wholly or in part from
+> OpenStreetMap data, so we added the following line of attribution to adhere
+> to the requirements of the Open Database License: © OpenStreetMap
+> contributors, Overture Maps Foundation.
+
+**Why not OpenFreeMap's tiles**, the other source of OpenStreetMap's buildings
+with no key: its terms (<https://openfreemap.org/tos/>, "Last Updated: December
+19, 2026") forbid users to "Collect data from the service in automated ways,
+except for offline downloads as described below", and those are a user's own
+downloads of at most 3,000 tiles. A flight's fetching of the tiles it passes
+over is not clearly either. Overture's archive is on a bucket made to be read
+in ranges by anybody, as the DEM's is.
+
 ### METARs from aviationweather.gov
 
 | | |
@@ -1103,7 +1132,6 @@ first used.
 | Source | For | Phase | Terms known now |
 | --- | --- | --- | --- |
 | Further aircraft: flight models, from JSBSim's or written here from published data | Flight dynamics | 5 | Recorded per model, as above |
-| OpenStreetMap | Buildings | Tail | ODbL; source of the building data not yet chosen |
 | FlightGear aircraft | Visual models | 5 | Mostly GPL; checked per model |
 | Cesium ion | Optional visual terrain and imagery | 5b | The user's own account and terms |
 | Google Photorealistic 3D Tiles | Optional visual scenery | 5b | The user's own key or Cesium ion token, and Google's terms |

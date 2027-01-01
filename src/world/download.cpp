@@ -774,15 +774,10 @@ namespace {
 // The first line of a kept header, before its ETag, size and bytes.
 constexpr std::string_view ranged_header_magic = "glideslope DEM header";
 
-// What a Content-Range of "bytes FIRST-LAST/SIZE" says, if it says that.
-struct ContentRange {
-    std::uint64_t first = 0;
-    std::uint64_t last = 0;
-    std::uint64_t size = 0;
-};
+} // namespace
 
 // A whole number at the start of `text`, and the text after it.
-std::optional<std::uint64_t> leading_number(std::string_view& text) {
+static std::optional<std::uint64_t> leading_number(std::string_view& text) {
     std::uint64_t value = 0;
     const auto [end, error] =
         std::from_chars(text.data(), text.data() + text.size(), value);
@@ -835,6 +830,8 @@ platform::HttpResponse get_range(const RangeFetch& fetch, const std::string& url
         throw DemError(std::string("could not download: ") + e.what());
     }
 }
+
+namespace {
 
 std::shared_ptr<const ByteSource> file_source(const std::filesystem::path& path) {
     try {

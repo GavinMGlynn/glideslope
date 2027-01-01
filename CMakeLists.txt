@@ -272,6 +272,7 @@ add_library(glideslope_world STATIC
     src/world/air_motion.cpp
     src/world/lift.cpp
     src/world/sky.cpp
+    src/world/buildings.cpp
     src/world/byte_source.cpp
     src/world/dem.cpp
     src/world/runway_ground.cpp
@@ -283,8 +284,10 @@ add_library(glideslope_world STATIC
     src/world/geotiff.cpp
     src/world/inflate.cpp
     src/world/metar.cpp
+    src/world/pmtiles.cpp
     src/world/terrain_mesh.cpp
     src/world/weather.cpp
+    src/world/vector_tile.cpp
     src/world/winds_aloft.cpp
     src/world/zip.cpp)
 target_include_directories(glideslope_world PUBLIC src)
@@ -395,6 +398,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
     # ---------------------------------------------------------------------------
     add_library(glideslope_model STATIC
         src/gfx/aircraft.cpp
+        src/gfx/building_mesh.cpp
         src/gfx/model.cpp
         src/gfx/parts.cpp
         src/gfx/scene.cpp
@@ -407,6 +411,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
     # The renderer - SDL_GPU over Vulkan, Direct3D 12 and Metal.
     # ---------------------------------------------------------------------------
     add_library(glideslope_gfx STATIC
+        src/gfx/buildings.cpp
         src/gfx/cesium_cache.cpp
         src/gfx/cesium_log.cpp
         src/gfx/fetches.cpp

@@ -105,6 +105,11 @@ the controls to an AI pilot whenever you like, then take them back.
   The default scenery works the moment the simulator starts, with no sign-up and
   no key.
 
+- **The world's buildings, with no account.** `DONE`
+  Cities stand on the default scenery: every building OpenStreetMap and the
+  satellite surveys know, as tall as it is said to be, near where you fly.
+  They are seen, not felt: an aircraft flies through them.
+
 - **The ground is the same for everyone.** `CORE`
   In a shared session, every player's aircraft touches down on the same ground,
   wherever each player's scenery comes from.
@@ -307,6 +312,4 @@ the controls to an AI pilot whenever you like, then take them back.
 
 ## Open questions
 
-- **Where the free buildings come from.** The default scenery needs a source
-  of buildings that needs no account. (The free imagery is settled: a
-  cloud-free satellite mosaic of the whole Earth, 10 m a pixel.)
+None.

@@ -31,6 +31,14 @@ std::vector<std::uint8_t> inflate_zlib(std::span<const std::uint8_t> stream,
 std::vector<std::uint8_t> inflate_raw(std::span<const std::uint8_t> data,
                                       std::size_t max_size);
 
+// Decompresses a gzip member (RFC 1952): its header, with any extra field,
+// name, comment and header CRC it says it has; the DEFLATE data; and the CRC-32
+// and length that end it, both checked. What follows the member is refused: a
+// PMTiles archive's directories and tiles are each one member, and nothing
+// else. Same errors, and the same limit.
+std::vector<std::uint8_t> inflate_gzip(std::span<const std::uint8_t> member,
+                                       std::size_t max_size);
+
 std::uint32_t adler32(std::span<const std::uint8_t> data);
 
 } // namespace glideslope::world

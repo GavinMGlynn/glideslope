@@ -7,7 +7,7 @@
 //   glideslope [--headless] [--gpu-driver NAME] [--size WxH]
 //              [--screen flight|terrain|sky|origin|depth]
 //              [--at LAT,LON,HEIGHT | --at-ecef X,Y,Z] [--toward LAT,LON,HEIGHT]
-//              [--imagery on|off] [--terrain open|ion|google]
+//              [--imagery on|off] [--buildings on|off] [--terrain open|ion|google]
 //              [--weather STATION [--microburst LAT,LON]...]
 //              [--metar REPORT [--station LAT,LON] [--metar-then REPORT
 //               [--metar-then-at S]]] [--autopilot] [--plan PLAN]
@@ -50,6 +50,7 @@
 #include "gfx/hud.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/sky.hpp"
+#include "gfx/buildings.hpp"
 #include "gfx/terrain_tiles.hpp"
 #include "platform/input.hpp"
 #include "platform/memory.hpp"
@@ -65,6 +66,7 @@
 #include "sim/navigator.hpp"
 #include "terrain.hpp"
 #include "sim/version.hpp"
+#include "world/buildings.hpp"
 #include "world/dem.hpp"
 #include "world/geodesy.hpp"
 #include "world/metar.hpp"
@@ -146,6 +148,8 @@ struct Options {
     // (`--terrain-cache-mib`); gfx::terrain_cached_bytes unless given.
     long long terrain_cached_bytes = glideslope::gfx::terrain_cached_bytes;
     bool imagery = true;
+    // The world's buildings on the open terrain (`--buildings`).
+    bool buildings = true;
     std::string terrain_provider = "open";
     std::string mismatch;
     // **Where the server is**, if this client is to join one. `--online`
@@ -426,6 +430,7 @@ void usage(std::FILE* out) {
         "                  [--toward LAT,LON,HEIGHT | --route LAT,LON,HEIGHT\n"
         "                   [--route-step METRES | --route-speed M/S]]\n"
         "                  [--terrain-cache-mib MIB] [--imagery on|off]\n"
+        "                  [--buildings on|off]\n"
         "                  [--terrain open|ion|google] [--mismatch FILE]\n"
         "                  [--checklist PHASE] [--show-help]\n"
         "                  [--weather STATION [--microburst LAT,LON]...]\n"
@@ -460,6 +465,8 @@ void usage(std::FILE* out) {
         "                this many MiB (256)\n"
         "  --imagery     drape the open imagery on the terrain (the default), or\n"
         "                tint it by height instead\n"
+        "  --buildings   stand the world's buildings on the open terrain (the\n"
+        "                default), or leave them off\n"
         "  --test-say-air POINTS FILE  on a server, quitting at --quit-at, write\n"
         "                to FILE the server's air flown at each of POINTS' lines,\n"
         "                TIME LAT LON HEIGHT, to the last bit (for tests)\n"
@@ -1323,6 +1330,10 @@ static int run_program(int argc, char** argv) {
             const std::string_view value = args[++i];
             ok = value == "on" || value == "off";
             o.imagery = value == "on";
+        } else if (a == "--buildings" && has_value) {
+            const std::string_view value = args[++i];
+            ok = value == "on" || value == "off";
+            o.buildings = value == "on";
         } else if (a == "--microburst" && has_value) {
             const std::string text(args[++i]);
             char* end = nullptr;
@@ -2143,6 +2154,10 @@ static int run_program(int argc, char** argv) {
         // terrain screen. After the renderer, so it is destroyed first: it
         // frees its meshes as it goes.
         std::unique_ptr<glideslope::gfx::TerrainTiles> terrain;
+        // **The world's buildings**, on the open terrain alone: Google's
+        // tiles have their own, and Cesium ion's terrain is not the DEM they
+        // stand on.
+        std::unique_ptr<glideslope::gfx::BuildingTiles> buildings;
         if (flight || o.screen == "terrain") {
             terrain = glideslope::client::open_terrain(
                 renderer, glideslope::platform::data_directory(),
@@ -2155,7 +2170,8 @@ static int run_program(int argc, char** argv) {
                           static_cast<int>(std::ceil(o.at->latitude_deg)) - 1,
                           static_cast<int>(std::floor(o.at->longitude_deg))})
                     : std::nullopt,
-                o.terrain_cached_bytes);
+                o.terrain_cached_bytes,
+                o.buildings && o.terrain_provider == "open" ? &buildings : nullptr);
         }
 
         // The weather to be seen: the flight's report's, made again when a new
@@ -4320,6 +4336,16 @@ static int run_program(int argc, char** argv) {
                 // it would join again, and a test counting sessions would
                 // count one too many. Online keeps it while this is away.
                 draws = terrain->update(camera, o.width, o.height, shot_now);
+                if (buildings && !glideslope::platform::stop_requested()) {
+                    // A shot waits for them as for the terrain: the same view
+                    // draws the same buildings every time.
+                    const std::vector<glideslope::gfx::Draw> standing = buildings->update(
+                        camera,
+                        glideslope::client::sun_over(
+                            {camera.position, camera.world_from_camera}),
+                        shot_now, [] { return glideslope::platform::stop_requested(); });
+                    draws.insert(draws.end(), standing.begin(), standing.end());
+                }
                 if (glideslope::platform::stop_requested()) {
                     break; // told to stop while it waited: no frame, and no shot
                 }
@@ -4547,6 +4573,9 @@ static int run_program(int argc, char** argv) {
                     if (o.imagery && !none_of_the_imagery) {
                         credits.push_back(imagery_credit);
                     }
+                }
+                if (buildings && buildings->counts().drawn > 0) {
+                    credits.emplace_back(glideslope::world::buildings_credit);
                 }
                 for (std::string& credit : terrain->credits()) {
                     if (none_of_the_imagery && credit == imagery_credit) {
@@ -4786,7 +4815,10 @@ static int run_program(int argc, char** argv) {
                 return 2;
             }
             if ((o.memory_every > 0 || o.shot_frames_after_terrain > 0) && terrain &&
-                !said_terrain_loaded && terrain->counts().load_progress >= 100.0f) {
+                !said_terrain_loaded && terrain->counts().load_progress >= 100.0f &&
+                // **And its buildings**, which arrive as tiles do and hold
+                // memory as they do: a view is loaded when none is pending.
+                (!buildings || buildings->counts().pending == 0)) {
                 said_terrain_loaded = true;
                 std::printf("glideslope: frame %ld, the view's terrain all loaded\n", frames);
                 if (o.shot_frames_after_terrain > 0) {
@@ -4970,6 +5002,19 @@ static int run_program(int argc, char** argv) {
                             l.render);
             }
             if (shot_now) {
+                if (buildings) {
+                    // **What of the buildings was drawn, and what could not
+                    // be had**, for a shot of a city to be checked against.
+                    const auto b = buildings->counts();
+                    std::printf("glideslope: buildings: %zu tiles drawn, %zu buildings, "
+                                "%zu tiles with none, %zu pending, %zu failed, %zu ears "
+                                "forced\n",
+                                b.drawn, b.buildings, b.empty, b.pending, b.failed, b.forced);
+                    if (b.failed > 0) {
+                        std::printf("glideslope: buildings: the last to fail: %s\n",
+                                    buildings->last_failure().c_str());
+                    }
+                }
                 if (terrain) {
                     const auto counts = terrain->counts();
                     std::printf("glideslope: terrain of %zu tiles, %zu loaded, the "

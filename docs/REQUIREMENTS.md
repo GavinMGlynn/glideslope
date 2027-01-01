@@ -910,7 +910,16 @@ The replacement:
   measured and kept in her figures, and a player is put on final only
   inside them; a runway end chosen past the bound is one inside them too.
 
-**Open:**
+**Closed 2027-01-01** (decided in building it):
 
-- **Buildings:** how OpenStreetMap buildings arrive without a Cesium ion
-  token.
+- **Buildings arrive from Overture Maps Foundation's archive** (section 4.1;
+  `docs/ASSETS.md`): OpenStreetMap's buildings, with the footprints found
+  from imagery where it has none, under the ODbL, in one PMTiles file of
+  the world on AWS's open data bucket, read a range at a time as the DEM's
+  files are, with no key. OpenFreeMap's tiles, the other way without one,
+  are offered under terms that refuse automated collection. The release is
+  the newest the bucket lists, since Overture keeps only its two newest;
+  the buildings stand on the DEM, are drawn over the open terrain alone,
+  and nothing collides with them.
+
+**Open:** nothing.
