@@ -1,15 +1,15 @@
-# The Lockheed Martin F-22A's sounds, synthesised (src/audio/sound_set.hpp says each line).
-# Placeholders until Phase 15's recordings: every figure below but her
-# engines' cylinders is a stand-in, chosen to sound like her kind of
-# aeroplane, not taken from a source.
-
-# Two Pratt & Whitney F119-PW-100s.
-# Her fan's speed at 100% N1 and its blades are stand-ins; her note
-# follows the flight model's N1.
-engine turbine 10000 32 0.30
-wind 0.15 350
-gear 400 0.06
-touchdown 0.40
-stall-warning 800 0.10
-# Another aircraft's engine is heard at about her cruise N1 percent.
+# The Lockheed Martin F-22A's sounds: FlightGear's recordings (docs/ASSETS.md, "The aircraft's
+# sounds"), each played as FlightGear's FA-22A sound file plays it - its pitch and volume by the
+# figures and rules of that sound file, as SimGear reckons them
+# (audio/sound_set.hpp). The wind is FGData's wind1.wav, as the c172p and the
+# J-3 Cub play it, but for its least volume, 0.03 there: in still air it is
+# silent here.
+kind turbine
+# Her jet, its offset misspelt "ofset" there, so SimGear's 1; its volume by
+# her throttle where that file follows her thrust, 0.2 to 0.75.
+engine f22-engine-jet-1.wav pitch drive 0.001 1 0 0 volume power 0.55 0.2 0 0
+wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25
+gear falcon50-gears.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+stall-warning 787-8-stall.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+touchdown 787-8-touchdown.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1
 heard-as-other 85

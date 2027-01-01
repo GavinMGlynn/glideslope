@@ -1,16 +1,20 @@
-# The Learjet 35A's sounds, synthesised (src/audio/sound_set.hpp says each line).
-# Placeholders until Phase 15's recordings: every figure below but her
-# engines' cylinders is a stand-in, chosen to sound like her kind of
-# aeroplane, not taken from a source.
-
-# Two Garrett TFE731-2s, their fans geared.
-# Her fan's speed at 100% N1 and its blades are stand-ins; her note
-# follows the flight model's N1.
-engine turbine 10000 30 0.28
-wind 0.15 230
-gear 400 0.06
-flaps 600 0.05
-touchdown 0.40
-stall-warning 700 0.10
-# Another aircraft's engine is heard at about her cruise N1 percent.
+# The Gates Learjet 35A's sounds: FlightGear's recordings (docs/ASSETS.md, "The aircraft's
+# sounds"), each played as FlightGear's Falcon 50 sound file plays it - its pitch and volume by the
+# figures and rules of that sound file, as SimGear reckons them
+# (audio/sound_set.hpp). The wind is FGData's wind1.wav, as the c172p and the
+# J-3 Cub play it, but for its least volume, 0.03 there: in still air it is
+# silent here.
+# FlightGear has no Learjet: the Falcon 50's recordings are played, her
+# Garretts of the TFE731's family as the Learjet 35A's are.
+kind turbine
+# Her whine by her N1 where that file follows N2; her running at SimGear's
+# most pitch, 2, where that file's 1 + 0.2 N1 holds it, louder with her
+# throttle where it follows thrust.
+engine falcon50-running2.wav pitch drive 0.02 -0.1 0 0 volume drive 0.0025 0 0 0
+engine falcon50-running.wav pitch one 0 2 0 0 volume power 0.45 0.04 0 0
+wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25
+gear falcon50-gears.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+flaps 787-8-Flaps.wav pitch one 0 1 0 0 volume one 0.2 0 0 0
+stall-warning 787-8-stall.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+touchdown 787-8-touchdown.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1
 heard-as-other 85

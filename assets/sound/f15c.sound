@@ -1,15 +1,20 @@
-# The McDonnell Douglas F-15C's sounds, synthesised (src/audio/sound_set.hpp says each line).
-# Placeholders until Phase 15's recordings: every figure below but her
-# engines' cylinders is a stand-in, chosen to sound like her kind of
-# aeroplane, not taken from a source.
-
-# Two Pratt & Whitney F100-PW-220s.
-# Her fan's speed at 100% N1 and its blades are stand-ins; her note
-# follows the flight model's N1.
-engine turbine 10400 32 0.30
-wind 0.15 350
-gear 400 0.06
-touchdown 0.40
-stall-warning 800 0.10
-# Another aircraft's engine is heard at about her cruise N1 percent.
+# The McDonnell Douglas F-15C's sounds: FlightGear's recordings (docs/ASSETS.md, "The aircraft's
+# sounds"), each played as FlightGear's F-15 sound file plays it - its pitch and volume by the
+# figures and rules of that sound file, as SimGear reckons them
+# (audio/sound_set.hpp). The wind is FGData's wind1.wav, as the c172p and the
+# J-3 Cub play it, but for its least volume, 0.03 there: in still air it is
+# silent here.
+kind turbine
+# Her intake's air, by her N1, as that file plays it - at SimGear's most
+# pitch, 2, from 20% N1 -; and her exhaust at its
+# own pitch, louder with her throttle where that file's volume is set by
+# her JSBSim systems.
+engine f15c-jet-intake-air.wav pitch drive 0.05 1 0 0 volume power 0.6 0.2 0 0
+engine f15c-engine-jet-exhaust.wav pitch one 0 1 0 0 volume power 0.7 0.3 0 0
+# And her whine by her N1, its offset misspelt "ofset" there, so SimGear's 1.
+engine f15c-jet-whine.wav pitch drive 0.01 1 0 0 volume power 0.5 0.1 0 0
+wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25
+gear falcon50-gears.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+stall-warning 787-8-stall.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+touchdown 787-8-touchdown.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1
 heard-as-other 85

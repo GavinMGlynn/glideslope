@@ -1,4 +1,5 @@
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
+# 2027-01-01: the recorded sounds' four new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s; the recordings' pins at 3 s
 # Earlier: Seconds each test took on CI, the longest of run 48196435226 and those below: tools/ci_test_costs.py; 589 tests that run did not run keep their earlier figures, and none is an estimate (2026-12-09)
 # Earlier: Seconds each test took on CI, the longest of runs 47542718371, 47530392512, 47482963376, 47550976906 (47550976906 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 597 tests these runs did not run keep their earlier figures (2026-12-06)
 # Earlier: Seconds each test took on CI, the longest of runs 46356690698, 46310080671, 46196280043, 46317841938, 45314548432, 45725279071, 45915804120, 43983673373, 44632773031, 46806641994, 46768295507, 46727274571 (46317841938, 43983673373, 44632773031, 46806641994 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished
@@ -182,7 +183,6 @@
 148 a_c172p_and_an_f15c_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 261 a_c172p_and_an_f22_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 214 a_c172p_and_an_f35b_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
-1 a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz
 2 a_c172p_at_full_power_on_held_brakes_with_her_stick_central_stands_on_all_three_wheels_at_every_loading
 3 a_c172p_at_full_power_on_held_brakes_with_her_stick_full_back_does_what_is_measured_and_unsourced
 2 a_c172p_at_full_power_on_held_brakes_with_her_stick_full_forward_never_noses_over_at_any_loading
@@ -713,6 +713,7 @@
 1 a_recording_played_back_but_its_numbers_answers_a_request_whose_figures_moved_and_no_other
 1 a_recording_played_back_but_its_numbers_answers_the_same_runways_listed_in_another_order
 1 a_recording_plays_back_only_the_requests_it_recorded_and_holds_no_key
+1 a_recordings_tone_is_heard_at_its_own_pitch_times_her_rules_at_every_rpm
 1 a_refusal_lets_a_session_go_only_from_the_server_for_no_session_after_three_quiet_seconds
 1 a_refusal_that_stays_is_given_up_on_after_its_stated_wait
 1 a_reliable_endpoint_ignores_a_datagram_that_is_not_one_of_its_own
@@ -729,6 +730,7 @@
 1 a_ridge_in_stable_air_makes_the_mountain_waves_of_linear_theory
 1 a_round_out_from_1200_fpm_at_seven_hundredths_of_a_g_takes_89_ft
 22 a_route_the_server_cannot_fly_is_refused_by_it_though_a_client_sent_it
+1 a_rule_is_reckoned_as_simgear_reckons_it_in_every_case_a_set_uses
 1 a_run_is_said_to_carry_a_credential_only_when_one_is_not_withheld
 1 a_run_stopped_where_it_is_owes_no_step_it_let_slip
 1 a_runway_across_the_antimeridian_or_near_a_pole_is_its_own_line
@@ -793,6 +795,8 @@
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea estimated, not measured: the longest this test took on any preset (#604's runs 53007027825 and 53037027435, #606's 53037518546), rounded up
 3 every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude
+1 a_wav_of_every_kind_the_recordings_are_reads_back_its_samples
+3 every_recording_is_committed_as_fetched_pinned_and_played_by_a_set
 25 on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea
 3 a_vector_tile_reads_back_every_layer_feature_property_and_ring_written
 3 every_gzip_header_field_is_read_past_and_every_damaged_member_is_refused
