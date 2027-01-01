@@ -3781,6 +3781,19 @@ foreach(_delay 100 250)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_back_converting.cmake)
     set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
 endforeach()
+# **And with four updates heard in the pass after the law**, as a slow frame
+# hears them: the first alone begins her.
+set(_name the_client_with_the_window_taking_back_its_f35b_converting_hears_four_updates_at_once_and_begins_on_her_law)
+set(_work ${CMAKE_CURRENT_BINARY_DIR}/client_take_back_converting_together)
+file(MAKE_DIRECTORY ${_work})
+add_test(NAME ${_name}
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DWORK=${_work} -DPORT=25075
+        -DDELAY=100 -DTOGETHER=4
+        -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER} -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_take_back_converting.cmake)
+set_tests_properties(${_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE)
 # **And an AI's taken over on her law**, jet-borne from a Learjet and
 # converting from an F-35B. See cmake/client_take_over_converting.cmake.
 foreach(_scene converting_from_f35b jet_borne_from_learjet35a)

@@ -38,7 +38,7 @@ account. Every picture on this page is a real frame written by the client's
 It is deliberately **not** a scored or competitive game: no leaderboards, no
 replays that prove a result, no deterministic simulation.
 
-> **Status, 2027-01-01.** **506 of the 521 items** of the
+> **Status, 2027-01-02.** **507 of the 522 items** of the
 > [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a named
 > verification: Phases 0 to 11 whole, and the rest nearly. Of the 15 left,
 > none is in Phase 15 ([what is coming](#whats-coming)): two
@@ -276,8 +276,8 @@ The first commit was on 2026-09-17.
 | Commits | **2,165** (`git rev-list --count HEAD`) |
 | Pull requests merged | **453** (`gh pr list --state merged`) |
 | First-party code | **~284,500 lines**: `src/` 102,400, `tests/` 160,800, `tools/` 21,300 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **2,582** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
-| Completion plan | **506 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
+| Tests | **2,583** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| Completion plan | **507 of 522** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
 | Aircraft, lessons | 16 aircraft, all drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |

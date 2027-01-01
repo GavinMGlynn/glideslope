@@ -1,3 +1,4 @@
+# 2027-01-02: the_client_with_the_window_taking_back_its_f35b_converting_hears_four_updates_at_once_and_begins_on_her_law estimated, not measured, until a green run measures it: at the figure of its twin, the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
 # 2027-01-01: the eye flown low across Sydney measured on #612's run 53135186008 on Linux debug and Windows debug (128, 134 and 175 s, from cold); elsewhere estimated from them, a release build at 60 s and macOS's debug at 175
 # 2027-01-01: the real lakes' test measured on that run on Windows debug (7 s); the lakes' tests elsewhere estimated
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
@@ -47,6 +48,10 @@
 # Earlier: 2026-12-20: a_client_joining_an_f35b_mid_bank_on_a_server_letting_steps_slip_holds_the_words_after_each_slip_to_her_travel_in_the_steps_let_slip estimated, not measured, until a green run measures it: at the figure of its twin without slips, the same scene
 # Earlier: 2026-12-20: pulled_full_back_wing_borne_an_f35b_is_held_within_a_degree_past_her_angle_of_attack_limit re-estimated, not measured, for its 108 flights (36 before): its figure here times 27.5 s over 7.8, as the two took in linux-debug here, rounded up (20 before)
 # Earlier: 2026-12-20: the_client_with_the_window_held_six_seconds_before_joining_its_levers_read_late_is_never_put_right_20_m estimated, not measured: its plain twin's figure here (43 s) and the two seconds more it holds, one standing and a fifth of one reading her levers late, rounded up
+# 2027-01-01: a_forecast_inversion_under_neutral_air_is_fitted_as_two_layers_whose_waves_the_air_flies measured: #606's draft run 53037518546
+# 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
+# 2027-01-01: thermals_rise_only_from_land_and_across_the_coast_the_air_steps_nothing measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
+# 2027-01-01: two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ridge_and_none_upwind measured: #606's draft run 53037518546
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
 882 a_737_300_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -427,7 +432,6 @@
 79 a_flying_boat_alighting_in_calm_air_holds_the_step_without_porpoising_down_to_taxi_speed
 28 a_flying_boat_given_to_an_owners_instructor_settles_afloat_in_its_steps
 1 a_flying_boat_is_never_taught_on_water_whose_approach_or_departure_rises_above_twenty_to_one
-# 2027-01-01: a_forecast_inversion_under_neutral_air_is_fitted_as_two_layers_whose_waves_the_air_flies measured: #606's draft run 53037518546
 1 a_forecast_inversion_under_neutral_air_is_fitted_as_two_layers_whose_waves_the_air_flies
 1 a_frame_is_a_machines_stall_only_when_the_machine_took_most_of_it_and_a_quarter_second_or_more
 1 a_frame_loop_back_from_an_hour_away_flies_four_seconds_on_a_server_and_a_fifth_alone
@@ -437,6 +441,7 @@
 1 a_geoid_grid_interpolates_bilinearly_across_the_date_line_and_to_both_poles
 1 a_geotiff_in_every_layout_the_reader_takes_reads_back_every_sample
 1 a_geotiff_the_reader_does_not_take_is_refused_saying_why
+1 a_get_follows_every_kind_of_redirect_to_the_file_and_reads_its_headers
 1 a_given_state_of_none_to_say_is_heard_as_none
 1 a_given_states_every_number_is_read_exactly_or_refused
 8 a_glide_with_the_engine_stopped_holds_its_airspeed_on_the_elevator_along_its_route
@@ -1210,7 +1215,6 @@
 4 an_f35bs_pitch_law_told_by_the_servers_word_is_put_on_her_prediction_which_then_flies_the_servers
 2 an_http_error_status_is_a_response_and_a_failed_request_is_an_error
 2 an_https_get_fetches_a_pinned_file_byte_for_byte
-1 a_get_follows_every_kind_of_redirect_to_the_file_and_reads_its_headers
 3 an_input_frame_arrives_exactly_when_a_packet_carrying_it_arrives
 1 an_input_heard_while_the_server_owes_steps_is_flown_from_the_step_due_when_it_came
 1 an_input_packet_that_arrives_twice_hands_up_nothing_the_second_time
@@ -1594,7 +1598,6 @@
 1 no_more_than_four_seconds_of_unacknowledged_inputs_are_held
 36 no_runway_in_the_world_is_pulled_off_its_line_beyond_a_bound
 1 no_single_byte_changed_anywhere_in_a_datagram_can_break_the_reader
-# 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
 25 on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea
 110 on_a_wet_runway_with_its_braking_held_the_wet_side_grip_alone_makes_every_jet_slide_faster_across_her_heading
 126 on_level_terrain_a_start_at_rest_is_tilted_not_at_all
@@ -1963,6 +1966,7 @@
 120 the_client_with_the_window_taking_back_a_short_s23_whose_flaps_are_moving_begins_her_prediction_with_them_where_the_servers_are
 128 the_client_with_the_window_taking_back_its_f35b_converting_across_a_500_ms_round_trip_predicts_her_pitch
 127 the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
+127 the_client_with_the_window_taking_back_its_f35b_converting_hears_four_updates_at_once_and_begins_on_her_law
 67 the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps_out_begins_her_prediction_with_them_where_the_servers_are
 72 the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_flies_its_test_pilot_on_her_gear_lever_not_its_own
 71 the_client_with_the_window_taking_over_an_ais_learjet_retracting_her_gear_sends_her_every_lever_first_not_its_own_sticks
@@ -2577,7 +2581,6 @@
 1 the_window_client_joining_while_the_servers_stations_change_flies_the_servers_air
 1 the_windows_join_takes_her_levers_only_from_an_answer_to_an_asking_it_sent
 1 the_wire_puts_the_least_significant_byte_first
-# 2027-01-01: thermals_rise_only_from_land_and_across_the_coast_the_air_steps_nothing measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
 16 thermals_rise_only_from_land_and_across_the_coast_the_air_steps_nothing
 1 three_seconds_of_unacknowledged_inputs_are_held
 1 through_a_gap_without_a_word_a_paced_client_flies_at_the_pace_its_loop_has_learnt
@@ -2607,7 +2610,6 @@
 473 two_going_around_together_the_slowest_the_c172p_and_the_fastest_each_behind_the_slowest_are_kept_apart_and_both_land
 1 two_handshakes_with_the_same_keys_give_different_sessions
 1 two_honest_ends_complete_the_handshake_and_agree_on_their_keys
-# 2027-01-01: two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ridge_and_none_upwind measured: #606's draft run 53037518546
 4 two_layers_trap_lee_waves_at_scorers_wavelength_downwind_of_a_ridge_and_none_upwind
 92 two_planned_aircraft_wrecked_together_on_one_runway_fly_again_one_after_the_other
 48 two_players_joining_before_a_planned_ai_aircraft_takes_off_each_get_a_layer_of_their_own_and_neither_is_wrecked

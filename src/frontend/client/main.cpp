@@ -259,6 +259,9 @@ struct Options {
     // For a test (`--test-levers-read-late MS`): at joining, nothing read
     // until MS after her levers were first asked (Online::levers_read_late).
     int levers_read_late_ms = 0;
+    // For a test (`--test-law-words-together N`): told a law flying its
+    // aircraft, N updates heard in one pass (Online::law_words_together).
+    std::size_t law_words_together = 0;
     // For a test (`--test-copilot-wait S`): how long of the flight past its
     // tick the shot waits for its copilot's route to be flown, 300 s unless
     // said - a test whose copilot's clock is cut off waits no five minutes
@@ -558,6 +561,9 @@ void usage(std::FILE* out) {
         "                answer to asking them were lost\n"
         "  --test-levers-unsaid-asks N  for a test: take an update's word on her\n"
         "                levers only once they are asked N times\n"
+        "  --test-law-words-together N  for a test: told the law flying its\n"
+        "                aircraft, hear the next N updates in one pass, 2 to 20,\n"
+        "                as a machine with a slow frame does\n"
         "  --test-levers-read-late MS  for a test: at joining, read nothing until\n"
         "                MS milliseconds after her levers were first asked, as a\n"
         "                machine busy as it joins reads them late\n"
@@ -1176,6 +1182,11 @@ static int run_program(int argc, char** argv) {
             const auto ms = parse_integer(args[++i]);
             ok = ms && *ms > 0 && *ms <= 1000;
             o.levers_read_late_ms = ok ? static_cast<int>(*ms) : 0;
+        } else if (a == "--test-law-words-together" && has_value) {
+            // 2 to 20, or refused: one word is what is heard anyway.
+            const auto words = parse_integer(args[++i]);
+            ok = words && *words >= 2 && *words <= 20;
+            o.law_words_together = ok ? static_cast<std::size_t>(*words) : 0U;
         } else if (a == "--test-copilot-wait" && has_value) {
             // 1 to 300 s, or refused: a word read as nought waited for
             // nothing, and a copilot's test would pass on its first frame.
@@ -1823,6 +1834,9 @@ static int run_program(int argc, char** argv) {
             }
             if (o.given_unsaid) {
                 online->given_unsaid();
+            }
+            if (o.law_words_together > 0) {
+                online->law_words_together(o.law_words_together);
             }
             if (o.levers_read_late_ms > 0) {
                 online->levers_read_late(static_cast<double>(o.levers_read_late_ms) / 1000.0);

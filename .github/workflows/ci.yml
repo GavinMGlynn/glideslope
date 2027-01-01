@@ -172,11 +172,15 @@ env:
 #     work a night's way on Windows, over 33.75 (run 46984394714).
 #     windows-clang went from 6 to 7 on 2026-12-03: each of 6 held 33.8
 #     minutes of work a night's way, over 33.75 (train #487, run 47008659778).
+#     And from 7 to 8 on 2027-01-02: 30 tests measured that its table lacked,
+#     each of 7 held 33.9 a night's way (#614's run 53182995262).
 #     Linux debug went from 15 to 18 on 2026-12-31: two of its shards were
 #     cut off at 60 on runners 1.40 and 1.42 times slower than its table
 #     (#599's run 52733079865, #601's 52896174302). Its table measured again,
 #     each test its longest of 21 runs, the pull requests' tests came to 1.39
 #     times what they had, and each of 15 held 53.8 minutes of work, over 45.
+#     From 18 to 19 on 2027-01-02: one more long test, and each of 18 held
+#     45.1 a night's way, over 45.
 #   - Build and test are separate steps, so each one's time is in plain view.
 #
 # A shard cannot finish sooner than its longest test, which is why no test may
@@ -335,24 +339,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-debug, shard: 1, of: 18 }
-          - { preset: linux-debug, shard: 2, of: 18 }
-          - { preset: linux-debug, shard: 3, of: 18 }
-          - { preset: linux-debug, shard: 4, of: 18 }
-          - { preset: linux-debug, shard: 5, of: 18 }
-          - { preset: linux-debug, shard: 6, of: 18 }
-          - { preset: linux-debug, shard: 7, of: 18 }
-          - { preset: linux-debug, shard: 8, of: 18 }
-          - { preset: linux-debug, shard: 9, of: 18 }
-          - { preset: linux-debug, shard: 10, of: 18 }
-          - { preset: linux-debug, shard: 11, of: 18 }
-          - { preset: linux-debug, shard: 12, of: 18 }
-          - { preset: linux-debug, shard: 13, of: 18 }
-          - { preset: linux-debug, shard: 14, of: 18 }
-          - { preset: linux-debug, shard: 15, of: 18 }
-          - { preset: linux-debug, shard: 16, of: 18 }
-          - { preset: linux-debug, shard: 17, of: 18 }
-          - { preset: linux-debug, shard: 18, of: 18 }
+          - { preset: linux-debug, shard: 1, of: 19 }
+          - { preset: linux-debug, shard: 2, of: 19 }
+          - { preset: linux-debug, shard: 3, of: 19 }
+          - { preset: linux-debug, shard: 4, of: 19 }
+          - { preset: linux-debug, shard: 5, of: 19 }
+          - { preset: linux-debug, shard: 6, of: 19 }
+          - { preset: linux-debug, shard: 7, of: 19 }
+          - { preset: linux-debug, shard: 8, of: 19 }
+          - { preset: linux-debug, shard: 9, of: 19 }
+          - { preset: linux-debug, shard: 10, of: 19 }
+          - { preset: linux-debug, shard: 11, of: 19 }
+          - { preset: linux-debug, shard: 12, of: 19 }
+          - { preset: linux-debug, shard: 13, of: 19 }
+          - { preset: linux-debug, shard: 14, of: 19 }
+          - { preset: linux-debug, shard: 15, of: 19 }
+          - { preset: linux-debug, shard: 16, of: 19 }
+          - { preset: linux-debug, shard: 17, of: 19 }
+          - { preset: linux-debug, shard: 18, of: 19 }
+          - { preset: linux-debug, shard: 19, of: 19 }
     env:
       CXX: g++-14
       CC: gcc-14
@@ -1340,13 +1345,14 @@ jobs:
           - { preset: windows-release, shard: 6, of: 8 }
           - { preset: windows-release, shard: 7, of: 8 }
           - { preset: windows-release, shard: 8, of: 8 }
-          - { preset: windows-clang, shard: 1, of: 7 }
-          - { preset: windows-clang, shard: 2, of: 7 }
-          - { preset: windows-clang, shard: 3, of: 7 }
-          - { preset: windows-clang, shard: 4, of: 7 }
-          - { preset: windows-clang, shard: 5, of: 7 }
-          - { preset: windows-clang, shard: 6, of: 7 }
-          - { preset: windows-clang, shard: 7, of: 7 }
+          - { preset: windows-clang, shard: 1, of: 8 }
+          - { preset: windows-clang, shard: 2, of: 8 }
+          - { preset: windows-clang, shard: 3, of: 8 }
+          - { preset: windows-clang, shard: 4, of: 8 }
+          - { preset: windows-clang, shard: 5, of: 8 }
+          - { preset: windows-clang, shard: 6, of: 8 }
+          - { preset: windows-clang, shard: 7, of: 8 }
+          - { preset: windows-clang, shard: 8, of: 8 }
     env:
       SDL_LOGGING: gpu=debug
     steps:

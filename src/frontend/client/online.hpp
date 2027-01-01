@@ -258,6 +258,10 @@ public:
     // as from a server that could not write or queue hers: her levers are
     // then known only when asked.
     void given_unsaid() { given_unsaid_ = true; }
+    // **For a test, `n` updates heard in one pass once a law flying its
+    // aircraft is told** (`--test-law-words-together N`), as a slow frame
+    // hears them: held from the law's telling until there are as many.
+    void law_words_together(std::size_t n) { law_words_together_ = n; }
     // **For a test, nothing read at joining until `s` after her levers were
     // first asked** (`--test-levers-read-late MS`), as a machine busy as it
     // joins reads them: her levers' round trip at joining is that much long.
@@ -761,6 +765,7 @@ private:
     unsigned levers_unsaid_asks_ = 0;
     bool given_unsaid_ = false;
     double levers_read_late_s_ = 0.0;
+    std::size_t law_words_together_ = 0;
     bool test_pilot_ = false;
     std::optional<double> test_pilot_gear_;
     // The newest update's time on the session's clock, and the old

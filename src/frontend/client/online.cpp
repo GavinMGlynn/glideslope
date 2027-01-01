@@ -341,6 +341,32 @@ void Online::hear(Flight& flight) {
             arrived_.clear();
         }
         noticed();
+        // For a test, her law told and its words held until there are
+        // enough to be heard together (`law_words_together`).
+        if (law_words_together_ > 0 && mine_ != net::no_aircraft && fresh_law(mine_)) {
+            // **Only the updates that could begin her**: her own, a person
+            // flying her, since her law's step. One of the AI's before it
+            // counted would leave one alone to begin her, as ever.
+            const double told_at_s = fresh_law(mine_)->simulation_time_s;
+            const auto hers = static_cast<std::size_t>(std::count_if(
+                arrived_.begin(), arrived_.end(), [&](const net::StatePacket& state) {
+                    return state.yours && state.your_aircraft == mine_ &&
+                           state.simulation_time_s >= told_at_s &&
+                           net::stovl_height_asked(*state.yours) &&
+                           std::any_of(state.aircraft.begin(), state.aircraft.end(),
+                                       [&](const net::AircraftState& a) {
+                                           return a.index == mine_ &&
+                                                  a.controller == net::Controller::person;
+                                       });
+                }));
+            if (hers < law_words_together_) {
+                return;
+            }
+            std::printf("glideslope: %zu updates of hers heard in one pass, her law told\n",
+                        hers);
+            std::fflush(stdout);
+            law_words_together_ = 0;
+        }
         for (const net::StatePacket& state : arrived_) {
             heard(state, arrived_s_, flight);
         }
@@ -974,6 +1000,14 @@ void Online::heard(const net::StatePacket& state, double local_s, Flight& flight
             // The AI's: drawn from the updates, below, and not predicted.
             reconciled_s_ = state.simulation_time_s;
             let_go_own_word();
+        } else if (own_word_ && own_word_->law && !fresh_law(mine_)) {
+            // **Begun from her law already, by a word heard in this pass**:
+            // kept. Her law is told once, so a newer word of the same pass
+            // has none to begin her with, and letting hers go for it left
+            // her never begun again - predicted from where she was handed
+            // over, kilometres behind (docs/status/
+            // 2027-01-02-taken-back-on-a-law-a-slow-frame-loses-it-no-more.md).
+            reconciled_s_ = state.simulation_time_s;
         } else if ((!reconciled_s_ || resuming_ || own_word_) &&
                    net::stovl_height_asked(*state.yours) && !fresh_law(mine_)) {
             // **Taken back with a law flying her**: not predicted until the

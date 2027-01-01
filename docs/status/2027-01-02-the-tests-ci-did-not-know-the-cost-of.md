@@ -15,10 +15,16 @@ slow as the runner that was cut off, is 42.6. `macos-debug.known` is made
 again, all 2,582 tests of the build, none awaiting measurement. The other tables have the tests they
 lacked, 15 to 30 each.
 
+**Windows clang is at eight shards, from seven.** With its 30 tests measured,
+each of seven held 33.9 of the 33.75 minutes on a Windows machine, which
+registers more tests than the Linux build these were first checked on (#614's
+run 53182995262).
+
 **Linux debug's table is as it was.** It holds each test's longest of 21 runs,
 against slow runners (2026-12-31), and three runs would have lowered it. Its
-nightly shards are at 44.9 of the 45 minutes the sizing allows, so the next
-long test there needs a nineteenth shard.
+nightly shards were at 44.9 of the 45 minutes the sizing allows, and the test
+of her law lost by a slow frame, landed with this, took them to 45.1: it is
+at nineteen shards, from eighteen.
 
 ## Verification
 

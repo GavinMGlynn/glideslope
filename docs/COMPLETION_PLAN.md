@@ -2859,6 +2859,11 @@ What the client with the window does that the command-line client does, and what
       without its fix.* Done 2026-12-09: traced in one flight of 400, her
       autopilot's throttle choice went one way on the server and the other on
       her client; every update now tells it (protocol 32). 0.01 degree.
+- [x] **Taken back converting, the window client on a slow frame never began
+      on her law** (found 2027-01-02, main's run 53181987928): two updates
+      heard together lost it, and she was drawn 5 km out. *Verification: four
+      updates heard at once, she begins on her law; seen red without the
+      fix.* Done 2027-01-02.
 - [x] **The windowed client, taking an F-35B over on a law, flies none of the
       steps since it** (found 2026-12-08): only a take-back does.
       *Verification: taking over an AI's F-35B converting, the steps since are
@@ -3124,9 +3129,7 @@ The pipeline: its length, its caches and what it costs a pull request.
       its limit for a week of runs on main and pull requests.* Measured
       2026-12-31, each test its longest of 21 runs (1.39 times the old
       total), and Linux debug at 18 shards, the nightly's repeats at 13.
-      Owed: the week, from 2026-12-31. The nightly's Linux shards are at
-      44.9 of the 45 minutes their sizing allows: the next long test needs
-      another shard.
+      Owed: the week, from 2026-12-31. At 19 shards since 2027-01-02.
 
 ---
 
