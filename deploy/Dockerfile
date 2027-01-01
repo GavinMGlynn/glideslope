@@ -24,9 +24,15 @@
 # come; Rocky 9's CMake, 3.26, was not, which nobody knew until CI first built
 # this image. libsodium is in EPEL, and ninja in CRB. A mirror under 100 kB/s
 # for 30 seconds is left for the next, as in CI's Rocky jobs (ci.yml says why).
+# And where Rocky's mirror list gives no mirror at all, Rocky's own host is
+# asked instead: on 2027-01-01 it answered every Rocky 10 repository "FAILED
+# TO CONSTRUCT FALLBACK" with no URL, and dnf could not start. The packages'
+# signatures are checked either way.
 FROM rockylinux/rockylinux:10 AS build
 
 RUN printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf \
+ && { dnf -q --repo=baseos makecache || sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
+        -e 's|^#baseurl=http://dl|baseurl=https://dl|' /etc/yum.repos.d/rocky*.repo; } \
  && dnf install -y --setopt=install_weak_deps=False dnf-plugins-core epel-release \
  && dnf config-manager --set-enabled crb \
  && dnf install -y --allowerasing --setopt=install_weak_deps=False \
@@ -51,6 +57,8 @@ FROM rockylinux/rockylinux:10
 # conflicts with the full libcurl; dnf may swap one for the other. And
 # shadow-utils, for useradd, which the minimal image has not got.
 RUN printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf \
+ && { dnf -q --repo=baseos makecache || sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
+        -e 's|^#baseurl=http://dl|baseurl=https://dl|' /etc/yum.repos.d/rocky*.repo; } \
  && dnf install -y --setopt=install_weak_deps=False epel-release \
  && dnf install -y --allowerasing --setopt=install_weak_deps=False \
         libsodium sqlite-libs libcurl shadow-utils \

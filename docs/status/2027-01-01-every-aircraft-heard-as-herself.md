@@ -1,9 +1,5 @@
 # Every aircraft heard as herself (2027-01-01)
 
-**The item stays open**: five directories' recordings ship on FGAddon's
-project-wide GPL, as their models do, and that is the owner's to confirm
-(below, Not shown).
-
 Phase 15's "Every aircraft heard as herself". Every sound the window client
 made was synthesised: a fundamental and three harmonics for an engine, a
 sine for a motor, noise for the wind. Now every sound is a recording,
@@ -139,11 +135,10 @@ FlightGear sound file that plays it there plays it. The synthesiser is gone.
 
 ## Not shown
 
-- **The licence footing of five directories' recordings is the owner's to
-  confirm**: the A380's, F-15's, F-22A's, Mosquito's and Short Empire's.
-  They have no licence file and ship on FGAddon's project-wide GPL
-  requirement, as their models do on the owner's decision of 2026-09-20.
-  That decision was made for the models.
+- **Five directories' recordings have no licence file of their own**: the
+  A380's, F-15's, F-22A's, Mosquito's and Short Empire's. They ship on
+  FGAddon's project-wide GPL requirement, as their models do, on the owner's
+  decision of 2027-01-01.
 - FGData and most directories are GPL-2.0, in a GPL-3.0-or-later
   repository, as the visual models already are.
 - No engine start, shut-down, afterburner or reverser is heard. The mix is
