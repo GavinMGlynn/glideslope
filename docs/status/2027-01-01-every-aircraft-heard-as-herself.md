@@ -1,5 +1,9 @@
 # Every aircraft heard as herself (2027-01-01)
 
+**The item stays open**: five directories' recordings ship on FGAddon's
+project-wide GPL, as their models do, and that is the owner's to confirm
+(below, Not shown).
+
 Phase 15's "Every aircraft heard as herself". Every sound the window client
 made was synthesised: a fundamental and three harmonics for an engine, a
 sine for a motor, noise for the wind. Now every sound is a recording,
@@ -26,10 +30,15 @@ FlightGear sound file that plays it there plays it. The synthesiser is gone.
   - Each line gives a role, a recording, and how its pitch and its volume
     follow her drive (RPM or N1), its logarithm, her throttle, her
     airspeed, her sink, or nothing.
-  - The figures are FlightGear's, reckoned as SimGear reckons them: the
+  - The figures are FlightGear's, reckoned as SimGear reckons a pitch: the
     factor times the figure, held between a least and a most (none where
     the most is 0), then added to the offset, or taken from it for a factor
     below 0. The offset is 1 where a file gives none, or misspells it.
+  - A volume is reckoned the same and then held to at most 1, as SimGear
+    holds it. A volume's factor below 0 is a fade of this project's:
+    SimGear adds such a factor to the offset. The c172p's idle, the
+    Mosquito's cross-fade and the B-2's fan use one, each saying so; in
+    FlightGear the B-2's fan stays at full.
   - Every pitch is held between 0.01 and 2, as SimGear's sample holds it.
     That is why the Falcon 50's `running.wav` plays at 2: her file's
     `1 + 0.2 × N1` can never be below it.
@@ -72,17 +81,22 @@ FlightGear sound file that plays it there plays it. The synthesiser is gone.
   is heard at 220.5, 441 and 661.5 Hz within a bin at 1,000, 2,000 and 3,000
   RPM.
 - `a_rule_is_reckoned_as_simgear_reckons_it_in_every_case_a_set_uses`: ten
-  cases worked by hand, plus the log figure and the pitch's hold at 0.01
-  and 2.
+  cases worked by hand, a pitch's as SimGear reckons it and a volume's fade
+  as this project's; the log figure; the pitch's hold at 0.01 and 2; and a
+  volume past 1 held at 1.
 - `every_recording_is_committed_as_fetched_pinned_and_played_by_a_set`:
   - All 28 are as pinned.
   - None is there unpinned.
   - Every one a set names is pinned.
   - Every pinned one is played by some set.
+- `a_touchdown_is_heard_from_its_first_sample_at_its_own_pitch_and_loudness`:
+  the 256 frames from the step she touches are her touchdown recording's
+  first 256 samples, to a part in a million.
 - `a_wav_of_every_kind_the_recordings_are_reads_back_its_samples`:
   - 8- and 16-bit, one and two channels, past a padded LIST chunk.
   - Six kinds refused.
   - Every cut before the samples refused.
+  - A data chunk longer than its file read to the file's end.
 - The sound tests that were there still hold their claims on the recordings:
   - silent with engines stopped, heard idling;
   - every event heard from its step, a tenth of the rest at least;
@@ -99,7 +113,9 @@ FlightGear sound file that plays it there plays it. The synthesiser is gone.
 
   | Bug | Test that failed |
   | --- | --- |
-  | a negative factor added, not taken | a rule is reckoned as SimGear reckons it |
+  | a negative factor added, not taken | a rule is reckoned as SimGear reckons it (a pitch's) |
+  | a volume past 1 not held | a rule is reckoned as SimGear reckons it |
+  | the touchdown begun at pitch 0 | a touchdown is heard from its first sample...: 1 of 256 frames |
   | a most of 0 taken as a most | a rule is reckoned as SimGear reckons it |
   | the recording's rate left out of the step | a recording's tone is heard at its own pitch...: 0 of 3 |
   | 8-bit samples read unsigned as signed | a WAV of every kind...: 8-bit samples |

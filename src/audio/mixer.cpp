@@ -26,8 +26,11 @@ void Mixer::hear(const Heard& heard) {
             f.sink_fps = heard.sink_fps;
             f.airspeed_kts = heard.airspeed_kts;
             touchdown_volume_ = own_.touchdown.volume_at(f);
+            // From its start, at its pitch and loudness at once: a voice
+            // first played rises to neither.
             touchdown_voice_ = Voice{};
             touchdown_voice_.started = true;
+            touchdown_voice_.pitch = own_.touchdown.pitch_at(f);
             touchdown_voice_.volume = touchdown_volume_;
             ++touchdowns_;
         }

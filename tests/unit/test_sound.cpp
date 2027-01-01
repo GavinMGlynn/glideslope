@@ -1036,6 +1036,12 @@ GLIDESLOPE_TEST(a_wav_of_every_kind_the_recordings_are_reads_back_its_samples) {
         }
     }
     check(cuts == 44, "every cut before its samples refused: " + std::to_string(cuts) + " of 44");
+    // A data chunk saying more than the file holds, as a writer cut short
+    // leaves it, is read as far as the file goes.
+    Bytes long_data = wav(1, 1, 16, {0x00, 0x80, 0x00, 0x40}, false);
+    long_data[40] = 200; // the data chunk's size
+    check(read_wav(long_data).samples == std::vector<float>{-1.0f, 0.5f},
+          "a data chunk longer than its file read to the file's end");
 }
 
 // **Every recording is committed as it was fetched, and played**: each file
@@ -1125,7 +1131,7 @@ GLIDESLOPE_TEST(a_rule_is_reckoned_as_simgear_reckons_it_in_every_case_a_set_use
         {"held up to its least", {By::drive, 0.000294118, 0.205882353, 0.5, 0.95}, 600.0, 0.205882353 + 0.5},
         {"held down to its most", {By::drive, 0.000294118, 0.205882353, 0.5, 0.95}, 5000.0, 0.205882353 + 0.95},
         {"no most where it is 0", {By::drive, 0.05, 1.0, 0, 0}, 100.0, 6.0},
-        {"a factor below 0 taken from the offset", {By::drive, -0.008, 1.0, 0, 0.6}, 50.0, 0.6},
+        {"a pitch's factor below 0 taken from the offset", {By::drive, -0.008, 1.0, 0, 0.6}, 50.0, 0.6},
         {"... and its most held before it is taken", {By::drive, -0.008, 1.0, 0, 0.6}, 100.0, 0.4},
         {"a fade's least", {By::drive, -0.0025, 2.75, 1.75, 2.75}, 500.0, 1.0},
         {"a fade's middle", {By::drive, -0.0025, 2.75, 1.75, 2.75}, 900.0, 0.5},
@@ -1150,9 +1156,60 @@ GLIDESLOPE_TEST(a_rule_is_reckoned_as_simgear_reckons_it_in_every_case_a_set_use
     const bool high_ok = layer.pitch_at(f) == 2.0;
     layer.pitch = {By::drive, 0.0, 0.0, 0, 0};
     const bool low_ok = layer.pitch_at(f) == 0.01;
+    // A volume past 1 held at 1, as SimGear holds it: the c172p's flap
+    // motor's 1.8.
+    layer.volume = {By::one, 1.8, 0.0, 0, 0};
+    const bool volume_ok = layer.volume_at(f) == 1.0;
     std::printf("  a log figure %s, a pitch past 2 %s, one under 0.01 %s\n", log_ok ? "right" : "WRONG",
                 high_ok ? "held" : "NOT HELD", low_ok ? "held" : "NOT HELD");
-    check(right == cases.size() && log_ok && high_ok && low_ok,
+    std::printf("  a volume past 1 %s\n", volume_ok ? "held" : "NOT HELD");
+    check(right == cases.size() && log_ok && high_ok && low_ok && volume_ok,
           std::to_string(right) + " of " + std::to_string(cases.size()) +
               " rules reckoned as SimGear does, and the log figure and pitch held");
+}
+
+// **A touchdown is heard from its first sample at its own pitch and
+// loudness**: a set whose touchdown is a recording at the mix's own rate,
+// pitched 1 and as loud as 1, the rest of it silent, is heard touching down
+// after a second off the surface; the 256 frames mixed from that step are
+// the recording's first 256 samples, times the mix's gain and the middle's
+// pan, to a part in a million - not risen to from nothing.
+GLIDESLOPE_TEST(a_touchdown_is_heard_from_its_first_sample_at_its_own_pitch_and_loudness) {
+    glideslope::audio::Recording r;
+    r.rate = glideslope::audio::mix_rate;
+    for (int i = 0; i < 4096; ++i) {
+        r.samples.push_back(static_cast<float>(0.5 * std::sin(0.05 * i) + 0.3 * std::cos(0.013 * i)));
+    }
+    const auto recording = std::make_shared<const glideslope::audio::Recording>(r);
+    const auto silent = std::make_shared<const glideslope::audio::Recording>(
+        glideslope::audio::Recording{glideslope::audio::mix_rate, std::vector<float>(64, 0.0f)});
+    const SoundSet set = glideslope::audio::parse_sound_set(
+        "thump",
+        "kind piston\n"
+        "engine silent.wav pitch one 0 1 0 0 volume one 0 0 0 0\n"
+        "wind silent.wav pitch one 0 1 0 0 volume one 0 0 0 0\n"
+        "touchdown thump.wav pitch one 0 1 0 0 volume one 1 0 0 0\n"
+        "stall-warning silent.wav pitch one 0 1 0 0 volume one 0 0 0 0\n"
+        "heard-as-other 2000\n",
+        [&](const std::string& file) { return file == "thump.wav" ? recording : silent; });
+    Mixer mixer(set, glideslope::audio::mix_rate);
+    std::vector<float> out(2 * 1024);
+    Heard h;
+    h.on_surface = false;
+    mixer.hear(h);
+    for (int i = 0; i < glideslope::audio::mix_rate / 1024 + 1; ++i) {
+        mixer.mix(out.data(), 1024); // over a second off the surface
+    }
+    h.on_surface = true;
+    h.sink_fps = 5.0;
+    mixer.hear(h);
+    check(mixer.touchdowns() == 1, "the touchdown is heard");
+    mixer.mix(out.data(), 256);
+    const double scale = Mixer::mix_gain * std::sqrt(0.5);
+    std::size_t same = 0;
+    for (std::size_t i = 0; i < 256; ++i) {
+        const double want = scale * static_cast<double>(r.samples[i]);
+        same += std::abs(static_cast<double>(out[2 * i]) - want) < 1e-6 ? 1u : 0u;
+    }
+    check(same == 256, std::to_string(same) + " of 256 frames the recording's own");
 }
