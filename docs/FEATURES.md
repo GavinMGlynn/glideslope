@@ -58,20 +58,18 @@ the controls to an AI pilot whenever you like, then take them back.
   shear, and on a gusty day the gusts the report gives are the gusts you fly
   in. When an airfield reports wind shear, it is there.
 
-- **Hazardous air.** `WANTED`
+- **Hazardous air.** `DONE`
   Air that rises and sinks where the weather and the ground say it should:
   thermals over sunlit ground, waves and rotor in the lee of a ridge, and the
   microburst on short final that a pilot has to fly out of.
-  *Not yet:* thermals rise over the sea as strongly as over a sunlit field,
-  and the air behind a ridge has no rotor and no waves trapped beneath a
-  stable layer.
+  *Not yet:* the waves trapped beneath a stable layer have no rotor beneath
+  them.
 
-- **Weather you can see.** `WANTED`
+- **Weather you can see.** `DONE`
   Cloud, rain and haze from the same reports, drawn where they are, so you
-  break out of cloud at the base the report gives.
-  *Not yet:* cloud is a flat sheet, not a volume, and does not drift with the
-  wind; a storm cloud is no tower; the sky jumps rather than blends when a new
-  report arrives; and rain falls only close by.
+  break out of cloud at the base the report gives: cloud that drifts with its
+  wind and has depth, storm clouds that tower into an anvil, a sky that blends
+  as a new report arrives, and rain out to the visibility.
 
 - **A choice of aircraft.** `CORE`
   Chosen at the start of a flight, from a Piper Cub to an A380: light aircraft
@@ -89,10 +87,9 @@ the controls to an AI pilot whenever you like, then take them back.
   Proper flight controls on every platform, not only a keyboard. F1 shows
   every key and button and what it does.
 
-- **A head-up display.** `CORE`
-  Airspeed, altitude, heading, vertical speed and attitude at a glance.
-  *Not yet:* the HUD's horizon line does not lie on the horizon drawn behind
-  it.
+- **A head-up display.** `DONE`
+  Airspeed, altitude, heading, vertical speed and attitude at a glance, its
+  horizon line on the horizon drawn behind it.
 
 - **Views of the aircraft.** `DONE`
   Fly from the cockpit, or step outside and watch the aircraft from ahead,
@@ -215,11 +212,10 @@ the controls to an AI pilot whenever you like, then take them back.
 - **Pilots that learned to fly.** `CANDIDATE`
   AI trained to land or fly aerobatics rather than programmed to. A stretch
   goal.
-  In a session, a Cessna 172 or 182 on final can be handed to its learnt
-  landing (L) two miles out, lined up and at its approach speed with full
-  flap.
-  *Not yet:* the Piper PA-28 and the Cub have no learnt landing, the 182's
-  drifts off the centreline in a strong wind from ahead, the server's own AI
+  In a session, any light aircraft - a Cessna 172 or 182, a Piper PA-28 or
+  the Cub - on final can be handed to its learnt landing (L) two miles out,
+  lined up and at its approach speed with full flap.
+  *Not yet:* the 182's drifts off the centreline in a strong wind from ahead, the server's own AI
   aircraft never use it, and from the keyboard the flaps cannot be set.
   What is learnt is the last 35 ft of the landing; the approach above it is
   flown by the autopilot.
@@ -277,8 +273,8 @@ the controls to an AI pilot whenever you like, then take them back.
 - **A Mac download that opens without a warning.** `WANTED`
   Signed and notarised, so macOS does not refuse to open it.
 
-- **One Linux download for every distribution.** `WANTED`
-  An AppImage or Flatpak rather than a build per distribution.
+- **One Linux download for every distribution.** `DONE`
+  One AppImage file, rather than a build per distribution.
 
 ---
 
