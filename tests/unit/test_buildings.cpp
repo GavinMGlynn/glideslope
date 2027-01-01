@@ -596,10 +596,15 @@ GLIDESLOPE_TEST(a_building_across_a_tile_edge_is_had_in_halves_that_make_its_who
     // as each tile's own grid says it, with its buffer past the edge.
     const std::uint32_t x = 15073;
     const std::uint32_t y = 9831;
+    // About the ring's first point: at 151 degrees east the surveyor's
+    // formula of the places themselves cancels away a part in ten million
+    // of so small an area, past the test's part in a billion in a release
+    // build's rounding (CI run 53111160791).
     const auto area_deg = [](const world::Footprint& f) {
         Ring2 ring;
+        const auto& first = f.rings[0][0];
         for (const auto& p : f.rings[0]) {
-            ring.push_back({p[1], p[0]});
+            ring.push_back({p[1] - first[1], p[0] - first[0]});
         }
         return std::abs(world::signed_area(ring));
     };
@@ -669,6 +674,13 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
     set.push_back({"Sydney's building whose courtyard touches its outline",
                    {{{0.000, 0.000}, {-9.922, 1.984}, {-11.410, -4.961}, {-16.867, -3.969}, {-21.332, -26.292}, {-3.473, -29.765}, {-5.953, -42.663}, {-19.843, -39.687}, {-18.851, -35.222}, {-44.647, -29.765}, {-44.151, -28.277}, {-50.104, -26.788}, {-48.616, -19.347}, {-33.734, -22.324}, {-29.269, -1.984}, {-32.741, -0.992}, {-31.749, 3.969}, {-27.285, 3.473}, {-26.292, 7.937}, {-20.835, 6.945}, {-16.371, 29.765}, {-4.465, 27.285}, {-7.441, 11.906}, {1.984, 9.922}},
                     {{-15.379, 2.976}, {-9.922, 1.984}, {-9.426, 4.465}, {-14.882, 5.457}}}});
+    // The building over Sydney (-33.9063835,151.2387747) whose roof had ears
+    // forced on CI's macOS alone (run 53111160791): two courtyards, in
+    // metres east and north of its first point.
+    set.push_back({"Sydney's building of two courtyards macOS forced ears on",
+                   {{{0, 0}, {-8.4574958159467801, -56.995996281129351}, {-29.62275726209803, -56.995996281129351}, {-20.320372742488509, 3.4693325648268569}, {-79.794634427820739, 12.390479273157666}, {-70.873495175020906, 73.84749559919527}, {52.039978974665701, 55.509473259012339}, {42.623220874488098, -6.443042828929606}},
+                    {{8.9211392527998346, 43.118937684961622}, {5.4518073211554539, 20.816014420638851}, {24.780942368888429, 17.842295278619531}, {25.276561216266195, 19.824774603014532}, {26.763417758399502, 19.824774603014532}, {30.232749690043882, 42.127695537121497}, {28.745893147910575, 42.623316598385941}, {28.250274300532809, 40.14521155466781}},
+                    {{-56.500548601065617, 51.048878588434548}, {-54.022454364176774, 50.553257088178327}, {-56.99616744844338, 31.719659244585614}, {-59.474261685332223, 32.215279762449427}, {-59.969880532709993, 30.23279784918941}, {-56.99616744844338, 29.737177435734452}, {-57.49178629582115, 27.754696041354805}, {-56.004929753687847, 27.259075756828963}, {-56.004929753687847, 29.737177435734452}, {-18.833516200355206, 23.789734493637127}, {-18.833516200355206, 26.267835266083921}, {-16.355421963466362, 26.267835266083921}, {-12.886090031821983, 49.066392740859044}, {-15.364184268710826, 49.066392740859044}, {-15.859803116088594, 46.588286014734592}, {-52.535597822043464, 52.040121668044605}, {-52.039978974665701, 54.022608136536405}, {-53.526835516799004, 54.518229817926169}, {-54.022454364176774, 52.040121668044605}, {-56.500548601065617, 52.535743245816491}}}});
     set.push_back({"a hole whose rightmost point is level with a vertex",
                    {{{0, 0}, {10, 0}, {10, 5}, {12, 5}, {12, 10}, {0, 10}},
                     {{2, 4}, {2, 6}, {6, 5}}}});
@@ -678,6 +690,7 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
         for (std::size_t h = 1; h < rings.size(); ++h) {
             expected -= std::abs(world::signed_area(rings[h]));
         }
+        for (const bool jitter : {false, true}) {
         for (const bool flip : {false, true}) {
             for (std::size_t start = 0; start < rings[0].size(); ++start) {
                 std::vector<Ring2> turned = rings;
@@ -689,6 +702,21 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
                         std::reverse(r.begin(), r.end());
                     }
                 }
+                // And moved by a fraction of a nanometre, as another platform's
+                // rounding - a fused multiply-add, another libm - moves it:
+                // each vertex its own way, the same every run.
+                if (jitter) {
+                    std::uint64_t seed = 0x9e3779b97f4a7c15ull + start;
+                    for (Ring2& r : turned) {
+                        for (auto& p : r) {
+                            for (double& v : p) {
+                                seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+                                v += (static_cast<double>(seed >> 40) / 16777216.0 - 0.5) * 1e-10 *
+                                     std::max(1.0, std::abs(v));
+                            }
+                        }
+                    }
+                }
                 const world::Triangulated t = world::triangulate(turned);
                 Ring2 points;
                 for (const Ring2& r : turned) {
@@ -697,6 +725,7 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
                 bool anticlockwise = false;
                 const double area = area_of_triangles(points, t.triangles, anticlockwise);
                 const std::string at = name + (flip ? ", wound the other way" : "") +
+                                       (jitter ? ", moved a fraction of a nanometre" : "") +
                                        ", from vertex " + std::to_string(start);
                 check(t.forced == 0, at + ": no ear forced");
                 check(anticlockwise, at + ": every triangle anticlockwise");
@@ -706,12 +735,13 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
                 ++walked;
             }
         }
+        }
     }
     std::size_t expected_walk = 0;
     for (const auto& [name, rings] : set) {
-        expected_walk += 2 * rings[0].size();
+        expected_walk += 4 * rings[0].size();
     }
-    check(walked == expected_walk, "every start of every polygon, both ways, walked: " +
+    check(walked == expected_walk, "every start of every polygon, both ways, moved and not, walked: " +
                                        std::to_string(walked));
 }
 

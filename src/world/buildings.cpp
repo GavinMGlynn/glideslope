@@ -57,12 +57,29 @@ Ring clip_to_square(const Ring& ring, double extent) {
     return out;
 }
 
+// **Which way b lies from the line o to a**, anticlockwise positive - and 0
+// where it is within a part in a billion of the two lengths' product, so
+// that every platform reckons a point in line alike. Exactly, a point in
+// line on one compiler's arithmetic was a hair to one side on another's -
+// a multiply-add fused, another libm's cosine in the roof's plane - and an
+// ear forced there alone: on CI's macOS, three ears of one building over
+// Sydney that Linux cut true.
 double cross(const Point& o, const Point& a, const Point& b) {
-    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const double ax = a[0] - o[0];
+    const double ay = a[1] - o[1];
+    const double bx = b[0] - o[0];
+    const double by = b[1] - o[1];
+    const double c = ax * by - ay * bx;
+    return std::abs(c) <= 1e-9 * std::hypot(ax, ay) * std::hypot(bx, by) ? 0.0 : c;
 }
 
+// **Two points in one place**, to a part in a billion of where they are (and
+// a billionth of a metre near the origin): a point a footprint repeats, or a
+// bridge doubles, is the same point on every platform.
 bool same(const Point& a, const Point& b) {
-    return a[0] == b[0] && a[1] == b[1];
+    const double tolerance =
+        1e-9 * std::max({1.0, std::abs(a[0]), std::abs(a[1]), std::abs(b[0]), std::abs(b[1])});
+    return std::abs(a[0] - b[0]) <= tolerance && std::abs(a[1] - b[1]) <= tolerance;
 }
 
 // Whether p is in triangle abc, anticlockwise, or on its edges.
