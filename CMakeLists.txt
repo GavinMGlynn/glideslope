@@ -544,6 +544,10 @@ foreach(_copyright IN LISTS _vcpkg_copyrights)
             COMPONENT glideslope)
 endforeach()
 install(FILES LICENSE README.md DESTINATION . COMPONENT glideslope)
+# **Where every model, sound and figure is from, and its terms**, with the GNU
+# GPL version 2, which several of the aircraft's models and sounds are under;
+# version 3 is LICENSE. The Creative Commons ones are named by their URL there.
+install(FILES docs/ASSETS.md licenses/GPL-2.0.txt DESTINATION licenses COMPONENT glideslope)
 install(DIRECTORY "${GLIDESLOPE_DATA_DIR}/" DESTINATION data COMPONENT glideslope)
 foreach(_licence IN LISTS GLIDESLOPE_JSBSIM_LICENCES)
     string(REPLACE "=" ";" _pair "${_licence}")

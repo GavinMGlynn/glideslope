@@ -342,6 +342,9 @@ jobs:
           tar xzf "$file" -C "$RUNNER_TEMP/elsewhere"
           cd "$RUNNER_TEMP/elsewhere/glideslope-$version-macos-arm64"
           ls -la
+          for terms in LICENSE licenses/ASSETS.md licenses/GPL-2.0.txt licenses/JSBSim.txt; do
+            test -s "$terms" || { echo "::error::no $terms in the package"; exit 1; }
+          done
           otool -L glideslope_cli
           said=$(./glideslope_cli --version)
           echo "said: $said"
@@ -412,6 +415,9 @@ jobs:
           Expand-Archive $zip.FullName -DestinationPath $dest
           $exe = Join-Path $dest "glideslope-$version-windows-x64\glideslope_cli.exe"
           Get-ChildItem (Split-Path $exe)
+          foreach ($terms in 'LICENSE', 'licenses\ASSETS.md', 'licenses\GPL-2.0.txt', 'licenses\JSBSim.txt') {
+            if (-not (Test-Path (Join-Path (Split-Path $exe) $terms))) { throw "no $terms in the package" }
+          }
 
           $said = & $exe --version
           if ($LASTEXITCODE -ne 0) { throw "glideslope_cli exited $LASTEXITCODE" }
