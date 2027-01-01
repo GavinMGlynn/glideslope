@@ -5,11 +5,10 @@
 
 #include "platform/http.hpp"
 
-#include <mutex>
-
 #import <Foundation/Foundation.h>
 
 #include <cctype>
+#include <mutex>
 
 // **A POST follows no redirect** (http.hpp says why): asked whether to follow
 // one, this says no, and the redirect is the response.

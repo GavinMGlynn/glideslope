@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -766,31 +767,56 @@ private:
 
 } // namespace
 
-// **A GET after another to the same host goes over the connection the
-// first left open**, whichever thread asks: ten GETs of a server that keeps
-// its connections, five from one thread and then five from another, each
-// after the last has been answered, are all answered over one connection.
-// Made with a connection each, a cold start's ranged reads of the DEM paid a
-// new connection to the bucket every time
-// (docs/status/2027-01-01-a-cold-starts-dem-fetched-over-kept-connections.md).
-GLIDESLOPE_TEST(every_get_after_the_first_to_a_host_goes_over_the_connection_the_first_left_open) {
+// **A GET after another goes over the connection the last left open,
+// whichever thread asks, and GETs on several threads at once are each
+// answered whole**: of a server that keeps its connections, ten GETs - five
+// from one thread and then five from another - are answered over one
+// connection; and forty more - ten from each of four threads at once - are
+// each answered with the body asked for, over at most three more: four at
+// once, the first of them on the one already open. Made with a
+// connection each, a cold start's ranged reads of the DEM paid a new
+// connection to the bucket every time; and libcurl does not support one
+// pool of connections for threads asking at once, as Cesium Native's
+// workers do (docs/status/2027-01-01-a-cold-starts-dem-fetched-over-kept-
+// connections.md).
+GLIDESLOPE_TEST(every_get_after_another_goes_over_the_connection_it_left_and_threads_at_once_are_each_answered) {
     KeptConnectionServer server("kept");
+    std::mutex mutex;
     std::string wrong;
-    const auto five = [&] {
-        for (int i = 0; i < 5; ++i) {
+    const auto gets = [&](int n, const std::string& who) {
+        for (int i = 0; i < n; ++i) {
             HttpRequest request;
-            request.url = server.url("/block-" + std::to_string(i));
-            const HttpResponse r = http_get(request);
-            if (r.status != 200 || std::string(r.body.begin(), r.body.end()) != "kept") {
-                wrong += " a GET answered " + std::to_string(r.status);
+            request.url = server.url("/" + who + "-block-" + std::to_string(i));
+            try {
+                const HttpResponse r = http_get(request);
+                if (r.status != 200 || std::string(r.body.begin(), r.body.end()) != "kept") {
+                    const std::lock_guard lock(mutex);
+                    wrong += " " + who + " answered " + std::to_string(r.status);
+                }
+            } catch (const HttpError& e) {
+                const std::lock_guard lock(mutex);
+                wrong += std::string(" ") + e.what();
             }
         }
     };
-    std::thread(five).join();
-    std::thread(five).join();
-    std::printf("  %d answered over %d connections\n", server.answered(), server.connections());
-    check(wrong.empty(), "every GET answered:" + wrong);
-    check(server.answered() == 10, std::to_string(server.answered()) + " of 10 answered");
-    check(server.connections() == 1,
-          "all ten over one connection, not " + std::to_string(server.connections()));
+    std::thread([&] { gets(5, "first"); }).join();
+    std::thread([&] { gets(5, "second"); }).join();
+    const int one_after_another = server.connections();
+    std::vector<std::thread> at_once;
+    for (int t = 0; t < 4; ++t) {
+        at_once.emplace_back([&, t] { gets(10, "at-once-" + std::to_string(t)); });
+    }
+    for (std::thread& t : at_once) {
+        t.join();
+    }
+    std::printf("  ten one thread after another over %d connections; %d answered in all over %d\n",
+                one_after_another, server.answered(), server.connections());
+    check(wrong.empty(), "every GET answered whole:" + wrong);
+    check(server.answered() == 50, std::to_string(server.answered()) + " of 50 answered");
+    check(one_after_another == 1,
+          "five and five, one thread after another, over one connection, not " +
+              std::to_string(one_after_another));
+    check(server.connections() <= 4,
+          "four threads at once over four connections at most, not " +
+              std::to_string(server.connections()));
 }
