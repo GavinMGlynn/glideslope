@@ -1,4 +1,5 @@
-# Seconds each test took on CI, the longest of run 48196435226 and those below: tools/ci_test_costs.py; 589 tests that run did not run keep their earlier figures, and none is an estimate (2026-12-09)
+# 2027-01-01: every_get_after_the_first_to_a_host_goes_over_the_connection_the_first_left_open estimated at 1 s, not measured, until a green run measures it: ten GETs of the loopback
+# Earlier: Seconds each test took on CI, the longest of run 48196435226 and those below: tools/ci_test_costs.py; 589 tests that run did not run keep their earlier figures, and none is an estimate (2026-12-09)
 # Earlier: Seconds each test took on CI, the longest of runs 47542718371, 47530392512, 47482963376, 47550976906 (47550976906 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 597 tests these runs did not run keep their earlier figures (2026-12-06)
 # Earlier: Seconds each test took on CI, the longest of runs 46356690698, 46310080671, 46196280043, 46317841938, 45314548432, 45725279071, 45915804120, 43983673373, 44632773031, 46806641994, 46768295507, 46727274571 (46317841938, 43983673373, 44632773031, 46806641994 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished
 # 2026-12-12: a_client_joining_a_short_s23_with_her_flaps_out_on_a_server_letting_steps_slip_catches_up_on_her_held_levers_and_keeps_them_out estimated, not measured: the same script's unslipped figure scaled as windows-debug's 138 s is to its 32
@@ -776,6 +777,7 @@
 1 a_state_packet_carries_the_clients_own_motion
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea estimated, not measured: the longest this test took on any preset (#604's runs 53007027825 and 53037027435, #606's 53037518546), rounded up
+1 every_get_after_the_first_to_a_host_goes_over_the_connection_the_first_left_open
 25 on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea
 1 the_servers_steps_owed_and_round_trip_are_said_within_their_edges
 1 a_plain_join_flies_her_own_count_only_owing_nothing_and_within_twelve_steps

@@ -10,6 +10,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cwctype>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -26,6 +27,54 @@ struct InternetHandle {
     }
 };
 using Handle = std::unique_ptr<void, InternetHandle>;
+
+std::wstring widen(const std::string& s);
+
+// **One WinHTTP session for the process, for each user agent**, never closed:
+// WinHTTP keeps a session's connections open between its requests, so a
+// request after another to the same host goes over the one the first left.
+// Opened fresh for each, every ranged read of the DEM on a cold start opened
+// its own connection to the bucket - TCP's handshake, TLS's and slow start
+// each time (docs/status/2027-01-01-a-cold-starts-dem-fetched-over-kept-
+// connections.md). Null if WinHTTP would not open one.
+void* shared_session(const std::string& user_agent) {
+    static std::mutex mutex;
+    static std::map<std::string, void*> sessions;
+    const std::lock_guard lock(mutex);
+    void*& session = sessions[user_agent];
+    if (session == nullptr) {
+        session = WinHttpOpen(widen(user_agent).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        if (session != nullptr) {
+            // **WinHTTP undoes gzip, and is offered nothing else.** A server may
+            // compress a body unasked - Cesium ion's CDN serves its layer.json with
+            // `Content-Encoding: gzip` whatever the request says - and WinHTTP hands
+            // it up still compressed unless this option is on. On, it sends its own
+            // `Accept-Encoding` for what the flags name, undoes what comes back, and
+            // takes `content-encoding` and `content-length` off the response.
+            //
+            // **Not deflate**, because WinHTTP's deflate decoder reads only raw
+            // deflate (RFC 1951), and HTTP's "deflate" is the zlib format (RFC 1950)
+            // around it. Offered both, Open-Meteo prefers deflate and sends the zlib
+            // format, as the RFC has it, and every read of the body then fails with
+            // E_ABORT (0x80004004) - what the first attempt, with
+            // WINHTTP_DECOMPRESSION_FLAG_ALL, saw on every Windows job. Measured on
+            // the development machine on 2026-10-01: a zlib-format body, plain or
+            // flushed in pieces, fails so; raw deflate and gzip are read. Offered
+            // gzip alone, Open-Meteo sends gzip, which WinHTTP reads.
+            // `a_server_that_prefers_deflate_when_offered_it_is_still_read` holds it.
+            //
+            // **Where it cannot be set** - it wants Windows 8.1 - nothing is offered,
+            // and a body compressed unasked is left as it came with its
+            // `content-encoding` on it, which is what tells a caller the bytes are
+            // not what they look like. So its failure needs no handling of its own.
+            DWORD decompress = WINHTTP_DECOMPRESSION_FLAG_GZIP;
+            (void)WinHttpSetOption(session, WINHTTP_OPTION_DECOMPRESSION, &decompress,
+                                   sizeof decompress);
+        }
+    }
+    return session;
+}
 
 std::wstring widen(const std::string& s) {
     if (s.empty()) {
@@ -159,42 +208,11 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
     }
     const bool secure = parts.nScheme == INTERNET_SCHEME_HTTPS;
 
-    const Handle session(WinHttpOpen(
-        widen(request.user_agent).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session) {
+    void* const session = shared_session(request.user_agent);
+    if (session == nullptr) {
         fail(request.url, "no WinHTTP session");
     }
-    // **WinHTTP undoes gzip, and is offered nothing else.** A server may
-    // compress a body unasked - Cesium ion's CDN serves its layer.json with
-    // `Content-Encoding: gzip` whatever the request says - and WinHTTP hands
-    // it up still compressed unless this option is on. On, it sends its own
-    // `Accept-Encoding` for what the flags name, undoes what comes back, and
-    // takes `content-encoding` and `content-length` off the response.
-    //
-    // **Not deflate**, because WinHTTP's deflate decoder reads only raw
-    // deflate (RFC 1951), and HTTP's "deflate" is the zlib format (RFC 1950)
-    // around it. Offered both, Open-Meteo prefers deflate and sends the zlib
-    // format, as the RFC has it, and every read of the body then fails with
-    // E_ABORT (0x80004004) - what the first attempt, with
-    // WINHTTP_DECOMPRESSION_FLAG_ALL, saw on every Windows job. Measured on
-    // the development machine on 2026-10-01: a zlib-format body, plain or
-    // flushed in pieces, fails so; raw deflate and gzip are read. Offered
-    // gzip alone, Open-Meteo sends gzip, which WinHTTP reads.
-    // `a_server_that_prefers_deflate_when_offered_it_is_still_read` holds it.
-    //
-    // **Where it cannot be set** - it wants Windows 8.1 - nothing is offered,
-    // and a body compressed unasked is left as it came with its
-    // `content-encoding` on it, which is what tells a caller the bytes are
-    // not what they look like. So its failure needs no handling of its own.
-    DWORD decompress = WINHTTP_DECOMPRESSION_FLAG_GZIP;
-    (void)WinHttpSetOption(session.get(), WINHTTP_OPTION_DECOMPRESSION, &decompress,
-                           sizeof decompress);
-    const int connect_ms = request.connect_timeout_seconds * 1000;
-    const int stall_ms = request.stall_timeout_seconds * 1000;
-    WinHttpSetTimeouts(session.get(), connect_ms, connect_ms, stall_ms, stall_ms);
-    const Handle connection(
-        WinHttpConnect(session.get(), host.c_str(), parts.nPort, 0));
+    const Handle connection(WinHttpConnect(session, host.c_str(), parts.nPort, 0));
     if (!connection) {
         fail(request.url, "could not connect");
     }
@@ -205,6 +223,10 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
     if (!handle) {
         fail(request.url, "could not open the request");
     }
+    // The request's own timeouts, on its own handle: the session is shared.
+    const int connect_ms = request.connect_timeout_seconds * 1000;
+    const int stall_ms = request.stall_timeout_seconds * 1000;
+    WinHttpSetTimeouts(handle.get(), connect_ms, connect_ms, stall_ms, stall_ms);
     // From here the request can be given up; each failure below then says so.
     Abandoner abandoner(request, handle);
     const auto fail_or_given_up = [&](const char* what) {

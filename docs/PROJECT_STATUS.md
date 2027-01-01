@@ -44,7 +44,7 @@ platform's package draws a frame of it on Vulkan, Direct3D 12 or Metal: sky,
 HUD and the terrain, drawn by Cesium Native from the DEM over the whole Earth
 since 2026-12-24, a whole-degree cell the coarsest tile and nothing below the
 horizon asked for - its far tiles from the DEM's overviews, and only
-the byte ranges it reads fetched (2026-12-05) - with EOX's Sentinel-2
+the byte ranges it reads fetched (2026-12-05), over connections kept for the next (2027-01-01) - with EOX's Sentinel-2
 cloudless imagery on it - and where that imagery cannot be fetched, on the
 DEM's own colours, the client
 saying so (2026-10-28) - cached imagery gone stale and refused included,

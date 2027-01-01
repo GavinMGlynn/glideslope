@@ -3367,11 +3367,14 @@ downloads and a server for anyone: the first goal's world, widened.
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in
       `ASSETS.md`, and none of the placeholder set left in use.*
-- [ ] **A cold start fetches the DEM's blocks one at a time** (found
+- [x] **A cold start fetches the DEM's blocks one at a time** (found
       2026-12-05): 43.8 of a release shot's 56.6 s cold wait here is 16
       ranged requests, each on a new connection to the bucket. *Verification:
       the cold wait's DEM figure at least halved, by reused connections or
       requests in parallel, three runs.*
+      Done 2027-01-01: every request keeps its connection for the next, on
+      Linux, Windows and macOS; the DEM's cold fetch fell from a mean of
+      30.6 s to 12.3 s over four interleaved runs each.
 - [ ] **A flying boat taught on a lake among hills**: her lane needs land
       under 20:1 for eight miles past both ends, so a mountain lake may
       have none and the lesson is refused. *Verification: lakes of several
