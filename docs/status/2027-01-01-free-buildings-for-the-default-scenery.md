@@ -23,8 +23,11 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   - Overture keeps only its two newest releases. So the release read is the
     newest the bucket lists, asked at most once a day, falling back to the
     one before when the newest is not yet whole.
-  - Every range read is kept in the cache under its release, and each is
-    asked for with `If-Match` on the ETag of the archive's first range.
+  - Every range read is kept in the cache under its release and the ETag
+    of the archive's first range, and each is asked for with `If-Match` on
+    that ETag. A range fetched under an old ETag while another thread found
+    the archive changed is kept under the old one, never read as the new
+    one's.
   - An archive that changed under its ETag, or has gone (403, 404, 412),
     loses what was kept of it, and the release is asked for again, once.
   - Offline, what was read before is read from the cache.
@@ -64,9 +67,16 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   - Over the 36 tiles about Sydney's centre, every one of 95,819 roofs
     covers its footprint exactly, and none has an ear forced.
 - **Drawn near, standing on the DEM** (`gfx::BuildingTiles`, gfx/buildings.hpp):
-  - Tiles within 4 km of the eye are had on four threads, nearest first. The
-    distance is measured along the ground and up to the eye's height, so
-    from 10 km up none is had.
+  - Tiles within 4 km of the eye are had on four threads, nearest first
+    (`gfx::building_tiles_in_range`):
+    - The distance is measured along the ground and up to the eye's height
+      above the ground of the last tile made, so from 10 km up none is had.
+      Before any tile is made, the eye is taken to be on the ground, so a
+      city 4 km up, El Alto, still has its first.
+    - Each way about the eye's tile, as many tiles are looked through as the
+      range needs there. A tile narrows with the cosine of the latitude, to
+      0.5 km at Longyearbyen.
+    - Tiles across 180 degrees are as near as they are.
   - Each tile is one mesh, lit by the sun. Walls rise from the lowest ground
     under a building's outline and go 2 m below it; roofs are flat.
   - Past 1.5 km a tile draws only its buildings at least 10 m tall or 30 m
@@ -85,8 +95,9 @@ own, and Cesium ion's terrain is not the DEM they stand on.
 - **Their credit is on screen wherever any are drawn**: "Buildings (c)
   OpenStreetMap contributors, Overture Maps Foundation", the line Overture's
   own Explore tool shows for the ODbL.
-- `--buildings on|off`, on by default. `GLIDESLOPE_BUILDINGS_SOURCE` points
-  the archive at a stand-in on the loopback alone.
+- `--buildings on|off`, on by default, or off where `GLIDESLOPE_BUILDINGS`
+  says `off`. `GLIDESLOPE_BUILDINGS_SOURCE` points the archive at a
+  stand-in on the loopback alone.
 
 ## Verification
 
@@ -112,6 +123,12 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   - An archive of 129 entries in 9 leaves finds all 128 tiles it holds and
     none of the 128 it does not, reading each leaf once; damaged archives
     are refused.
+  - An archive whose 20 leaves hold 200 leaves of a tile each finds every
+    tile, past the 64 leaves kept.
+  - At the equator, Sydney, 60 degrees, Longyearbyen, 85 degrees, astride
+    180 degrees over Fiji, and at El Alto with its ground known and not, the
+    tiles asked for are exactly those within range of a 161 by 161 square
+    walked by hand. From 10 km up over Sydney none is asked for.
   - A vector tile reads back every layer, property kind and ring.
   - The height rules are walked over all 128 combinations in both layers.
   - A building across a tile edge is had in halves making exactly its whole.
@@ -124,7 +141,8 @@ own, and Cesium ion's terrain is not the DEM they stand on.
     go below it.
   - The archive is read through a stand-in bucket: the newest release that
     answers, every range asked `If-Match`, offline from the cache, no
-    listing within a day, and a changed archive read anew.
+    listing within a day, a changed archive read anew, and a release gone
+    while it was read giving way to a newer one.
 - Live: `the_buildings_of_sydneys_centre_are_read_from_overtures_archive_and_every_roof_covers_its_footprint`.
   The 36 tiles about Sydney's centre from release 2026-12-16.0: 95,819
   buildings, 157 holes, every roof exactly covering its footprint. 47 s cold
@@ -149,10 +167,22 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   | no fallback to an older release | the buildings archive reads the newest release it can... |
   | kept ranges not read back | the buildings archive reads the newest release it can... |
   | a changed archive's ranges kept | the buildings archive reads the newest release it can... |
+  | leaves let go under the entry being read | the archive whose leaves hold leaves (AddressSanitizer: heap-use-after-free) |
+  | a fixed three or five tiles each way | every tile within range...: Longyearbyen, 121 of 235 |
+  | an unknown ground taken as sea level | every tile within range...: El Alto, 0 of 21 |
+  | longitudes not taken across 180 degrees | every tile within range...: Fiji |
+  | no second try when a release goes | the buildings archive reads the newest release it can... |
   | the buildings' credit left off | a shot of Sydney's centre shows its buildings... (its credit lines) |
   | the buildings not drawn | a shot of Sydney's centre shows its buildings... (the share) |
 
 ## What was changed elsewhere, and why
+
+- **Every test but this item's draws no buildings**: the test presets set
+  `GLIDESLOPE_BUILDINGS=off` (CMakePresets.json), and the shot of Sydney's
+  centre says `--buildings on`. A client test whose subject is a flight
+  would otherwise wait on Overture's bucket for the buildings about Sydney
+  airport, mesh them on four threads more, and draw them on every frame -
+  what took the memory test from 197 s to 619 s.
 
 - **The ten-thousand-frame memory test draws no buildings**
   (`--buildings off`). It pins the renderer's frame queue, which a building's
@@ -168,6 +198,14 @@ own, and Cesium ion's terrain is not the DEM they stand on.
   `range_header`, `get_range`), so the archive reads as the DEM does.
 
 ## Not shown
+
+- **The review's race on a changed archive is fixed and not tested**: a
+  range fetched under the old ETag while another thread found the archive
+  changed is kept in the old ETag's directory. Building the two threads'
+  order in a test was not done.
+- **The other client tests run without buildings**, so nothing but the
+  shot of Sydney's centre draws them with a flight's HUD and credits; the
+  package checks' frames are drawn with them on.
 
 - **The buildings' own memory over a long flight across a city is not
   measured**: tiles past 6 km are let go, and no test flies one past them.

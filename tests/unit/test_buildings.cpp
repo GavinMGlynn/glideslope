@@ -401,6 +401,65 @@ GLIDESLOPE_TEST(a_pmtiles_archive_whose_root_or_leaves_are_damaged_is_refused) {
     check(refused([&] { b.tile(14, 100, 100); }), "tiles compressed with Brotli are refused");
 }
 
+GLIDESLOPE_TEST(a_pmtiles_archive_whose_leaves_hold_leaves_finds_every_tile_past_the_leaves_it_keeps) {
+    // 200 tiles, each in a leaf of its own; the leaves in 20 directories of
+    // ten, themselves leaves; the root names those. Reading all 200 holds
+    // more leaves than PmtilesArchive::max_leaves, so they are let go with
+    // an entry of one still being read.
+    std::vector<Bytes> payload;
+    Bytes data;
+    std::vector<world::PmtilesEntry> tiles;
+    for (std::uint32_t i = 0; i < 200; ++i) {
+        const Bytes gz = gzip_stored(bytes_of("deep " + std::to_string(i)));
+        tiles.push_back({world::pmtiles_tile_id(14, 1000 + i, 2000), data.size(),
+                         static_cast<std::uint32_t>(gz.size()), 1});
+        data.insert(data.end(), gz.begin(), gz.end());
+    }
+    std::sort(tiles.begin(), tiles.end(),
+              [](const auto& a, const auto& b) { return a.tile_id < b.tile_id; });
+    Bytes leaves;
+    std::vector<world::PmtilesEntry> singles;
+    for (const world::PmtilesEntry& t : tiles) {
+        const Bytes gz = gzip_stored(world::write_pmtiles_directory({t}));
+        singles.push_back({t.tile_id, leaves.size(), static_cast<std::uint32_t>(gz.size()), 0});
+        leaves.insert(leaves.end(), gz.begin(), gz.end());
+    }
+    std::vector<world::PmtilesEntry> root;
+    for (std::size_t i = 0; i < singles.size(); i += 10) {
+        const std::vector<world::PmtilesEntry> group(
+            singles.begin() + static_cast<std::ptrdiff_t>(i),
+            singles.begin() + static_cast<std::ptrdiff_t>(i + 10));
+        const Bytes gz = gzip_stored(world::write_pmtiles_directory(group));
+        root.push_back({group.front().tile_id, leaves.size(), static_cast<std::uint32_t>(gz.size()), 0});
+        leaves.insert(leaves.end(), gz.begin(), gz.end());
+    }
+    const Bytes root_gz = gzip_stored(world::write_pmtiles_directory(root));
+    world::PmtilesHeader h;
+    h.root_offset = world::pmtiles_header_bytes;
+    h.root_length = root_gz.size();
+    h.tile_data_offset = h.root_offset + h.root_length;
+    h.tile_data_length = data.size();
+    h.leaf_offset = h.tile_data_offset + data.size();
+    h.leaf_length = leaves.size();
+    h.internal_compression = world::PmtilesCompression::gzip;
+    h.tile_compression = world::PmtilesCompression::gzip;
+    h.max_zoom = 14;
+    Bytes archive_bytes = world::write_pmtiles_header(h);
+    archive_bytes.insert(archive_bytes.end(), root_gz.begin(), root_gz.end());
+    archive_bytes.insert(archive_bytes.end(), data.begin(), data.end());
+    archive_bytes.insert(archive_bytes.end(), leaves.begin(), leaves.end());
+    world::PmtilesArchive archive(reader(archive_bytes));
+    std::size_t found = 0;
+    for (std::uint32_t i = 0; i < 200; ++i) {
+        const auto t = archive.tile(14, 1000 + i, 2000);
+        check(t == bytes_of("deep " + std::to_string(i)), "a tile two leaves down is had whole");
+        ++found;
+    }
+    check(found == 200, "all 200 tiles read");
+    check(archive.leaves_held() <= world::PmtilesArchive::max_leaves,
+          "the leaves held stay within their bound");
+}
+
 GLIDESLOPE_TEST(a_vector_tile_reads_back_every_layer_feature_property_and_ring_written) {
     world::TileLayer buildings;
     buildings.name = "building";
@@ -751,6 +810,8 @@ GLIDESLOPE_TEST(the_buildings_archive_reads_the_newest_release_it_can_and_keeps_
         "<CommonPrefixes><Prefix>tiles/notes/</Prefix></CommonPrefixes></ListBucketResult>";
     check(world::newest_overture_release(listing) == "2027-01-14.0",
           "the newest release named is the latest by date");
+    std::string serving = "2026-12-16.0";
+    std::string listed_text = listing;
     int listed = 0;
     int asked = 0;
     bool offline = false;
@@ -764,10 +825,10 @@ GLIDESLOPE_TEST(the_buildings_archive_reads_the_newest_release_it_can_and_keeps_
         if (url == world::overture_releases_url(bucket)) {
             ++listed;
             r.status = 200;
-            r.body = bytes_of(listing);
+            r.body = bytes_of(listed_text);
             return r;
         }
-        if (url != world::overture_buildings_url(bucket, "2026-12-16.0")) {
+        if (url != world::overture_buildings_url(bucket, serving)) {
             r.status = 404;
             return r;
         }
@@ -838,9 +899,10 @@ GLIDESLOPE_TEST(the_buildings_archive_reads_the_newest_release_it_can_and_keeps_
         // The archive changed under its ETag: what was kept of it is let go
         // and it is read anew.
         changed = true;
-        for (const auto& e : std::filesystem::directory_iterator(cache / "buildings" / "2026-12-16.0")) {
+        for (const auto& e :
+             std::filesystem::recursive_directory_iterator(cache / "buildings" / "2026-12-16.0")) {
             const std::string name = e.path().filename().string();
-            if (name != "archive.txt" && name.rfind("0-", 0) != 0) {
+            if (e.is_regular_file() && name != "archive.txt" && name.rfind("0-", 0) != 0) {
                 std::filesystem::remove(e.path());
             }
         }
@@ -848,6 +910,25 @@ GLIDESLOPE_TEST(the_buildings_archive_reads_the_newest_release_it_can_and_keeps_
         const auto t = archive.tile(15073, 9831);
         check(t && t->footprints.size() == 1, "a changed archive is read anew");
         check(if_matches.count("\"b\"") == 1, "its ranges asked If-Match the new ETag");
+    }
+    {
+        // The release gone from the bucket while it is read (404), and a
+        // newer one listed: the newer is read, once asked for again.
+        world::BuildingArchive archive(cache, fetch, bucket, clock);
+        check(archive.tile(15073, 9831).has_value(), "the release read before is read");
+        for (const auto& e : std::filesystem::recursive_directory_iterator(cache)) {
+            const std::string name = e.path().filename().string();
+            if (e.is_regular_file() && name != "archive.txt" && name != "release.txt" &&
+                name.rfind("0-", 0) != 0) {
+                std::filesystem::remove(e.path());
+            }
+        }
+        serving = "2027-02-10.0";
+        listed_text = "<ListBucketResult><CommonPrefixes><Prefix>tiles/2027-02-10.0/</Prefix>"
+                      "</CommonPrefixes></ListBucketResult>";
+        const auto t = archive.tile(15073, 9831);
+        check(t && t->footprints.size() == 1, "a release gone while it was read gives way to the next");
+        check(archive.release() == "2027-02-10.0", "the newer release is the one read");
     }
     std::filesystem::remove_all(cache);
 }
@@ -934,4 +1015,69 @@ GLIDESLOPE_TEST(the_buildings_of_sydneys_centre_are_read_from_overtures_archive_
     check(covered + forced == buildings, "every building's roof looked at");
     check(forced == 0, "no roof's ear forced");
     check(covered == buildings, "every roof covers its footprint exactly");
+}
+
+GLIDESLOPE_TEST(every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude) {
+    // Eyes at the equator, over Sydney, at 60 degrees, over Longyearbyen at
+    // 78, at 85, astride 180 degrees over Fiji, and on the ground at El Alto,
+    // 4,100 m up: every tile of a square of 161 by 161 about the eye's is
+    // asked its distance by hand, and those within range must be the ones
+    // asked for, no more and no fewer.
+    struct Eye {
+        const char* name;
+        world::Geodetic at;
+        std::optional<double> ground;
+        bool none;
+    };
+    const std::vector<Eye> eyes{
+        {"the equator", {0.0, 0.0, 100.0}, 0.0, false},
+        {"Sydney", {-33.8688, 151.2093, 320.0}, 0.0, false},
+        {"60 degrees north", {60.0, 10.0, 50.0}, 0.0, false},
+        {"Longyearbyen", {78.2232, 15.6267, 50.0}, 0.0, false},
+        {"85 degrees north", {85.0, 0.0, 0.0}, 0.0, false},
+        {"Fiji, astride 180 degrees", {-16.78, 179.999, 100.0}, 0.0, false},
+        {"El Alto, its ground not yet known", {-16.5, -68.19, 4100.0}, std::nullopt, false},
+        {"El Alto, on its ground", {-16.5, -68.19, 4100.0}, 4060.0, false},
+        {"10 km over sea level", {-33.8688, 151.2093, 10000.0}, 0.0, true},
+    };
+    const std::uint32_t n = std::uint32_t{1} << world::buildings_zoom;
+    std::size_t asked_in_all = 0;
+    for (const Eye& eye : eyes) {
+        const auto wanted = gfx::building_tiles_in_range(eye.at, eye.ground, 4000.0);
+        std::set<gfx::BuildingTile> got;
+        for (const auto& [d, t] : wanted) {
+            got.insert(t);
+        }
+        check(got.size() == wanted.size(), std::string(eye.name) + ": no tile asked twice");
+        check(std::is_sorted(wanted.begin(), wanted.end()), std::string(eye.name) + ": nearest first");
+        const auto [cx, cy] = world::tile_holding(eye.at.latitude_deg, eye.at.longitude_deg,
+                                                  world::buildings_zoom);
+        const double above = eye.ground ? std::max(0.0, eye.at.height_m - *eye.ground) : 0.0;
+        std::set<gfx::BuildingTile> expected;
+        for (int dy = -80; dy <= 80; ++dy) {
+            for (int dx = -80; dx <= 80; ++dx) {
+                const long long y = static_cast<long long>(cy) + dy;
+                if (y < 0 || y >= static_cast<long long>(n)) {
+                    continue;
+                }
+                const auto x = static_cast<std::uint32_t>(
+                    ((static_cast<long long>(cx) + dx) % n + n) % n);
+                const gfx::BuildingTile t{x, static_cast<std::uint32_t>(y)};
+                if (std::hypot(gfx::distance_to_building_tile(eye.at, t), above) <= 4000.0) {
+                    expected.insert(t);
+                }
+            }
+        }
+        check(got == expected, std::string(eye.name) + ": " + std::to_string(got.size()) +
+                                   " tiles asked for, " + std::to_string(expected.size()) +
+                                   " within range");
+        check(eye.none ? got.empty() : !got.empty(),
+              std::string(eye.name) + (eye.none ? ": none asked for" : ": some asked for"));
+        asked_in_all += got.size();
+    }
+    // Fiji's tiles on the far side of 180 degrees are among them.
+    const auto fiji = gfx::building_tiles_in_range({-16.78, 179.999, 100.0}, 0.0, 4000.0);
+    check(std::any_of(fiji.begin(), fiji.end(), [](const auto& w) { return w.second.first == 0; }),
+          "over Fiji the tiles past 180 degrees are asked for");
+    check(asked_in_all > 0, "tiles were asked for");
 }

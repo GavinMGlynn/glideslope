@@ -295,10 +295,14 @@ std::optional<PmtilesArchive::Place> PmtilesArchive::locate(unsigned z, std::uin
         if (e->run_length > 0) {
             return Place{h.tile_data_offset + e->offset, e->length};
         }
-        auto held = leaves_.find(e->offset);
+        // **Copied before anything is let go**: past the first level `e` is
+        // in a leaf held here, which letting the leaves go frees.
+        const std::uint64_t leaf_at = e->offset;
+        const std::uint32_t leaf_length = e->length;
+        auto held = leaves_.find(leaf_at);
         if (held == leaves_.end()) {
-            const std::vector<std::uint8_t> bytes = read_(h.leaf_offset + e->offset, e->length);
-            if (bytes.size() != e->length) {
+            const std::vector<std::uint8_t> bytes = read_(h.leaf_offset + leaf_at, leaf_length);
+            if (bytes.size() != leaf_length) {
                 throw PmtilesError("a PMTiles leaf directory runs past the end of its archive");
             }
             std::vector<PmtilesEntry> leaf =
@@ -306,7 +310,7 @@ std::optional<PmtilesArchive::Place> PmtilesArchive::locate(unsigned z, std::uin
             if (leaves_.size() >= max_leaves) {
                 leaves_.clear();
             }
-            held = leaves_.emplace(e->offset, std::move(leaf)).first;
+            held = leaves_.emplace(leaf_at, std::move(leaf)).first;
         }
         directory = &held->second;
     }

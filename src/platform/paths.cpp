@@ -305,6 +305,10 @@ std::string buildings_source() {
     return environment_path("GLIDESLOPE_BUILDINGS_SOURCE").string();
 }
 
+std::string buildings_setting() {
+    return environment_path("GLIDESLOPE_BUILDINGS").string();
+}
+
 namespace {
 
 // One line of a `server.txt`, or nothing if it is not one.

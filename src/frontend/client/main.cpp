@@ -148,8 +148,9 @@ struct Options {
     // (`--terrain-cache-mib`); gfx::terrain_cached_bytes unless given.
     long long terrain_cached_bytes = glideslope::gfx::terrain_cached_bytes;
     bool imagery = true;
-    // The world's buildings on the open terrain (`--buildings`).
-    bool buildings = true;
+    // The world's buildings on the open terrain (`--buildings`), on unless
+    // GLIDESLOPE_BUILDINGS says off (platform::buildings_setting).
+    bool buildings = glideslope::platform::buildings_setting() != "off";
     std::string terrain_provider = "open";
     std::string mismatch;
     // **Where the server is**, if this client is to join one. `--online`
@@ -5007,9 +5008,10 @@ static int run_program(int argc, char** argv) {
                     // be had**, for a shot of a city to be checked against.
                     const auto b = buildings->counts();
                     std::printf("glideslope: buildings: %zu tiles drawn, %zu buildings, "
-                                "%zu tiles with none, %zu pending, %zu failed, %zu ears "
-                                "forced\n",
-                                b.drawn, b.buildings, b.empty, b.pending, b.failed, b.forced);
+                                "%zu tiles with none, %zu pending, %zu failed (%zu of them "
+                                "downloading), %zu ears forced\n",
+                                b.drawn, b.buildings, b.empty, b.pending, b.failed,
+                                b.failed_downloading, b.forced);
                     if (b.failed > 0) {
                         std::printf("glideslope: buildings: the last to fail: %s\n",
                                     buildings->last_failure().c_str());

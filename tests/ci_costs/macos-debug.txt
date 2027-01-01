@@ -1,4 +1,4 @@
-# 2027-01-01: the free buildings' 14 tests estimated, not measured, until a green run measures them: the 12 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
+# 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
 # Earlier: Seconds each test took on CI, the longest of run 48196435226 and those below: tools/ci_test_costs.py; 589 tests that run did not run keep their earlier figures, and none is an estimate (2026-12-09)
 # Earlier: Seconds each test took on CI, the longest of runs 47542718371, 47530392512, 47482963376, 47550976906 (47550976906 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 597 tests these runs did not run keep their earlier figures (2026-12-06)
 # Earlier: Seconds each test took on CI, the longest of runs 46356690698, 46310080671, 46196280043, 46317841938, 45314548432, 45725279071, 45915804120, 43983673373, 44632773031, 46806641994, 46768295507, 46727274571 (46317841938, 43983673373, 44632773031, 46806641994 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished
@@ -673,6 +673,7 @@
 129 a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees
 133 a_players_stovl_selector_through_a_server_that_slips_is_held_to_measured_bounds_after_each_slip
 3 a_pmtiles_archive_finds_every_tile_it_holds_through_its_leaves_and_none_it_does_not
+3 a_pmtiles_archive_whose_leaves_hold_leaves_finds_every_tile_past_the_leaves_it_keeps
 3 a_pmtiles_archive_whose_root_or_leaves_are_damaged_is_refused
 3 a_pmtiles_directory_reads_back_as_written_and_every_cut_short_one_is_refused
 1 a_policy_file_that_does_not_fit_the_simulation_is_refused
@@ -791,6 +792,7 @@
 1 a_state_packet_carries_the_clients_own_motion
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea estimated, not measured: the longest this test took on any preset (#604's runs 53007027825 and 53037027435, #606's 53037518546), rounded up
+3 every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude
 25 on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea
 3 a_vector_tile_reads_back_every_layer_feature_property_and_ring_written
 3 every_gzip_header_field_is_read_past_and_every_damaged_member_is_refused

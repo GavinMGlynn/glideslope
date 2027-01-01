@@ -73,6 +73,7 @@ public:
         std::size_t empty = 0;     // tiles within range with no buildings
         std::size_t pending = 0;   // tiles within range asked for and not yet had
         std::size_t failed = 0;    // tiles that failed, ever
+        std::size_t failed_downloading = 0; // of them, because a fetch failed past its tries
         std::size_t forced = 0;    // forced ears in the tiles drawn
     };
     Counts counts() const;

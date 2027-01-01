@@ -1,4 +1,4 @@
-# 2027-01-01: the free buildings' 14 tests estimated, not measured, until a green run measures them: the 12 unit tests at 1 s; the live read of Sydney's buildings at 30 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 10 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
+# 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 1 s; the live read of Sydney's buildings at 30 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 10 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
 # Earlier: Seconds each test took on CI, the longest of runs 51017347683, 50979975917, 50671481697: tools/ci_test_costs.py
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
@@ -677,6 +677,7 @@
 126 a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees
 129 a_players_stovl_selector_through_a_server_that_slips_is_held_to_measured_bounds_after_each_slip
 1 a_pmtiles_archive_finds_every_tile_it_holds_through_its_leaves_and_none_it_does_not
+1 a_pmtiles_archive_whose_leaves_hold_leaves_finds_every_tile_past_the_leaves_it_keeps
 1 a_pmtiles_archive_whose_root_or_leaves_are_damaged_is_refused
 1 a_pmtiles_directory_reads_back_as_written_and_every_cut_short_one_is_refused
 1 a_policy_file_that_does_not_fit_the_simulation_is_refused
@@ -1410,6 +1411,7 @@
 1 every_test_is_told_its_own_ctest_timeout_or_the_presets_when_it_has_none
 1 every_test_servers_silence_timeout_is_thirty_seconds_or_more_unless_the_test_is_about_the_silence
 1 every_tile_of_the_first_eight_zoom_levels_has_its_own_pmtiles_id_in_hilbert_order
+1 every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude
 1 every_truncation_of_a_datagram_is_refused_without_running_off_the_end
 1 every_truncation_of_a_state_packet_is_refused
 1 every_truncation_of_every_message_is_refused

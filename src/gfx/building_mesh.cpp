@@ -40,6 +40,60 @@ std::array<float, 4> colour(const std::array<float, 3>& c, float shade) {
 
 } // namespace
 
+double distance_to_building_tile(const world::Geodetic& at, BuildingTile tile) {
+    const auto [north, west] = world::tile_place(world::buildings_zoom, tile.first, tile.second);
+    const auto [south, east] =
+        world::tile_place(world::buildings_zoom, tile.first + 1.0, tile.second + 1.0);
+    const double dlat = std::clamp(at.latitude_deg, south, north) - at.latitude_deg;
+    // The eye's longitude taken the short way round to the tile, so that
+    // tiles across 180 degrees are as near as they are.
+    double lon = at.longitude_deg;
+    const double middle = (west + east) / 2;
+    if (lon - middle > 180.0) {
+        lon -= 360.0;
+    } else if (lon - middle < -180.0) {
+        lon += 360.0;
+    }
+    const double dlon = std::clamp(lon, west, east) - lon;
+    return std::hypot(dlat * metres_a_degree,
+                      dlon * metres_a_degree * std::cos(at.latitude_deg * degrees));
+}
+
+std::vector<std::pair<double, BuildingTile>>
+building_tiles_in_range(const world::Geodetic& eye, std::optional<double> ground_m,
+                        double range_m) {
+    const double above = ground_m ? std::max(0.0, eye.height_m - *ground_m) : 0.0;
+    std::vector<std::pair<double, BuildingTile>> wanted;
+    if (above > range_m) {
+        return wanted;
+    }
+    const auto [cx, cy] =
+        world::tile_holding(eye.latitude_deg, eye.longitude_deg, world::buildings_zoom);
+    const std::uint32_t last = (std::uint32_t{1} << world::buildings_zoom) - 1;
+    const double tile_m = 2.0 * std::numbers::pi * world::Wgs84::a *
+                          std::cos(std::min(std::abs(eye.latitude_deg), 85.06) * degrees) /
+                          static_cast<double>(std::uint32_t{1} << world::buildings_zoom);
+    const int reach = static_cast<int>(std::ceil(range_m / tile_m)) + 1;
+    for (int dy = -reach; dy <= reach; ++dy) {
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const long long x = static_cast<long long>(cx) + dx;
+            const long long y = static_cast<long long>(cy) + dy;
+            if (y < 0 || y > static_cast<long long>(last)) {
+                continue;
+            }
+            const auto wrapped = static_cast<std::uint32_t>(
+                ((x % (last + 1)) + (last + 1)) % (last + 1));
+            const BuildingTile key{wrapped, static_cast<std::uint32_t>(y)};
+            const double d = std::hypot(distance_to_building_tile(eye, key), above);
+            if (d <= range_m) {
+                wanted.emplace_back(d, key);
+            }
+        }
+    }
+    std::sort(wanted.begin(), wanted.end());
+    return wanted;
+}
+
 bool seen_from_afar(const world::Footprint& footprint) {
     if (footprint.height_m >= seen_afar_height_m) {
         return true;
