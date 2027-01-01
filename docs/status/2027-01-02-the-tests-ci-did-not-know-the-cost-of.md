@@ -8,8 +8,11 @@ since the shards were sized again (2026-12-22).
 
 macOS debug runs on main alone, so its table of costs had fallen behind: 70
 tests counted at 60 s each for want of a figure. They are measured now, and
-508 others raised to their longer figure on three runs. Each shard holds 32.7
-minutes of work by the table, of 45. The other tables have the tests they
+508 others raised to their longer figure on three runs. At thirteen shards each
+held 32.7 minutes of work, of the 33.75 the sizing allows (75% of 45), so
+**macOS debug is at fourteen shards, 30.4 minutes each**: 1.4 times that, as
+slow as the runner that was cut off, is 42.6. `macos-debug.known` is made
+again, all 2,582 tests of the build, none awaiting measurement. The other tables have the tests they
 lacked, 15 to 30 each.
 
 **Linux debug's table is as it was.** It holds each test's longest of 21 runs,
@@ -20,5 +23,7 @@ long test there needs a nineteenth shard.
 ## Verification
 
 All seven `every_*_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once`
-pass. Not shown: that no macOS shard is cut off again. A second one would be
+pass, and
+`every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason`.
+Not shown: that no macOS shard is cut off again. A second one would be
 a plan item.
