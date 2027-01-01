@@ -58,7 +58,7 @@ the controls to an AI pilot whenever you like, then take them back.
   shear, and on a gusty day the gusts the report gives are the gusts you fly
   in. When an airfield reports wind shear, it is there.
 
-- **Hazardous air.** `DONE`
+- **Hazardous air.** `WANTED`
   Air that rises and sinks where the weather and the ground say it should:
   thermals over sunlit ground, waves and rotor in the lee of a ridge, and the
   microburst on short final that a pilot has to fly out of.
@@ -80,8 +80,6 @@ the controls to an AI pilot whenever you like, then take them back.
   flies like.
   Every aircraft's ailerons, elevators and rudder move as it is flown -
   another player's, or the AI's, on a server too.
-  *Not yet:* on a server a player flies the aircraft the server gives them,
-  not one they choose.
 
 - **Joysticks, HOTAS and yokes.** `DONE`
   Proper flight controls on every platform, not only a keyboard. F1 shows
@@ -159,9 +157,6 @@ the controls to an AI pilot whenever you like, then take them back.
   - no model, Claude or ChatGPT - at any time in flight; a model you have no
   key for is refused, said on the spot, and the AI simply holds your
   aircraft's course.
-  *Not yet:* an aircraft landed by hand and taken back on its landing roll is
-  never brought to a stop, and in the windowed client a hand-over pressed
-  during a take-over can go to the wrong aircraft.
 
 - **See who is flying, and what they are doing with the controls.** `DONE`
   The screen always says whether you or the AI pilot has the aircraft, and
@@ -190,8 +185,7 @@ the controls to an AI pilot whenever you like, then take them back.
   AI aircraft keep 500 ft or 1.5 nm apart, climbing or descending out of one
   another's way.
   *Not yet:* an aircraft you hand to the AI is given the same room but nobody
-  has measured it, nothing stops you flying into an AI aircraft, and on the
-  Sydney route the Learjet and the Mosquito come down in Botany Bay.
+  has measured it, and nothing stops you flying into an AI aircraft.
 
 - **A copilot you talk to.** `WANTED`
   Say "take off, climb to 3,000 ft and orbit the CBD" and the copilot turns it
@@ -215,8 +209,8 @@ the controls to an AI pilot whenever you like, then take them back.
   In a session, any light aircraft - a Cessna 172 or 182, a Piper PA-28 or
   the Cub - on final can be handed to its learnt landing (L) two miles out,
   lined up and at its approach speed with full flap.
-  *Not yet:* the 182's drifts off the centreline in a strong wind from ahead, the server's own AI
-  aircraft never use it, and from the keyboard the flaps cannot be set.
+  *Not yet:* the Cub's touches nose up with some power on, not three-point
+  at idle; the 182's drifts off the centreline in a strong wind from ahead.
   What is learnt is the last 35 ft of the landing; the approach above it is
   flown by the autopilot.
 

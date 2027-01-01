@@ -43,14 +43,15 @@ replays that prove a result, no deterministic simulation.
 > verification: Phases 0 to 11 whole, and the rest nearly. Of the 19 left,
 > four are the last of Phase 15 - three of them built and in CI now
 > ([what is coming](#whats-coming)) - two are postponed for want of an Apple
-> account and public hosting, and most of the rest are tests moved to the
-> nightly run, each waiting out its seven clean nights. The biggest gaps,
+> account and public hosting, six are tests moved to the nightly run, each
+> waiting out its seven clean nights, and seven wait on a week or a month of
+> clean CI runs. The biggest gaps,
 > named first: **the F-35B's approach is the F-35A's**, her lift fitted to an
 > accident report's figure; **the Cessna 172, 182 and Cub fall short of their
 > handbooks' ceilings**, and the F-15C stalls at 110 knots against her
-> manual's 100; **on the Sydney route the AI brings the Learjet and the
-> Mosquito down in Botany Bay**; at speed the ground can arrive late ahead of
-> you; and **no public server is running**.
+> manual's 100; **nothing stops you flying into an AI aircraft**; at speed
+> the ground can arrive late ahead of you; and **no public server is
+> running**.
 > [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) is the single source of
 > truth.
 
@@ -64,12 +65,12 @@ replays that prove a result, no deterministic simulation.
 | **On a server, riding along with the AI.** A client joined a local server and rode along in one of its four AI aircraft, flying up the coast at 2,900 ft. The HUD says *FLYING AI* and shows the stick and throttle as the AI moves them; press T to take it over. | **An F-22A over the Blue Mountains**, seen from ahead at Mach 0.5. Fast jets get Mach on the HUD; aircraft with retracting gear and speedbrakes show them. |
 | ![Google Photorealistic 3D Tiles: Sydney's CBD and the Opera House across the harbour](docs/images/google-photorealistic-sydney.jpg) | ![The Short S.23 Empire flying boat afloat in Rose Bay](docs/images/empire-flying-boat-rose-bay.jpg) |
 | **Google's Photorealistic 3D Tiles**, with the owner's own key: Sydney's CBD and the Opera House across the harbour, Google's attribution on screen. Whatever is drawn, the aircraft still meets the open DEM. | **The Short S.23 Empire flying boat afloat in Rose Bay.** Water is where the DEM's water mask puts it: the S.23 takes off from and alights on it, and a landplane ditches. |
-| ![Taranaki under a METAR of broken cloud at 1,500 ft and light rain](docs/images/taranaki-rain.jpg) | ![A cumulonimbus towering into its anvil west of Sydney airport](docs/images/cumulonimbus-tower.jpg) |
-| **Weather you can see.** Taranaki, New Zealand, under a METAR of 6 km visibility, light rain and broken cloud at 1,500 ft: the cloud's base, its depth, the haze and the rain come from the report. | **A storm cloud towers.** A METAR's CB at 4,500 ft west of Sydney airport rises into its anvil. The cloud is drawn from the report's layers, so it is still blocky where its sides meet. |
+| ![Taranaki under a METAR of broken cloud at 1,500 ft and light rain](docs/images/taranaki-rain.jpg) | ![A METAR's cumulonimbus over Sydney airport, its deck seen from beneath](docs/images/cumulonimbus-tower.jpg) |
+| **Weather you can see.** Taranaki, New Zealand, under a METAR of 6 km visibility, light rain and broken cloud at 1,500 ft: the cloud's base, its depth, the haze and the rain come from the report. | **A storm cloud.** A METAR's CB at 4,500 ft west of Sydney airport, over the airport: the cloud drawn from the report's layers, its deck seen from beneath and still blocky where its sides meet. |
 | ![The take-off checklist on screen, items ticking themselves, at Sydney airport](docs/images/checklist-take-off.jpg) | ![The view from a Boeing 737-300's cockpit over Sydney at 2,200 ft](docs/images/737-cockpit-view.jpg) |
 | **Checklists that tick themselves.** The Cessna's take-off checklist, standing at Sydney airport: items the aircraft shows done are ticked (X); the rest wait to be flown, or for the pilot to confirm what the simulation cannot see. | **From the cockpit of a 737-300** at 2,200 ft over Sydney's north shore. The HUD's SPEEDBRAKE line is the lever a pilot works from a key, a stick button or a quadrant. |
 | ![A de Havilland Mosquito FB Mk VI seen from the orbit camera over Sydney airport](docs/images/mosquito-orbit-view.jpg) | ![A Learjet 35A in her livery over Botany Bay](docs/images/learjet-over-botany-bay.jpg) |
-| **A Mosquito FB Mk VI**, from the free orbit camera, over Sydney airport. Its flight model was written for this project from its 1943-44 trials and Pilot's Notes. | **The Learjet 35A over Botany Bay.** FlightGear has no Learjet; hers is a CC BY model from Sketchfab, in a livery of this project's own, her ailerons, elevators and rudder moving. |
+| **A Mosquito FB Mk VI**, from the free orbit camera, over Sydney airport. Its flight model was written for this project from its 1943-44 trials and Pilot's Notes. | **The Learjet 35A over Botany Bay.** FlightGear has no Learjet; hers is a CC BY model from Sketchfab, in a livery of this project's own. |
 
 What the frames also show, honestly: the imagery blurs close to the ground;
 the look is a simulator's instruments over flat-shaded models in liveries of
@@ -92,7 +93,7 @@ progress** means much of it runs and the missing part is named.
 | Wind and turbulence | **Done** |
 | Wind that shears and gusts, as the report gives | **Done** |
 | Live weather from the airfield's report | **Done** - a server's air blends between its stations' reports as a flight crosses them |
-| Thermals, ridge lift, lee waves, microbursts | **Done** - thermals rise only from land, and lee waves are trapped under a stable layer at Scorer's wavelength; no rotor beneath them |
+| Thermals, ridge lift, lee waves, microbursts | In progress - thermals rise only from land, and lee waves are trapped under a stable layer at Scorer's wavelength; no rotor beneath them |
 | Weather you can see - cloud, haze, rain | **Done** - cloud drifts and has depth, cumulonimbus towers into an anvil, the sky blends between reports, the haze is lit by the sun, and rain is drawn out to the visibility |
 | A choice of sixteen aircraft | **Done** - all sixteen drawn, each in her livery with her control surfaces moving; on a server you choose as you join |
 | The aircraft heard | **Done** - each aircraft's engines, wind, gear, flaps, touchdown and stall warning, synthesised; [recordings are coming](#whats-coming) |
@@ -104,7 +105,7 @@ progress** means much of it runs and the missing part is named.
 
 | Feature | State |
 |---|---|
-| Anywhere on Earth | **Done** - terrain over the whole Earth, streamed as you fly; at speed the ground can arrive late ahead of you |
+| Anywhere on Earth | In progress - terrain over the whole Earth, streamed as you fly; at speed the ground can arrive late ahead of you |
 | Real terrain and imagery with no account | **Done** - [buildings are coming](#whats-coming) |
 | Cesium ion scenery, with your own token | **Done** |
 | Google photorealistic cities, with your own key | **Done** |
@@ -129,9 +130,9 @@ progress** means much of it runs and the missing part is named.
 | See who is flying, and the controls as they move | **Done** |
 | Hand over the controls and take them back | **Done** |
 | Ride along in an AI aircraft, then take it over | In progress - once, in testing, a take-over of another player's aircraft was not refused, and why is not known |
-| AI traffic that keeps flying with nobody connected | In progress - AI aircraft land, taxi off and park, go around and are sequenced with people straight in; on the Sydney route the Learjet and the Mosquito come down in Botany Bay, and nothing stops you flying into an AI aircraft |
+| AI traffic that keeps flying with nobody connected | In progress - AI aircraft land, taxi off and park, go around and are sequenced with people straight in; nothing stops you flying into an AI aircraft |
 | A copilot you talk to, and a different model on each AI aircraft | In progress - Claude and ChatGPT plan routes, landings and vertical landings and change them as the flight goes, and the autopilot flies them; in one test of the windowed client the copilot has not yet been seen to answer |
-| Pilots that learned to fly (learnt landings) | **Done** - the Cessna 172 and 182, the PA-28 and the Cub each land by a policy trained by reinforcement learning, handed over on final with L |
+| Pilots that learned to fly (learnt landings) | In progress - the Cessna 172 and 182, the PA-28 and the Cub each land by a policy trained by reinforcement learning, handed over on final with L; the Cub's touches nose up with some power on, not three-point at idle |
 
 ### Flying together
 
@@ -200,7 +201,7 @@ licence checked, but the Learjet's, from Sketchfab.
 
 | Aircraft | Class | Notable |
 |---|---|---|
-| Piper J-3 Cub | Light aircraft | The slowest in the hangar; lands three-point, by hand, by the AI, or by her learnt landing |
+| Piper J-3 Cub | Light aircraft | The slowest in the hangar; the AI lands her three-point; a learnt landing |
 | Cessna 172P Skyhawk | Light aircraft | The reference aircraft: its rated 160 hp, eleven handbook figures, the selftest, and the first landing learnt by reinforcement learning |
 | Piper PA-28-180 Cherokee | Light aircraft | Flies to its handbook; a learnt landing |
 | Cessna 182S Skylane | Light aircraft | Flies to its handbook; a learnt landing from every corner of its gate in nine winds |
@@ -290,8 +291,8 @@ The first commit was on 2026-09-17.
 |---|---|
 | Commits | **2,152** (`git rev-list --count HEAD`) |
 | Pull requests merged | **452** (`gh pr list --state merged`) |
-| First-party code | **~279,400 lines**: `src/` 99,300, `tests/` 158,900, `tools/` 21,200 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **2,558** registered with ctest: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| First-party code | **~279,100 lines**: `src/` 99,100, `tests/` 158,900, `tools/` 21,200 (`wc -l` of tracked files; `ext/` excluded) |
+| Tests | **2,557** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
 | Completion plan | **501 of 520** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
