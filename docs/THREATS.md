@@ -1212,6 +1212,22 @@ can name an HTTPS host of their own, whose weather is theirs to make up. That
 is no more than they could do by running the program some other way, and the
 weather is not scored.
 
+## Where the buildings are asked
+
+**`GLIDESLOPE_BUILDINGS_SOURCE` redirects the buildings' archive, and is held
+to the loopback**, as `GLIDESLOPE_DEM_SOURCE` is (`world::buildings_bucket`,
+through `world::dem_source_allowed`): a stand-in on `127.0.0.1`, `[::1]` or
+`localhost`, and anything else stops with the variable named. Without it the
+archive is Overture's bucket, over HTTPS. **What the archive gives is read as
+hostile**: its directories and tiles are decompressed to 64 MiB at most
+(`world::pmtiles_decompress`), a directory's count is checked against the
+bytes it could hold, its leaves go three deep at most, every protocol buffer
+field is bounded by what is left of the tile, and a property naming a key or
+value its layer has not is refused - the unit tests cut each at every length.
+What it cannot defend: the bucket, or whoever stood in for it over a broken
+TLS chain, choosing the buildings - shapes and heights, drawn and never
+flown into. Nothing of the archive reaches the simulation.
+
 ## What writing this document found
 
 Writing it found six disagreements between the code and the documents, which is

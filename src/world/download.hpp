@@ -80,6 +80,22 @@ using RangeFetch = std::function<platform::HttpResponse(const std::string& url,
 // http_fetch's GET, with the headers given.
 RangeFetch http_range_fetch();
 
+// What a Content-Range of "bytes FIRST-LAST/SIZE" says, if it says that.
+struct ContentRange {
+    std::uint64_t first = 0;
+    std::uint64_t last = 0;
+    std::uint64_t size = 0;
+};
+std::optional<ContentRange> content_range(const platform::HttpResponse& r);
+
+// "bytes=FIRST-LAST", the Range header asking for those bytes.
+std::string range_header(std::uint64_t first, std::uint64_t last);
+
+// `fetch(url, headers)` through fetch_with_retries; a transfer that fails
+// past its tries is a DemError, "could not download: " and why.
+platform::HttpResponse get_range(const RangeFetch& fetch, const std::string& url,
+                                 const Headers& headers);
+
 // How a wait between tries is waited: wait_before_trying_again (which a
 // FetchesGivenUp on this thread ends at once) unless a test counts the waits
 // instead.

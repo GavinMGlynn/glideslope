@@ -1,5 +1,7 @@
 #include "world/inflate.hpp"
 
+#include "world/zip.hpp"
+
 #include <algorithm>
 #include <array>
 #include <string>
@@ -415,6 +417,71 @@ std::vector<std::uint8_t> inflate_zlib(std::span<const std::uint8_t> stream,
         (std::uint32_t{stream[at + 2]} << 8) | std::uint32_t{stream[at + 3]};
     if (adler32(out) != expected) {
         throw InflateError("a zlib stream fails its Adler-32 checksum");
+    }
+    return out;
+}
+
+std::vector<std::uint8_t> inflate_gzip(std::span<const std::uint8_t> member,
+                                       std::size_t max_size) {
+    if (member.size() < 18) {
+        throw InflateError("a gzip member is at least eighteen bytes");
+    }
+    if (member[0] != 0x1f || member[1] != 0x8b || member[2] != 8) {
+        throw InflateError("not a gzip member of DEFLATE data");
+    }
+    const unsigned flags = member[3];
+    if ((flags & 0xe0) != 0) {
+        throw InflateError("a gzip header sets flags that RFC 1952 reserves");
+    }
+    std::size_t at = 10;
+    const auto need = [&](std::size_t n, const char* what) {
+        if (member.size() - at < n) {
+            throw InflateError(std::string("a gzip member ends in its ") + what);
+        }
+    };
+    if ((flags & 0x04) != 0) { // FEXTRA
+        need(2, "extra field's length");
+        const std::size_t length = std::size_t{member[at]} | (std::size_t{member[at + 1]} << 8);
+        at += 2;
+        need(length, "extra field");
+        at += length;
+    }
+    for (const unsigned flag : {0x08u, 0x10u}) { // FNAME, FCOMMENT: zero-terminated
+        if ((flags & flag) != 0) {
+            while (true) {
+                need(1, flag == 0x08u ? "name" : "comment");
+                if (member[at++] == 0) {
+                    break;
+                }
+            }
+        }
+    }
+    if ((flags & 0x02) != 0) { // FHCRC: the low half of the header's CRC-32
+        need(2, "header CRC");
+        const std::uint32_t expected =
+            std::uint32_t{member[at]} | (std::uint32_t{member[at + 1]} << 8);
+        if ((crc32(member.first(at)) & 0xffffu) != expected) {
+            throw InflateError("a gzip header fails its CRC");
+        }
+        at += 2;
+    }
+    std::vector<std::uint8_t> out;
+    at += Inflater(member.subspan(at), max_size).run(out);
+    if (member.size() - at < 8) {
+        throw InflateError("a gzip member ends before its CRC-32 and length");
+    }
+    const auto le32 = [&](std::size_t i) {
+        return std::uint32_t{member[i]} | (std::uint32_t{member[i + 1]} << 8) |
+               (std::uint32_t{member[i + 2]} << 16) | (std::uint32_t{member[i + 3]} << 24);
+    };
+    if (crc32(out) != le32(at)) {
+        throw InflateError("a gzip member fails its CRC-32");
+    }
+    if (static_cast<std::uint32_t>(out.size()) != le32(at + 4)) {
+        throw InflateError("a gzip member is not the length it says");
+    }
+    if (member.size() != at + 8) {
+        throw InflateError("a gzip member has bytes after it");
     }
     return out;
 }

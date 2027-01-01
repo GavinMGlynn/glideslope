@@ -104,6 +104,10 @@ std::string runways_source();
 // network (server_tiles_arrive.cmake).
 std::string dem_source();
 
+// GLIDESLOPE_BUILDINGS_SOURCE: a stand-in for Overture's bucket that the
+// buildings are fetched from instead (world::buildings_bucket), or empty.
+std::string buildings_source();
+
 // **The default server, as a line anybody can send you.** `--online` reads
 // it: one line naming a host, a port and the server's public key, which is
 // what a client needs and all it needs (`REQUIREMENTS.md` 6.6).

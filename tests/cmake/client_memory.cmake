@@ -21,6 +21,16 @@
 # GPU's. The frame's size is not what costs: 64x48 was no quicker than
 # 320x240 by more than a tenth.
 #
+# **Without the world's buildings** (`--buildings off`). What this pins is
+# the renderer's queue, which a building's mesh goes through as the
+# terrain's does. Over Sydney's buildings the sanitized client on lavapipe
+# took 619 s for the ten thousand frames against 197 s without - past the
+# ten minutes a pull request's test may take - and its memory climbed 76 MiB
+# from frame 4,000, of which AddressSanitizer's quarantine of freed memory
+# was the most: with quarantine_size_mb=8 the range was 52 MiB (2027-01-01,
+# docs/status/2027-01-01-free-buildings-for-the-default-scenery.md). The
+# buildings' own tiles are let go past gfx::buildings_kept_m.
+#
 # **Why the frame after.** The frame shot waits for every terrain tile its
 # view needs, which by itself takes the client up by hundreds of MiB, the
 # first frame or the ten-thousandth alike. That is the shot, not the frames,
@@ -70,7 +80,7 @@ set(ENV{LSAN_OPTIONS} "exitcode=0")
 
 glideslope_execute_process(COMMAND "${PROGRAM}" --headless --gpu-driver "${DRIVER}" --size 160x120
                         --screen terrain --at "-33.95,151.18,1500" --toward "-33.87,151.21,0"
-                        --shot-frames-after-terrain ${_after} --memory-every ${_every}
+                        --shot-frames-after-terrain ${_after} --memory-every ${_every} --buildings off
                         --shot "${_shot}"
                 RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 glideslope_skip_when_not_downloaded("${_rc}" "${_err}" "without their imagery")

@@ -119,6 +119,7 @@ add_executable(glideslope_tests
     unit/test_copilot.cpp
     unit/test_geotiff.cpp
     unit/test_inflate.cpp
+    unit/test_buildings.cpp
     unit/test_flight.cpp
     unit/test_restore.cpp
     unit/test_sky.cpp
@@ -1032,6 +1033,19 @@ set(GLIDESLOPE_UNIT_TESTS
     malformed_zlib_headers_and_deflate_blocks_are_refused
     corrupted_streams_are_refused_or_decoded_without_reading_or_writing_out_of_bounds
     adler32_gives_the_published_checksums
+    a_gzip_member_pythons_gzip_made_inflates_to_its_text_named_or_not
+    every_gzip_header_field_is_read_past_and_every_damaged_member_is_refused
+    every_tile_of_the_first_eight_zoom_levels_has_its_own_pmtiles_id_in_hilbert_order
+    a_pmtiles_directory_reads_back_as_written_and_every_cut_short_one_is_refused
+    a_pmtiles_archive_finds_every_tile_it_holds_through_its_leaves_and_none_it_does_not
+    a_pmtiles_archive_whose_root_or_leaves_are_damaged_is_refused
+    a_vector_tile_reads_back_every_layer_feature_property_and_ring_written
+    a_buildings_height_is_its_own_or_its_floors_or_two_storeys_and_what_is_not_drawn_is_left_out
+    a_building_across_a_tile_edge_is_had_in_halves_that_make_its_whole
+    every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_its_area
+    a_buildings_walls_face_out_of_it_and_its_roof_stands_its_height_above_its_lowest_ground
+    the_buildings_archive_reads_the_newest_release_it_can_and_keeps_every_range_it_fetched
+    the_buildings_of_sydneys_centre_are_read_from_overtures_archive_and_every_roof_covers_its_footprint
     a_geotiff_in_every_layout_the_reader_takes_reads_back_every_sample
     a_geotiff_the_reader_does_not_take_is_refused_saying_why
     the_copernicus_dem_tile_south_of_sydney_decodes_to_the_heights_an_independent_decoder_gives
@@ -2391,6 +2405,9 @@ glideslope_configure(glideslope_view_check)
 add_executable(glideslope_horizon_check tools/horizon_check.cpp)
 target_link_libraries(glideslope_horizon_check PRIVATE glideslope_gfx)
 glideslope_configure(glideslope_horizon_check)
+add_executable(glideslope_buildings_check tools/buildings_check.cpp)
+target_link_libraries(glideslope_buildings_check PRIVATE glideslope_gfx)
+glideslope_configure(glideslope_buildings_check)
 add_executable(glideslope_terrain_check tools/terrain_check.cpp)
 # Cesium Native's image decoder reads the imagery's JPEG tiles.
 target_link_libraries(glideslope_terrain_check PRIVATE glideslope_gfx CesiumImage)
@@ -2808,6 +2825,16 @@ foreach(_driver IN LISTS GLIDESLOPE_GPU_DRIVERS)
         PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 900 LABELS timing)
     # These two run two of frame_terrain.cmake's steps, 600 s each at most:
     # above the presets' 900, so their TIMEOUT is set above both.
+    # **A shot of a city shows its buildings**: Sydney's centre, with them
+    # and without. See cmake/frame_buildings.cmake.
+    add_test(NAME a_shot_of_sydneys_centre_shows_its_buildings_and_their_credit_on_${_driver}
+        COMMAND ${CMAKE_COMMAND}
+            -DPROGRAM=$<TARGET_FILE:glideslope> -DCHECK=$<TARGET_FILE:glideslope_buildings_check>
+            -DDRIVER=${_driver} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/frames
+            -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/frame_buildings.cmake)
+    set_tests_properties(a_shot_of_sydneys_centre_shows_its_buildings_and_their_credit_on_${_driver}
+        PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads TIMEOUT 1300)
     add_test(NAME a_shot_of_mount_taranaki_matches_the_dem_ray_cast_from_the_same_eye_on_${_driver}
         COMMAND ${CMAKE_COMMAND}
             -DPROGRAM=$<TARGET_FILE:glideslope> -DCHECK=$<TARGET_FILE:glideslope_terrain_check>

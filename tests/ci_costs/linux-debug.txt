@@ -1,4 +1,5 @@
-# 2026-12-31: every test Linux debug runs measured again, the longest of each test's figures on runs 52912356754, 52876796159, 52750002510, 52733079865, 52159472533, 52116397173, 51871874956, 51842817768, 51815233711, 51770596430 (ten green full pull-request runs, 12-25 to 12-31), 52896174302 (#601's draft, its shard 8/15 cut off at 60 minutes) and the scheduled runs 52846551141, 52622792296, 52416689700, 52165919166, 52000232362, 51847811404, 51666023901, 51437329909, 51171406570, 50918423515 (every day of the gust sweep; not green, the tests their shards finished counted): tools/ci_test_costs.py --finished; their figures take the place of every earlier one. Not here: the six tests labelled timing, which no Linux debug run runs
+# 2027-01-01: the free buildings' 14 tests estimated, not measured, until a green run measures them: the 12 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
+# Earlier: 2026-12-31: every test Linux debug runs measured again, the longest of each test's figures on runs 52912356754, 52876796159, 52750002510, 52733079865, 52159472533, 52116397173, 51871874956, 51842817768, 51815233711, 51770596430 (ten green full pull-request runs, 12-25 to 12-31), 52896174302 (#601's draft, its shard 8/15 cut off at 60 minutes) and the scheduled runs 52846551141, 52622792296, 52416689700, 52165919166, 52000232362, 51847811404, 51666023901, 51437329909, 51171406570, 50918423515 (every day of the gust sweep; not green, the tests their shards finished counted): tools/ci_test_costs.py --finished; their figures take the place of every earlier one. Not here: the six tests labelled timing, which no Linux debug run runs
 # Earlier: Seconds each test took on CI, the longest of runs 47542718371, 47530392512, 47482963376, 47550976906 (47550976906 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 593 tests these runs did not run keep their earlier figures (2026-12-06)
 # Earlier: Seconds each test took on CI, the longest of runs 45995633461, 45951547919, 45919304743, 46106569461 (45995633461, 46106569461 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 596 tests these runs did not run keep their earlier figures; the seven every-lesson pieces estimated from the six that were: their total over seven, and a fifth more; 8 tests estimated, not measured: every_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once split 8 ways, 79 s each of its 632; since 2026-11-29 the every-lesson pieces (renamed: her own flying too) estimated 180 s more in a debug build and 150 in a release, the lessons screen 60 s more, and the instructor test of her own flying estimated; the put-back failure test and the squat-switch test estimated (2026-11-29)
 # Earlier: 2026-12-02, from train #485's runs 46928273374 and 46891719116 (--finished): each test the longer of its figure here and theirs, 44 tests new to the table and 537 raised; a test they did not run keeps its figure. Run 46984394714's shard 10/15 ran past its 60 minutes
@@ -182,6 +183,9 @@
 1 a_body_served_gzipped_arrives_as_it_was_before_it_was_gzipped
 2 a_bounce_cushioned_with_power_leaves_the_autobrake_armed_for_the_roll_after_it
 1 a_bounce_off_the_surface_is_heard_again_only_after_a_quarter_second_off_it
+3 a_building_across_a_tile_edge_is_had_in_halves_that_make_its_whole
+3 a_buildings_height_is_its_own_or_its_floors_or_two_storeys_and_what_is_not_drawn_is_left_out
+3 a_buildings_walls_face_out_of_it_and_its_roof_stands_its_height_above_its_lowest_ground
 1199 a_c172p_and_a_737_300_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 886 a_c172p_and_a_747_400_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 873 a_c172p_and_a_787_8_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
@@ -444,6 +448,7 @@
 1 a_gust_additive_and_a_gusty_aileron_and_nose_rate_are_read_and_refused_outside_their_bounds
 45 a_gust_pushing_every_landplane_from_1_to_2_kt_with_her_throttle_closed_winds_her_brake_no_further_than_idle_needs
 1 a_gusty_retard_height_and_nose_let_down_are_read_and_refused_outside_their_bounds
+3 a_gzip_member_pythons_gzip_made_inflates_to_its_text_named_or_not
 148 a_hand_over_model_with_no_key_is_refused_and_the_aircraft_held
 1 a_header_holding_a_control_character_is_refused_before_anything_is_sent
 720 a_headless_client_drawing_ten_thousand_frames_keeps_its_memory_level_on_vulkan
@@ -719,6 +724,9 @@
 1 a_players_slot_is_their_keys_rank_among_those_in_the_session
 130 a_players_stovl_selector_through_a_server_holds_a_heavy_f35b_wing_borne_and_the_client_agrees
 133 a_players_stovl_selector_through_a_server_that_slips_is_held_to_measured_bounds_after_each_slip
+3 a_pmtiles_archive_finds_every_tile_it_holds_through_its_leaves_and_none_it_does_not
+3 a_pmtiles_archive_whose_root_or_leaves_are_damaged_is_refused
+3 a_pmtiles_directory_reads_back_as_written_and_every_cut_short_one_is_refused
 1 a_policy_file_that_does_not_fit_the_simulation_is_refused
 1 a_post_follows_no_redirect_so_its_key_goes_nowhere_else
 1 a_post_sends_its_body_and_headers_byte_for_byte_and_reads_the_answer
@@ -820,6 +828,7 @@
 2 a_shader_with_a_glsl_error_fails_the_shader_build
 163 a_shot_of_mount_taranaki_drapes_the_open_imagery_where_it_belongs_on_vulkan
 56 a_shot_of_mount_taranaki_matches_the_dem_ray_cast_from_the_same_eye_on_vulkan
+60 a_shot_of_sydneys_centre_shows_its_buildings_and_their_credit_on_vulkan
 140 a_shot_of_the_c172p_on_the_ground_with_its_stale_imagery_refused_writes_its_frame_and_exits_0
 154 a_shot_of_the_learjet35a_on_the_ground_with_its_stale_imagery_refused_writes_its_frame_and_exits_0
 1 a_slip_drops_the_clocks_difference_samples_by_the_whole_slip_though_the_figure_moves_less
@@ -906,6 +915,7 @@
 371 a_turn_of_90_degrees_at_a_waypoint_at_her_cruise_speed_passes_it_within_the_fly_by_cap_in_an_aircraft_of_every_class
 46 a_turn_that_loses_height_is_named_in_the_debrief
 1 a_uniform_buffer_outside_its_set_fails_the_shader_build
+3 a_vector_tile_reads_back_every_layer_feature_property_and_ring_written
 1 a_velocity_goes_on_the_wire_to_the_nearest_sixteenth_of_a_metre_a_second
 1 a_vertical_landing_is_read_from_a_plan_and_refused_where_it_is_wrong
 1 a_wait_to_try_again_given_up_while_it_waits_ends_within_a_slice
@@ -1333,6 +1343,7 @@
 69 every_forty_second_lesson_from_11_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying
 546 every_forty_second_lesson_from_32_is_demonstrated_in_the_window_client_then_flown_by_her_and_debriefed_on_her_own_flying
 47 every_glide_of_every_aircraft_each_way_round_is_flown_by_exactly_one_glide_test
+3 every_gzip_header_field_is_read_past_and_every_damaged_member_is_refused
 1 every_input_a_prediction_is_given_not_finite_trips_its_guard_and_is_named
 1 every_input_frame_carries_the_step_it_was_sent_at_through_the_wire
 10 every_integrator_filter_and_actuator_of_the_flight_controls_put_back_is_exactly_where_it_was
@@ -1422,6 +1433,7 @@
 294 every_persons_departure_of_the_last_seven_landplanes_lining_up_under_an_f22_at_200_ft_is_measured
 768 every_persons_departure_of_the_last_seven_landplanes_lining_up_under_an_f35b_at_200_ft_is_measured
 31 every_plan_floor_keeps_its_gust_allowance_over_the_stall_warning_at_the_weight_a_plan_flies_her_at
+3 every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_its_area
 2 every_preset_ci_deals_has_a_shard_test_of_its_own_and_every_test_job_deals_its_own_row
 2 every_program_a_test_pipes_into_another_outlives_the_reader_going
 1 every_program_a_tests_script_runs_is_on_the_leash_but_for_the_named_exemptions
@@ -1449,6 +1461,7 @@
 1 every_test_is_told_its_own_ctest_timeout_or_the_presets_when_it_has_none
 4 every_test_macos_debug_runs_is_measured_in_its_cost_table_or_named_with_its_reason
 1 every_test_servers_silence_timeout_is_thirty_seconds_or_more_unless_the_test_is_about_the_silence
+3 every_tile_of_the_first_eight_zoom_levels_has_its_own_pmtiles_id_in_hilbert_order
 1 every_truncation_of_a_datagram_is_refused_without_running_off_the_end
 1 every_truncation_of_a_state_packet_is_refused
 1 every_truncation_of_every_message_is_refused
@@ -1783,6 +1796,8 @@
 3 the_boeing_787_8_stalls_at_its_take_off_flap_where_its_own_model_said_it_would
 5 the_boeing_787_8_stalls_where_its_own_model_said_it_would
 3 the_boeing_787_8_still_climbs_at_its_certificated_ceiling
+3 the_buildings_archive_reads_the_newest_release_it_can_and_keeps_every_range_it_fetched
+60 the_buildings_of_sydneys_centre_are_read_from_overtures_archive_and_every_roof_covers_its_footprint
 57 the_c172p_holds_a_heading_in_a_20_kt_crosswind_at_every_speed_a_plan_may_fly_it
 6 the_c172p_holds_a_heading_in_a_20_kt_crosswind_in_its_landing_configuration_from_its_approach_speed
 72 the_c172p_is_demonstrated_every_lesson_of_her_class_and_handed_over

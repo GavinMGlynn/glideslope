@@ -3,6 +3,7 @@
 // The open-data terrain the client draws: the Copernicus DEM over the whole
 // Earth, through Cesium Native.
 
+#include "gfx/buildings.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/terrain_tiles.hpp"
 #include "world/terrain_mesh.hpp"
@@ -29,13 +30,18 @@ namespace glideslope::client {
 // `imagery_late` (gfx::TerrainOptions::test_imagery_late), and `only_cell`
 // (gfx::TerrainOptions::test_only_cell); and `cached_bytes`, the tiles' bound
 // (gfx::TerrainOptions::cached_bytes).
+//
+// **With `buildings`, the world's buildings too** (gfx/buildings.hpp), put
+// there: Overture's, fetched into `cache` as they are near, standing on this
+// terrain's own DEM, read through the same ground under one lock.
 std::unique_ptr<gfx::TerrainTiles>
 open_terrain(gfx::Renderer& renderer, const std::filesystem::path& data,
              const std::filesystem::path& cache, bool imagery, gfx::Provider provider, const std::string& imagery_url = {},
              bool imagery_coarsest_first = false, bool imagery_out_of_order = false,
              bool imagery_late = false,
              std::optional<std::pair<int, int>> only_cell = std::nullopt,
-             long long cached_bytes = gfx::terrain_cached_bytes);
+             long long cached_bytes = gfx::terrain_cached_bytes,
+             std::unique_ptr<gfx::BuildingTiles>* buildings = nullptr);
 
 // Terrain for `provider`, as above, but for measuring rather
 // than drawing: no imagery is draped on it, because what is being asked of it

@@ -335,6 +335,7 @@ glideslope --aircraft short_s23 --on-ground --at -33.866,151.262,0
 glideslope --plan sydney-harbour             # the AI flies a tour of the harbour
 glideslope --checklist take-off --on-ground --at -33.9461,151.1772,0
 glideslope --terrain google                  # Google's 3D Tiles (needs a key)
+glideslope --buildings off                   # the open scenery without its buildings
 ```
 
 In flight, **F1** shows every control (`--show-help` starts with it on), **A**
