@@ -31,7 +31,7 @@
 FROM rockylinux/rockylinux:10 AS build
 
 RUN printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf \
- && { dnf -q --repo=baseos makecache || sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
+ && { dnf -q makecache || sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
         -e 's|^#baseurl=http://dl|baseurl=https://dl|' /etc/yum.repos.d/rocky*.repo; } \
  && dnf install -y --setopt=install_weak_deps=False dnf-plugins-core epel-release \
  && dnf config-manager --set-enabled crb \
@@ -57,7 +57,7 @@ FROM rockylinux/rockylinux:10
 # conflicts with the full libcurl; dnf may swap one for the other. And
 # shadow-utils, for useradd, which the minimal image has not got.
 RUN printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf \
- && { dnf -q --repo=baseos makecache || sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
+ && { dnf -q makecache || sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
         -e 's|^#baseurl=http://dl|baseurl=https://dl|' /etc/yum.repos.d/rocky*.repo; } \
  && dnf install -y --setopt=install_weak_deps=False epel-release \
  && dnf install -y --allowerasing --setopt=install_weak_deps=False \

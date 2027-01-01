@@ -702,7 +702,7 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
                         std::reverse(r.begin(), r.end());
                     }
                 }
-                // And moved by a fraction of a nanometre, as another platform's
+                // And moved by a few nanometres at most, as another platform's
                 // rounding - a fused multiply-add, another libm - moves it:
                 // each vertex its own way, the same every run.
                 if (jitter) {
@@ -725,7 +725,7 @@ GLIDESLOPE_TEST(every_polygon_of_the_set_is_cut_into_triangles_covering_exactly_
                 bool anticlockwise = false;
                 const double area = area_of_triangles(points, t.triangles, anticlockwise);
                 const std::string at = name + (flip ? ", wound the other way" : "") +
-                                       (jitter ? ", moved a fraction of a nanometre" : "") +
+                                       (jitter ? ", moved a few nanometres at most" : "") +
                                        ", from vertex " + std::to_string(start);
                 check(t.forced == 0, at + ": no ear forced");
                 check(anticlockwise, at + ": every triangle anticlockwise");
