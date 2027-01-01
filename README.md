@@ -5,20 +5,23 @@ from JSBSim, flown in the wind and weather an airfield is reporting right now,
 over real-world terrain streamed from the internet - and any aircraft can be
 handed to an AI pilot mid-flight and taken back, without a jolt.
 
-![A Cessna 172P climbing out over Sydney Harbour, seen from behind, with the HUD and the open-data attribution on screen](docs/images/cessna-sydney-harbour.jpg)
+![A Cessna 172P in her livery, banking over Sydney Harbour, seen from behind, with the HUD and the open-data attribution on screen](docs/images/cessna-sydney-harbour.jpg)
 
-*A Cessna 172P climbing away from Sydney Harbour, seen from behind. The
-terrain is the Copernicus DEM with Sentinel-2 imagery on it - the scenery that
-needs no account. Every picture on this page is a real frame written by the
-client's `--shot` option, rendered headless on Vulkan.*
+*A Cessna 172P banking over Sydney Harbour, seen from behind. The terrain is
+the Copernicus DEM with Sentinel-2 imagery on it - the scenery that needs no
+account. Every picture on this page is a real frame written by the client's
+`--shot` option, rendered headless on Vulkan, on 2027-01-01.*
 
 - **Sixteen aircraft**, from a Piper Cub to an A380, a flying boat, a wartime
-  Mosquito and four fast jets, each held by tests to its published figures.
+  Mosquito and four fast jets, each held by tests to its published figures,
+  each drawn in a livery with its control surfaces moving.
 - **Live weather.** The METAR and the winds aloft for an airfield set the wind,
-  temperature and pressure; gusts, shear, turbulence, microbursts, thermals and
-  mountain waves are flown; cloud, haze and rain are drawn.
-- **The real Earth.** Open terrain and imagery by default, with no sign-up; or
-  Cesium ion, or Google's Photorealistic 3D Tiles, with your own key.
+  temperature and pressure; gusts, shear, turbulence, microbursts, thermals
+  and lee waves are flown; cloud drifts with its wind, storm clouds tower, the
+  sky blends from one report to the next, and rain falls to the visibility.
+- **The whole Earth.** Terrain and imagery stream in wherever you fly, with no
+  sign-up; or Cesium ion, or Google's Photorealistic 3D Tiles, with your own
+  key.
 - **Up to four players** on a server that owns every aircraft. Your own
   aircraft answers on the frame you move the stick; everyone else's moves
   smoothly.
@@ -27,28 +30,27 @@ client's `--shot` option, rendered headless on Vulkan.*
   the CBD" into a flight plan, and the simulator's own autopilot flies it.
 - **It teaches flying.** Checklists that tick themselves, and lessons for
   every class of aircraft, demonstrated by the AI pilot and ending in a
-  debrief - never a score.
-- **Linux, Windows and macOS**, each a download that runs where it is unpacked.
+  debrief - never a score. Every light aircraft has a landing learnt by
+  reinforcement learning.
+- **Linux, Windows and macOS**, each a download that runs where it is
+  unpacked - on Linux also one AppImage file for every distribution.
 
 It is deliberately **not** a scored or competitive game: no leaderboards, no
 replays that prove a result, no deterministic simulation.
 
-> **Status, 2026-10-09.** Phases 0 to 8 of the
-> [completion plan](docs/COMPLETION_PLAN.md) - 95 of 95 items - are ticked,
-> each against a named verification. The work found along the way is now
-> Phases 9 to 14: 118 items done, 26 open. The biggest gaps, named first:
-> **the ground is drawn only around where a flight starts** (fly far enough
-> and there is sky beneath you); **cloud is a flat sheet**, not a volume; the
-> Learjet has no visual model; **the learnt landing is the Cessna 172's
-> alone** (trained again on its corrected 160 hp engine, it lands from all
-> 160 corners of its gate, but flies its approach up to 35 kt fast); **the
-> AI cannot yet land every aeroplane in gusts**; a language model has planned
-> a landing the AI flew, but **the copilot has not yet been seen to answer
-> with one**; on Windows about one update in a hundred is corrected by a
-> metre or so (found, not fixed); and no public server is running yet. Three
-> items blocked on sources were closed on today's measured figures by the
-> owner's decision, their shortfalls written down - the F-15C stalls at 110
-> knots against her manual's 100.
+> **Status, 2027-01-01.** **501 of the 520 items** of the
+> [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a named
+> verification: Phases 0 to 11 whole, and the rest nearly. Of the 19 left,
+> four are the last of Phase 15 - three of them built and in CI now
+> ([what is coming](#whats-coming)) - two are postponed for want of an Apple
+> account and public hosting, and most of the rest are tests moved to the
+> nightly run, each waiting out its seven clean nights. The biggest gaps,
+> named first: **the F-35B's approach is the F-35A's**, her lift fitted to an
+> accident report's figure; **the Cessna 172, 182 and Cub fall short of their
+> handbooks' ceilings**, and the F-15C stalls at 110 knots against her
+> manual's 100; **on the Sydney route the AI brings the Learjet and the
+> Mosquito down in Botany Bay**; at speed the ground can arrive late ahead of
+> you; and **no public server is running**.
 > [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) is the single source of
 > truth.
 
@@ -58,22 +60,21 @@ replays that prove a result, no deterministic simulation.
 
 | | |
 |---|---|
-| ![Riding along in an AI-flown Cessna on a server, following the coast](docs/images/server-ride-along-ai.jpg) | ![An F-22A Raptor seen from ahead over the Blue Mountains at 4,800 ft](docs/images/f22-blue-mountains.jpg) |
-| **On a server, riding along with the AI.** A client joined a local server and rode along in one of its four AI aircraft, flying the Sydney Harbour plan up the coast. The HUD says *FLYING AI* and shows the stick and throttle as the AI moves them; press T to take it over. | **An F-22A over the Blue Mountains**, seen from ahead. Fast jets get Mach on the HUD, and aircraft with speedbrakes show their setting. |
-| ![Google Photorealistic 3D Tiles: Sydney's CBD across the harbour](docs/images/google-photorealistic-sydney.jpg) | ![The Short S.23 Empire flying boat afloat in Rose Bay](docs/images/empire-flying-boat-rose-bay.jpg) |
-| **Google's Photorealistic 3D Tiles**, with the owner's own key: Sydney's CBD across the harbour, with Google's attribution on screen. Whatever is drawn, the aircraft still meets the open DEM. | **The Short S.23 Empire flying boat afloat in Rose Bay.** Water is where the DEM's water mask puts it: the S.23 takes off from and alights on it, and a landplane ditches. |
-| ![Taranaki under a METAR of broken cloud at 1,500 ft and light rain](docs/images/taranaki-rain.jpg) | ![The take-off checklist on screen, items ticking themselves, at Sydney airport](docs/images/checklist-take-off.jpg) |
-| **Weather you can see.** Taranaki, New Zealand, under a METAR of 6 km visibility, light rain and broken cloud at 1,500 ft: the cloud base, haze and rain come from the report. | **Checklists that tick themselves.** The Cessna's take-off checklist, standing at Sydney airport: items the aircraft shows done are ticked (X); the rest wait to be flown, or for the pilot to confirm what the simulation cannot see. |
-| ![The view from a Boeing 737-300's cockpit over Sydney at 2,200 ft](docs/images/737-cockpit-view.jpg) | ![A de Havilland Mosquito FB Mk VI seen from the orbit camera over Sydney airport](docs/images/mosquito-orbit-view.jpg) |
-| **From the cockpit of a 737-300** at 2,200 ft over Sydney's north shore, harbour ahead. The HUD's SPEEDBRAKE line is the lever a pilot now works from a key, a stick button or a quadrant. | **A Mosquito FB Mk VI**, from the free orbit camera, over Sydney airport. Its flight model was written for this project from its 1943-44 trials and Pilot's Notes. |
+| ![Riding along in an AI-flown Cessna on a server, following the coast north](docs/images/server-ride-along-ai.jpg) | ![An F-22A Raptor seen from ahead over the Blue Mountains at 4,800 ft](docs/images/f22-blue-mountains.jpg) |
+| **On a server, riding along with the AI.** A client joined a local server and rode along in one of its four AI aircraft, flying up the coast at 2,900 ft. The HUD says *FLYING AI* and shows the stick and throttle as the AI moves them; press T to take it over. | **An F-22A over the Blue Mountains**, seen from ahead at Mach 0.5. Fast jets get Mach on the HUD; aircraft with retracting gear and speedbrakes show them. |
+| ![Google Photorealistic 3D Tiles: Sydney's CBD and the Opera House across the harbour](docs/images/google-photorealistic-sydney.jpg) | ![The Short S.23 Empire flying boat afloat in Rose Bay](docs/images/empire-flying-boat-rose-bay.jpg) |
+| **Google's Photorealistic 3D Tiles**, with the owner's own key: Sydney's CBD and the Opera House across the harbour, Google's attribution on screen. Whatever is drawn, the aircraft still meets the open DEM. | **The Short S.23 Empire flying boat afloat in Rose Bay.** Water is where the DEM's water mask puts it: the S.23 takes off from and alights on it, and a landplane ditches. |
+| ![Taranaki under a METAR of broken cloud at 1,500 ft and light rain](docs/images/taranaki-rain.jpg) | ![A cumulonimbus towering into its anvil west of Sydney airport](docs/images/cumulonimbus-tower.jpg) |
+| **Weather you can see.** Taranaki, New Zealand, under a METAR of 6 km visibility, light rain and broken cloud at 1,500 ft: the cloud's base, its depth, the haze and the rain come from the report. | **A storm cloud towers.** A METAR's CB at 4,500 ft west of Sydney airport rises into its anvil. The cloud is drawn from the report's layers, so it is still blocky where its sides meet. |
+| ![The take-off checklist on screen, items ticking themselves, at Sydney airport](docs/images/checklist-take-off.jpg) | ![The view from a Boeing 737-300's cockpit over Sydney at 2,200 ft](docs/images/737-cockpit-view.jpg) |
+| **Checklists that tick themselves.** The Cessna's take-off checklist, standing at Sydney airport: items the aircraft shows done are ticked (X); the rest wait to be flown, or for the pilot to confirm what the simulation cannot see. | **From the cockpit of a 737-300** at 2,200 ft over Sydney's north shore. The HUD's SPEEDBRAKE line is the lever a pilot works from a key, a stick button or a quadrant. |
+| ![A de Havilland Mosquito FB Mk VI seen from the orbit camera over Sydney airport](docs/images/mosquito-orbit-view.jpg) | ![A Learjet 35A in her livery over Botany Bay](docs/images/learjet-over-botany-bay.jpg) |
+| **A Mosquito FB Mk VI**, from the free orbit camera, over Sydney airport. Its flight model was written for this project from its 1943-44 trials and Pilot's Notes. | **The Learjet 35A over Botany Bay.** FlightGear has no Learjet; hers is a CC BY model from Sketchfab, in a livery of this project's own, her ailerons, elevators and rudder moving. |
 
-What the frames also show, honestly: the HUD's horizon line is the aircraft's
-own - it lies on the drawn horizon from the cockpit, and from an outside view
-sits a little off it, as the camera does from the pilot's eye (the frames were
-re-shot on 2026-10-07 with that line corrected; the Google and Taranaki frames
-show no HUD); the imagery blurs close to the ground; and the
-look is a simulator's instruments over plain-shaded models - no liveries,
-moving control surfaces or cockpit interiors yet.
+What the frames also show, honestly: the imagery blurs close to the ground;
+the look is a simulator's instruments over flat-shaded models in liveries of
+this project's own - no cockpit interiors, no airline markings; and the
+storm cloud's sides are blocky.
 
 ---
 
@@ -87,60 +88,62 @@ progress** means much of it runs and the missing part is named.
 
 | Feature | State |
 |---|---|
-| Real flight dynamics, six degrees of freedom | In progress - the 172 makes its rated 160 hp and climbs to within 2% of its handbook's ceiling, the 182 to within 6% now its drag is split between lift and airframe, and the Cherokee runs full rich below 5,000 ft; the F-15C, on NASA's measured lift, stalls at 110 knots against her manual's 100 (accepted, the 10 knots recorded); the B-2 and F-22 hold a heading in a crosswind at much lower speeds; the F-35B cannot hover or land vertically |
+| Real flight dynamics, six degrees of freedom | In progress - the Cessna 172, the Cessna 182 and the Cub fall short of their handbooks' ceilings; the F-15C stalls at 110 knots against her manual's 100; the F-35B hovers, lands vertically and takes off short, flying the F-35A's published approach |
 | Wind and turbulence | **Done** |
 | Wind that shears and gusts, as the report gives | **Done** |
-| Live weather from the airfield's report | In progress - a flight keeps its starting airfield's weather wherever it goes; a client that joins while the weather is blending in flies the same air as the others |
-| Thermals, ridge lift, microbursts | In progress - thermals rise over the sea as over land; no rotor or trapped waves behind a ridge |
-| Weather you can see - cloud, haze, rain | In progress - cloud is a flat sheet; no storm towers; rain falls only close by |
-| A choice of sixteen aircraft | In progress - on a server you can ask for an aircraft as you join and fly it, and a windowed client draws another player's choice as that aircraft; the Learjet is not drawn |
-| Joysticks, HOTAS and yokes | **Done** - a pilot works the speedbrakes and the flaps from a key, a stick button or a quadrant lever, and F1 shows every key and button and what it does |
-| A head-up display | Its horizon line now lies on the drawn horizon, held at every pitch and bank tested, and it shows the speedbrakes where an aircraft has them; the menu has not yet re-tagged it |
+| Live weather from the airfield's report | **Done** - a server's air blends between its stations' reports as a flight crosses them |
+| Thermals, ridge lift, lee waves, microbursts | **Done** - thermals rise only from land, and lee waves are trapped under a stable layer at Scorer's wavelength; no rotor beneath them |
+| Weather you can see - cloud, haze, rain | **Done** - cloud drifts and has depth, cumulonimbus towers into an anvil, the sky blends between reports, the haze is lit by the sun, and rain is drawn out to the visibility |
+| A choice of sixteen aircraft | **Done** - all sixteen drawn, each in her livery with her control surfaces moving; on a server you choose as you join |
+| The aircraft heard | **Done** - each aircraft's engines, wind, gear, flaps, touchdown and stall warning, synthesised; [recordings are coming](#whats-coming) |
+| Joysticks, HOTAS and yokes | **Done** - F1 shows every key, axis and button and what it does |
+| A head-up display | **Done** - its horizon line lies on the drawn horizon |
 | Views: cockpit, ahead, behind, sides, above, free orbit | **Done** |
 
 ### The world
 
 | Feature | State |
 |---|---|
-| Real terrain and imagery with no account | **Done** |
+| Anywhere on Earth | **Done** - terrain over the whole Earth, streamed as you fly; at speed the ground can arrive late ahead of you |
+| Real terrain and imagery with no account | **Done** - [buildings are coming](#whats-coming) |
 | Cesium ion scenery, with your own token | **Done** |
 | Google photorealistic cities, with your own key | **Done** |
 | The scenery's makers credited on screen | **Done** |
-| Anywhere on Earth | In progress - the server flies anywhere; the client draws only around the start |
-| Every runway in the world smooth to roll on | In progress - where runways overlap the nearest wins, and elsewhere each is held to 0.1 m of its own line; on the overlaps themselves a runway can still sit up to 0.6 m off |
+| Every runway in the world smooth to roll on | In progress - where two runways meet at different slopes, each still pulls the other's surface up to two-thirds of a metre off its line |
 
 ### Learning to fly
 
 | Feature | State |
 |---|---|
 | Checklists for every aircraft, ticking themselves | **Done** |
-| Lessons - take-off, circuit, climbs, turns, stalls, landing - for each of seven classes, with a debrief | In progress - 42 lessons fly, and the bomber's can be flown by hand; the Learjet's take-off lesson cannot catch an early rotation (she leaves at 124 knots against 125, and no source says how to make her leave sooner) |
-| An instructor who demonstrates, then hands over | In progress - some stall demonstrations lose more height than the lesson allows; the recovery now raises the flaps to a go-around's at a hand's pace |
+| Lessons - take-off, circuit, climbs, turns, stalls, landing - for each of seven classes, with a debrief | In progress - 42 lessons fly, a player flies them herself; the Learjet's take-off lesson cannot catch an early rotation |
+| An instructor who demonstrates, then hands over | In progress - some stall demonstrations lose more height than the lesson allows |
+| A flying boat taught on a lake among hills | Not yet - [coming](#whats-coming) |
 
 ### AI pilots
 
 | Feature | State |
 |---|---|
 | An autopilot: heading, altitude, airspeed, climb rate | **Done** |
-| Flight plans: routes of waypoints | **Done** - a plan can end in a landing, and the take-off flap comes up a notch at a time before the plan takes her |
+| Flight plans: routes of waypoints, ending in a landing | **Done** |
 | See who is flying, and the controls as they move | **Done** |
-| Hand over the controls and take them back | **Done** - a take-over the server refuses is now told to the client, and A during a take-over waits for the answer and hands over the right aircraft |
-| Ride along in an AI aircraft, then take it over | In progress - one unexplained take-over in testing was not refused; a month of clean nightly runs is owed before it is closed |
-| AI traffic that keeps flying with nobody connected | In progress - AI aircraft land, taxi off the runway and park; two can land on one runway; one arriving on an occupied runway, or long or fast by the FAA's stabilized-approach criteria, goes around and lands; an aircraft you hand over between two AI layers is turned away from them, and one handed over in a spiral is rolled level before it is pulled up. Two going around together are not yet sequenced, and nothing stops you flying into an AI aircraft |
-| A copilot you talk to, and a different model on each AI aircraft | In progress - Claude and ChatGPT plan routes and change them as the flight goes, and the autopilot flies them; the AI is given the runway when it takes a hand-flown landing on the roll, and flies a go-around round a circuit above the ground and lands (the F-35B too); a copilot's route or a planner's plan may end in a landing on a runway the server knows, and a model has planned one from the ground that the AI landed; a runway too short for the aircraft is refused, for the ten aircraft that publish a landing distance; the copilot has not yet been seen to answer with a landing |
-| A pilot that learned to fly (a learnt landing) | In progress - only the Cessna 172 has one, trained again on its corrected 160 hp engine: it lands from all 160 corners of its gate within its limits. On a server a player's 172 on final is handed to it at its gate with L (a refusal is told on the HUD, with the reason), and an AI 172 whose flight plan ends in a landing is handed to it there too. It flies its approach up to 35 kt fast, so the stabilized-approach gate does not yet judge it; a landing taken over on its roll is braked for a dry runway, not a wet one |
+| Hand over the controls and take them back | **Done** |
+| Ride along in an AI aircraft, then take it over | In progress - once, in testing, a take-over of another player's aircraft was not refused, and why is not known |
+| AI traffic that keeps flying with nobody connected | In progress - AI aircraft land, taxi off and park, go around and are sequenced with people straight in; on the Sydney route the Learjet and the Mosquito come down in Botany Bay, and nothing stops you flying into an AI aircraft |
+| A copilot you talk to, and a different model on each AI aircraft | In progress - Claude and ChatGPT plan routes, landings and vertical landings and change them as the flight goes, and the autopilot flies them; in one test of the windowed client the copilot has not yet been seen to answer |
+| Pilots that learned to fly (learnt landings) | **Done** - the Cessna 172 and 182, the PA-28 and the Cub each land by a policy trained by reinforcement learning, handed over on final with L |
 
 ### Flying together
 
 | Feature | State |
 |---|---|
-| Up to four players | In progress - four machines have flown together; one old fault not yet shown gone on Windows; joining again no longer goes back to a dead session |
-| The same air for everyone | In progress - everyone, including a client joining mid-blend, flies the same wind, gusts and shear; on a server the air does not yet rise over hills |
-| Controls that answer immediately (prediction) | In progress - the windowed client draws the others at a clock that no longer steps, but is not yet shown to smooth large corrections; a client is held to its send rates and predicts a stopped engine; it keeps pace with a lagging server, including across catch-up jumps; the server flies each input from the step it was due, so a held-up server does not move its clients' clocks; on Windows about one update in a hundred is still corrected by up to 1.1 m |
+| Up to four players | In progress - four machines have flown together; an old fault not yet shown gone on Windows |
+| The same air for everyone | In progress - everyone flies the same wind, gusts, shear and thermals; on a server the air does not yet rise over hills |
+| Controls that answer immediately (prediction) | In progress - the windowed client does not smooth the server's corrections, and after a long frame or behind a slow server it can be put right by metres |
 | Crashes cost a flight, not the session | **Done** |
 | Leaving does not crash the aircraft | **Done** |
 | Run your own server - terminal dashboard, or a window | **Done** |
-| A public server to join | Not yet - none is running |
+| A public server to join | Postponed - it needs public hosting |
 
 ### The platform
 
@@ -148,7 +151,43 @@ progress** means much of it runs and the missing part is named.
 |---|---|
 | Linux (both families), Windows x64, Apple-silicon macOS | **Done** |
 | One download per platform that runs in place | **Done** |
-| A signed, notarised Mac download; one Linux download for every distribution | Not yet |
+| One Linux download for every distribution | **Done** - an AppImage, run by CI on stock Ubuntu 24.04 and Rocky Linux 9 |
+| A signed, notarised Mac download | Postponed - it needs an Apple developer account |
+
+---
+
+## What's coming
+
+The last of Phase 15, and then a first release.
+
+- **Free buildings** on the default scenery (#608, in CI). The world's
+  buildings - OpenStreetMap's, with the footprints satellite surveys found -
+  from Overture Maps Foundation's open archive, with no key, standing on the
+  terrain within 4 km of you. Seen, never collided with.
+
+  ![Sydney's centre with Overture's buildings standing on the open terrain, Sydney Tower among them, their credit on screen](docs/images/buildings-sydney.jpg)
+
+  *A frame from that branch: Sydney's centre from over the harbour, the
+  buildings' credit on screen with the terrain's.*
+
+- **Every aircraft heard as herself** (#609, in CI). FlightGear's GPL
+  recordings in place of the synthesised sound - each aircraft's own, or
+  one close to her - each played as FlightGear's own sound file plays it.
+- **A faster first flight** (#610, in CI). Every download keeps its
+  connection for the next: a cold start's terrain fetch falls from about 32
+  to about 13 seconds here.
+- **A flying boat taught on a lake among hills.** The S.23's lessons need
+  open water and low ground for miles past both ends; lakes in the
+  mountains are to be sampled and a steeper approach flown where they have
+  none.
+- **Release 0.1.0** - the four downloads (a Linux tarball and AppImage, a
+  Windows zip, a macOS tarball) with their SHA-256 sums, on a GitHub release.
+  Until then the packages are built and run by every pull request and kept
+  as workflow artifacts ([`docs/RELEASES.md`](docs/RELEASES.md)).
+- **After that**: the tests moved to the nightly run come back to pull
+  requests once each has seven clean nights; and, postponed until there is
+  an Apple account and hosting for them, a signed and notarised Mac download
+  and a public server anyone can join.
 
 ---
 
@@ -157,25 +196,25 @@ progress** means much of it runs and the missing part is named.
 Each is a JSBSim flight model held by tests to published figures before it is
 offered. Where JSBSim had no model, one was written for this project from the
 published documents, every number cited. Visual models are FlightGear's, each
-licence checked.
+licence checked, but the Learjet's, from Sketchfab.
 
 | Aircraft | Class | Notable |
 |---|---|---|
-| Piper J-3 Cub | Light aircraft | The slowest in the hangar; flies to its handbook |
-| Cessna 172P Skyhawk | Light aircraft | The reference aircraft: its rated 160 hp, eleven handbook figures, the selftest, and a landing learnt by reinforcement learning |
-| Piper PA-28-180 Cherokee | Light aircraft | Flies to its handbook |
-| Cessna 182S Skylane | Light aircraft | Flies to its handbook |
-| Short S.23 Empire | Flying boat | Takes off from and alights on the sea and lakes; held to *Flight*'s figures of 1936 |
+| Piper J-3 Cub | Light aircraft | The slowest in the hangar; lands three-point, by hand, by the AI, or by her learnt landing |
+| Cessna 172P Skyhawk | Light aircraft | The reference aircraft: its rated 160 hp, eleven handbook figures, the selftest, and the first landing learnt by reinforcement learning |
+| Piper PA-28-180 Cherokee | Light aircraft | Flies to its handbook; a learnt landing |
+| Cessna 182S Skylane | Light aircraft | Flies to its handbook; a learnt landing from every corner of its gate in nine winds |
+| Short S.23 Empire | Flying boat | Takes off from and alights on the sea and lakes, in gusts without skipping; held to *Flight*'s figures of 1936 |
 | de Havilland Mosquito FB Mk VI | Second World War | Written here from its 1943-44 A&AEE trials and Pilot's Notes; fourteen figures |
-| Gates Learjet 35A | Business jet | Written here from its flight manual and NASA's Learjet 23 measurements; no visual model exists to draw |
+| Gates Learjet 35A | Business jet | Written here from its flight manual and NASA's Learjet 23 measurements; drawn from a CC BY model |
 | Airbus A320 | Airliner | Airport-planning document and type certificate |
-| Boeing 737-300 | Airliner | Airport-planning document and type certificate |
-| Boeing 747-400 | Airliner | Airport-planning document and type certificate |
+| Boeing 737-300 | Airliner | Airport-planning document and type certificate; reverse thrust |
+| Boeing 747-400 | Airliner | Landed by the AI at Boeing's published approach speed |
 | Boeing 787-8 | Airliner | Airport-planning document and type certificate |
 | Airbus A380-841 | Airliner | Written here from Airbus's and the certifying authorities' documents |
 | McDonnell Douglas F-15C Eagle | Fighter | Held to the Air Force's figures: Mach, climb, ceiling, turn rate |
 | Lockheed Martin F-22A Raptor | Fighter | Held to the Department of Defense's figures |
-| Lockheed Martin F-35B Lightning II | Fighter | Written here from what is published; her lift system hovers and lands her vertically; her short take-off is longer than her requirement's |
+| Lockheed Martin F-35B Lightning II | Fighter | Written here from what is published; her lift system hovers and lands her vertically, and she lands on her power |
 | Northrop Grumman B-2A Spirit | Bomber | Written here from what is published, and no more |
 
 ```sh
@@ -201,7 +240,7 @@ flowchart LR
         Sim[JSBSim instance + controller<br/>per aircraft, 120 Hz]
         AI[AI pilot: autopilot,<br/>flight plans] --> Sim
         DEM[(Collision terrain:<br/>open Copernicus DEM)] --> Sim
-        Wx[Weather: METAR + winds aloft<br/>the same air everywhere] --> Sim
+        Wx[Weather: METARs + winds aloft<br/>the same air everywhere] --> Sim
     end
     Srv -- state --> Pred
     Srv -- state --> Others
@@ -209,8 +248,8 @@ flowchart LR
 
 - **The simulation steps at a fixed 120 Hz; the picture does not.** Frames
   interpolate between physics states, so how an aircraft flies does not
-  depend on the frame rate. The simulation links nothing that draws, reads a device or plays sound,
-  and the build refuses it if it tries.
+  depend on the frame rate. The simulation links nothing that draws, reads a
+  device or plays sound, and the build refuses it if it tries.
 - **The server owns every aircraft.** An aircraft is a JSBSim instance plus a
   controller, and a controller is either a person's input or an AI pilot - so
   handing an aircraft to the AI, or taking one over, is a controller swap and
@@ -218,8 +257,7 @@ flowchart LR
 - **Prediction and reconciliation.** Each client flies its own aircraft ahead
   of the server and reconciles against it; other aircraft are drawn 100 ms in
   the past. JSBSim is floating point and machines differ, so the drift is
-  measured and bounded, not treated as a bug - held within its bounds at
-  100 and 200 ms of latency with jitter and loss.
+  measured and bounded, not treated as a bug.
 - **One ground for everyone.** Collision is always the open Copernicus DEM at a
   pinned version, with every runway's own surface laid into it, never the mesh
   being drawn - so the server and every client agree on where the ground is,
@@ -245,26 +283,26 @@ flowchart LR
 
 ## The scale of it
 
-Figures taken from the repository on **2026-10-09**, at `c22a5821` (`main`
-with #150's CI changes on it). The first commit was on 2026-09-17.
+Figures taken from the repository on **2027-01-01**, at `main` (`52b391ae`).
+The first commit was on 2026-09-17.
 
 | | |
 |---|---|
-| Commits | **683** (`git rev-list --count HEAD`) |
-| Pull requests merged | **148** (`gh pr list --state merged`) |
-| First-party code | **~140,900 lines**: `src/` 56,800, `tests/` 73,200, `tools/` 10,900 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **1,071** registered with ctest (`ctest -N` on a build of the morning of 2026-10-09, 1,044, plus the 28 registered since and less the one taken out): unit tests and scripted end-to-end scenarios (rendered frames read back, servers and clients in separate processes, packages unpacked and run) |
-| Completion plan | **95 of 95** items ticked in Phases 0 to 8; **132** done and **47** open in Phases 9 to 15, the work found along the way and the work once set aside (owner, 2026-10-10: everything is implemented eventually) (`docs/COMPLETION_PLAN.md`) |
-| CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and packages run in stock containers; measured test costs, more shards and a Windows compiler cache bring a run to about 63 minutes, from about 80; test jobs are given 45 minutes. A nightly run repeats the multi-process tests |
-| Living documents | ~30,100 lines across `docs/`, of which `PROJECT_STATUS.md` alone is ~23,800 |
-| Aircraft, lessons | 16 aircraft, 15 drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |
+| Commits | **2,152** (`git rev-list --count HEAD`) |
+| Pull requests merged | **452** (`gh pr list --state merged`) |
+| First-party code | **~279,400 lines**: `src/` 99,300, `tests/` 158,900, `tools/` 21,200 (`wc -l` of tracked files; `ext/` excluded) |
+| Tests | **2,558** registered with ctest: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| Completion plan | **501 of 520** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
+| CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
+| Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
+| Aircraft, lessons | 16 aircraft, all drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |
 
 Some of the discipline behind those numbers (see [`CLAUDE.md`](CLAUDE.md)):
 warnings are errors in every build type, `-Wconversion` included; tests are
 named as sentences stating the fact they pin; a test nobody has seen fail is
 not trusted, so a check is broken on purpose and seen to fail before it is
-believed; `glideslope_cli selftest`
-flies a fixed five-minute input log and prints a state hash that must not move.
+believed; `glideslope_cli selftest` flies a fixed five-minute input log and
+prints a state hash that must not move.
 
 ---
 
@@ -298,12 +336,12 @@ glideslope --checklist take-off --on-ground --at -33.9461,151.1772,0
 glideslope --terrain google                  # Google's 3D Tiles (needs a key)
 ```
 
-In flight, **F1** shows every control (`--show-help` starts with it on), **A** hands the aircraft to the AI and takes it back, **V** steps
-through the views, and **M** chooses which model plans for your aircraft once
-it is handed over. On a server, **L** hands a Cessna 172 on final - two
-miles out, lined up, at its approach speed with full flap - to the landing
-learnt by reinforcement learning, and if it is not there the HUD says why;
-**A** takes it back.
+In flight, **F1** shows every control (`--show-help` starts with it on), **A**
+hands the aircraft to the AI and takes it back, **V** steps through the views,
+and **M** chooses which model plans for your aircraft once it is handed over.
+On a server, **L** hands a light aircraft on final - two miles out, lined up,
+at its approach speed with full flap - to its learnt landing, and if it
+cannot the HUD says why; **A** takes it back.
 
 **The flying controls.** On the keyboard the arrow keys are the stick, **Z**
 and **X** the rudder, **Page Up** and **Page Down** the throttle, **,** and
@@ -315,8 +353,7 @@ and **B** holds the brakes. A joystick or HOTAS works as
 buttons 1 and 2, or a quadrant's fourth lever, buttons 1 and 2 and its hat;
 on a throttle quadrant the speedbrake is the last lever, pulled back to open
 them, and buttons 13 and 14 of a stick or a quadrant close and open them a
-quarter at a press; button 15 of either holds full reverse thrust. The HUD
-shows the speedbrakes on aircraft that have them.
+quarter at a press; button 15 of either holds full reverse thrust.
 
 ![F1 in the client: every key, and every stick and throttle-quadrant axis and button, with what it does](docs/images/controls-help-f1.jpg)
 
@@ -378,12 +415,14 @@ models' recorded answers, so the copilot is tested with no key at all.
 - [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md) - the road to done, in
   phases, each item with its verification.
 - [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) - what works today, the
-  gaps named first, and the log of how it got there.
+  gaps named first; `docs/status/` is the log, one file an item, newest first.
 - [`docs/TRANSPORT.md`](docs/TRANSPORT.md) - the wire protocol, byte for byte.
 - [`docs/THREATS.md`](docs/THREATS.md) - every message the server accepts, and
   its defence.
 - [`docs/ASSETS.md`](docs/ASSETS.md) - where every piece of third-party data
   comes from, and its terms.
+- [`docs/RELEASES.md`](docs/RELEASES.md) - what each download is, and what
+  each operating system will say of it.
 
 ---
 
@@ -398,7 +437,7 @@ models' recorded answers, so the copilot is tested with no key at all.
   (http://creativecommons.org/licenses/by/4.0/) - changed: its exterior only,
   with fewer triangles and flat colours.
 - **Terrain streaming and rendering:** [Cesium Native](https://github.com/CesiumGS/cesium-native),
-  Apache-2.0; windowing, input and GPU through [SDL3](https://libsdl.org/).
+  Apache-2.0; windowing, input, GPU and sound through [SDL3](https://libsdl.org/).
 - **Elevation and collision terrain:** produced using Copernicus WorldDEM-30 ©
   DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided
   under COPERNICUS by the European Union and ESA; all rights reserved. The
