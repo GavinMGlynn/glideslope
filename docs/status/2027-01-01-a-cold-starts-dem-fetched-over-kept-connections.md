@@ -84,8 +84,12 @@ goes over the connection the last one left open.
   - Run in the sanitized build.
   - Deliberate bug: with no handle kept, all fifty took a connection each,
     and the test failed ("not 10"). Reverted.
-  - On Windows it holds WinHTTP's kept session. On macOS, CI's macOS jobs
-    run it on NSURLSession's.
+  - On Windows it holds WinHTTP's kept session to the same figures.
+  - **On macOS connections are kept, but not always**: NSURLSession says a
+    request is complete before its connection may be lent again, so one that
+    follows at once may open another. Ten went over three and all fifty over
+    seven on CI (run 53130361580, the test's first there, which it failed).
+    There it is held to half as many connections as GETs: 5 of 10, 25 of 50.
 - Every other HTTP, download and ranged-read test passes on the kept
   connections (59 locally). Those servers close after one request, and a
   closed connection is left for a new one.
