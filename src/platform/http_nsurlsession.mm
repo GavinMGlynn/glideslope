@@ -5,6 +5,8 @@
 
 #include "platform/http.hpp"
 
+#include <mutex>
+
 #import <Foundation/Foundation.h>
 
 #include <cctype>
@@ -31,6 +33,28 @@ std::string http_client() {
 }
 
 namespace {
+
+// **The process's two sessions, kept**: a GET's, which follows redirects,
+// and a POST's, which follows none (GlideslopeNoRedirect). A session keeps
+// its connections open between its requests, so a request after another to
+// the same host goes over the one the first left; made fresh for each, every
+// ranged read of the DEM on a cold start opened its own connection to the
+// bucket (docs/status/2027-01-01-a-cold-starts-dem-fetched-over-kept-
+// connections.md). Each request still carries its own timeout.
+NSURLSession* shared_session(bool post) {
+    static NSURLSession* get = nil;
+    static NSURLSession* no_redirect = nil;
+    static std::once_flag once;
+    std::call_once(once, [] {
+        NSURLSessionConfiguration* configuration =
+            [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        get = [NSURLSession sessionWithConfiguration:configuration];
+        no_redirect = [NSURLSession sessionWithConfiguration:configuration
+                                                    delegate:[[GlideslopeNoRedirect alloc] init]
+                                               delegateQueue:nil];
+    });
+    return post ? no_redirect : get;
+}
 
 // A GET, or a POST of `body` where there is one.
 HttpResponse perform(const HttpRequest& request, const std::string* body) {
@@ -62,15 +86,7 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
                     forHTTPHeaderField:[NSString
                                            stringWithUTF8String:header.first.c_str()]];
             }
-            NSURLSessionConfiguration* configuration =
-                [NSURLSessionConfiguration ephemeralSessionConfiguration];
-            configuration.timeoutIntervalForRequest = request.stall_timeout_seconds;
-            NSURLSession* session =
-                body != nullptr
-                    ? [NSURLSession sessionWithConfiguration:configuration
-                                                    delegate:[[GlideslopeNoRedirect alloc] init]
-                                               delegateQueue:nil]
-                    : [NSURLSession sessionWithConfiguration:configuration];
+            NSURLSession* session = shared_session(body != nullptr);
 
             dispatch_semaphore_t done = dispatch_semaphore_create(0);
             __block NSData* data = nil;
@@ -96,7 +112,6 @@ HttpResponse perform(const HttpRequest& request, const std::string* body) {
                     [task cancel];
                 }
             }
-            [session finishTasksAndInvalidate];
 
             if (given_up) {
                 failure = "given up, unfinished";
