@@ -1188,6 +1188,10 @@ the revision the visual models are pinned at), the c172p team's repository at
 the commit its model is pinned at, and FGData at commit
 `7cf0276172b54ae1a3daf7570fdcc770550697e1` (2026-12-30):
 
+"GPL-2.0" below is the GNU GPL version 2 as the source states it: its text,
+saying neither "only" nor "or any later version", as the visual models'
+entries have it; the Short Empire's sound file says "or later".
+
 | Source | Files (assets/sound/recordings/) | Licence |
 | --- | --- | --- |
 | c172p team, <https://github.com/c172p-team/c172p>, commit `84477612bba340ab98004a10f8b28a81c18e6169`, `Sounds/` | `c172p-engine.wav`, `c172p-engine-idle.wav`, `c172p-flaps-motor.wav`, `c172p-stall2.wav` | GPL-2.0, the repository's `LICENSE`, as its model's. Its `NEWS.md`: "Better engine sound based on a real recording" |
@@ -1208,8 +1212,10 @@ directories' models do, which the project owner decided on 2026-09-20; that
 decision was for the models, and its reach to their recordings is put to the
 owner in this item's pull request.
 
-**Which rules are not FlightGear's**, each named in its set: the c172p's idle
-fades from 700 to 1,100 RPM, where hers is faded by Nasal; the wind's least
+**Which rules are not FlightGear's**, each named in its set: a volume's
+factor below 0 is taken from its offset here, a fade of this project's,
+where SimGear adds it (the B-2's fan, at full there, fades here); the
+c172p's idle fades from 700 to 1,100 RPM, where hers is faded by Nasal; the wind's least
 volume is 0, not 0.03, so that still air is silent; volumes FlightGear sets
 by thrust, manifold pressure or its JSBSim systems follow her throttle; a
 jet's recordings that follow N2 follow her N1; the Mosquito's three Merlins

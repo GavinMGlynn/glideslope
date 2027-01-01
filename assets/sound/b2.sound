@@ -5,9 +5,11 @@
 # J-3 Cub play it, but for its least volume, 0.03 there: in still air it is
 # silent here.
 kind turbine
-# FGData's fan whine, fading as her N1 rises - its offset misspelt "ofset"
-# there, so SimGear's 1 - and the F-22A's jet, the B-2's sound file's own
-# lineage, louder with her throttle where that file follows thrust.
+# FGData's fan whine, its offset misspelt "ofset" there, so SimGear's 1; its
+# volume here fades as her N1 rises, where SimGear adds the file's -0.008 and
+# so holds the fan at full - a fade of this project's. And the F-22A's jet,
+# the B-2's sound file's own lineage, louder with her throttle where that
+# file follows thrust.
 engine fgdata-turbojet_fan.wav pitch drive 0.003 1 0 0 volume drive -0.008 1 0 0.6
 engine f22-engine-jet-1.wav pitch drive 0.001 1 0 0 volume power 0.55 0.2 0 0
 wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25

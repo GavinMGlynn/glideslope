@@ -1,5 +1,6 @@
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 1 s; the live read of Sydney's buildings at 30 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 10 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
 # 2027-01-01: the recorded sounds' four new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s; the recordings' pins at 1 s
+# 2027-01-01: the recorded sounds' five new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s, the touchdown's first samples at 1 s; the recordings' pins at 1 s
 # Earlier: Seconds each test took on CI, the longest of runs 51017347683, 50979975917, 50671481697: tools/ci_test_costs.py
 1 a_32_bit_toolchain_is_refused_on_every_platform
 1 a_429_is_waited_out_as_its_retry_after_asks_within_a_limit_then_returned
@@ -855,6 +856,7 @@
 1 a_tile_replaced_twice_is_had_anew_each_time_and_its_overviews_read_afresh
 1 a_tile_that_cannot_be_fetched_is_not_taken_away_or_fetched_twice
 11 a_touch_and_go_handed_over_as_she_leaves_the_runway_again_is_climbed_away
+1 a_touchdown_is_heard_from_its_first_sample_at_its_own_pitch_and_loudness
 1 a_trial_stops_a_flight_whose_alpha_or_sideslip_leaves_its_tables_and_judges_it_not_held
 1 a_turbulence_severity_and_the_least_gust_spread_that_implies_it_round_trip
 7 a_turn_at_a_waypoint_in_a_20_kt_crosswind_strays_within_its_bound
