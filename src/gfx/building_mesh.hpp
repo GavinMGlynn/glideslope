@@ -11,6 +11,9 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace glideslope::gfx {
 
@@ -28,6 +31,23 @@ struct BuildingMesh {
     std::size_t buildings = 0; // footprints made into it
     std::size_t forced = 0;    // roofs' ears cut where none was true (world::Triangulated)
 };
+
+// A tile of the buildings' archive at world::buildings_zoom: x east, y south.
+using BuildingTile = std::pair<std::uint32_t, std::uint32_t>;
+
+// How far a place is from a tile along the ground, in metres: nothing inside it.
+double distance_to_building_tile(const world::Geodetic& at, BuildingTile tile);
+
+// **Every tile within `range_m` of the eye**, nearest first, with its
+// distance: along the ground to its nearest, and up to the eye's height
+// above `ground_m` - or none, where the ground is not known and the eye is
+// taken to be on it. Each way about the eye's tile as many tiles are looked
+// through as the range needs where they are: a tile is 2.4 km across at the
+// equator and narrows with the cosine of the latitude. Across 180 degrees
+// the tiles wrap; past the last row north or south there are none.
+std::vector<std::pair<double, BuildingTile>>
+building_tiles_in_range(const world::Geodetic& eye, std::optional<double> ground_m,
+                        double range_m);
 
 // **What is drawn from afar**: a building at least this tall, or this wide
 // across its outline's box. Past buildings_near_m a building under both is a

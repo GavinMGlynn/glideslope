@@ -538,6 +538,17 @@ namespace {
 // What a cache keeps of an archive it has read: its ETag and size.
 constexpr std::string_view kept_archive_magic = "glideslope buildings archive";
 
+// An ETag as a directory's name: its letters, digits and dashes alone.
+std::string etag_directory(const std::string& etag) {
+    std::string name = "etag-";
+    for (const char c : etag) {
+        if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-') {
+            name += c;
+        }
+    }
+    return name;
+}
+
 } // namespace
 
 BuildingArchive::BuildingArchive(std::filesystem::path cache, RangeFetch fetch,
@@ -604,9 +615,9 @@ std::shared_ptr<BuildingArchive::Opened> BuildingArchive::open(bool again) {
         auto opened = std::make_shared<Opened>();
         opened->release = release;
         opened->url = overture_buildings_url(bucket_, release);
-        opened->directory = cache_ / release;
-        std::filesystem::create_directories(opened->directory);
-        const std::filesystem::path kept = opened->directory / "archive.txt";
+        const std::filesystem::path release_directory = cache_ / release;
+        std::filesystem::create_directories(release_directory);
+        const std::filesystem::path kept = release_directory / "archive.txt";
         if (std::ifstream in(kept); in) {
             std::string magic;
             std::getline(in, magic);
@@ -633,6 +644,8 @@ std::shared_ptr<BuildingArchive::Opened> BuildingArchive::open(bool again) {
                                opened->etag.end());
             opened->size = range->size;
             ++ranges_fetched_;
+            opened->directory = release_directory / etag_directory(opened->etag);
+            std::filesystem::create_directories(opened->directory);
             put_in_place(opened->directory / ("0-" + std::to_string(r.body.size()) + ".bin"),
                          r.body);
             std::ostringstream text;
@@ -640,6 +653,12 @@ std::shared_ptr<BuildingArchive::Opened> BuildingArchive::open(bool again) {
             const std::string s = text.str();
             put_in_place(kept, std::vector<std::uint8_t>(s.begin(), s.end()));
         }
+        // **The ranges kept are named by the ETag they are of**, in a
+        // directory of their own: a range fetched under the old ETag, put in
+        // place while another thread found the archive changed, is never
+        // read as the new one's.
+        opened->directory = release_directory / etag_directory(opened->etag);
+        std::filesystem::create_directories(opened->directory);
         std::weak_ptr<Opened> weak = opened;
         opened->archive = std::make_unique<PmtilesArchive>(
             [this, weak](std::uint64_t offset, std::uint64_t length) {
@@ -725,9 +744,11 @@ std::optional<TileFootprints> BuildingArchive::tile(std::uint32_t x, std::uint32
             if (attempt > 0) {
                 throw DemError(std::string("the buildings' release went away twice: ") + e.what());
             }
-            // Its ranges are of a file that is no longer there: taken away,
-            // with what said which file they were of.
+            // What said which file its ranges were of is taken away, so the
+            // release is opened anew; the ranges themselves are in their
+            // ETag's directory, which nothing of another ETag reads.
             std::error_code ignored;
+            std::filesystem::remove(e.directory.parent_path() / "archive.txt", ignored);
             std::filesystem::remove_all(e.directory, ignored);
             const std::lock_guard lock(mutex_);
             open(true);

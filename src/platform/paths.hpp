@@ -108,6 +108,11 @@ std::string dem_source();
 // buildings are fetched from instead (world::buildings_bucket), or empty.
 std::string buildings_source();
 
+// GLIDESLOPE_BUILDINGS: "off" for the client's buildings off unless
+// `--buildings on` says otherwise; "on", or empty, for them on. The tests
+// set it off (CMakePresets.json) for every test whose subject they are not.
+std::string buildings_setting();
+
 // **The default server, as a line anybody can send you.** `--online` reads
 // it: one line naming a host, a port and the server's public key, which is
 // what a client needs and all it needs (`REQUIREMENTS.md` 6.6).

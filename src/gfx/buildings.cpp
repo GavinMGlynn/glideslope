@@ -15,21 +15,8 @@ namespace glideslope::gfx {
 
 namespace {
 
-constexpr double degrees = std::numbers::pi / 180.0;
 
-using Key = std::pair<std::uint32_t, std::uint32_t>;
-
-// How far a place is from a tile along the ground, in metres: nothing inside it.
-double distance_to_tile(const world::Geodetic& at, Key tile) {
-    const auto [north, west] = world::tile_place(world::buildings_zoom, tile.first, tile.second);
-    const auto [south, east] =
-        world::tile_place(world::buildings_zoom, tile.first + 1.0, tile.second + 1.0);
-    const double dlat = std::clamp(at.latitude_deg, south, north) - at.latitude_deg;
-    const double dlon = std::clamp(at.longitude_deg, west, east) - at.longitude_deg;
-    constexpr double metres_a_degree = 111'320.0;
-    return std::hypot(dlat * metres_a_degree,
-                      dlon * metres_a_degree * std::cos(at.latitude_deg * degrees));
-}
+using Key = BuildingTile;
 
 } // namespace
 
@@ -59,7 +46,8 @@ struct BuildingTiles::Impl {
     std::deque<Key> queue;
     bool ending = false;
     std::size_t failed_ever = 0;
-    double ground_seen_m = 0.0; // the ground under the last tile made
+    std::size_t failed_downloading = 0;
+    std::optional<double> ground_seen_m; // the ground under the last tile made
     std::string last_failure;
     Counts last;
     std::vector<std::thread> workers;
@@ -121,6 +109,9 @@ struct BuildingTiles::Impl {
                 tile.state = State::failed;
                 tile.failed_at = std::chrono::steady_clock::now();
                 ++failed_ever;
+                if (failure.find("could not download") != std::string::npos) {
+                    ++failed_downloading;
+                }
                 last_failure = failure;
             } else if (empty) {
                 tile.state = State::empty;
@@ -166,39 +157,20 @@ std::vector<Draw> BuildingTiles::update(const Camera& camera, const world::Ecef&
     using State = Impl::State;
     Impl& m = *impl_;
     const world::Geodetic eye = world::to_geodetic(camera.position);
-    // Every tile within range, nearest first.
-    const auto [cx, cy] =
-        world::tile_holding(eye.latitude_deg, eye.longitude_deg, world::buildings_zoom);
-    const std::uint32_t last = (std::uint32_t{1} << world::buildings_zoom) - 1;
-    // A tile is 2.4 km across at the equator, less towards the poles: three
-    // each way reach past the range anywhere but where the tiles narrow to
-    // under 1.4 km, past 55 degrees, where five are looked through.
-    const int reach = std::abs(eye.latitude_deg) > 55.0 ? 5 : 3;
-    // **The eye's height above the ground, as the tiles made say it**: their
-    // middles' ground, the last one put on the GPU's, or sea level before
-    // any. From 10 km up over a city none is within range, and none is had.
-    double above = 0.0;
+    // **The eye's height above the ground, as the tiles made say it**: the
+    // ground under the last one put on the GPU. From 10 km up over a city
+    // none is within range, and none is had. Before any is made the ground
+    // is not known, and the eye is taken to be on it: a city 4 km up - El
+    // Alto - would otherwise never have its first.
+    std::optional<double> ground;
     {
         const std::lock_guard lock(m.mutex);
-        above = std::max(0.0, eye.height_m - m.ground_seen_m);
+        ground = m.ground_seen_m;
     }
-    std::vector<std::pair<double, Key>> wanted;
-    for (int dy = -reach; dy <= reach; ++dy) {
-        for (int dx = -reach; dx <= reach; ++dx) {
-            const long long x = static_cast<long long>(cx) + dx;
-            const long long y = static_cast<long long>(cy) + dy;
-            if (y < 0 || y > static_cast<long long>(last)) {
-                continue;
-            }
-            const auto wrapped = static_cast<std::uint32_t>((x + last + 1) % (last + 1));
-            const Key key{wrapped, static_cast<std::uint32_t>(y)};
-            const double d = std::hypot(distance_to_tile(eye, key), above);
-            if (d <= buildings_range_m) {
-                wanted.emplace_back(d, key);
-            }
-        }
-    }
-    std::sort(wanted.begin(), wanted.end());
+    const double above = ground ? std::max(0.0, eye.height_m - *ground) : 0.0;
+    // Every tile within range, nearest first.
+    const std::vector<std::pair<double, Key>> wanted =
+        building_tiles_in_range(eye, ground, buildings_range_m);
 
     std::unique_lock lock(m.mutex);
     const auto now = std::chrono::steady_clock::now();
@@ -249,7 +221,7 @@ std::vector<Draw> BuildingTiles::update(const Camera& camera, const world::Ecef&
     std::vector<Draw> draws;
     for (auto it = m.tiles.begin(); it != m.tiles.end();) {
         Impl::Tile& tile = it->second;
-        const double d = std::hypot(distance_to_tile(eye, it->first), above);
+        const double d = std::hypot(distance_to_building_tile(eye, it->first), above);
         if (d > buildings_kept_m &&
             (tile.state == State::drawn || tile.state == State::made ||
              tile.state == State::empty || tile.state == State::failed)) {
@@ -296,6 +268,7 @@ std::vector<Draw> BuildingTiles::update(const Camera& camera, const world::Ecef&
     }
     counts.pending = pending();
     counts.failed = m.failed_ever;
+    counts.failed_downloading = m.failed_downloading;
     m.last = counts;
     return draws;
 }

@@ -102,6 +102,9 @@
     {
       "name": "test-base",
       "hidden": true,
+      "environment": {
+        "GLIDESLOPE_BUILDINGS": "off"
+      },
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error", "timeout": 900, "jobs": 4 }
     },
