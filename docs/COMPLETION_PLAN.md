@@ -3370,15 +3370,14 @@ downloads and a server for anyone: the first goal's world, widened.
       2027-01-01): tiles past 6 km are let go, but no test flies past them.
       *Verification: an eye flown across Sydney low, its memory held level
       as its buildings come and go.*
-- [ ] **Every aircraft heard as herself** — recordings of each type, or of
+- [x] **Every aircraft heard as herself** — recordings of each type, or of
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in
-      `ASSETS.md`, and none of the placeholder set left in use.* Since
-      2027-01-01 every sound is one of 28 of FlightGear's GPL recordings,
-      played as FlightGear plays them; the synthesiser is gone. Open: the
-      owner's word that five directories' recordings ship on FGAddon's
-      project-wide GPL, as their models do (A380, F-15, F-22A, Mosquito,
-      Short Empire).
+      `ASSETS.md`, and none of the placeholder set left in use.* Done
+      2027-01-01: every sound is one of 28 of FlightGear's GPL recordings,
+      her own or one close to her; the synthesiser is gone. Five directories
+      with no licence file ship on FGAddon's project-wide GPL, as their
+      models do (the owner, 2027-01-01).
 - [x] **A cold start fetches the DEM's blocks one at a time** (found
       2026-12-05): 43.8 of a release shot's 56.6 s cold wait here is 16
       ranged requests, each on a new connection to the bucket. *Verification:

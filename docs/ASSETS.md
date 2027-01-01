@@ -1208,9 +1208,8 @@ entries have it; the Short Empire's sound file says "or later".
 
 **On FGAddon's requirement alone** - the A380's, F-15's, F-22A's, Mosquito's
 and Short Empire's recordings - the recordings ship on the footing their
-directories' models do, which the project owner decided on 2026-09-20; that
-decision was for the models, and its reach to their recordings is put to the
-owner in this item's pull request.
+directories' models do: the project owner decided it for the models on
+2026-09-20, and for these recordings on 2027-01-01.
 
 **Which rules are not FlightGear's**, each named in its set: a volume's
 factor below 0 is taken from its offset here, a fade of this project's,

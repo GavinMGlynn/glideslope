@@ -20,8 +20,8 @@ account. Every picture on this page is a real frame written by the client's
   and lee waves are flown; cloud drifts with its wind, storm clouds tower, the
   sky blends from one report to the next, and rain falls to the visibility.
 - **The whole Earth.** Terrain and imagery stream in wherever you fly, with no
-  sign-up; or Cesium ion, or Google's Photorealistic 3D Tiles, with your own
-  key.
+  sign-up, and the world's buildings stand on it; or Cesium ion, or Google's
+  Photorealistic 3D Tiles, with your own key.
 - **Up to four players** on a server that owns every aircraft. Your own
   aircraft answers on the frame you move the stick; everyone else's moves
   smoothly.
@@ -38,11 +38,11 @@ account. Every picture on this page is a real frame written by the client's
 It is deliberately **not** a scored or competitive game: no leaderboards, no
 replays that prove a result, no deterministic simulation.
 
-> **Status, 2027-01-01.** **501 of the 520 items** of the
+> **Status, 2027-01-01.** **504 of the 521 items** of the
 > [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a named
-> verification: Phases 0 to 11 whole, and the rest nearly. Of the 19 left,
-> four are the last of Phase 15 - three of them built and in CI now
-> ([what is coming](#whats-coming)) - two are postponed for want of an Apple
+> verification: Phases 0 to 11 whole, and the rest nearly. Of the 17 left,
+> two are the last of Phase 15 ([what is coming](#whats-coming)), two
+> are postponed for want of an Apple
 > account and public hosting, six are tests moved to the nightly run, each
 > waiting out its seven clean nights, and seven wait on a week or a month of
 > clean CI runs. The biggest gaps,
@@ -71,6 +71,8 @@ replays that prove a result, no deterministic simulation.
 | **Checklists that tick themselves.** The Cessna's take-off checklist, standing at Sydney airport: items the aircraft shows done are ticked (X); the rest wait to be flown, or for the pilot to confirm what the simulation cannot see. | **From the cockpit of a 737-300** at 2,200 ft over Sydney's north shore. The HUD's SPEEDBRAKE line is the lever a pilot works from a key, a stick button or a quadrant. |
 | ![A de Havilland Mosquito FB Mk VI seen from the orbit camera over Sydney airport](docs/images/mosquito-orbit-view.jpg) | ![A Learjet 35A in her livery over Botany Bay](docs/images/learjet-over-botany-bay.jpg) |
 | **A Mosquito FB Mk VI**, from the free orbit camera, over Sydney airport. Its flight model was written for this project from its 1943-44 trials and Pilot's Notes. | **The Learjet 35A over Botany Bay.** FlightGear has no Learjet; hers is a CC BY model from Sketchfab, in a livery of this project's own. |
+| ![Sydney's centre with the world's buildings standing on the open terrain, Sydney Tower among them, their credit on screen](docs/images/buildings-sydney.jpg) | |
+| **Sydney's centre on the open scenery**, with no account: Overture's buildings - OpenStreetMap's, and the footprints satellite surveys found - standing on the terrain, their credit on screen with its own. They are seen, never collided with. | |
 
 What the frames also show, honestly: the imagery blurs close to the ground;
 the look is a simulator's instruments over flat-shaded models in liveries of
@@ -96,7 +98,7 @@ progress** means much of it runs and the missing part is named.
 | Thermals, ridge lift, lee waves, microbursts | In progress - thermals rise only from land, and lee waves are trapped under a stable layer at Scorer's wavelength; no rotor beneath them |
 | Weather you can see - cloud, haze, rain | **Done** - cloud drifts and has depth, cumulonimbus towers into an anvil, the sky blends between reports, the haze is lit by the sun, and rain is drawn out to the visibility |
 | A choice of sixteen aircraft | **Done** - all sixteen drawn, each in her livery with her control surfaces moving; on a server you choose as you join |
-| The aircraft heard | **Done** - each aircraft's engines, wind, gear, flaps, touchdown and stall warning, synthesised; [recordings are coming](#whats-coming) |
+| The aircraft heard | **Done** - each aircraft's engines, wind, gear, flaps, touchdown and stall warning, each a recording: FlightGear's, of her own type or one close to it |
 | Joysticks, HOTAS and yokes | **Done** - F1 shows every key, axis and button and what it does |
 | A head-up display | **Done** - its horizon line lies on the drawn horizon |
 | Views: cockpit, ahead, behind, sides, above, free orbit | **Done** |
@@ -106,7 +108,8 @@ progress** means much of it runs and the missing part is named.
 | Feature | State |
 |---|---|
 | Anywhere on Earth | In progress - terrain over the whole Earth, streamed as you fly; at speed the ground can arrive late ahead of you |
-| Real terrain and imagery with no account | **Done** - [buildings are coming](#whats-coming) |
+| Real terrain and imagery with no account | **Done** |
+| The world's buildings, with no account | **Done** - within 4 km of you; seen, never collided with |
 | Cesium ion scenery, with your own token | **Done** |
 | Google photorealistic cities, with your own key | **Done** |
 | The scenery's makers credited on screen | **Done** |
@@ -161,22 +164,6 @@ progress** means much of it runs and the missing part is named.
 
 The last of Phase 15, and then a first release.
 
-- **Free buildings** on the default scenery (#608, in CI). The world's
-  buildings - OpenStreetMap's, with the footprints satellite surveys found -
-  from Overture Maps Foundation's open archive, with no key, standing on the
-  terrain within 4 km of you. Seen, never collided with.
-
-  ![Sydney's centre with Overture's buildings standing on the open terrain, Sydney Tower among them, their credit on screen](docs/images/buildings-sydney.jpg)
-
-  *A frame from that branch: Sydney's centre from over the harbour, the
-  buildings' credit on screen with the terrain's.*
-
-- **Every aircraft heard as herself** (#609, in CI). FlightGear's GPL
-  recordings in place of the synthesised sound - each aircraft's own, or
-  one close to her - each played as FlightGear's own sound file plays it.
-- **A faster first flight** (#610, in CI). Every download keeps its
-  connection for the next: a cold start's terrain fetch falls from about 32
-  to about 13 seconds here.
 - **A flying boat taught on a lake among hills.** The S.23's lessons need
   open water and low ground for miles past both ends; lakes in the
   mountains are to be sampled and a steeper approach flown where they have
@@ -185,6 +172,7 @@ The last of Phase 15, and then a first release.
   Windows zip, a macOS tarball) with their SHA-256 sums, on a GitHub release.
   Until then the packages are built and run by every pull request and kept
   as workflow artifacts ([`docs/RELEASES.md`](docs/RELEASES.md)).
+- **The buildings' memory over a long flight across a city**, measured.
 - **After that**: the tests moved to the nightly run come back to pull
   requests once each has seven clean nights; and, postponed until there is
   an Apple account and hosting for them, a signed and notarised Mac download
@@ -293,7 +281,7 @@ The first commit was on 2026-09-17.
 | Pull requests merged | **452** (`gh pr list --state merged`) |
 | First-party code | **~279,100 lines**: `src/` 99,100, `tests/` 158,900, `tools/` 21,200 (`wc -l` of tracked files; `ext/` excluded) |
 | Tests | **2,557** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
-| Completion plan | **501 of 520** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
+| Completion plan | **504 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
 | Aircraft, lessons | 16 aircraft, all drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |
@@ -448,6 +436,10 @@ models' recorded answers, so the copilot is tested with no key at all.
 - **Geoid:** EGM2008, through GeographicLib's grid.
 - **Imagery:** Sentinel-2 cloudless - <https://s2maps.eu> by EOX IT Services
   GmbH (Contains modified Copernicus Sentinel data 2016), under CC BY 4.0.
+- **Buildings:** (c) OpenStreetMap contributors, Overture Maps Foundation, under
+  the ODbL.
+- **Sounds:** FlightGear's recordings, each source and licence recorded in
+  [`docs/ASSETS.md`](docs/ASSETS.md).
 - **Runways:** [OurAirports](https://ourairports.com/data/).
 - **Weather:** METARs from aviationweather.gov, NOAA's Aviation Weather Center;
   winds aloft by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0.
