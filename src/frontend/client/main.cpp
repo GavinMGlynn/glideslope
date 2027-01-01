@@ -458,7 +458,8 @@ void usage(std::FILE* out) {
         "  --route       fly the terrain screen's eye from --at to here, along the\n"
         "                great circle, --route-step metres a frame (500), looking\n"
         "                at the ground 30 km on, each place once terrain is drawn\n"
-        "                there; say what was drawn, and quit at its end\n"
+        "                there and the buildings in range are had; say what was\n"
+        "                drawn and held, and quit at its end\n"
         "  --route-speed fly it at this many metres a second of the clock,\n"
         "                without waiting, and say how much of the way had\n"
         "                terrain drawn where the eye looked\n"
@@ -773,13 +774,41 @@ struct RouteTally {
     long unseen_frames = 0;
     double first_terrain_s = 0.0;
 
-    // This frame's tiles, `flown_m` along: true if the eye may move on.
+    // **The world's buildings along the way**, if any are stood: the most held
+    // at once, and the last counts, which say how many were had and let go.
+    std::size_t most_buildings_held = 0;
+    std::size_t most_buildings_bytes = 0;
+    std::optional<glideslope::gfx::BuildingTiles::Counts> buildings;
+
+    void add_buildings(const glideslope::gfx::BuildingTiles::Counts& counts) {
+        most_buildings_held = std::max(most_buildings_held, counts.held);
+        most_buildings_bytes = std::max(most_buildings_bytes, counts.held_bytes);
+        buildings = counts;
+    }
+
+    void say_buildings() const {
+        if (!buildings) {
+            return;
+        }
+        std::printf("glideslope: buildings along the route: %zu tiles of %zu bytes had, "
+                    "%zu of %zu bytes let go; %zu tiles held at once at most, and %zu "
+                    "bytes; %zu failed (%zu of them downloading)\n",
+                    buildings->held + buildings->let_go,
+                    buildings->held_bytes + buildings->let_go_bytes, buildings->let_go,
+                    buildings->let_go_bytes, most_buildings_held, most_buildings_bytes,
+                    buildings->failed, buildings->failed_downloading);
+        std::fflush(stdout);
+    }
+
+    // This frame's tiles, `flown_m` along: true if the eye may move on - once
+    // terrain is drawn where it looks, and every tile of buildings in range
+    // has been had, or has failed.
     bool add(double flown_m, const glideslope::gfx::TerrainTiles::Counts& counts) {
         ++frames;
         most_bytes = std::max(most_bytes, counts.bytes);
         let_go = counts.let_go;
         const auto now = std::chrono::steady_clock::now();
-        if (!counts.at_centre) {
+        if (!counts.at_centre || (buildings && buildings->pending > 0)) {
             ++waited;
             if (!waiting_since) {
                 waiting_since = now;
@@ -845,7 +874,8 @@ struct RouteTally {
         const double length = way.length_m();
         std::printf("glideslope: the route from %.4f,%.4f to %.4f,%.4f, %.1f km, flown "
                     "through %ld places %lld m apart (%ld asked), terrain drawn where the eye "
-                    "looks at each; %ld frames drawn, %ld of them waiting for it, the longest "
+                    "looks at each; %ld frames drawn, %ld of them waiting for it or for "
+                    "buildings, the longest "
                     "wait %.1f s, %.1f km on; there %s; the tiles held %zu bytes at "
                     "most (let go past %lld), %zu tiles let go; the process held %lld "
                     "bytes at most\n",
@@ -4370,6 +4400,9 @@ static int run_program(int argc, char** argv) {
                     }
                 }
                 if (o.route) {
+                    if (buildings) {
+                        route_tally.add_buildings(buildings->counts());
+                    }
                     if (!o.route_speed_mps) {
                         route_moves_on = route_tally.add(route_flown_m, terrain->counts());
                     }
@@ -4831,10 +4864,16 @@ static int run_program(int argc, char** argv) {
                 // The terrain's progress with it, so a run whose view never
                 // loads says how far it got.
                 std::printf("glideslope: frame %ld, memory held %lld, the view's terrain "
-                            "%.1f%% loaded\n",
+                            "%.1f%% loaded",
                             frames, held ? static_cast<long long>(*held) : -1LL,
                             terrain ? static_cast<double>(terrain->counts().load_progress)
                                     : 0.0);
+                if (o.route) {
+                    std::printf(", %.0f m along the route, its buildings %zu bytes",
+                                route_flown_m,
+                                buildings ? buildings->counts().held_bytes : std::size_t{0});
+                }
+                std::printf("\n");
                 // Out now: a client that runs out of memory takes what is
                 // buffered with it, and these say how it got there.
                 std::fflush(stdout);
@@ -4844,6 +4883,7 @@ static int run_program(int argc, char** argv) {
                 if (o.route_speed_mps) {
                     if (route_flown_m >= way.length_m()) {
                         route_tally.say_flown(way, *o.route_speed_mps, o.terrain_cached_bytes);
+                        route_tally.say_buildings();
                         running = false;
                     } else if (!route_flying_since && route_tally.given_up_before_flying(
                                                           route_began)) {
@@ -4855,16 +4895,21 @@ static int run_program(int argc, char** argv) {
                     }
                 } else if (route_tally.given_up()) {
                     std::fprintf(stderr,
-                                 "glideslope: the route is given up %.1f km on: nothing "
-                                 "drawn where the eye looks for %lld s\n",
+                                 "glideslope: the route is given up %.1f km on: %s for "
+                                 "%lld s\n",
                                  route_flown_m / 1000.0,
+                                 terrain->counts().at_centre
+                                     ? "buildings in range still to come"
+                                     : "nothing drawn where the eye looks",
                                  static_cast<long long>(RouteTally::longest_wait.count()));
                     route_tally.say(way, o.route_step_m, o.terrain_cached_bytes);
+                    route_tally.say_buildings();
                     return 1;
                 }
                 if (route_moves_on) {
                     if (route_flown_m >= way.length_m()) {
                         route_tally.say(way, o.route_step_m, o.terrain_cached_bytes);
+                        route_tally.say_buildings();
                         running = false;
                     } else {
                         route_flown_m =

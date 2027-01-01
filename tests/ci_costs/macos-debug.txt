@@ -1,3 +1,4 @@
+# 2027-01-01: the eye flown low across Sydney estimated, not measured, until a green run measures it: 74 s sanitized and 28 s release on the development machine, four times that here
 # 2027-01-01: the lakes' two tests estimated, not measured, until a green run measures them: the synthetic lakes at a second or two, the real ones mostly the network's
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
 # 2027-01-01: the recorded sounds' five new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s, the touchdown's first samples at 1 s; the recordings' pins at 3 s
@@ -796,6 +797,7 @@
 1 a_state_packet_carries_the_clients_own_motion
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea estimated, not measured: the longest this test took on any preset (#604's runs 53007027825 and 53037027435, #606's 53037518546), rounded up
+300 an_eye_flown_low_across_sydney_keeps_its_memory_level_as_buildings_come_and_go_on_metal
 2 every_place_on_a_lake_is_asked_for_a_lane_and_refused_for_its_own_reason
 3 every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude
 1 a_touchdown_is_heard_from_its_first_sample_at_its_own_pitch_and_loudness

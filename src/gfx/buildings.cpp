@@ -18,6 +18,12 @@ namespace {
 
 using Key = BuildingTile;
 
+std::size_t bytes_of(const Mesh& mesh) {
+    return mesh.vertices.size() * sizeof(mesh.vertices[0]) +
+           mesh.indices.size() * sizeof(mesh.indices[0]) +
+           mesh.normals.size() * sizeof(mesh.normals[0]);
+}
+
 } // namespace
 
 struct BuildingTiles::Impl {
@@ -36,6 +42,7 @@ struct BuildingTiles::Impl {
         std::size_t buildings = 0;
         std::size_t far_buildings = 0;
         std::size_t forced = 0;
+        std::size_t bytes = 0; // its meshes', on the GPU
         std::chrono::steady_clock::time_point failed_at{};
     };
 
@@ -47,6 +54,8 @@ struct BuildingTiles::Impl {
     bool ending = false;
     std::size_t failed_ever = 0;
     std::size_t failed_downloading = 0;
+    std::size_t let_go = 0;       // tiles taken off the GPU, ever
+    std::size_t let_go_bytes = 0; // and their meshes' bytes
     std::optional<double> ground_seen_m; // the ground under the last tile made
     std::string last_failure;
     Counts last;
@@ -230,23 +239,31 @@ std::vector<Draw> BuildingTiles::update(const Camera& camera, const world::Ecef&
                 if (tile.far) {
                     m.renderer.remove_mesh(*tile.far);
                 }
+                ++m.let_go;
+                m.let_go_bytes += tile.bytes;
             }
             it = m.tiles.erase(it);
             continue;
         }
         if (tile.state == State::made) {
             tile.mesh = m.renderer.add_mesh(tile.made->mesh);
+            tile.bytes = bytes_of(tile.made->mesh);
             m.ground_seen_m = world::to_geodetic(tile.made->placement.origin).height_m;
             tile.placement = tile.made->placement;
             tile.buildings = tile.made->buildings;
             tile.forced = tile.made->forced;
             if (tile.made_far) {
                 tile.far = m.renderer.add_mesh(tile.made_far->mesh);
+                tile.bytes += bytes_of(tile.made_far->mesh);
                 tile.far_buildings = tile.made_far->buildings;
             }
             tile.made.reset();
             tile.made_far.reset();
             tile.state = State::drawn;
+        }
+        if (tile.state == State::drawn) {
+            ++counts.held;
+            counts.held_bytes += tile.bytes;
         }
         if (tile.state == State::drawn && d <= buildings_range_m) {
             const bool near = d <= buildings_near_m;
@@ -269,6 +286,8 @@ std::vector<Draw> BuildingTiles::update(const Camera& camera, const world::Ecef&
     counts.pending = pending();
     counts.failed = m.failed_ever;
     counts.failed_downloading = m.failed_downloading;
+    counts.let_go = m.let_go;
+    counts.let_go_bytes = m.let_go_bytes;
     m.last = counts;
     return draws;
 }
