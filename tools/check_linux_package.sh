@@ -117,6 +117,12 @@ for licence in "${expected[@]}"; do
     [[ -s "$licences/$licence.txt" ]] || fail "no licenses/$licence.txt"
 done
 [[ -s "$licences/ASSETS.md" ]] || fail "no licenses/ASSETS.md"
+# The programs are beside their licences. Debugging information made the
+# download six times the size (CMakeLists.txt takes it out).
+for program in glideslope glideslope_cli glideslope_server; do
+    grep -qa '\.debug_info' "$(dirname "$licences")/$program" \
+        && fail "$program carries debugging information"
+done
 
 [[ -n "$frame" ]] || { echo "check_linux_package: $name runs (no frame asked for)"; exit 0; }
 # A frame needs a Vulkan driver, which a machine with a GPU has and a stock

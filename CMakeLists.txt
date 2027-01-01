@@ -527,6 +527,21 @@ if(GLIDESLOPE_SERVER_ONLY)
 else()
     install(TARGETS glideslope glideslope_cli glideslope_server RUNTIME DESTINATION . COMPONENT glideslope)
 endif()
+# **On Linux the installed programs are without their debugging information**,
+# which GCC and the linked libraries leave in them: 329 MB of client against
+# 23. The names of functions stay, so a crash's stack still reads. The build
+# tree's own copies keep everything.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_STRIP)
+    set(_programs glideslope_cli glideslope_server)
+    if(NOT GLIDESLOPE_SERVER_ONLY)
+        list(APPEND _programs glideslope)
+    endif()
+    foreach(_program IN LISTS _programs)
+        install(CODE "execute_process(COMMAND \"${CMAKE_STRIP}\" --strip-debug
+            \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${_program}\" COMMAND_ERROR_IS_FATAL ANY)"
+                COMPONENT glideslope)
+    endforeach()
+endif()
 # The client links SDL, statically; its licence travels with it.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/ext/sdl/LICENSE.txt"
         DESTINATION licenses RENAME SDL.txt COMPONENT glideslope)
