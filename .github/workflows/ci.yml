@@ -950,6 +950,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Fourteen since 2027-01-02: a slow runner cut a shard off at 45
+        # minutes (run 53160942240), and with 70 more tests measured thirteen
+        # held 32.7 of their 33.75.
         # Thirteen since 2026-12-02: the table measured again (the 110 tests
         # at 60 s are now measured, and the two sweep days it lacked), the
         # dealing at ten holds 38.2 minutes of work a shard, over 33.75, and
@@ -962,19 +965,20 @@ jobs:
         # (tests/cmake/ci_shards.cmake finds a job by `include:` followed
         # by its first row, so nothing goes between them.)
         include:
-          - { preset: macos-debug, shard: 1, of: 13 }
-          - { preset: macos-debug, shard: 2, of: 13 }
-          - { preset: macos-debug, shard: 3, of: 13 }
-          - { preset: macos-debug, shard: 4, of: 13 }
-          - { preset: macos-debug, shard: 5, of: 13 }
-          - { preset: macos-debug, shard: 6, of: 13 }
-          - { preset: macos-debug, shard: 7, of: 13 }
-          - { preset: macos-debug, shard: 8, of: 13 }
-          - { preset: macos-debug, shard: 9, of: 13 }
-          - { preset: macos-debug, shard: 10, of: 13 }
-          - { preset: macos-debug, shard: 11, of: 13 }
-          - { preset: macos-debug, shard: 12, of: 13 }
-          - { preset: macos-debug, shard: 13, of: 13 }
+          - { preset: macos-debug, shard: 1, of: 14 }
+          - { preset: macos-debug, shard: 2, of: 14 }
+          - { preset: macos-debug, shard: 3, of: 14 }
+          - { preset: macos-debug, shard: 4, of: 14 }
+          - { preset: macos-debug, shard: 5, of: 14 }
+          - { preset: macos-debug, shard: 6, of: 14 }
+          - { preset: macos-debug, shard: 7, of: 14 }
+          - { preset: macos-debug, shard: 8, of: 14 }
+          - { preset: macos-debug, shard: 9, of: 14 }
+          - { preset: macos-debug, shard: 10, of: 14 }
+          - { preset: macos-debug, shard: 11, of: 14 }
+          - { preset: macos-debug, shard: 12, of: 14 }
+          - { preset: macos-debug, shard: 13, of: 14 }
+          - { preset: macos-debug, shard: 14, of: 14 }
     steps:
       - uses: actions/checkout@v5
         with: { submodules: true }

@@ -3124,7 +3124,9 @@ The pipeline: its length, its caches and what it costs a pull request.
       its limit for a week of runs on main and pull requests.* Measured
       2026-12-31, each test its longest of 21 runs (1.39 times the old
       total), and Linux debug at 18 shards, the nightly's repeats at 13.
-      Owed: the week, from 2026-12-31.
+      Owed: the week, from 2026-12-31. The nightly's Linux shards are at
+      44.9 of the 45 minutes their sizing allows: the next long test needs
+      another shard.
 
 ---
 
