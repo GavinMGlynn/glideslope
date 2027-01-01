@@ -5,7 +5,7 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope> -DDATA=<data>
 #         -DCACHE=<downloads dir> -DWORK=<scratch> -DPORT=<a port>
 #         -DDRIVER=<gpu driver> -DIMPAIR=<glideslope_impair>
-#         -DDELAY=<ms each way>
+#         -DDELAY=<ms each way> [-DTOGETHER=<updates>]
 #         -P client_take_back_converting.cmake
 #
 # **Built, not hoped for.** The server's plan names an F-35B at her
@@ -36,6 +36,12 @@
 # was made; with it, 0.04 to 0.10 (docs/status, 2026-12-09). One flight in 75,
 # taken back 0.5 s into converting, was 1.95 off with it too, its cause not found
 # (COMPLETION_PLAN.md): a red here so far off may be that, and is evidence.
+#
+# **TOGETHER: that many updates heard in one pass once her law is told**
+# (`--test-law-words-together`), as a slow frame hears them. The first begins
+# her on the law; the second found it used and let her beginning go, and she
+# was predicted 42 s behind, kilometres off, until put right (main's run
+# 53181987928, macOS debug, where two happened to come together).
 #
 # It needs a GPU driver, and the DEM's tiles for the server; without either it
 # reports itself skipped (exit 77), never passed.
@@ -78,6 +84,10 @@ glideslope_execute_process(
     RESULT_VARIABLE _rc OUTPUT_VARIABLE _warm ERROR_VARIABLE _err TIMEOUT 300)
 glideslope_warmed_up("${_rc}" "${_err}")
 
+set(_together "")
+if(TOGETHER)
+    set(_together --test-law-words-together ${TOGETHER})
+endif()
 math(EXPR _relay "${PORT} + 1")
 port_lock_hold(${_relay})
 set(ENV{LSAN_OPTIONS} "exitcode=0")
@@ -92,6 +102,7 @@ glideslope_run_programs(
     COMMAND "${CLIENT}" --headless --gpu-driver "${DRIVER}" --size 480x300
             --aircraft f35b --test-stovl-at-once --shot "${_shot}" --shot-at 1200
             --view cockpit --hand-over-after 8 --take-back-once "${_converting}"
+            ${_together}
             --after-ready "${_ready}" --server 127.0.0.1 ${_relay} --server-key ${_key}
     RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 port_listened("${_out}" "${_err}")
@@ -118,6 +129,16 @@ list(LENGTH _told _times)
 if(NOT _times EQUAL 1 OR NOT _told MATCHES ": stage 1,")
     message(FATAL_ERROR "the server told her law ${_times} times, not once and converting (stage "
                         "1): ${_told}\n${_err}")
+endif()
+
+if(TOGETHER)
+    if(NOT _out MATCHES "glideslope: ([0-9]+) updates of hers heard in one pass, her law told\n")
+        message(FATAL_ERROR "no updates of hers were heard together: this run shows nothing\n${_out}")
+    endif()
+    if(CMAKE_MATCH_1 LESS TOGETHER)
+        message(FATAL_ERROR "only ${CMAKE_MATCH_1} updates of hers were heard together, not "
+                            "${TOGETHER}: this run shows nothing\n${_out}")
+    endif()
 endif()
 
 # **Begun on it, and flown on to now.**
