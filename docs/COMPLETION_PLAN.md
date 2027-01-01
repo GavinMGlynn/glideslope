@@ -3356,13 +3356,15 @@ downloads and a server for anyone: the first goal's world, widened.
       *Verification: one file runs on a fresh Ubuntu and a fresh Rocky.*
 - [ ] **Free buildings for the default scenery.** *Verification: a source
       recorded in `ASSETS.md`, and a shot of a city shows its buildings.*
-- [x] **Every aircraft heard as herself** — recordings of each type, or of
+- [ ] **Every aircraft heard as herself** — recordings of each type, or of
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in
-      `ASSETS.md`, and none of the placeholder set left in use.* Done
-      2027-01-01: 28 of FlightGear's GPL recordings, played as FlightGear
-      plays them; the synthesiser is gone. The Learjet is heard as a
-      Falcon 50, the S.23 as a Wright Cyclone.
+      `ASSETS.md`, and none of the placeholder set left in use.* Since
+      2027-01-01 every sound is one of 28 of FlightGear's GPL recordings,
+      played as FlightGear plays them; the synthesiser is gone. Open: the
+      owner's word that five directories' recordings ship on FGAddon's
+      project-wide GPL, as their models do (A380, F-15, F-22A, Mosquito,
+      Short Empire).
 - [ ] **A cold start fetches the DEM's blocks one at a time** (found
       2026-12-05): 43.8 of a release shot's 56.6 s cold wait here is 16
       ranged requests, each on a new connection to the bucket. *Verification:

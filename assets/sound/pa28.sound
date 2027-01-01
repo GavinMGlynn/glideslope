@@ -12,7 +12,8 @@ engine c172p-engine.wav pitch drive 0.000434783 0.01 0 2 volume drive 0.001176 0
 # own fade is set by its Nasal, not its sound file, and is not read here.
 engine c172p-engine-idle.wav pitch one 0 1 0 0 volume drive -0.0025 2.75 1.75 2.75
 wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25
-# The c172p's flap motor, at the 1.8 its sound file plays it at.
+# The c172p's flap motor, at the 1.8 its sound file gives - held at 1, as
+# SimGear holds every volume.
 flaps c172p-flaps-motor.wav pitch one 0 1 0 0 volume one 1.8 0 0 0
 stall-warning c172p-stall2.wav pitch one 0 1 0 0 volume one 0.6 0 0 0
 touchdown 787-8-touchdown.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1

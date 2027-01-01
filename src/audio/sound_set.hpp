@@ -68,10 +68,11 @@ enum class EngineKind { piston, turbine };
 // What a figure is of.
 enum class By { drive, log_drive, power, airspeed, sink, one };
 
-// **A figure her flight gives, as SimGear reckons it** (simgear/sound/
-// xmlsound.cxx): the figure times the factor's size, held between a least
-// and a most - no most where it is 0 - and added to the offset, or taken
-// from it where the factor is below 0.
+// **A figure her flight gives, as SimGear reckons a pitch** (simgear/sound/
+// xmlsound.cxx, pitch()): the figure times the factor's size, held between
+// a least and a most - no most where it is 0 - and added to the offset, or
+// taken from it where the factor is below 0. A volume is reckoned the same,
+// and then held to at most 1 (Layer::volume_at).
 struct Rule {
     By by = By::one;
     double factor = 0.0;
@@ -101,8 +102,13 @@ struct Layer {
     double pitch_at(const Figures& f) const {
         return std::clamp(pitch.of(value_of(pitch.by, f)), 0.01, 2.0);
     }
+    // Held between 0 and 1, as SimGear holds a sound's volume
+    // (xmlsound.cxx, volume()). Where a volume's factor is below 0 it is
+    // taken from the offset - a fade of this project's own: SimGear adds it
+    // (its subtract for a volume is "v + offset"), and no set here uses one
+    // but to fade, each saying so.
     double volume_at(const Figures& f) const {
-        return std::max(0.0, volume.of(value_of(volume.by, f)));
+        return std::clamp(volume.of(value_of(volume.by, f)), 0.0, 1.0);
     }
 };
 
