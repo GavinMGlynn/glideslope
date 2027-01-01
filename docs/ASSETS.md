@@ -23,7 +23,8 @@ aviationweather.gov, winds aloft from Open-Meteo and OurAirports' runways** - th
 as they are needed, the weather when it is asked for, with one recorded
 response of each weather service committed for the tests, and **eight
 aircraft visual models from FlightGear's aircraft**, converted from their
-pinned sources and committed. No font or sound is used or fetched yet.
+pinned sources and committed, and **28 of FlightGear's recordings** for the
+aircraft's sounds, committed as fetched. No font is used or fetched yet.
 
 ## The rule
 
@@ -1140,18 +1141,77 @@ Commercial providers are reached only with the user's own credentials. Nothing
 here is cached beyond what a provider's terms allow, and whichever provider is
 drawing is credited on screen.
 
-### The aircraft's sounds: synthesised, nothing recorded
+### The aircraft's sounds: FlightGear's recordings
 
-Every sound the window client plays is synthesised from numbers
-(`src/audio/mixer.cpp`), from each aircraft's sound set,
-`assets/sound/<id>.sound`: no recording, sample or other sound file ships,
-so there is no source or licence to record. A test asserts every aircraft
-in the catalogue has her set, and that it matches her flight model.
+Every sound the window client plays is a recording, played by the mix
+(`src/audio/mixer.cpp`) as each aircraft's sound set,
+`assets/sound/<id>.sound`, says: its pitch and its volume each by a rule of
+the FlightGear sound file it was played by there, as SimGear reckons it
+(`src/audio/sound_set.hpp`). The 28 recordings are in
+`assets/sound/recordings/`, 9.7 MB, **committed byte for byte as they were
+fetched**, each pinned in `assets/sound/recordings/sources.txt` by size,
+SHA-256 and the URL it came from; `tools/fetch_sounds.py` fetches each again
+and checks it, and a test fails if a committed file is not what is pinned,
+a file is not pinned, or a pinned one is played by no set. All are PCM WAV,
+one channel, 8 or 16 bits, 8 to 44.1 kHz. The angle of attack a stall
+warning sounds at is not in a set: it is read from her flight model's lift
+curve (`src/sim/lift_peak.hpp`).
 
-Each set's figures are **stand-ins**, chosen to sound like her kind of
-aeroplane and not taken from a source, but for her engines' cylinders: her
-fans' speeds and blades, her motors' and horn's notes and every gain. The
-angle of attack her stall warning sounds at is not in her set: it is read
-from her flight model's lift curve (`src/sim/lift_peak.hpp`). Phase 15's "Every aircraft
-heard as herself" replaces them with recordings of each type, or of one
-close to it, recorded here with their sources and licences.
+**Each aircraft's own where it is good and may ship; one close to it where
+not**, as the item asks ("recordings of each type, or of one close to it"):
+
+| Aircraft | Her engine heard as | Why not her own |
+| --- | --- | --- |
+| c172p | the c172p team's recording of a real Cessna 172 | - |
+| pa28 | the same recording, which FlightGear's PA28 carries as its own | - |
+| c182 | the c172p's | her own are FGData's `wasp.wav` and an 8 kHz Continental O-200 |
+| j3cub | the c172p's | her own is FGData's `wasp.wav`, 22 kHz and 8-bit |
+| 787-8 | her own, Omega95's | - |
+| 737-300 | the 787-8's | her sound pack is freeware from avsim.su, which her README doubts is GPL; not shipped |
+| a320 | the 787-8's | her CFM56 layers are set by Nasal, and their recording is not credited |
+| 747-400 | her own | - |
+| a380 | her own, a Trent's loop | - |
+| b2 | FGData's fan and the F-22A's jet, as her sound file plays FGData's | her directory has no recordings |
+| f15c, f22, f35b | their own | - |
+| learjet35a | the Falcon 50's, Garretts of the TFE731's family | FlightGear has no Learjet |
+| mosquito-fb6 | her own Merlins | - |
+| short_s23 | her own directory's, a Wright Cyclone's (the Boeing 314's) standing for her Pegasus | - |
+
+The air past every aircraft is FGData's `wind1.wav`; light aircraft's flap
+motor and stall horn are the c172p's; an airliner's flaps and every
+aircraft's touchdown and jet stall warning are the 787-8's; every gear motor
+is the Falcon 50's.
+
+**Where each comes from.** FGAddon's Subversion trunk at revision 21588
+(`https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/<dir>/...?p=21588`,
+the revision the visual models are pinned at), the c172p team's repository at
+the commit its model is pinned at, and FGData at commit
+`7cf0276172b54ae1a3daf7570fdcc770550697e1` (2026-12-30):
+
+| Source | Files (assets/sound/recordings/) | Licence |
+| --- | --- | --- |
+| c172p team, <https://github.com/c172p-team/c172p>, commit `84477612bba340ab98004a10f8b28a81c18e6169`, `Sounds/` | `c172p-engine.wav`, `c172p-engine-idle.wav`, `c172p-flaps-motor.wav`, `c172p-stall2.wav` | GPL-2.0, the repository's `LICENSE`, as its model's. Its `NEWS.md`: "Better engine sound based on a real recording" |
+| FGData, <https://gitlab.com/flightgear/fgdata>, `Sounds/` | `fgdata-wind1.wav`, `fgdata-turbojet_fan.wav` | GPL-2.0: FGData's `LICENSE.md` is the GNU GPL v2, and its README says it is "licensed under the GNU GPL" |
+| FGAddon `787-8/Sounds/` | `787-8-whine.wav`, `787-8-jet.wav`, `787-8-Flaps.wav`, `787-8-touchdown.wav`, `787-8-stall.wav` | GPL-2.0, the directory's `COPYING`; `Authors.txt`: "Omega95: ... Sounds" |
+| FGAddon `747-400/Sounds/` | `747-400-FGOS_744Run.wav` | GPL-2.0, the directory's `COPYING` |
+| FGAddon `A380/Sounds/` | `a380-trent_04_loop_mono.wav` | GPL, on FGAddon's project-wide requirement, as the A380's model (below); no licence file |
+| FGAddon `F-15/Sounds/` | `f15c-jet-intake-air.wav`, `f15c-engine-jet-exhaust.wav`, `f15c-jet-whine.wav` | GPL, on FGAddon's requirement, as the F-15C's model; its README credits Richard Harrison |
+| FGAddon `Lockheed-Martin-FA-22A-Raptor/Sounds/` | `f22-engine-jet-1.wav` | GPL, on FGAddon's requirement, as the F-22A's model |
+| FGAddon `F-35B/Sounds/Samples/` | `f35b-engine-intake.wav`, `f35b-engine-exhaust.wav`, `f35b-engine-lowfreq.wav` | GPL-3.0, the directory's `License.txt` verbatim |
+| FGAddon `Falcon-50/Sounds/` | `falcon50-running.wav`, `falcon50-running2.wav`, `falcon50-gears.wav` | GPL-2.0, the directory's `COPYING` |
+| FGAddon `mosquito/Sounds/` | `mosquito-merlin_rpm1.wav`, `mosquito-spita.wav`, `mosquito-merlin_rpm4.wav` | GPL, on FGAddon's requirement; no licence file, `mosquito-set.xml` names Ludovic Brenta and Detlef Faber |
+| FGAddon `Short_Empire/Sounds/` | `short_s23-engine_running.wav`, `short_s23-engine_idle.wav` | GPL, on FGAddon's requirement: its sound file says "licensed under the GPL version 2 or later", and the recordings are not credited |
+
+**On FGAddon's requirement alone** - the A380's, F-15's, F-22A's, Mosquito's
+and Short Empire's recordings - the recordings ship on the footing their
+directories' models do, which the project owner decided on 2026-09-20; that
+decision was for the models, and its reach to their recordings is put to the
+owner in this item's pull request.
+
+**Which rules are not FlightGear's**, each named in its set: the c172p's idle
+fades from 700 to 1,100 RPM, where hers is faded by Nasal; the wind's least
+volume is 0, not 0.03, so that still air is silent; volumes FlightGear sets
+by thrust, manifold pressure or its JSBSim systems follow her throttle; a
+jet's recordings that follow N2 follow her N1; the Mosquito's three Merlins
+fade across from idle to high, where her file plays all three at full; and
+the touchdown is as loud as her sink, a quarter at least and full at 10 ft/s.

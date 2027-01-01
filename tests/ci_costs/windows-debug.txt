@@ -1,4 +1,5 @@
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 3 s; the live read of Sydney's buildings at 60 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 60 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
+# 2027-01-01: the recorded sounds' four new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s; the recordings' pins at 3 s
 # Earlier: Seconds each test took on CI, the longest of runs 47542718371, 47530392512, 47482963376, 47550976906 (47550976906 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 594 tests these runs did not run keep their earlier figures (2026-12-06)
 # Earlier: Seconds each test took on CI, the longest of runs 45995633461, 45951547919, 45919304743, 46106569461 (45995633461, 46106569461 not green: the tests its shards finished counted): tools/ci_test_costs.py --finished; 596 tests these runs did not run keep their earlier figures; the seven every-lesson pieces estimated from the six that were: their total over seven, and a fifth more; 8 tests estimated, not measured: every_ci_test_shard_is_dealt_and_between_them_they_run_every_test_once split 8 ways, 175 s each of its 1400; since 2026-11-29 the every-lesson pieces (renamed: her own flying too) estimated 180 s more in a debug build and 150 in a release, the lessons screen 60 s more, and the instructor test of her own flying estimated; the put-back failure test and the squat-switch test estimated (2026-11-29)
 # 2026-12-02, from train #485's runs 46928273374 and 46891719116 (--finished): each test the longer of its figure here and theirs, 45 tests new to the table and 444 raised; a test they did not run keeps its figure. Run 46948186269's shard 3/13 ran past its 45 minutes three times with two tests new to the table at 60 s that took 270 s
@@ -200,7 +201,6 @@
 482 a_c172p_and_an_f15c_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 635 a_c172p_and_an_f22_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
 401 a_c172p_and_an_f35b_with_a_person_straight_in_departing_or_staying_in_the_circuit_are_kept_apart
-1 a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz
 3 a_c172p_at_full_power_on_held_brakes_with_her_stick_central_stands_on_all_three_wheels_at_every_loading
 3 a_c172p_at_full_power_on_held_brakes_with_her_stick_full_back_does_what_is_measured_and_unsourced
 3 a_c172p_at_full_power_on_held_brakes_with_her_stick_full_forward_never_noses_over_at_any_loading
@@ -509,6 +509,8 @@
 3 a_pmtiles_archive_whose_leaves_hold_leaves_finds_every_tile_past_the_leaves_it_keeps
 3 a_pmtiles_archive_whose_root_or_leaves_are_damaged_is_refused
 3 a_pmtiles_directory_reads_back_as_written_and_every_cut_short_one_is_refused
+1 a_recordings_tone_is_heard_at_its_own_pitch_times_her_rules_at_every_rpm
+1 a_rule_is_reckoned_as_simgear_reckons_it_in_every_case_a_set_uses
 1 a_servers_word_says_where_it_read_her_asking_less_what_slipped_since_and_nothing_for_an_asking_not_stamped
 1 a_json_value_is_written_as_rfc_8259_has_it_and_reads_back_the_same
 1 a_key_or_token_in_a_url_or_header_is_withheld_from_what_reports_it
@@ -854,6 +856,8 @@
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
 3 every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude
+1 a_wav_of_every_kind_the_recordings_are_reads_back_its_samples
+3 every_recording_is_committed_as_fetched_pinned_and_played_by_a_set
 6 on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea
 3 a_vector_tile_reads_back_every_layer_feature_property_and_ring_written
 3 every_gzip_header_field_is_read_past_and_every_damaged_member_is_refused

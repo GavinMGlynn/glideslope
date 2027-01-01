@@ -1,13 +1,19 @@
-# The Piper J-3 Cub's sounds, synthesised (src/audio/sound_set.hpp says each line).
-# Placeholders until Phase 15's recordings: every figure below but her
-# engines' cylinders is a stand-in, chosen to sound like her kind of
-# aeroplane, not taken from a source.
-
-# A Continental A-65: four cylinders.
-# Her note follows the flight model's engine RPM.
-engine piston 4 0.25
-wind 0.15 70
-touchdown 0.40
-stall-warning 1600 0.10
-# Another aircraft's engine is heard at about her cruise RPM.
+# The Piper J-3 Cub's sounds: FlightGear's recordings (docs/ASSETS.md, "The aircraft's
+# sounds"), each played as the c172p team's c172-sound.xml plays it - its pitch and volume by the
+# figures and rules of that sound file, as SimGear reckons them
+# (audio/sound_set.hpp). The wind is FGData's wind1.wav, as the c172p and the
+# J-3 Cub play it, but for its least volume, 0.03 there: in still air it is
+# silent here.
+# The J-3 Cub's own engine is FGData's wasp.wav, 22 kHz and 8-bit: the
+# c172p's recording of a flat four is played instead, by the c172p's rules.
+kind piston
+# The c172p team's recording of a real Cessna 172's engine, played as their
+# sound file plays it (Sounds/c172-sound.xml): its pitch and volume by her RPM.
+engine c172p-engine.wav pitch drive 0.000434783 0.01 0 2 volume drive 0.000294118 0.205882353 0.5 0.95
+# Its idle, at its own pitch, faded out from 700 to 1,100 RPM: the c172p's
+# own fade is set by its Nasal, not its sound file, and is not read here.
+engine c172p-engine-idle.wav pitch one 0 1 0 0 volume drive -0.0025 2.75 1.75 2.75
+wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25
+stall-warning c172p-stall2.wav pitch one 0 1 0 0 volume one 0.6 0 0 0
+touchdown 787-8-touchdown.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1
 heard-as-other 2150

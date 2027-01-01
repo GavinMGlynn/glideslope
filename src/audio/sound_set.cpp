@@ -2,7 +2,11 @@
 
 #include "sim/lift_peak.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <map>
+#include <mutex>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -10,17 +14,41 @@
 
 namespace glideslope::audio {
 
-double SoundSet::fundamental_hz(double drive) const {
-    if (engine == EngineKind::piston) {
-        return drive / 60.0 * static_cast<double>(cylinders) / 2.0;
+double Rule::of(double value) const {
+    // As SimGear reckons one: the factor times the figure held between the
+    // least and the most - no most where it is 0 - then added to the
+    // offset, or taken from it where the factor is below 0.
+    double p = std::abs(factor) * value;
+    if (max > 0.0 && p > max) {
+        p = max;
+    } else if (p < min) {
+        p = min;
     }
-    return drive / 100.0 * fan_rpm / 60.0;
+    return factor < 0.0 ? offset - p : offset + p;
 }
 
-SoundSet parse_sound_set(const std::string& id, std::string_view text) {
+double value_of(By by, const Figures& f) {
+    switch (by) {
+    case By::drive:
+        return f.drive;
+    case By::log_drive:
+        return std::log10(std::max(f.drive, 1e-6));
+    case By::power:
+        return f.power;
+    case By::airspeed:
+        return f.airspeed_kts;
+    case By::sink:
+        return f.sink_fps;
+    case By::one:
+        break;
+    }
+    return 1.0;
+}
+
+SoundSet parse_sound_set(const std::string& id, std::string_view text, const LoadRecording& load) {
     SoundSet s;
     s.id = id;
-    bool engine = false;
+    bool kind = false;
     bool wind = false;
     bool touchdown = false;
     bool stall = false;
@@ -57,45 +85,80 @@ SoundSet parse_sound_set(const std::string& id, std::string_view text) {
             }
             return v;
         };
-        const auto count = [&](std::size_t n, const char* form) {
-            if (w.size() != n) {
-                throw wrong(std::string("expected ") + form);
+        const auto layer = [&](bool engine_figures) {
+            if (w.size() != 14 || w[2] != "pitch" || w[8] != "volume") {
+                throw wrong(w[0] + " FILE pitch BY FACTOR OFFSET MIN MAX volume BY FACTOR "
+                                   "OFFSET MIN MAX");
             }
+            const auto by = [&](std::size_t i) {
+                static const std::vector<std::pair<std::string, By>> names{
+                    {"drive", By::drive}, {"log-drive", By::log_drive}, {"power", By::power},
+                    {"airspeed", By::airspeed}, {"sink", By::sink}, {"one", By::one}};
+                for (const auto& [name, b] : names) {
+                    if (w[i] == name) {
+                        if (!engine_figures && (b == By::drive || b == By::log_drive ||
+                                                b == By::power)) {
+                            throw wrong("only an engine's recording follows her " + name);
+                        }
+                        if (b == By::sink && w[0] != "touchdown") {
+                            throw wrong("only a touchdown follows her sink");
+                        }
+                        return b;
+                    }
+                }
+                throw wrong("unknown figure \"" + w[i] + "\"");
+            };
+            const auto rule = [&](std::size_t i, double most) {
+                Rule r;
+                r.by = by(i);
+                r.factor = number(i + 1, "factor", -1000, 1000);
+                r.offset = number(i + 2, "offset", -1000, 1000);
+                r.min = number(i + 3, "least", 0, most);
+                r.max = number(i + 4, "most", 0, most);
+                if (r.max > 0.0 && r.max < r.min) {
+                    throw wrong("a most below its least");
+                }
+                return r;
+            };
+            Layer l;
+            l.file = w[1];
+            l.pitch = rule(3, 8.0);
+            l.volume = rule(9, 4.0);
+            try {
+                l.recording = load(l.file);
+            } catch (const RecordingError& e) {
+                throw wrong(e.what());
+            }
+            if (!l.recording) {
+                throw wrong("no recording " + l.file);
+            }
+            return l;
         };
-        if (w[0] == "engine" && w.size() >= 2 && w[1] == "piston") {
-            count(4, "engine piston CYLINDERS GAIN");
-            s.engine = EngineKind::piston;
-            s.cylinders = static_cast<int>(number(2, "cylinders", 1, 48));
-            s.engine_gain = number(3, "gain", 0, 1);
-            engine = true;
-        } else if (w[0] == "engine" && w.size() >= 2 && w[1] == "turbine") {
-            count(5, "engine turbine FAN_RPM BLADES GAIN");
-            s.engine = EngineKind::turbine;
-            s.fan_rpm = number(2, "fan rpm", 100, 100000);
-            s.blades = static_cast<int>(number(3, "blades", 1, 100));
-            s.engine_gain = number(4, "gain", 0, 1);
-            engine = true;
+        if (w[0] == "kind") {
+            if (w.size() != 2 || (w[1] != "piston" && w[1] != "turbine")) {
+                throw wrong("expected kind piston|turbine");
+            }
+            s.engine = w[1] == "piston" ? EngineKind::piston : EngineKind::turbine;
+            kind = true;
+        } else if (w[0] == "engine") {
+            s.engines.push_back(layer(true));
         } else if (w[0] == "wind") {
-            count(3, "wind GAIN REF_KT");
-            s.wind_gain = number(1, "gain", 0, 1);
-            s.wind_ref_kt = number(2, "reference speed", 1, 2000);
+            s.wind = layer(false);
             wind = true;
         } else if (w[0] == "gear") {
-            count(3, "gear MOTOR_HZ GAIN");
-            s.gear = Motor{number(1, "motor frequency", 20, 20000), number(2, "gain", 0, 1)};
+            s.gear = layer(false);
         } else if (w[0] == "flaps") {
-            count(3, "flaps MOTOR_HZ GAIN");
-            s.flaps = Motor{number(1, "motor frequency", 20, 20000), number(2, "gain", 0, 1)};
+            s.flaps = layer(false);
         } else if (w[0] == "touchdown") {
-            count(2, "touchdown GAIN");
-            s.touchdown_gain = number(1, "gain", 0, 1);
+            s.touchdown = layer(false);
             touchdown = true;
         } else if (w[0] == "stall-warning") {
-            count(3, "stall-warning HORN_HZ GAIN");
-            s.stall_horn = Motor{number(1, "horn frequency", 20, 20000), number(2, "gain", 0, 1)};
+            s.stall_warning = layer(false);
             stall = true;
         } else if (w[0] == "heard-as-other") {
-            count(2, "heard-as-other DRIVE");
+            if (w.size() != 2) {
+                throw wrong("expected heard-as-other DRIVE");
+            }
             s.heard_as_other_drive = number(1, "drive", 1, 100000);
             other = true;
         } else {
@@ -107,7 +170,8 @@ SoundSet parse_sound_set(const std::string& id, std::string_view text) {
             throw SoundSetError(id + ".sound gives no " + what);
         }
     };
-    missing(engine, "engine");
+    missing(kind, "kind");
+    missing(!s.engines.empty(), "engine");
     missing(wind, "wind");
     missing(touchdown, "touchdown");
     missing(stall, "stall-warning");
@@ -121,7 +185,23 @@ SoundSet read_sound_set(const std::filesystem::path& data, const std::string& id
     if (!in) {
         throw SoundSetError("cannot read " + path.string());
     }
-    return parse_sound_set(id, std::string(std::istreambuf_iterator<char>(in), {}));
+    return parse_sound_set(id, std::string(std::istreambuf_iterator<char>(in), {}),
+                           [&data](const std::string& file) {
+                               // **Each recording read once a process**: a flight
+                               // loads her own set and every other aircraft's.
+                               static std::mutex mutex;
+                               static std::map<std::filesystem::path,
+                                               std::shared_ptr<const Recording>>
+                                   read;
+                               const std::filesystem::path file_path =
+                                   data / "sound" / "recordings" / file;
+                               const std::lock_guard lock(mutex);
+                               auto& r = read[file_path];
+                               if (!r) {
+                                   r = std::make_shared<const Recording>(read_wav(file_path));
+                               }
+                               return r;
+                           });
 }
 
 SoundSet own_sound_set(const std::filesystem::path& data, const std::string& id,

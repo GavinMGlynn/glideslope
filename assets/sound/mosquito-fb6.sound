@@ -1,15 +1,21 @@
-# The de Havilland Mosquito FB.VI's sounds, synthesised (src/audio/sound_set.hpp says each line).
-# Placeholders until Phase 15's recordings: every figure below but her
-# engines' cylinders is a stand-in, chosen to sound like her kind of
-# aeroplane, not taken from a source.
-
-# Two Rolls-Royce Merlin 25s: twelve cylinders each.
-# Her note follows the flight model's engine RPM.
-engine piston 12 0.28
-wind 0.15 220
-gear 400 0.06
-flaps 600 0.05
-touchdown 0.40
-stall-warning 900 0.10
-# Another aircraft's engine is heard at about her cruise RPM.
+# The de Havilland Mosquito FB Mk VI's sounds: FlightGear's recordings (docs/ASSETS.md, "The aircraft's
+# sounds"), each played as FlightGear's mosquito sound file plays it - its pitch and volume by the
+# figures and rules of that sound file, as SimGear reckons them
+# (audio/sound_set.hpp). The wind is FGData's wind1.wav, as the c172p and the
+# J-3 Cub play it, but for its least volume, 0.03 there: in still air it is
+# silent here.
+kind piston
+# Her Merlins, three recordings pitched by her RPM as that file pitches
+# them. It plays all three at full volume together, which drowned her gear,
+# flaps and touchdown; here her idle recording fades out from 1,200 to
+# 2,200 RPM as her high one fades in, the low one between at half.
+engine mosquito-merlin_rpm1.wav pitch drive 0.0009496 0 0.6 2 volume drive -0.001 2.2 1.2 2.2
+engine mosquito-spita.wav pitch drive 0.0006697 0 0.3 2 volume one 0.5 0 0 0
+engine mosquito-merlin_rpm4.wav pitch drive 0.000462 0 0.3 2 volume drive 0.001 -1.2 1.2 2.2
+wind fgdata-wind1.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25
+gear falcon50-gears.wav pitch one 0 1 0 0 volume one 0.5 0 0 0
+# The c172p's flap motor, at the 1.8 its sound file plays it at.
+flaps c172p-flaps-motor.wav pitch one 0 1 0 0 volume one 1.8 0 0 0
+stall-warning c172p-stall2.wav pitch one 0 1 0 0 volume one 0.6 0 0 0
+touchdown 787-8-touchdown.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1
 heard-as-other 2650

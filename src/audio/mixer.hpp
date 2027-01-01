@@ -1,8 +1,8 @@
 #pragma once
 
-// **The mix**: what the listener hears, synthesised sample by sample from
-// what the flight says (`Heard`) and each aircraft's sound set
-// (audio/sound_set.hpp). It knows nothing of SDL or of the flight model -
+// **The mix**: what the listener hears, played sample by sample from each
+// aircraft's recordings (audio/sound_set.hpp), pitched and made louder by
+// what the flight says (`Heard`), each as her set's rules say. It knows nothing of SDL or of the flight model -
 // audio/heard.hpp reads a flight into a Heard, and audio/device.hpp hands the
 // mix to SDL - so that a test can drive it, step by step, as a flight does.
 //
@@ -13,8 +13,8 @@
 //
 // **The events are heard from what changes between one Heard and the next**:
 // her gear's motor runs while her gear moves, her flaps' while they do, her
-// touchdown is a thump from the step a wheel (or her hull) first meets the
-// surface, louder the faster she sinks - once she has been off it for
+// touchdown is played once from the step a wheel (or her hull) first meets
+// the surface, as loud as her set says of her sink - once she has been off it for
 // `touchdown_after_off_s` or more, so that a wheel chattering on the
 // rollout is not a landing, and a bounce that long is - and her stall
 // warning sounds while her angle of attack is at or past her set's for her
@@ -83,42 +83,46 @@ public:
     bool stall_warning() const { return stall_on_; }
     std::size_t touchdowns() const { return touchdowns_; }
 
+    // **The pitch engine `engine`'s recording `layer` is played at now**,
+    // smoothed, of its own: for a test to hold to her set's rule.
+    double engine_pitch(std::size_t engine, std::size_t layer) const {
+        return engines_.at(engine).at(layer).pitch;
+    }
+
+    // **What the mix's sum is scaled by** to full scale: the recordings'
+    // volumes are FlightGear's, and four engines' of them together near 1
+    // would clip.
+    static constexpr double mix_gain = 0.35;
+
 private:
+    // A recording being played: where in it, and its pitch and volume,
+    // smoothed.
     struct Voice {
-        double phase = 0.0;  // of the fundamental, 0 to 1
-        double hz = 0.0;     // smoothed
-        double amp = 0.0;    // smoothed
-        double rumble = 0.0; // a low-passed noise's state
+        double position = 0.0; // in the recording's own samples
+        double pitch = 0.0;
+        double volume = 0.0;
+        bool started = false;
     };
-    struct Tone {
-        double phase = 0.0;
-        double amp = 0.0;
-    };
-    double noise();
-    double engine_sample(Voice& v, const SoundSet& set, double hz, double amp);
-    double motor_sample(Tone& t, const Motor& m, bool on);
+    // The next sample of `layer`'s recording at `pitch` and `volume`, moved
+    // to over 20 ms; looped, or once from its start and then nothing.
+    double play(Voice& v, const Layer& layer, double pitch, double volume, bool loop);
 
     const SoundSet& own_;
     int rate_;
     double smooth_; // the one-pole smoothing a sample, 20 ms
     Heard heard_;
     bool heard_once_ = false;
-    std::vector<Voice> engines_;
-    std::map<std::uint32_t, Voice> others_;
-    double wind_lp_ = 0.0;
-    double wind_amp_ = 0.0;
-    Tone gear_tone_, flap_tone_, horn_;
+    std::vector<std::vector<Voice>> engines_; // each engine's, a voice a layer
+    std::map<std::uint32_t, std::vector<Voice>> others_;
+    Voice wind_, gear_voice_, flaps_voice_, stall_voice_, touchdown_voice_;
     bool gear_moving_ = false;
     bool flaps_moving_ = false;
     bool stall_on_ = false;
     std::size_t touchdowns_ = 0;
+    double touchdown_volume_ = 0.0;
     // Frames mixed since she last was on it, counted whole so that a quarter
     // second is exactly one.
     std::size_t off_surface_frames_ = static_cast<std::size_t>(-1) / 2;
-    double thump_ = 0.0;     // its envelope, decaying
-    double thump_phase_ = 0.0;
-    double thump_lp_ = 0.0;
-    std::uint32_t seed_ = 0x9e3779b9u;
 };
 
 } // namespace glideslope::audio

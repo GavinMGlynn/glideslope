@@ -3370,10 +3370,13 @@ downloads and a server for anyone: the first goal's world, widened.
       2027-01-01): tiles past 6 km are let go, but no test flies past them.
       *Verification: an eye flown across Sydney low, its memory held level
       as its buildings come and go.*
-- [ ] **Every aircraft heard as herself** — recordings of each type, or of
+- [x] **Every aircraft heard as herself** — recordings of each type, or of
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in
-      `ASSETS.md`, and none of the placeholder set left in use.*
+      `ASSETS.md`, and none of the placeholder set left in use.* Done
+      2027-01-01: 28 of FlightGear's GPL recordings, played as FlightGear
+      plays them; the synthesiser is gone. The Learjet is heard as a
+      Falcon 50, the S.23 as a Wright Cyclone.
 - [ ] **A cold start fetches the DEM's blocks one at a time** (found
       2026-12-05): 43.8 of a release shot's 56.6 s cold wait here is 16
       ranged requests, each on a new connection to the bucket. *Verification:
