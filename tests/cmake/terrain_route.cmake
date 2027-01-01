@@ -61,7 +61,7 @@ if(NOT _rc EQUAL 0)
     message(FATAL_ERROR "glideslope exited ${_rc}\n${_out}${_err}")
 endif()
 # Read in two: CMake keeps nine groups of a match at most.
-if(NOT _out MATCHES "glideslope: the route from [^\n]*, ([0-9.]+) km, flown through ([0-9]+) places ([0-9]+) m apart \\(([0-9]+) asked\\), terrain drawn where the eye looks at each; ([0-9]+) frames drawn, ([0-9]+) of them waiting for it, the longest wait ([0-9.]+) s, ([0-9.]+) km on;")
+if(NOT _out MATCHES "glideslope: the route from [^\n]*, ([0-9.]+) km, flown through ([0-9]+) places ([0-9]+) m apart \\(([0-9]+) asked\\), terrain drawn where the eye looks at each; ([0-9]+) frames drawn, ([0-9]+) of them waiting for it or for buildings, the longest wait ([0-9.]+) s, ([0-9.]+) km on;")
     message(FATAL_ERROR "the client did not say what it drew along the route:\n${_out}${_err}")
 endif()
 set(_km "${CMAKE_MATCH_1}")
@@ -100,6 +100,6 @@ if(_memory_mib GREATER MAX_MEMORY_MIB)
     message(FATAL_ERROR "the process held ${_memory_mib} MiB, past ${MAX_MEMORY_MIB} MiB")
 endif()
 message(STATUS "${_places} of ${_asked} places over ${_km} km with terrain where the eye looked "
-               "(${_levels}), ${_waited} of ${_frames} frames waiting for it, the longest "
+               "(${_levels}), ${_waited} of ${_frames} frames waiting for it or for buildings, the longest "
                "${_longest} s at ${_longest_at} km; the tiles held ${_bytes} bytes of "
                "${_bound}, the process ${_memory_mib} MiB of ${MAX_MEMORY_MIB}")

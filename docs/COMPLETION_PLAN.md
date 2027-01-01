@@ -3366,10 +3366,11 @@ downloads and a server for anyone: the first goal's world, widened.
       Done 2027-01-01: Overture's buildings from AWS's open data, no key; a
       shot of Sydney's centre draws 21,490 buildings over 16% of the frame,
       credited on screen. Seen, never collided with.
-- [ ] **The buildings' memory over a flight across a city** (found
+- [x] **The buildings' memory over a flight across a city** (found
       2027-01-01): tiles past 6 km are let go, but no test flies past them.
       *Verification: an eye flown across Sydney low, its memory held level
-      as its buildings come and go.*
+      as its buildings come and go.* Done 2027-01-01: 56 km at 300 m, 716 MB
+      of buildings had, 192 MB held at most, the process level from 8 km on.
 - [x] **Every aircraft heard as herself** — recordings of each type, or of
       one close to it, under a licence the repository may ship.
       *Verification: every sound's source and licence recorded in

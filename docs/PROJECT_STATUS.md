@@ -50,7 +50,8 @@ DEM's own colours, the client
 saying so (2026-10-28) - cached imagery gone stale and refused included,
 which crashed it as it closed until 2026-10-30 - and since 2027-01-01 the
 world's buildings standing on it, Overture's from OpenStreetMap and the
-satellite surveys, within 4 km of the eye, seen and never collided with. There
+satellite surveys, within 4 km of the eye, seen and never collided with, and let
+go behind it, the client's memory level over 56 km of Sydney. There
 are sixteen aircraft, fifteen of them drawn from FlightGear models, and a
 server that flies them for up to four clients, each predicting its own and
 drawing the rest (Phase 6, below). The weather is real: METARs and winds aloft, fetched live,
@@ -771,7 +772,7 @@ are the risks the phase order is built around:
   tiles bounded at 32 MiB they were let go behind it and held 33.5 MB at
   most (release builds, here; imagery off, so its streaming at speed is
   not shown). Shown only with the DEM's blocks already
-  fetched: from cold they come one at a time (a Phase 15 item), and a
+  fetched: from cold they come one at a time, over kept connections, and a
   debug build waiting for each place once waited 43.5 s. Nothing collides
   with the drawn terrain: collision is always the DEM's.
 - **The weather seen is a sketch of it.** Cloud decks are a sheet at the
