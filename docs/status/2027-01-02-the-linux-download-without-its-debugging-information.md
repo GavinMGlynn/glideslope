@@ -15,4 +15,6 @@ Built here, the tarball is 38 MB and the AppImage 35 MB.
 `tools/check_linux_package.sh`, which every pull request's package job runs on
 the tarball and the AppImage, fails a program that carries debugging
 information. It failed on the trial run's own tarball ("glideslope carries
-debugging information") and passes on one made with this change.
+debugging information") and passes on one made with this change. It also
+asks that all three programs are there: a tarball made without the server is
+refused, where before nothing looked for it.
