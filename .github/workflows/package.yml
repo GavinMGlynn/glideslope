@@ -72,6 +72,8 @@ jobs:
           }
           # SDL's development packages: the package build compiles the client
           # too, even though the package does not carry it yet.
+          # file: appimagetool asks it what each file is, and stops without it
+          # ("file command is missing but required", package run 53061144659).
           dnf_run install epel-release
           # autoconf, autoconf-archive, automake and libtool: vcpkg's libsodium
           # port builds with autotools and asks the system for them. Every other
@@ -88,7 +90,8 @@ jobs:
             pulseaudio-libs-devel alsa-lib-devel dbus-devel systemd-devel \
             libusb1-devel \
             nasm make perl-IPC-Cmd perl-FindBin perl-File-Compare perl-File-Copy \
-            perl-Time-Piece zip unzip tar zstd pkgconf-pkg-config kernel-headers
+            perl-Time-Piece zip unzip tar zstd pkgconf-pkg-config kernel-headers \
+            file
 
       - uses: actions/checkout@v5
         with: { submodules: true }
