@@ -3386,11 +3386,13 @@ downloads and a server for anyone: the first goal's world, widened.
       Done 2027-01-01: every request keeps its connection for the next; on
       Linux the DEM's cold fetch fell from a mean of 32.4 s to 13.5 s over
       six interleaved pairs (Windows' and macOS's not measured).
-- [ ] **A flying boat taught on a lake among hills**: her lane needs land
+- [x] **A flying boat taught on a lake among hills**: her lane needs land
       under 20:1 for eight miles past both ends, so a mountain lake may
       have none and the lesson is refused. *Verification: lakes of several
       regions sampled and the share refused stated, or a steeper approach
-      for them flown unwrecked.*
+      for them flown unwrecked.* Done 2027-01-01: of every kilometre of 54
+      lakes among hills, 15% is refused, nearly all for the ground past the
+      ends; seven narrow lakes, Como among them, refuse everywhere.
 
 ---
 
