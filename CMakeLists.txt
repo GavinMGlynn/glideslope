@@ -371,8 +371,8 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
     glideslope_configure(glideslope_input)
 
     # ---------------------------------------------------------------------------
-    # Sound - the mix synthesised from a flight and each aircraft's sound set
-    # (assets/sound), played through SDL3's audio streams. The window client's
+    # Sound - each aircraft's recordings (assets/sound), pitched and mixed
+    # by a flight as her sound set says, played through SDL3's audio streams. The window client's
     # alone: the simulation reads none of it, and cmake/Layering.cmake keeps
     # SDL's audio out of src/sim/.
     # ---------------------------------------------------------------------------
@@ -380,6 +380,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
         src/audio/device.cpp
         src/audio/heard.cpp
         src/audio/mixer.cpp
+        src/audio/recording.cpp
         src/audio/sound_set.cpp)
     target_include_directories(glideslope_audio PUBLIC src)
     target_link_libraries(glideslope_audio PUBLIC glideslope_sim SDL3::SDL3-static)

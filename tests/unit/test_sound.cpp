@@ -20,6 +20,7 @@
 #include "sim/lift_peak.hpp"
 #include "sim/terrain.hpp"
 #include "sim/test_pilot.hpp"
+#include "world/digest.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -28,9 +29,14 @@
 #include <complex>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <numbers>
+#include <set>
+#include <span>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -163,19 +169,6 @@ glideslope::sim::InitialConditions in_the_air(const CatalogueEntry& e) {
     return ic;
 }
 
-// The mean drive of her running engines.
-double mean_drive(const Heard& h) {
-    double sum = 0.0;
-    int n = 0;
-    for (const EngineHeard& e : h.engines) {
-        if (e.running) {
-            sum += e.drive;
-            ++n;
-        }
-    }
-    return n > 0 ? sum / n : 0.0;
-}
-
 } // namespace
 
 // **Every aircraft in the catalogue has a sound set, and it is hers**: her
@@ -210,6 +203,9 @@ GLIDESLOPE_TEST(every_aircraft_in_the_catalogue_has_a_sound_set_that_matches_her
     std::size_t files = 0;
     std::string strays;
     for (const auto& f : std::filesystem::directory_iterator(data() / "sound")) {
+        if (f.is_directory() && f.path().filename() == "recordings") {
+            continue; // the recordings the sets play, held by their own test
+        }
         ++files;
         const std::string id = f.path().stem().string();
         if (f.path().extension() != ".sound" ||
@@ -227,53 +223,73 @@ GLIDESLOPE_TEST(every_aircraft_in_the_catalogue_has_a_sound_set_that_matches_her
               " catalogued, " + std::to_string(files) + " files");
 }
 
-// **A sound set wrong is refused, and says where**: a line unknown, a number
-// out of its range, and each line every set must give, left out.
+// **A sound set wrong is refused, and says where**: a line unknown, a
+// figure out of its range or not its role's, a recording that cannot be had,
+// and each line every set must give, left out.
 GLIDESLOPE_TEST(a_sound_set_with_a_line_wrong_or_missing_is_refused) {
-    const std::string whole = "engine piston 4 0.25\nwind 0.15 110\ntouchdown 0.4\n"
-                              "stall-warning 1600 0.1\nheard-as-other 2400\n";
-    (void)glideslope::audio::parse_sound_set("whole", whole);
+    const auto tone = std::make_shared<const glideslope::audio::Recording>(
+        glideslope::audio::Recording{8000, std::vector<float>(800, 0.5f)});
+    const glideslope::audio::LoadRecording load = [&](const std::string& file) {
+        if (file == "missing.wav") {
+            throw glideslope::audio::RecordingError("cannot read missing.wav");
+        }
+        return tone;
+    };
+    const std::string kind = "kind piston\n";
+    const std::string engine =
+        "engine a.wav pitch drive 0.0004 0 0 2 volume drive 0.0003 0.2 0.5 0.95\n";
+    const std::string wind =
+        "wind a.wav pitch airspeed 0.0035 1.25 0 0 volume airspeed 0.0015 0 0 0.25\n";
+    const std::string touchdown = "touchdown a.wav pitch one 0 1 0 0 volume sink 0.1 0 0.25 1\n";
+    const std::string stall = "stall-warning a.wav pitch one 0 1 0 0 volume one 0.6 0 0 0\n";
+    const std::string other = "heard-as-other 2400\n";
+    const std::string whole = kind + engine + wind + touchdown + stall + other;
+    (void)glideslope::audio::parse_sound_set("whole", whole, load);
     const std::vector<std::pair<std::string, std::string>> wrong = {
         {"an unknown line", whole + "horn 1\n"},
-        {"a gain past full scale", "engine piston 4 1.5\n" + whole.substr(whole.find('\n') + 1)},
-        {"a turbine with no blades", "engine turbine 5000 0.28\n" +
-                                         whole.substr(whole.find('\n') + 1)},
-        {"no engine", whole.substr(whole.find('\n') + 1)},
-        {"no wind", "engine piston 4 0.25\ntouchdown 0.4\nstall-warning 1600 0.1\n"
-                    "heard-as-other 2400\n"},
-        {"no touchdown", "engine piston 4 0.25\nwind 0.15 110\nstall-warning 1600 0.1\n"
-                         "heard-as-other 2400\n"},
-        {"no stall warning", "engine piston 4 0.25\nwind 0.15 110\ntouchdown 0.4\n"
-                             "heard-as-other 2400\n"},
-        {"no drive heard as another", "engine piston 4 0.25\nwind 0.15 110\ntouchdown 0.4\n"
-                                      "stall-warning 1600 0.1\n"},
+        {"a kind that is not one", "kind rocket\n" + engine + wind + touchdown + stall + other},
+        {"a recording's line cut short", whole + "flaps a.wav pitch one 0 1 0 0\n"},
+        {"an unknown figure", whole + "flaps a.wav pitch one 0 1 0 0 volume rpm 1 0 0 0\n"},
+        {"a motor by her drive", whole + "flaps a.wav pitch drive 0 1 0 0 volume one 1 0 0 0\n"},
+        {"a motor by her sink", whole + "flaps a.wav pitch one 0 1 0 0 volume sink 1 0 0 0\n"},
+        {"a most below its least", whole + "flaps a.wav pitch one 0 1 2 1 volume one 1 0 0 0\n"},
+        {"a volume past its range", whole + "flaps a.wav pitch one 0 1 0 0 volume one 1 0 0 9\n"},
+        {"a recording not to be had",
+         whole + "flaps missing.wav pitch one 0 1 0 0 volume one 1 0 0 0\n"},
+        {"no kind", engine + wind + touchdown + stall + other},
+        {"no engine", kind + wind + touchdown + stall + other},
+        {"no wind", kind + engine + touchdown + stall + other},
+        {"no touchdown", kind + engine + wind + stall + other},
+        {"no stall warning", kind + engine + wind + touchdown + other},
+        {"no drive heard as another", kind + engine + wind + touchdown + stall},
     };
     std::size_t refused = 0;
     for (const auto& [what, text] : wrong) {
         try {
-            (void)glideslope::audio::parse_sound_set("wrong", text);
-            std::printf("  %-26s taken\n", what.c_str());
+            (void)glideslope::audio::parse_sound_set("wrong", text, load);
+            std::printf("  %-28s taken\n", what.c_str());
         } catch (const glideslope::audio::SoundSetError& error) {
-            std::printf("  %-26s refused: %s\n", what.c_str(), error.what());
+            std::printf("  %-28s refused: %s\n", what.c_str(), error.what());
             ++refused;
         }
     }
-    check(refused == wrong.size() && wrong.size() == 8,
-          "all 8 wrong sets refused: " + std::to_string(refused));
+    check(refused == wrong.size() && wrong.size() == 15,
+          "all 15 wrong sets refused: " + std::to_string(refused));
 }
 
 // **Her engine heard rises in pitch with her RPM, in every aircraft**: begun
 // in the air, flown 15 s on her throttle and propeller levers shut - her
 // engines' slowest - and then 15 s with both full forward, the mix played on
-// the dummy driver every step. Over the last 1.37 s of each, the strongest
-// frequency of the mix is her set's fundamental at the drive her flight
-// model reports - her firing rate from her RPM, or her fan's from her N1 -
-// within 2% and a bin, and it is higher at full power than shut, by as much
-// as her drive rose.
+// the dummy driver every step. At the end of each, every one of her engine
+// recordings is being played, for every engine, at the pitch her set's rule
+// gives at the drive her flight model reports, within 0.5%; at least one of
+// them higher at full power than shut, none lower; and the mix is heard,
+// above -40 dBFS over the last second of each.
 GLIDESLOPE_TEST(every_aircrafts_engine_heard_on_the_dummy_driver_rises_in_pitch_with_her_rpm) {
     const auto device = dummy_device();
     const std::vector<CatalogueEntry> all = catalogue();
     std::size_t rose = 0;
+    std::size_t layers_held = 0;
     std::string failed;
     for (const CatalogueEntry& e : all) {
         const SoundSet set = glideslope::audio::read_sound_set(data(), e.id);
@@ -281,55 +297,67 @@ GLIDESLOPE_TEST(every_aircrafts_engine_heard_on_the_dummy_driver_rises_in_pitch_
         aircraft.initialize(in_the_air(e));
         glideslope::sim::Controls controls = glideslope::sim::held_until_moved(aircraft);
         Mixer mixer(set, glideslope::audio::mix_rate);
-        // The fundamental heard and the one her drive says, shut and full.
-        double heard_hz[2] = {0.0, 0.0};
-        double said_hz[2] = {0.0, 0.0};
+        std::vector<double> pitch[2];
+        bool ok = true;
         bool off_the_ground = true;
+        double level[2] = {0.0, 0.0};
         for (int lever = 0; lever < 2; ++lever) {
             controls.throttle = lever;
             controls.propeller = lever;
-            std::vector<float> mix;
             Heard heard;
-            double drive = 0.0;
-            int measured = 0;
+            std::vector<float> mix;
             for (int i = 0; i < 15 * steps_per_second; ++i) {
                 aircraft.set_controls(controls);
                 aircraft.step();
                 heard = glideslope::audio::heard_of(aircraft, set);
                 mixer.hear(heard);
-                // The last 1.4 s are tapped, and her drive over them averaged.
-                if (i == 15 * steps_per_second - 168) {
+                if (i == 14 * steps_per_second) {
                     device->tap(&mix);
-                }
-                if (i >= 15 * steps_per_second - 168) {
-                    drive += mean_drive(heard);
-                    ++measured;
                 }
                 device->play(mixer, step_s);
             }
             device->tap(nullptr);
+            level[lever] = rms_of(mix, 0, mix.size() / 2);
             off_the_ground = off_the_ground && !heard.on_surface;
-            said_hz[lever] = set.fundamental_hz(drive / measured);
-            heard_hz[lever] = peak_hz(mix, 5.0, 2000.0);
+            for (std::size_t n = 0; n < heard.engines.size(); ++n) {
+                glideslope::audio::Figures f;
+                f.drive = heard.engines[n].drive;
+                f.power = std::clamp(heard.engines[n].power, 0.0, 1.0);
+                f.airspeed_kts = heard.airspeed_kts;
+                for (std::size_t k = 0; k < set.engines.size(); ++k) {
+                    const double want = set.engines[k].pitch_at(f);
+                    const double got = mixer.engine_pitch(n, k);
+                    ok = ok && std::abs(got - want) <= 0.005 * want;
+                    if (n == 0) {
+                        pitch[lever].push_back(got);
+                    }
+                    ++layers_held;
+                }
+            }
         }
-        const double bin_hz = glideslope::audio::mix_rate / 65536.0;
-        bool ok = off_the_ground;
-        for (int lever = 0; lever < 2; ++lever) {
-            ok = ok && std::abs(heard_hz[lever] - said_hz[lever]) <= 0.02 * said_hz[lever] + bin_hz;
+        bool higher = false;
+        for (std::size_t k = 0; k < pitch[0].size(); ++k) {
+            higher = higher || pitch[1][k] > pitch[0][k] * 1.02;
+            ok = ok && pitch[1][k] >= pitch[0][k] * 0.999;
         }
-        ok = ok && said_hz[1] > said_hz[0] + 4.0 * bin_hz && heard_hz[1] > heard_hz[0];
-        std::printf("  %-13s shut: heard %.1f Hz, her drive says %.1f; full: heard %.1f Hz, "
-                    "says %.1f%s\n",
-                    e.id.c_str(), heard_hz[0], said_hz[0], heard_hz[1], said_hz[1],
-                    ok ? "" : "  <- WRONG");
+        ok = ok && off_the_ground && higher && level[0] > 1e-2 && level[1] > 1e-2;
+        std::string said;
+        for (std::size_t k = 0; k < pitch[0].size(); ++k) {
+            char figures[64];
+            std::snprintf(figures, sizeof figures, " %.3f to %.3f;", pitch[0][k], pitch[1][k]);
+            said += " " + set.engines[k].file + figures;
+        }
+        std::printf("  %-13s%s heard at %.3f and %.3f%s\n", e.id.c_str(), said.c_str(), level[0],
+                    level[1], ok ? "" : "  <- WRONG");
         if (ok) {
             ++rose;
         } else {
             failed += " " + e.id;
         }
     }
-    check(failed.empty(), "every engine heard at her drive's pitch, rising; not:" + failed);
-    check(all.size() == aircraft_in_the_catalogue && rose == all.size(),
+    check(failed.empty(),
+          "every engine recording played at her rule's pitch, rising; not:" + failed);
+    check(all.size() == aircraft_in_the_catalogue && rose == all.size() && layers_held > 0,
           std::to_string(rose) + " of " + std::to_string(all.size()) + " aircraft heard rising");
 }
 
@@ -417,10 +445,13 @@ GLIDESLOPE_TEST(every_aircraft_heard_with_her_engines_stopped_on_the_ground_is_s
           std::to_string(built) + " of " + std::to_string(all.size()) + " aircraft heard so");
 }
 
-// **The wind heard grows louder with airspeed, in every aircraft**: her
-// engines stopped and nothing else sounding, at every 20 kt from 0 to 600,
-// each speed mixed 0.5 s on the dummy driver and measured over its last
-// 0.25 s - louder at each speed than at the one before, and nothing at 0.
+// **The wind heard grows louder with airspeed, in every aircraft, as far as
+// her set's rule has it grow**: her engines stopped and nothing else
+// sounding, at every 20 kt from 0 to 600, each speed mixed 0.5 s on the dummy
+// driver and measured over its last 0.25 s - nothing at 0; louder at each
+// speed than at the one before wherever her rule's volume is higher there;
+// and where the rule holds it at its most - FlightGear's wind1.wav is held at
+// 0.25 from 167 kt - within a tenth of the level before, never silent.
 GLIDESLOPE_TEST(the_wind_heard_grows_louder_with_airspeed_in_every_aircraft) {
     const auto device = dummy_device();
     const std::vector<CatalogueEntry> all = catalogue();
@@ -444,7 +475,15 @@ GLIDESLOPE_TEST(the_wind_heard_grows_louder_with_airspeed_in_every_aircraft) {
             }
             device->tap(nullptr);
             const double level = rms_of(mix, mix.size() / 4, mix.size() / 2);
-            rising = rising && (s == 0 ? level == 0.0 : level > before);
+            glideslope::audio::Figures now;
+            now.airspeed_kts = 20.0 * s;
+            glideslope::audio::Figures then;
+            then.airspeed_kts = 20.0 * (s - 1);
+            const bool rule_rises =
+                s > 0 && set.wind.volume_at(now) > set.wind.volume_at(then) + 1e-12;
+            rising = rising && (s == 0 ? level == 0.0
+                                       : rule_rises ? level > before
+                                                    : level > 0.9 * before && level > 0.0);
             before = level;
             ++walked;
             if (s % 10 == 0) {
@@ -456,7 +495,9 @@ GLIDESLOPE_TEST(the_wind_heard_grows_louder_with_airspeed_in_every_aircraft) {
             failed += " " + e.id;
         }
     }
-    check(failed.empty(), "the wind rose at every step of speed in every aircraft; not:" + failed);
+    check(failed.empty(),
+          "the wind rose at every step of speed its rule rises in, in every aircraft; not:" +
+              failed);
     check(all.size() == aircraft_in_the_catalogue && walked == all.size() * speeds,
           std::to_string(walked) + " of " + std::to_string(all.size() * speeds) +
               " speeds heard");
@@ -701,28 +742,36 @@ GLIDESLOPE_TEST(every_aircrafts_stall_warning_sounds_at_the_angle_her_own_lift_c
           std::to_string(read) + " of " + std::to_string(2 * all.size()) + " lift curves read");
 }
 
-// **Her engine's note is the fundamental worked by hand**: a C172P's
-// four-cylinder Lycoming at 2,700 RPM fires 2,700 / 60 x 4 / 2 = 90 times a
-// second, and a 737-300's CFM56-3 at 100% N1 turns its fan at the 5,179 RPM
-// her set gives, 86.32 Hz. Her set says so, and the mix of each, at full
-// power on the dummy driver, is strongest there within a bin.
-GLIDESLOPE_TEST(a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz) {
+// **A recording is heard at its own pitch times her rule's**: a set whose
+// one engine recording is a 441 Hz tone, recorded at 22,050 samples a
+// second, pitched 0.0005 a RPM - 0.5 at 1,000 RPM, 1 at 2,000 and 1.5 at
+// 3,000 - is mixed at each on the dummy driver for 2 s, and its strongest
+// frequency is 220.5, 441 and 661.5 Hz within a bin: the recording's rate,
+// the mix's and her pitch all taken into it.
+GLIDESLOPE_TEST(a_recordings_tone_is_heard_at_its_own_pitch_times_her_rules_at_every_rpm) {
     const auto device = dummy_device();
-    struct Pinned {
-        const char* id;
-        double drive;
-        double hz;
-        std::size_t engines;
-    };
-    const std::vector<Pinned> pinned = {{"c172p", 2700.0, 90.0, 1},
-                                        {"737-300", 100.0, 5179.0 / 60.0, 2}};
+    glideslope::audio::Recording tone;
+    tone.rate = 22050;
+    for (int i = 0; i < 22050; ++i) {
+        tone.samples.push_back(static_cast<float>(
+            0.8 * std::sin(2.0 * std::numbers::pi * 441.0 * i / 22050.0)));
+    }
+    const auto recording = std::make_shared<const glideslope::audio::Recording>(tone);
+    const SoundSet set = glideslope::audio::parse_sound_set(
+        "tone",
+        "kind piston\n"
+        "engine tone.wav pitch drive 0.0005 0 0 0 volume one 1 0 0 0\n"
+        "wind tone.wav pitch one 0 1 0 0 volume one 0 0 0 0\n"
+        "touchdown tone.wav pitch one 0 1 0 0 volume one 0 0 0 0\n"
+        "stall-warning tone.wav pitch one 0 1 0 0 volume one 0 0 0 0\n"
+        "heard-as-other 2000\n",
+        [&](const std::string&) { return recording; });
     const double bin_hz = glideslope::audio::mix_rate / 65536.0;
     std::size_t heard_right = 0;
-    for (const Pinned& p : pinned) {
-        const SoundSet set = glideslope::audio::read_sound_set(data(), p.id);
+    for (const double rpm : {1000.0, 2000.0, 3000.0}) {
         Mixer mixer(set, glideslope::audio::mix_rate);
         Heard h;
-        h.engines.assign(p.engines, EngineHeard{true, p.drive, 1.0});
+        h.engines.assign(1, EngineHeard{true, rpm, 1.0});
         h.on_surface = true;
         mixer.hear(h);
         std::vector<float> mix;
@@ -731,14 +780,14 @@ GLIDESLOPE_TEST(a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_a
             device->play(mixer, step_s);
         }
         device->tap(nullptr);
-        const double heard = peak_hz(mix, 5.0, 2000.0);
-        const bool ok = std::abs(set.fundamental_hz(p.drive) - p.hz) < 1e-9 &&
-                        std::abs(heard - p.hz) <= bin_hz;
-        std::printf("  %-8s at %.0f: her set says %.3f Hz, heard %.3f, by hand %.3f%s\n", p.id,
-                    p.drive, set.fundamental_hz(p.drive), heard, p.hz, ok ? "" : "  <- WRONG");
+        const double heard = peak_hz(mix, 50.0, 2000.0);
+        const double want = 441.0 * rpm * 0.0005;
+        const bool ok = std::abs(heard - want) <= bin_hz;
+        std::printf("  at %.0f RPM: heard %.3f Hz, worked %.3f%s\n", rpm, heard, want,
+                    ok ? "" : "  <- WRONG");
         heard_right += ok ? 1 : 0;
     }
-    check(heard_right == pinned.size(), std::to_string(heard_right) + " of 2 heard as worked");
+    check(heard_right == 3, std::to_string(heard_right) + " of 3 heard as worked");
 }
 
 // **A bounce is a landing again only after a quarter second off the
@@ -796,7 +845,8 @@ GLIDESLOPE_TEST(every_aircrafts_landing_in_her_flight_model_is_heard_from_the_st
         std::size_t counted = 0;
         for (int run = 0; run < 2; ++run) {
             if (run == 1) {
-                set.touchdown_gain = 0.0;
+                set.touchdown.volume = glideslope::audio::Rule{glideslope::audio::By::one, 0.0,
+                                                               0.0, 0.0, 0.0};
             }
             glideslope::sim::Aircraft aircraft(data() / "jsbsim", e.model);
             aircraft.set_terrain(std::make_shared<glideslope::sim::FunctionTerrain>(
@@ -899,4 +949,210 @@ GLIDESLOPE_TEST(a_mix_made_faster_than_it_is_played_is_trimmed_to_what_fits_not_
     check(device->mixed_frames() == static_cast<std::size_t>(glideslope::audio::mix_rate) &&
               device->not_queued_frames() == device->mixed_frames() - fits,
           "a second mixed at once queues the quarter second that fits");
+}
+
+// **A WAV of every kind the recordings are reads back its samples**: 8-bit
+// and 16-bit, one channel and two (mixed down to one), with a LIST chunk of
+// odd length - padded - before its data. And one refused for each thing it
+// may not be: not RIFF, not PCM, 24-bit, three channels, a format chunk
+// running past the file, no data; and cut anywhere before its samples.
+GLIDESLOPE_TEST(a_wav_of_every_kind_the_recordings_are_reads_back_its_samples) {
+    using Bytes = std::vector<std::uint8_t>;
+    const auto wav = [](std::uint16_t format, std::uint16_t channels, std::uint16_t bits,
+                        const Bytes& data, bool list) {
+        Bytes out{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'};
+        const auto put32 = [&](std::uint32_t v) {
+            for (int i = 0; i < 4; ++i) out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+        };
+        const auto put16 = [&](std::uint16_t v) {
+            out.push_back(static_cast<std::uint8_t>(v));
+            out.push_back(static_cast<std::uint8_t>(v >> 8));
+        };
+        out.insert(out.end(), {'f', 'm', 't', ' '});
+        put32(16);
+        put16(format);
+        put16(channels);
+        put32(22050);
+        put32(22050u * channels * bits / 8u);
+        put16(static_cast<std::uint16_t>(channels * bits / 8));
+        put16(bits);
+        if (list) {
+            out.insert(out.end(), {'L', 'I', 'S', 'T', 3, 0, 0, 0, 'a', 'b', 'c', 0});
+        }
+        out.insert(out.end(), {'d', 'a', 't', 'a'});
+        put32(static_cast<std::uint32_t>(data.size()));
+        out.insert(out.end(), data.begin(), data.end());
+        const auto riff = static_cast<std::uint32_t>(out.size() - 8);
+        for (int i = 0; i < 4; ++i) out[4 + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(riff >> (8 * i));
+        return out;
+    };
+    using glideslope::audio::read_wav;
+    // 8-bit: 0, 64 and 192 read as -1, -0.5 and 0.5.
+    const auto eight = read_wav(wav(1, 1, 8, {0, 64, 192}, true));
+    check(eight.rate == 22050 && eight.samples == std::vector<float>{-1.0f, -0.5f, 0.5f},
+          "8-bit samples read, past a padded LIST chunk");
+    // 16-bit: -32768, 16384.
+    const auto sixteen = read_wav(wav(1, 1, 16, {0x00, 0x80, 0x00, 0x40}, false));
+    check(sixteen.samples == std::vector<float>{-1.0f, 0.5f}, "16-bit samples read");
+    // Two channels, 0.5 and -0.25, mixed to 0.125.
+    const auto stereo = read_wav(wav(1, 2, 16, {0x00, 0x40, 0x00, 0xe0}, false));
+    check(stereo.samples == std::vector<float>{0.125f}, "two channels mixed down to one");
+    // A test's own, written and read back.
+    glideslope::audio::Recording r{11025, {0.0f, 0.25f, -0.5f}};
+    check(read_wav(glideslope::audio::write_wav(r)).samples == r.samples,
+          "a recording written reads back");
+    const Bytes good = wav(1, 1, 16, {0x00, 0x80, 0x00, 0x40}, false);
+    Bytes not_riff = good;
+    not_riff[0] = 'X';
+    Bytes fmt_past = good;
+    fmt_past[16] = 200; // the format chunk's size, past the file
+    Bytes no_data(good.begin(), good.begin() + 36);
+    const std::vector<std::pair<std::string, Bytes>> refused = {
+        {"not RIFF", not_riff},
+        {"not PCM", wav(3, 1, 16, {0, 0}, false)},
+        {"24-bit", wav(1, 1, 24, {0, 0, 0}, false)},
+        {"three channels", wav(1, 3, 16, {0, 0, 0, 0, 0, 0}, false)},
+        {"a format chunk past the file", fmt_past},
+        {"no data", no_data},
+    };
+    std::size_t were = 0;
+    for (const auto& [what, bytes] : refused) {
+        try {
+            (void)read_wav(bytes);
+            std::printf("  %-28s taken\n", what.c_str());
+        } catch (const glideslope::audio::RecordingError& e) {
+            std::printf("  %-28s refused: %s\n", what.c_str(), e.what());
+            ++were;
+        }
+    }
+    check(were == refused.size(), "each WAV that may not be read is refused");
+    // Cut anywhere before its first sample, it is refused.
+    std::size_t cuts = 0;
+    for (std::size_t n = 0; n < 44; ++n) {
+        try {
+            (void)read_wav(std::span(good).first(n));
+        } catch (const glideslope::audio::RecordingError&) {
+            ++cuts;
+        }
+    }
+    check(cuts == 44, "every cut before its samples refused: " + std::to_string(cuts) + " of 44");
+}
+
+// **Every recording is committed as it was fetched, and played**: each file
+// in data/sound/recordings is pinned in its sources.txt by size and SHA-256,
+// and is those bytes; each pinned one is there; every one a set names is
+// pinned, and every pinned one is named by a set - none shipped unplayed.
+GLIDESLOPE_TEST(every_recording_is_committed_as_fetched_pinned_and_played_by_a_set) {
+    const std::filesystem::path dir = data() / "sound" / "recordings";
+    std::map<std::string, std::pair<std::uintmax_t, std::string>> pinned;
+    std::ifstream sources(dir / "sources.txt");
+    check(static_cast<bool>(sources), "recordings/sources.txt is there");
+    for (std::string line; std::getline(sources, line);) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        std::istringstream in(line);
+        std::string name, sha, url;
+        std::uintmax_t size = 0;
+        in >> name >> size >> sha >> url;
+        check(!url.empty(), "a pin names its file, size, SHA-256 and URL: " + line);
+        pinned[name] = {size, sha};
+    }
+    std::size_t held = 0;
+    std::string wrong;
+    for (const auto& f : std::filesystem::directory_iterator(dir)) {
+        const std::string name = f.path().filename().string();
+        if (name == "sources.txt") {
+            continue;
+        }
+        const auto pin = pinned.find(name);
+        if (pin == pinned.end()) {
+            wrong += " " + name + "(not pinned)";
+            continue;
+        }
+        std::ifstream in(f.path(), std::ios::binary);
+        const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>(in), {});
+        if (bytes.size() != pin->second.first ||
+            glideslope::world::sha256_hex(bytes) != pin->second.second) {
+            wrong += " " + name + "(not what is pinned)";
+            continue;
+        }
+        (void)glideslope::audio::read_wav(bytes);
+        ++held;
+    }
+    check(held == pinned.size(), std::to_string(held) + " of " + std::to_string(pinned.size()) +
+                                     " pinned recordings there as pinned");
+    std::set<std::string> played;
+    for (const CatalogueEntry& e : catalogue()) {
+        const SoundSet s = glideslope::audio::read_sound_set(data(), e.id);
+        std::vector<const glideslope::audio::Layer*> layers{&s.wind, &s.stall_warning,
+                                                            &s.touchdown};
+        for (const auto& l : s.engines) layers.push_back(&l);
+        if (s.gear) layers.push_back(&*s.gear);
+        if (s.flaps) layers.push_back(&*s.flaps);
+        for (const auto* l : layers) {
+            played.insert(l->file);
+            if (pinned.count(l->file) == 0) {
+                wrong += " " + e.id + ":" + l->file + "(played, not pinned)";
+            }
+        }
+    }
+    for (const auto& [name, pin] : pinned) {
+        if (played.count(name) == 0) {
+            wrong += " " + name + "(pinned, played by no set)";
+        }
+    }
+    check(wrong.empty(), "every recording pinned, as pinned, and played:" + wrong);
+    std::printf("  %zu recordings, every one pinned, as fetched, and played\n", held);
+}
+
+// **A rule is reckoned as SimGear reckons it** (simgear/sound/xmlsound.cxx):
+// the factor's size times the figure, held between the least and the most -
+// no most where it is 0 - added to the offset, or taken from it where the
+// factor is below 0; a log figure its base-10 logarithm; and a pitch held
+// between 0.01 and 2 as SimGear's sample holds it. Each case worked by hand.
+GLIDESLOPE_TEST(a_rule_is_reckoned_as_simgear_reckons_it_in_every_case_a_set_uses) {
+    using glideslope::audio::By;
+    using glideslope::audio::Rule;
+    struct Case {
+        const char* what;
+        Rule rule;
+        double value;
+        double want;
+    };
+    const std::vector<Case> cases = {
+        {"the factor times the figure, plus the offset", {By::drive, 0.000434783, 0.01, 0, 2}, 2300.0, 0.01 + 0.000434783 * 2300.0},
+        {"held up to its least", {By::drive, 0.000294118, 0.205882353, 0.5, 0.95}, 600.0, 0.205882353 + 0.5},
+        {"held down to its most", {By::drive, 0.000294118, 0.205882353, 0.5, 0.95}, 5000.0, 0.205882353 + 0.95},
+        {"no most where it is 0", {By::drive, 0.05, 1.0, 0, 0}, 100.0, 6.0},
+        {"a factor below 0 taken from the offset", {By::drive, -0.008, 1.0, 0, 0.6}, 50.0, 0.6},
+        {"... and its most held before it is taken", {By::drive, -0.008, 1.0, 0, 0.6}, 100.0, 0.4},
+        {"a fade's least", {By::drive, -0.0025, 2.75, 1.75, 2.75}, 500.0, 1.0},
+        {"a fade's middle", {By::drive, -0.0025, 2.75, 1.75, 2.75}, 900.0, 0.5},
+        {"a fade's end", {By::drive, -0.0025, 2.75, 1.75, 2.75}, 1500.0, 0.0},
+        {"a fixed figure", {By::one, 1.8, 0, 0, 0}, 1.0, 1.8},
+    };
+    std::size_t right = 0;
+    for (const Case& c : cases) {
+        const double got = c.rule.of(c.value);
+        const bool ok = std::abs(got - c.want) < 1e-12;
+        std::printf("  %-44s %.6f, worked %.6f%s\n", c.what, got, c.want, ok ? "" : "  <- WRONG");
+        right += ok ? 1 : 0;
+    }
+    // A log figure: the 747-400's, 0.65 + 0.5 log10(N1): 1.65 at 100.
+    glideslope::audio::Layer layer;
+    layer.pitch = {By::log_drive, 0.5, 0.65, 0, 0};
+    glideslope::audio::Figures f;
+    f.drive = 100.0;
+    const bool log_ok = std::abs(layer.pitch_at(f) - 1.65) < 1e-12;
+    // A pitch past 2 held at 2, one under 0.01 at 0.01.
+    layer.pitch = {By::drive, 0.05, 1.0, 0, 0};
+    const bool high_ok = layer.pitch_at(f) == 2.0;
+    layer.pitch = {By::drive, 0.0, 0.0, 0, 0};
+    const bool low_ok = layer.pitch_at(f) == 0.01;
+    std::printf("  a log figure %s, a pitch past 2 %s, one under 0.01 %s\n", log_ok ? "right" : "WRONG",
+                high_ok ? "held" : "NOT HELD", low_ok ? "held" : "NOT HELD");
+    check(right == cases.size() && log_ok && high_ok && low_ok,
+          std::to_string(right) + " of " + std::to_string(cases.size()) +
+              " rules reckoned as SimGear does, and the log figure and pitch held");
 }

@@ -6,17 +6,6 @@
 
 namespace glideslope::audio {
 
-namespace {
-
-constexpr double two_pi = 2.0 * std::numbers::pi;
-
-// A one-pole low-pass's coefficient for `hz` at `rate`.
-double low_pass(double hz, int rate) {
-    return 1.0 - std::exp(-two_pi * hz / static_cast<double>(rate));
-}
-
-} // namespace
-
 double other_gain_at(double distance_m) {
     if (!(distance_m < other_heard_within_m)) {
         return 0.0;
@@ -33,9 +22,13 @@ void Mixer::hear(const Heard& heard) {
         flaps_moving_ = own_.flaps.has_value() && std::abs(heard.flaps - heard_.flaps) > 1e-6;
         if (heard.on_surface && !heard_.on_surface && static_cast<double>(off_surface_frames_) >=
                                                              touchdown_after_off_s * rate_) {
-            // Louder the faster she comes down: full at 10 ft/s, and never
-            // less than a quarter of it.
-            thump_ = own_.touchdown_gain * std::clamp(heard.sink_fps / 10.0, 0.25, 1.0);
+            Figures f;
+            f.sink_fps = heard.sink_fps;
+            f.airspeed_kts = heard.airspeed_kts;
+            touchdown_volume_ = own_.touchdown.volume_at(f);
+            touchdown_voice_ = Voice{};
+            touchdown_voice_.started = true;
+            touchdown_voice_.volume = touchdown_volume_;
             ++touchdowns_;
         }
     }
@@ -44,7 +37,7 @@ void Mixer::hear(const Heard& heard) {
     }
     stall_on_ = !heard.on_surface &&
                 heard.alpha_deg >= own_.stall_warning_alpha_deg(heard.flaps);
-    engines_.resize(heard.engines.size());
+    engines_.resize(heard.engines.size(), std::vector<Voice>(own_.engines.size()));
     for (auto it = others_.begin(); it != others_.end();) {
         const bool still = std::any_of(heard.others.begin(), heard.others.end(),
                                        [&](const OtherHeard& o) { return o.key == it->first; });
@@ -54,48 +47,37 @@ void Mixer::hear(const Heard& heard) {
     heard_once_ = true;
 }
 
-double Mixer::noise() {
-    seed_ ^= seed_ << 13;
-    seed_ ^= seed_ >> 17;
-    seed_ ^= seed_ << 5;
-    return static_cast<double>(seed_) / 2147483648.0 - 1.0;
-}
-
-// One sample of an engine's note: its fundamental strongest, three
-// harmonics above it, and for a turbine her blades' whine; a rumble of noise
-// under it all. Its pitch and loudness move to `hz` and `amp` over 20 ms.
-double Mixer::engine_sample(Voice& v, const SoundSet& set, double hz, double amp) {
-    v.hz += smooth_ * (hz - v.hz);
-    v.amp += smooth_ * (amp - v.amp);
-    v.phase += v.hz / static_cast<double>(rate_);
-    v.phase -= std::floor(v.phase);
-    const double x = two_pi * v.phase;
-    double s = std::sin(x) + 0.5 * std::sin(2.0 * x) + 0.33 * std::sin(3.0 * x) +
-               0.25 * std::sin(4.0 * x);
-    if (set.engine == EngineKind::turbine) {
-        s += 0.3 * std::sin(x * static_cast<double>(set.blades));
+double Mixer::play(Voice& v, const Layer& layer, double pitch, double volume, bool loop) {
+    const Recording& r = *layer.recording;
+    if (!v.started) {
+        // First heard at what it is asked, not risen to it from nothing.
+        v.pitch = pitch;
+        v.started = true;
     }
-    v.rumble += low_pass(300.0, rate_) * (noise() - v.rumble);
-    s += 0.6 * v.rumble;
-    return v.amp * s;
-}
-
-double Mixer::motor_sample(Tone& t, const Motor& m, bool on) {
-    t.amp += smooth_ * ((on ? m.gain : 0.0) - t.amp);
-    t.phase += m.hz / static_cast<double>(rate_);
-    t.phase -= std::floor(t.phase);
-    const double x = two_pi * t.phase;
-    return t.amp * (std::sin(x) + 0.3 * std::sin(3.0 * x));
+    v.pitch += smooth_ * (pitch - v.pitch);
+    v.volume += smooth_ * (volume - v.volume);
+    const auto n = static_cast<double>(r.samples.size());
+    if (v.position >= n) {
+        if (!loop) {
+            return 0.0;
+        }
+        v.position = std::fmod(v.position, n);
+    }
+    // Between its two samples either side, the one after the last wrapping
+    // to the first where it loops.
+    const auto i = static_cast<std::size_t>(v.position);
+    const double t = v.position - static_cast<double>(i);
+    const std::size_t j = i + 1 < r.samples.size() ? i + 1 : (loop ? 0 : i);
+    const double s = (1.0 - t) * static_cast<double>(r.samples[i]) + t * static_cast<double>(r.samples[j]);
+    v.position += v.pitch * static_cast<double>(r.rate) / static_cast<double>(rate_);
+    return v.volume * s;
 }
 
 void Mixer::mix(float* out, std::size_t frames) {
     const double centre = std::sqrt(0.5);
     const double engines = static_cast<double>(std::max<std::size_t>(heard_.engines.size(), 1));
-    const double x = heard_.airspeed_kts / own_.wind_ref_kt;
-    const double wind_target = own_.wind_gain * x * x / (1.0 + x * x);
-    const double wind_cut = low_pass(150.0 + 6.0 * std::max(heard_.airspeed_kts, 0.0), rate_);
-    const double thump_decay = std::exp(-1.0 / (0.12 * rate_));
-    const double thump_cut = low_pass(200.0, rate_);
+    Figures air;
+    air.airspeed_kts = std::max(heard_.airspeed_kts, 0.0);
     if (!heard_.on_surface) {
         off_surface_frames_ += frames;
     }
@@ -103,30 +85,29 @@ void Mixer::mix(float* out, std::size_t frames) {
         double middle = 0.0;
         for (std::size_t i = 0; i < engines_.size(); ++i) {
             const EngineHeard& e = heard_.engines[i];
-            const double amp =
-                e.running ? own_.engine_gain * (0.35 + 0.65 * std::clamp(e.power, 0.0, 1.0)) /
-                                std::sqrt(engines)
-                          : 0.0;
-            middle += engine_sample(engines_[i], own_, own_.fundamental_hz(e.drive), amp);
+            Figures fig = air;
+            fig.drive = e.drive;
+            fig.power = std::clamp(e.power, 0.0, 1.0);
+            for (std::size_t k = 0; k < own_.engines.size(); ++k) {
+                const Layer& layer = own_.engines[k];
+                const double volume = e.running ? layer.volume_at(fig) / std::sqrt(engines) : 0.0;
+                middle += play(engines_[i][k], layer, layer.pitch_at(fig), volume, true);
+            }
         }
-        wind_amp_ += smooth_ * (wind_target - wind_amp_);
-        wind_lp_ += wind_cut * (noise() - wind_lp_);
-        middle += wind_amp_ * 2.0 * wind_lp_;
+        middle += play(wind_, own_.wind, own_.wind.pitch_at(air), own_.wind.volume_at(air), true);
         if (own_.gear) {
-            middle += motor_sample(gear_tone_, *own_.gear, gear_moving_);
+            middle += play(gear_voice_, *own_.gear, own_.gear->pitch_at(air),
+                           gear_moving_ ? own_.gear->volume_at(air) : 0.0, true);
         }
         if (own_.flaps) {
-            middle += motor_sample(flap_tone_, *own_.flaps, flaps_moving_);
+            middle += play(flaps_voice_, *own_.flaps, own_.flaps->pitch_at(air),
+                           flaps_moving_ ? own_.flaps->volume_at(air) : 0.0, true);
         }
-        middle += motor_sample(horn_, own_.stall_horn, stall_on_);
-        if (thump_ > 1e-7) {
-            thump_phase_ += 55.0 / static_cast<double>(rate_);
-            thump_phase_ -= std::floor(thump_phase_);
-            thump_lp_ += thump_cut * (noise() - thump_lp_);
-            middle += thump_ * (0.6 * std::sin(two_pi * thump_phase_) + 2.0 * thump_lp_);
-            thump_ *= thump_decay;
-        } else {
-            thump_ = 0.0;
+        middle += play(stall_voice_, own_.stall_warning, own_.stall_warning.pitch_at(air),
+                       stall_on_ ? own_.stall_warning.volume_at(air) : 0.0, true);
+        if (touchdown_voice_.started) {
+            middle += play(touchdown_voice_, own_.touchdown, own_.touchdown.pitch_at(air),
+                           touchdown_volume_, false);
         }
         double left = centre * middle;
         double right = centre * middle;
@@ -138,15 +119,22 @@ void Mixer::mix(float* out, std::size_t frames) {
                                        o.forward_m * o.forward_m);
             const double pan = d > 1e-6 ? std::clamp(o.right_m / d, -1.0, 1.0) : 0.0;
             const double angle = (pan + 1.0) * std::numbers::pi / 4.0;
-            const double s =
-                engine_sample(others_[o.key], *o.sounds,
-                              o.sounds->fundamental_hz(o.sounds->heard_as_other_drive),
-                              o.sounds->engine_gain * other_gain_at(d));
+            Figures fig;
+            fig.drive = o.sounds->heard_as_other_drive;
+            fig.power = 0.7;
+            auto& voices = others_[o.key];
+            voices.resize(o.sounds->engines.size());
+            double s = 0.0;
+            for (std::size_t k = 0; k < o.sounds->engines.size(); ++k) {
+                const Layer& layer = o.sounds->engines[k];
+                s += play(voices[k], layer, layer.pitch_at(fig),
+                          layer.volume_at(fig) * other_gain_at(d), true);
+            }
             left += std::cos(angle) * s;
             right += std::sin(angle) * s;
         }
-        out[2 * f] = static_cast<float>(std::clamp(left, -1.0, 1.0));
-        out[2 * f + 1] = static_cast<float>(std::clamp(right, -1.0, 1.0));
+        out[2 * f] = static_cast<float>(std::clamp(mix_gain * left, -1.0, 1.0));
+        out[2 * f + 1] = static_cast<float>(std::clamp(mix_gain * right, -1.0, 1.0));
     }
 }
 

@@ -1,0 +1,34 @@
+# The recordings the aircraft's sounds are played from, each committed
+# byte for byte as fetched: name, size in bytes, SHA-256, and the URL it
+# was fetched from. tools/fetch_sounds.py fetches each again and checks it
+# against its pin; a test fails if a committed file is not what is pinned
+# here, or a file here is not pinned. docs/ASSETS.md says each one's source,
+# revision and licence.
+c172p-engine.wav 957506 0d7275f8baa963605ecfde9e8d805c294e8b3d0849ac1c94ccd1f424dc3254e0 https://raw.githubusercontent.com/c172p-team/c172p/84477612bba340ab98004a10f8b28a81c18e6169/Sounds/engine.wav
+c172p-engine-idle.wav 1185872 9a38a7e177d8ddfe24eeca9e767e73982dc4a551d61be0164189cc31093ea7b6 https://raw.githubusercontent.com/c172p-team/c172p/84477612bba340ab98004a10f8b28a81c18e6169/Sounds/engine-idle.wav
+c172p-flaps-motor.wav 580562 e8876cd6e61ad9f162dbb846af3b02a784ba742b7b5ed6133c08aab058c66a99 https://raw.githubusercontent.com/c172p-team/c172p/84477612bba340ab98004a10f8b28a81c18e6169/Sounds/flaps-motor.wav
+c172p-stall2.wav 265482 77ce28102e656abcb307f3a0f59d7b1d0ca12d0451b9654518c195f6dab36c11 https://raw.githubusercontent.com/c172p-team/c172p/84477612bba340ab98004a10f8b28a81c18e6169/Sounds/stall2.wav
+fgdata-wind1.wav 750840 a69de78bd7c7a89ae1ed3168533f4bf794edd409dd424c0a57b943ba76d5f51d https://gitlab.com/flightgear/fgdata/-/raw/7cf0276172b54ae1a3daf7570fdcc770550697e1/Sounds/wind1.wav
+fgdata-turbojet_fan.wav 249372 39bc28e7f927e8747cfbb4222f552040277686db05f6a8426074e351a720861b https://gitlab.com/flightgear/fgdata/-/raw/7cf0276172b54ae1a3daf7570fdcc770550697e1/Sounds/turbojet_fan.wav
+787-8-whine.wav 697458 a046232292731efd3a921426153b7242b3f5083c72d14fb914f4f8bc1bbbab92 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/787-8/Sounds/whine.wav?p=21588
+787-8-jet.wav 615208 30b235383e01f8a7d85d2f91842342ae85a8afb2b0606007e43a518814108af9 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/787-8/Sounds/jet.wav?p=21588
+787-8-Flaps.wav 41256 e92808ef16d503357f460c8e7b8f96dcbf12f6dd6ae344d3eb3ba126ce791757 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/787-8/Sounds/Flaps.wav?p=21588
+787-8-touchdown.wav 18446 e41011c5e2153b76337a5c5987a34fbc80df6ef3040ab7dfbf0b026e12fff621 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/787-8/Sounds/touchdown.wav?p=21588
+787-8-stall.wav 57858 ee1d3198af6096ffb1343253fdbb84e19d7ec13adcdb81bf5da896afe788d0d7 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/787-8/Sounds/stall.wav?p=21588
+747-400-FGOS_744Run.wav 242594 e0182750d9672fcffec437b4819df7da0287c2e9827abb8ccb2b3351b2cd1121 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/747-400/Sounds/FGOS_744Run.wav?p=21588
+a380-trent_04_loop_mono.wav 180060 352629bd0b55bdd77550adab6f3a2d96edbafbe3781389161c72c5fccf172781 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/A380/Sounds/a380-trent_04_loop_mono.wav?p=21588
+f15c-engine-jet-exhaust.wav 328516 4d85082afd21e62c06fc8d42bb9af253348deeb2ac7f492a6c76f07c89c7cbae https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/F-15/Sounds/engine-jet-exhaust.wav?p=21588
+f15c-jet-intake-air.wav 1034900 2f92be9fc689a6b1f132a98cbf148d5560777f2e67406063b9422b93da9b5fc3 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/F-15/Sounds/jet-intake-air.wav?p=21588
+f22-engine-jet-1.wav 354076 573da35a34b7255b91551dbba1b33ff24cb781bd94301732c3cffba304db830e https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Lockheed-Martin-FA-22A-Raptor/Sounds/engine-jet-1.wav?p=21588
+f35b-engine-intake.wav 221490 1ffbbb70cce21785fa118ec0a3462969cc4c25e75d64dd2371d048496b7224e3 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/F-35B/Sounds/Samples/engine-intake.wav?p=21588
+f35b-engine-exhaust.wav 147360 62472de72586bf8791880232356161a6a6a9e9b48f279ccb7be4a4e3aa2a51bf https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/F-35B/Sounds/Samples/engine-exhaust.wav?p=21588
+f35b-engine-lowfreq.wav 126140 dfe292e0172d83d7eacc09563538917e23d41577d12adc5813fce697b68ef01b https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/F-35B/Sounds/Samples/engine-lowfreq.wav?p=21588
+falcon50-running.wav 273284 f04955c9a2ef565eee083c76d09b08262779e422e4d6286134c7ac2b7826658a https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Falcon-50/Sounds/running.wav?p=21588
+falcon50-gears.wav 218636 b068dd2ec9a8743881c0f300a1df6fbaf9ee8289a5ce62dc751da7cd2af101ce https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Falcon-50/Sounds/gears.wav?p=21588
+mosquito-merlin_rpm1.wav 647824 a2156bc0273f58568fa74decce411ce2150d0073640e4ee3417d0f5468a519b6 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/mosquito/Sounds/merlin_rpm1.wav?p=21588
+mosquito-spita.wav 97240 230a1dddeab81b1da453a76320016bc8818d178bcef5eec4f174f37b0c846f15 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/mosquito/Sounds/spita.wav?p=21588
+mosquito-merlin_rpm4.wav 68005 82688d672965429a70304ec37fe95ec2f0479518749837caa3843c2fec9391ce https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/mosquito/Sounds/merlin_rpm4.wav?p=21588
+short_s23-engine_running.wav 32550 372a5f0a17ad18918f5f29cfd6c08a7aa70c4d5e7a13b3c466958529b4de66a4 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Short_Empire/Sounds/engine_running.wav?p=21588
+short_s23-engine_idle.wav 34284 ec7794d38c49d4b849f4c00d414cb640d17ee2433118c4d76f1682e8dbe2d9e8 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Short_Empire/Sounds/engine_idle.wav?p=21588
+falcon50-running2.wav 259116 9fa88b71a2424e995b0dab463e1a36ffe6571178d2a49e50a17e2a59d3f03ed1 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Falcon-50/Sounds/running2.wav?p=21588
+f15c-jet-whine.wav 1105724 afb1e89fe842e36c9edc69797f3a90e370446dc8d4bf69f43b4efe357f8d34c4 https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/F-15/Sounds/jet-whine.wav?p=21588
