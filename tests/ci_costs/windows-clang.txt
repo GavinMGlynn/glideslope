@@ -1,3 +1,4 @@
+# 2027-01-01: the lakes' two tests estimated, not measured, until a green run measures them: the synthetic lakes at a second or two, the real ones mostly the network's
 # 2027-01-01: the free buildings' 16 tests estimated, not measured, until a green run measures them: the 14 unit tests at 1 s; the live read of Sydney's buildings at 30 s (47 s cold on a local linux-debug, the network most of it); the shot of Sydney's centre at 10 s on each driver (28 s on a local linux-debug; Mount Taranaki's shot's figure here, a little more)
 # 2027-01-01: the recorded sounds' five new tests estimated, not measured, until a green run measures them: the tone heard at its pitch at the figure of the test it took the place of (a_c172p_at_2700_rpm_is_heard_at_90_hz_and_a_737_300_at_full_n1_at_86_hz, taken out); the WAV reader and the rule at 1 s, the touchdown's first samples at 1 s; the recordings' pins at 1 s
 # 2027-01-01: every_get_after_another_goes_over_the_connection_it_left_and_threads_at_once_are_each_answered estimated at 1 s, not measured, until a green run measures it: ten GETs of the loopback
@@ -855,6 +856,7 @@
 1 a_state_packet_carries_the_clients_own_motion
 1 a_state_update_says_the_steps_owed_and_the_round_trip_after_the_input_applied
 # 2027-01-01: on_a_convective_day_off_sydney_no_thermal_rises_over_the_sea measured: the longest of #604's full run 53007027825 and its rebased run 53037027435
+1 every_place_on_a_lake_is_asked_for_a_lane_and_refused_for_its_own_reason
 1 every_tile_within_range_of_the_eye_is_asked_for_and_none_past_it_at_every_latitude
 1 a_touchdown_is_heard_from_its_first_sample_at_its_own_pitch_and_loudness
 1 a_wav_of_every_kind_the_recordings_are_reads_back_its_samples
@@ -867,6 +869,7 @@
 1 every_tile_of_the_first_eight_zoom_levels_has_its_own_pmtiles_id_in_hilbert_order
 1 the_buildings_archive_reads_the_newest_release_it_can_and_keeps_every_range_it_fetched
 30 the_buildings_of_sydneys_centre_are_read_from_overtures_archive_and_every_roof_covers_its_footprint
+15 the_cli_counts_where_a_flying_boat_could_be_taught_on_real_lakes_and_names_a_place_on_land
 1 the_servers_steps_owed_and_round_trip_are_said_within_their_edges
 1 a_plain_join_flies_her_own_count_only_owing_nothing_and_within_twelve_steps
 1 a_state_packet_carries_the_controls_of_the_aircraft_its_client_watches

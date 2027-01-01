@@ -38,10 +38,10 @@ account. Every picture on this page is a real frame written by the client's
 It is deliberately **not** a scored or competitive game: no leaderboards, no
 replays that prove a result, no deterministic simulation.
 
-> **Status, 2027-01-01.** **504 of the 521 items** of the
+> **Status, 2027-01-01.** **505 of the 521 items** of the
 > [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a named
-> verification: Phases 0 to 11 whole, and the rest nearly. Of the 17 left,
-> two are the last of Phase 15 ([what is coming](#whats-coming)), two
+> verification: Phases 0 to 11 whole, and the rest nearly. Of the 16 left,
+> one is the last of Phase 15 ([what is coming](#whats-coming)), two
 > are postponed for want of an Apple
 > account and public hosting, six are tests moved to the nightly run, each
 > waiting out its seven clean nights, and seven wait on a week or a month of
@@ -122,7 +122,7 @@ progress** means much of it runs and the missing part is named.
 | Checklists for every aircraft, ticking themselves | **Done** |
 | Lessons - take-off, circuit, climbs, turns, stalls, landing - for each of seven classes, with a debrief | In progress - 42 lessons fly, a player flies them herself; the Learjet's take-off lesson cannot catch an early rotation |
 | An instructor who demonstrates, then hands over | In progress - some stall demonstrations lose more height than the lesson allows |
-| A flying boat taught on a lake among hills | Not yet - [coming](#whats-coming) |
+| A flying boat taught on a lake among hills | In progress - refused, and told why, where no lane is clear of the hills: 15% of the places sampled on 54 such lakes, and everywhere on seven narrow ones, Como among them |
 
 ### AI pilots
 
@@ -164,10 +164,6 @@ progress** means much of it runs and the missing part is named.
 
 The last of Phase 15, and then a first release.
 
-- **A flying boat taught on a lake among hills.** The S.23's lessons need
-  open water and low ground for miles past both ends; lakes in the
-  mountains are to be sampled and a steeper approach flown where they have
-  none.
 - **Release 0.1.0** - the four downloads (a Linux tarball and AppImage, a
   Windows zip, a macOS tarball) with their SHA-256 sums, on a GitHub release.
   Until then the packages are built and run by every pull request and kept
@@ -282,7 +278,7 @@ The first commit was on 2026-09-17.
 | Pull requests merged | **453** (`gh pr list --state merged`) |
 | First-party code | **~284,500 lines**: `src/` 102,400, `tests/` 160,800, `tools/` 21,300 (`wc -l` of tracked files; `ext/` excluded) |
 | Tests | **2,578** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
-| Completion plan | **504 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
+| Completion plan | **505 of 521** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
 | Aircraft, lessons | 16 aircraft, all drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |

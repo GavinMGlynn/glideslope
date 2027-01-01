@@ -5,8 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace glideslope::sim {
 namespace {
@@ -121,6 +124,38 @@ std::optional<Runway> water_lane(Terrain& terrain, double latitude_deg, double l
                      "approach and departure clear of the ground"
                    : "no 3,000 m of water under her for a flying boat to be taught on";
     return std::nullopt;
+}
+
+std::vector<LakePlace> lake_places(Terrain& terrain, double latitude_deg, double longitude_deg,
+                                   double spacing_m, double within_m) {
+    const double north = metres_per_degree_latitude(latitude_deg);
+    const double east = metres_per_degree_longitude(latitude_deg);
+    std::vector<LakePlace> places;
+    std::set<std::pair<int, int>> seen{{0, 0}};
+    std::vector<std::pair<int, int>> next{{0, 0}};
+    while (!next.empty()) {
+        const auto [n, e] = next.back();
+        next.pop_back();
+        LakePlace place;
+        place.latitude_deg = latitude_deg + n * spacing_m / north;
+        place.longitude_deg = longitude_deg + e * spacing_m / east;
+        if (std::hypot(n * spacing_m, e * spacing_m) > within_m ||
+            !terrain.water(place.latitude_deg, place.longitude_deg)) {
+            continue;
+        }
+        std::string why;
+        place.lane = water_lane(terrain, place.latitude_deg, place.longitude_deg, why);
+        place.too_short =
+            !place.lane && why.find("clear of the ground") == std::string::npos;
+        places.push_back(std::move(place));
+        for (const auto& step : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            const std::pair<int, int> beside{n + step.first, e + step.second};
+            if (seen.insert(beside).second) {
+                next.push_back(beside);
+            }
+        }
+    }
+    return places;
 }
 
 LessonSpeeds lesson_speeds(const std::filesystem::path& data, const std::string& model) {
