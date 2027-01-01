@@ -106,3 +106,10 @@ is recorded on the pull request.
 | The runtime's pinned SHA-256 changed by one digit | `make_appimage: … is not the file pinned` |
 | The runtime's licence left out | `no licenses/AppImage-runtime.txt` |
 | The cache-in-image bug again, run extracted (where the copy is writable, so the height works) | `the AppImage kept no cache under XDG_CACHE_HOME/glideslope` |
+
+**Found on CI, not here**: appimagetool stops without the `file` command
+("file command is missing but required", package run 53061144659, dispatched
+on this branch). A stock Rocky 9 has no `file`, and this machine has one.
+The build job now installs it, and `make_appimage.sh` names each tool it
+needs before it starts. With `file` off the PATH it stops: "make_appimage:
+needs file".

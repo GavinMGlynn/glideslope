@@ -39,6 +39,10 @@ case "$name" in
 esac
 version="${name#glideslope-}"
 version="${version%-linux-x86_64.tar.gz}"
+for tool in curl file sha256sum tar; do
+    # file: appimagetool asks it what each file is, and a stock Rocky 9 has none.
+    command -v "$tool" > /dev/null || { echo "make_appimage: needs $tool" >&2; exit 1; }
+done
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 out_dir="$(dirname "$tarball")"
