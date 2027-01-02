@@ -11,6 +11,9 @@ wrong with the programs themselves. Each is fixed here.
 - **No key moved the landing gear.** A flight begins in the air with the
   wheels up, so a player in any of the eleven aircraft whose gear retracts
   could not put it down; only the AI could. **G** does, and brings it up.
+  While the AI flies her the player's lever follows hers, so a gear the AI had
+  down stays down as she is taken back, alone or on a server; the other
+  levers go to the player's, as before.
 - **A flight begun alone was not trimmed.** A server trims a player's aircraft
   and keeps the trim; the client flying alone did not, and a Cessna left alone
   pitched up 26 degrees in five seconds. It now starts her as a server does,
@@ -36,6 +39,8 @@ Linux release, each test seen to fail on a deliberate bug:
 - `the_keyboard_puts_every_retractable_gear_down_and_up_again_with_g`: lever
   and wheels, eleven aircraft, five with fixed gear. On a server a 737's HUD
   read `GEAR DOWN` after G, her prediction's median error 0.000 m.
+- `an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_where_it_has_it_until_g_is_pressed`:
+  a 737-300, alone and on a server, each half seen to fail by itself.
 - `every_aircraft_flown_alone_in_the_window_and_left_untouched_stays_level_where_she_began`:
   sixteen, each within 1 ft after ten seconds. Untrimmed, the 737-300 went
   214 ft.

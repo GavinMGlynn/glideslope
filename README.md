@@ -259,7 +259,8 @@ flowchart LR
   its own magic value - and written up byte for byte in
   [`docs/TRANSPORT.md`](docs/TRANSPORT.md), including what it does not claim,
   so a third party can write a client from the document alone (a test does).
-  Every parser is fuzzed; every message the server accepts is named with its
+  The parsers of what arrives from the network are fuzzed, those it names
+  excepted; every message the server accepts is named with its
   defence in [`docs/THREATS.md`](docs/THREATS.md).
 - **The LLM plans; the controllers fly.** A language model can produce only a
   flight plan and autopilot modes, checked by the build - what the copilot's
@@ -279,7 +280,7 @@ The first commit was on 2026-09-17.
 | Commits | **2,175** (`git rev-list --count HEAD`) |
 | Pull requests merged | **456** (`gh pr list --state merged`) |
 | First-party code | **~286,200 lines**: `src/` 102,800, `tests/` 162,000, `tools/` 21,400 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **2,587** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| Tests | **2,588** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
 | Completion plan | **508 of 523** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
 | Living documents | ~79,800 lines across `docs/`, one status file for each item landed |

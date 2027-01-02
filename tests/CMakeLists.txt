@@ -4616,6 +4616,18 @@ set_tests_properties(a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_lesson_off_step_loop)
 
+# **Taken back from the AI, her gear stays where the AI has it.** See
+# cmake/client_gear_taken_back.cmake.
+add_test(NAME an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_where_it_has_it_until_g_is_pressed
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_gear_taken_back -DPORT=25162
+        -DIMPAIR=$<TARGET_FILE:glideslope_impair>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_gear_taken_back.cmake)
+set_tests_properties(an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_where_it_has_it_until_g_is_pressed
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 RUN_SERIAL TRUE FIXTURES_REQUIRED downloads)
+
 # **A client asking for eight lessons at once has two looked for.** See
 # cmake/server_lesson_flood.cmake.
 add_test(NAME a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused

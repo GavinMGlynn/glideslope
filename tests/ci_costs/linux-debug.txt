@@ -1,4 +1,4 @@
-# 2027-01-02: the_keyboard_puts_every_retractable_gear_down_and_up_again_with_g, no_message_with_a_byte_outside_printable_ascii_in_any_of_its_words_is_read, a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused, every_aircraft_flown_alone_in_the_window_and_left_untouched_stays_level_where_she_began estimated, not measured, until a green run measures them: from a local linux-release run, the debug builds' more
+# 2027-01-02: the_keyboard_puts_every_retractable_gear_down_and_up_again_with_g, no_message_with_a_byte_outside_printable_ascii_in_any_of_its_words_is_read, a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused, every_aircraft_flown_alone_in_the_window_and_left_untouched_stays_level_where_she_began, an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_where_it_has_it_until_g_is_pressed estimated, not measured, until a green run measures them: from a local linux-release run, the debug builds' more
 # 2027-01-02: the_client_with_the_window_taking_back_its_f35b_converting_hears_four_updates_at_once_and_begins_on_her_law estimated, not measured, until a green run measures it: at the figure of its twin, the_client_with_the_window_taking_back_its_f35b_converting_flies_her_law_on_to_now_and_predicts_her_pitch
 # 2027-01-01: the eye flown low across Sydney measured on #612's run 53135186008 on Linux debug and Windows debug (128, 134 and 175 s, from cold); elsewhere estimated from them, a release build at 60 s and macOS's debug at 175
 # 2027-01-01: the real lakes' test measured on that run on Windows debug (7 s); the lakes' tests elsewhere estimated
@@ -1079,6 +1079,7 @@
 86 an_aircraft_set_down_on_a_slope_starts_and_rests_in_the_same_place_whatever_its_contacts_damping
 14 an_aircraft_set_down_on_the_dem_rests_on_its_surface_at_sea_level_a_high_airfield_and_a_slope
 60 an_aircraft_taken_back_from_the_ai_and_wrecked_flies_again_as_its_players
+100 an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_where_it_has_it_until_g_is_pressed
 3 an_aircraft_taken_over_is_flown_on_to_now_from_the_word_that_gave_it
 10 an_aircraft_that_comes_down_on_its_airframe_is_wrecked
 1 an_aircraft_turning_through_north_takes_the_short_way_round

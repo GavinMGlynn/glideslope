@@ -2411,6 +2411,33 @@ static int run_program(int argc, char** argv) {
         // of one key are two presses.
         std::int64_t key_passes = 0;
         std::int64_t pressed_in_pass = -2;
+        const auto press_due = [&](double pressed_s) {
+            // --press-after: each key at its time, its event and the key
+            // held for the next pass's keyboard, as a finger would.
+            while (presses_made < o.presses.size() && !test_key_held &&
+                   key_passes > pressed_in_pass + 1 &&
+                   pressed_s >= o.presses[presses_made].first + presses_late_s) {
+                const SDL_Scancode key = o.presses[presses_made].second;
+                presses_late_s = pressed_s - o.presses[presses_made].first;
+                ++presses_made;
+                SDL_Event press{};
+                press.type = SDL_EVENT_KEY_DOWN;
+                press.key.scancode = key;
+                press.key.down = true;
+                press.key.repeat = false;
+                SDL_PushEvent(&press);
+                test_key_held = key;
+                std::printf("glideslope: pressed %s, %.1f s in\n", SDL_GetScancodeName(key),
+                            pressed_s);
+                if (online && joined) {
+                    std::printf("glideslope: counted from %.3f s on the session's clock\n",
+                                static_cast<double>(joined->given_steps) /
+                                    static_cast<double>(glideslope::sim::steps_per_second));
+                }
+                std::fflush(stdout);
+                break; // one a pass, so that each is a press of its own
+            }
+        };
         // **Landed by the learnt landing**: its own at rest under it - under
         // 0.1 m/s for two seconds on the session's clock, as the
         // command-line client's --until-landed has it - and since when.
@@ -3036,7 +3063,8 @@ static int run_program(int argc, char** argv) {
                 held_at = std::chrono::steady_clock::now();
             }
             std::int64_t due = 0;
-            if (shooting && !joined) {
+            const bool shot_alone = shooting && !joined;
+            if (shot_alone) {
                 // Two ticks a frame, or as many as keep the flight to 300.
                 // (On a server a flight keeps real time, shot or not: the
                 // server's aircraft does.)
@@ -3091,6 +3119,10 @@ static int run_program(int argc, char** argv) {
                     passes_behind += ticks_owed > 0 ? 1 : 0;
                 }
                 reckoned_at = now;
+            }
+            // **Not in a shot flown alone**, which is the same however the
+            // real keyboard is, but for a test's own presses.
+            if (!shot_alone || !o.presses.empty()) {
                 // The keyboard - with a test's key held (--press-after), as a
                 // player's finger holds it.
                 int key_count = 0;
@@ -3110,6 +3142,21 @@ static int run_program(int argc, char** argv) {
                     pressed_in_pass = key_passes;
                 }
                 keys.apply(controls, glideslope::sim::key_seconds(due), key_state, key_count);
+                // **While the AI flies her, the pilot's gear lever is where
+                // hers is**, here or as the server says it: left where it
+                // was, a gear the AI had put down to land came up as she was
+                // taken back, and G pressed meanwhile moved it unseen.
+                if (flight && !(online && joined)) {
+                    if (flight->ai_flying()) {
+                        controls.gear = flight->controls_shown().gear.value_or(controls.gear);
+                    }
+                } else if (online && online->own_ai_flying() &&
+                           online->watching() == online->mine()) {
+                    if (const auto hers = online->watched_controls(seconds_since_start());
+                        hers && hers->gear) {
+                        controls.gear = *hers->gear;
+                    }
+                }
                 ++key_passes;
             }
             mapper.apply(joysticks.read(), controls);
@@ -3325,6 +3372,10 @@ static int run_program(int argc, char** argv) {
             // **--take-over-after given again waits for the answer to the
             // one before**, and for something ridden along in: the time is
             // only the earliest it may be asked.
+            if (!online) {
+                press_due(static_cast<double>(ticks) /
+                          static_cast<double>(glideslope::sim::steps_per_second));
+            }
             if (online && joined && flight) {
                 // **Her gear going up, as her levers are told**, riding along
                 // (`--take-over-as-her-gear-goes-up`): down seen, then up. Down
@@ -3722,31 +3773,7 @@ static int run_program(int argc, char** argv) {
                     notice_until = ticks + 30 * glideslope::sim::steps_per_second;
                     say_the_hud = true;
                 }
-                // --press-after: each key at its time, its event and the key
-                // held for the next pass's keyboard, as a finger would.
-                while (presses_made < o.presses.size() && !test_key_held &&
-                       key_passes > pressed_in_pass + 1 &&
-                       pressed_s >= o.presses[presses_made].first + presses_late_s) {
-                    const SDL_Scancode key = o.presses[presses_made].second;
-                    presses_late_s = pressed_s - o.presses[presses_made].first;
-                    ++presses_made;
-                    SDL_Event press{};
-                    press.type = SDL_EVENT_KEY_DOWN;
-                    press.key.scancode = key;
-                    press.key.down = true;
-                    press.key.repeat = false;
-                    SDL_PushEvent(&press);
-                    test_key_held = key;
-                    std::printf("glideslope: pressed %s, %.1f s in\n", SDL_GetScancodeName(key),
-                                pressed_s);
-                    if (online && joined) {
-                        std::printf("glideslope: counted from %.3f s on the session's clock\n",
-                                    static_cast<double>(joined->given_steps) /
-                                        static_cast<double>(glideslope::sim::steps_per_second));
-                    }
-                    std::fflush(stdout);
-                    break; // one a pass, so that each is a press of its own
-                }
+                press_due(pressed_s);
                 if (o.hand_over_after_s >= 0.0 && !asked_to_hand_over &&
                     joined_s >= o.hand_over_after_s) {
                     asked_to_hand_over = true;
@@ -5221,9 +5248,10 @@ static int run_program(int argc, char** argv) {
                 // Where she is, flown alone, for a test of how she was started.
                 if (flight && !joined) {
                     const glideslope::sim::AircraftState at = flight->state();
-                    std::printf("glideslope: alone, %+.0f ft from her start, pitch %.1f, bank %.1f\n",
+                    std::printf("glideslope: alone, %+.0f ft from her start, pitch %.1f, bank %.1f, %s, gear lever %.0f\n",
                                 at.altitude_ft - began_ft,
-                                at.pitch_deg, at.roll_deg);
+                                at.pitch_deg, at.roll_deg, flight->ai_flying() ? "AI" : "pilot",
+                                flight->controls_shown().gear.value_or(1.0));
                 }
                 std::printf("glideslope: wrote tick %lld, frame %ld, to %s\n",
                             static_cast<long long>(ticks), frames, o.shot.c_str());
