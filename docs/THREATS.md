@@ -620,9 +620,10 @@ so a swap cannot move anybody else.
 **The one exception is taking over** an aircraft the AI is flying
 (`Fleet::take_over`): the sender's slot moves to it, and its own aircraft goes
 to the AI under a new number. It is refused for a player's aircraft, one the
-AI is not flying, or a wreck, so no client can take another player's aircraft
+AI is not flying, or a wreck, so no client should be able to take another player's aircraft
 or be moved by anybody else's request; and a server started with
-`--no-take-over` refuses it outright.
+`--no-take-over` refuses it outright. **Once, in testing, a take-over of
+another player's aircraft was not refused, and why is not known.**
 
 **The time in it is not believed.** `at_simulation_time_s` is refused if it is
 a NaN or an infinity; from a client it is otherwise ignored, and the time the

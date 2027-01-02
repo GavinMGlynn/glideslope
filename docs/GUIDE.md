@@ -3,8 +3,8 @@
 The first ten minutes, then every control, then what to do when something goes
 wrong. The commands are typed in a terminal, in the folder you unpacked:
 `./glideslope` on Linux and macOS, `.\glideslope.exe` on Windows, written
-`glideslope` below. On Linux's AppImage, `glideslope` is the file itself, and
-`glideslope_server` is the file followed by `server`.
+`glideslope` below. On Linux's AppImage, `glideslope` is the file itself, `glideslope_server` is the file followed by `server`, and `glideslope_cli` the
+file followed by `cli`.
 
 ## Before you start
 
@@ -122,11 +122,12 @@ glideslope --server 127.0.0.1 47801 --server-key THAT_NUMBER
 
 **A joystick, yoke or throttle** works when plugged in. Its first two axes are
 the stick, and **F1** lists the rest. To change them, edit
-`data/input/bindings.txt`, which explains itself.
+`data/input/bindings.txt`, which explains itself. (The AppImage cannot be
+edited: use the Linux folder for that.)
 
 **The landing gear is yours to put down.** In the air she starts with her
 wheels up, and the screen says `GEAR UP` or `GEAR DOWN`. The AI works it by
-itself when it flies.
+itself when it flies, and when you take her back it is where the AI had it.
 
 ## When something goes wrong
 

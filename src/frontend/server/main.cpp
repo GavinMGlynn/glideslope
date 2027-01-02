@@ -2732,10 +2732,14 @@ public:
         lesson_news_.push_back(std::move(told));
     }
 
+    // Nowhere found until the server ends (`--test-hold-lesson-places`).
+    void hold_lesson_places() {
+        lesson_places_held_ = true;
+    }
+
     // **Each lesson whose place has been found, begun**, between steps -
     // or refused where there is none - and one dropped meanwhile let go.
     // Said with how many steps the loop flew while it was found.
-    void hold_lesson_places() { lesson_places_held_ = true; }
     void begin_lessons_found() {
         for (auto it = lessons_asked_.begin(); it != lessons_asked_.end();) {
             if (it->place.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {

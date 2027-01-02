@@ -636,13 +636,7 @@ std::vector<std::uint8_t> write(const LearntLandingRefused& m) {
     w.u8(m.aircraft);
     // What a reader refuses is never written: past the limit cut, and a
     // byte outside printable ASCII written as '?'.
-    std::string why = m.why.substr(0, most_reason_bytes);
-    for (char& c : why) {
-        if (c < 0x20 || c > 0x7E) {
-            c = '?';
-        }
-    }
-    w.text(why);
+    w.text(shown(m.why.substr(0, most_reason_bytes)));
     return w.take();
 }
 
@@ -671,13 +665,7 @@ std::vector<std::uint8_t> write(const TrafficInstruction& m) {
     w.u8(m.aircraft);
     // As a refusal's reason: cut at the limit, and a byte outside printable
     // ASCII written as '?'.
-    std::string what = m.what.substr(0, most_reason_bytes);
-    for (char& c : what) {
-        if (c < 0x20 || c > 0x7E) {
-            c = '?';
-        }
-    }
-    w.text(what);
+    w.text(shown(m.what.substr(0, most_reason_bytes)));
     return w.take();
 }
 
@@ -707,13 +695,7 @@ namespace {
 // As a refusal's reason: cut at the limit, and a byte outside printable
 // ASCII written as '?'.
 std::string printable(const std::string& text) {
-    std::string out = text.substr(0, most_reason_bytes);
-    for (char& c : out) {
-        if (c < 0x20 || c > 0x7E) {
-            c = '?';
-        }
-    }
-    return out;
+    return shown(text.substr(0, most_reason_bytes));
 }
 
 bool all_printable(const std::string& text) {
