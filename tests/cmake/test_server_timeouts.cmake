@@ -74,8 +74,10 @@ endforeach()
 # and 15 since 2026-12-20: client_joins_s23_flaps_out.cmake's two servers
 # read as 30 or 4 each, and the dry run of a held giving past a 4 s timeout;
 # 100 and 85 since 2026-12-21: client_copilot_cut.cmake's server, a long one).
-set(_expect_uses 100)
-set(_expect_long 85)
+# 102 and 87 since 2027-01-02: server_lesson_flood.cmake's and
+# client_gear_taken_back.cmake's servers, both long ones.
+set(_expect_uses 102)
+set(_expect_long 87)
 set(_expect_short 15)
 set(_expect_nonvalue 4)
 

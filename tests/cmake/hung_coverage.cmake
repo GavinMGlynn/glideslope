@@ -129,6 +129,9 @@ endforeach()
 # cases, each a child script of its own). A call added or taken away moves
 # these, and they are moved here with it, so that a reading that finds too
 # little or too much is never taken for clean.
+# 403 calls that run one program since client_start_trimmed.cmake (2),
+# server_lesson_flood.cmake (2) and client_gear_taken_back.cmake (2), the
+# last two of which run programs together as well;
 # 397 calls that run one program since release_files.cmake runs the
 # release's script; 396 since buildings_route.cmake flies its eye;
 # 395 since cli_lakes.cmake asks the CLI of two
@@ -143,15 +146,15 @@ endforeach()
 # its build, to read a per-driver nightly entry; 388 (the drift's, in a loop,
 # counted once) since frame_weather.cmake's drift asks glideslope_cli sky for
 # its places 600 s on.
-# 226 scripts since release_files.cmake; 225 since buildings_route.cmake, which runs one program; 224 since cli_lakes.cmake, which runs one program; 223 since frame_buildings.cmake, which runs one program at a time;
+# 229 scripts since those three; 226 since release_files.cmake; 225 since buildings_route.cmake, which runs one program; 224 since cli_lakes.cmake, which runs one program; 223 since frame_buildings.cmake, which runs one program at a time;
 # 222 since terrain_route_flown.cmake, which runs one program; 221
 # since terrain_route.cmake, which runs one too; 220 since
 # partial_builds_build_the_leash.cmake (#586), which runs none.
-set(_want_scripts 226)
-set(_want_calls 139)
-set(_want_call_scripts 118)
+set(_want_scripts 229)
+set(_want_calls 141)
+set(_want_call_scripts 120)
 set(_want_exempt 1)
-set(_want_alone 397)
+set(_want_alone 403)
 if(NOT _script_count EQUAL _want_scripts OR NOT _together EQUAL _want_calls
    OR NOT _scripts_together EQUAL _want_call_scripts OR NOT _exempt_calls EQUAL _want_exempt
    OR NOT _alone EQUAL _want_alone)

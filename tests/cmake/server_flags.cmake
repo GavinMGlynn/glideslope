@@ -97,7 +97,9 @@ list(LENGTH _flags _count)
 # it back, once: a large correction built for her prediction
 # (client_hands_over.cmake). --test-put-back-fails makes putting her back for
 # her own turn at a lesson's hand-over fail, as a trim can
-# (client_lesson_put_back_fails.cmake). --test-ai-flap-lever flies the
+# (client_lesson_put_back_fails.cmake). --test-hold-lesson-places finds
+# nowhere to teach a lesson until the server ends, so that many asked at once
+# are all asked before one is found (server_lesson_flood.cmake). --test-ai-flap-lever flies the
 # server's own AI aircraft with their flap lever where it says, so that an
 # S.23 taken over has her motor winding her flaps
 # (client_swaps_flaps_moving.cmake, cli_swaps_every_aircrafts_flaps.cmake).
@@ -123,7 +125,7 @@ set(_expected --headless --players --port --store --key --timeout --plain
               --until-empty --ready-file --no-take-over --test-step-ms --test-pace
               --test-put-back-fails
               --test-stopped-once --test-say-controls --test-first-update-lost
-              --test-slow-start
+              --test-slow-start --test-hold-lesson-places
               --test-wreck-waits-for-joins
               --test-held-up --test-slip --test-slip-past-joins --test-slip-at-join --test-hold-giving --test-say-slipped --test-say-owed
               --drop-once-flown --lose-goodbyes --stop-once-flown
