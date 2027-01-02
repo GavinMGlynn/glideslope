@@ -173,6 +173,7 @@ set(GLIDESLOPE_UNIT_TESTS
     the_keyboard_moves_every_lever_it_names_and_leaves_it_where_it_is_put
     the_keyboard_sets_the_flaps_a_notch_a_press_to_exactly_full_and_back_up
     the_keyboard_selects_stovl_mode_with_h_and_conventional_flight_with_n
+    the_keyboard_puts_every_retractable_gear_down_and_up_again_with_g
     a_binding_moves_every_lever_the_controls_have
     the_short_s23_in_coarse_pitch_at_normal_boost_turns_within_its_rated_rpm
     the_short_s23_started_again_starts_with_the_flaps_asked_and_not_those_she_flew_with
@@ -1151,6 +1152,7 @@ set(GLIDESLOPE_UNIT_TESTS
     a_copilots_route_waypoint_flown_over_reads_back_flown_over
     every_refusal_the_document_names_for_a_learnt_landing_refusal_is_refused
     every_refusal_the_document_names_for_a_traffic_instruction_is_refused
+    no_message_with_a_byte_outside_printable_ascii_in_any_of_its_words_is_read
     every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused
     an_aircraft_written_with_more_tanks_than_a_reader_takes_reads_back_as_the_first_32
     every_refusal_the_document_names_for_a_lesson_is_refused
@@ -3642,6 +3644,17 @@ add_test(NAME the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps
 set_tests_properties(the_client_with_the_window_taking_over_an_ais_c172p_with_her_flaps_out_begins_her_prediction_with_them_where_the_servers_are
     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 RUN_SERIAL TRUE)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/client_over_c172p_flaps_out)
+
+# **Flown alone, every aircraft begins trimmed**, as on a server. See
+# cmake/client_start_trimmed.cmake.
+add_test(NAME every_aircraft_flown_alone_in_the_window_and_left_untouched_stays_level_where_she_began
+    COMMAND ${CMAKE_COMMAND} -DCLIENT=$<TARGET_FILE:glideslope> -DCLI=$<TARGET_FILE:glideslope_cli>
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_start_trimmed
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_start_trimmed.cmake)
+# Sixteen flights one after another, ten simulated seconds each.
+set_tests_properties(every_aircraft_flown_alone_in_the_window_and_left_untouched_stays_level_where_she_began
+    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 FIXTURES_REQUIRED downloads)
 # **And the client with the window, its prediction let go of or joining
 # again, begins her flaps where the server's are**: her levers asked, as at a
 # swap, in an S.23 and a C172P each. See cmake/client_swaps_flaps_moving.cmake.
@@ -4602,6 +4615,18 @@ add_test(NAME a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_on_the_
 set_tests_properties(a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_on_the_servers_step_loop_and_is_handed_over_unwrecked
     PROPERTIES SKIP_RETURN_CODE 77)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_lesson_off_step_loop)
+
+# **A client asking for eight lessons at once has two looked for.** See
+# cmake/server_lesson_flood.cmake.
+add_test(NAME a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused
+    COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
+        -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
+        -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_lesson_flood -DPORT=25161
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_lesson_flood.cmake)
+set_tests_properties(a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused
+    PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/server_lesson_flood)
 
 # **A copy of an initiation from another address, answered first, does not
 # keep its client out.** See cmake/server_initiation_elsewhere.cmake.

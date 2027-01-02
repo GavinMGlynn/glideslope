@@ -3402,6 +3402,17 @@ downloads and a server for anyone: the first goal's world, widened.
       for them flown unwrecked.* Done 2027-01-01: of every kilometre of 54
       lakes among hills, 15% is refused, nearly all for the ground past the
       ends; seven narrow lakes, Como among them, refuse everywhere.
+- [x] **Ready for a stranger to fly, run a server and send a change**
+      (2027-01-02): a player's guide, how to contribute and report a security
+      problem, and what reading the game as a stranger found - no key put the
+      landing gear down, a flight begun alone was not trimmed, a server's
+      words could carry an escape to a player's terminal, and a client could
+      pile up threads on a server by asking for lessons. *Verification: G puts
+      the wheels of all eleven retractable aircraft down and up; all sixteen,
+      flown alone and not touched, are within 100 ft of their start after ten
+      seconds (within 1 ft); every text of every message with any unprintable
+      byte is refused; and of eight lessons asked for at once, two are looked
+      for and six refused.*
 
 ---
 

@@ -19,7 +19,48 @@ anything proved elsewhere names the CI run.
 
 ---
 
-## The honest summary, 2026-10-02
+## Today, 2027-01-02
+
+**1.0.0 is the first release.** What does not work, first:
+
+- **Flying.** The F-35B flies the F-35A's published approach, her lift fitted
+  to an accident report's figure. The Cessna 172, the Cessna 182 and the Cub
+  fall short of their handbooks' ceilings. The F-15C stalls at 110 knots
+  against her manual's 100.
+- **The world.** At speed the ground can arrive late ahead of an aircraft.
+  Buildings are seen and never collided with, and nothing stops a player
+  flying into an AI aircraft. Where two runways cross at different slopes the
+  surface is up to two-thirds of a metre off one's line.
+- **Online.** The window does not smooth the server's corrections, which can
+  be metres after a long frame or behind a slow server. Once, a take-over of
+  another player's aircraft was not refused, and why is not known. There is no
+  public server.
+- **Lessons.** The Learjet's take-off lesson cannot catch an early rotation,
+  some stall demonstrations lose more height than the lesson allows, and a
+  turns lesson flown well is now and then debriefed to hold the bank steadier.
+- **The programs.** On Windows the client can crash as it closes. Two clients
+  starting on one empty Cesium cache can stall each other for over fifteen
+  minutes. In one test of the windowed client the copilot has not been seen to
+  answer. The downloads are unsigned, and nobody has opened a copy downloaded
+  through a browser on macOS or Windows.
+
+What works: sixteen aircraft, all drawn and heard, flown by a person or the
+AI over the whole Earth's terrain, imagery and buildings in live weather;
+routes, circuits and landings by the AI, and by a copilot's plan; checklists
+for every aircraft and 42 lessons for seven classes; up to four players on a
+server anyone can run; and a package for Linux, Windows and macOS that CI
+builds and runs. 508 of the plan's 523 items are ticked. Of the 15 left, two
+are postponed (a signed Mac download, a public server) and the rest wait on
+clean nightly or CI runs.
+
+Each of these has its entry in "Gaps" below, in `COMPLETION_PLAN.md` or in
+`docs/status/`, with its figures.
+
+## The phases up to 2026-10-02
+
+**A record, not the present.** It was this file's summary at the end of Phase
+8, added to since where a part of it changed; where it and "Today" differ,
+"Today" is right.
 
 **Every numbered phase is ticked, 0 to 8; what is left is the tails** at the
 bottom of `COMPLETION_PLAN.md` - flight-model shortfalls, flakes and CI

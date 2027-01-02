@@ -4,38 +4,44 @@ What is defended, from whom and how; what is deliberately not defended, and
 why; and the order the work is done in. Every message the server accepts is
 named below with its defence, or with why it needs none.
 
+**Last read against the code on 2027-01-02.** It is only as good as that
+reading: a change to what the server accepts changes this document with it.
+
 ## What the server presently accepts
 
 **Said first, because everything else here is conditional on it.**
 `glideslope_server` binds a UDP port and reads what arrives. It parses the
-envelope; it answers a `HANDSHAKE_INITIATION` with a `HANDSHAKE_RESPONSE` and
-admits the key to a slot; it opens `SEALED` bodies under the keys that
-handshake agreed and refuses one that fails its tag or falls outside the
-replay window; and it lets go a peer that says it is leaving, in a sealed
-`LEAVING`, or that it has not heard from for `--timeout` seconds, giving the
-slot back. Anything else - anything malformed, any kind it
-does not expect, a sealed body it cannot open - is dropped or refused, and
-never reaches the simulation, because **nothing a client sends drives an
-aircraft yet**.
+envelope; it answers a `HANDSHAKE_INITIATION` with a `HANDSHAKE_RESPONSE`,
+admits the key to a slot and gives it an aircraft; it opens `SEALED` bodies
+under the keys that handshake agreed, and refuses one that fails its tag or
+falls outside the replay window. **From inside a session it takes a client's
+inputs, which fly that client's aircraft, and four reliable requests**: a
+`CONTROLLER_SWAP`, a `WATCH`, a `COPILOT_ROUTE` and an `ASK_LESSON`. It lets
+go a peer that says it is leaving, in a sealed `LEAVING`, or that it has not heard
+from for `--timeout` seconds, giving the slot back. Anything else - anything
+malformed, any kind it does not expect, a sealed body it cannot open - is
+dropped or refused, and never reaches the simulation.
 
-So the defences described here are in one of three states, and every section
-below says which:
+So the defences described here are in one of three states, and the sections
+below say which:
 
 | state | means |
 | --- | --- |
-| built | the code exists, a named test holds it, and the server runs it |
+| built | the code exists, a named test holds it or the text says none does, and the programs run it |
 | unwired | the code exists and nothing calls it outside its test |
 | not built | there is nothing, and the section says what would be needed |
 
-The envelope reader, all seven message readers, the handshake, the sealing,
-the replay window and the per-peer connection table are **built** and wired:
-`src/frontend/server/main.cpp` runs all of them on every datagram. The seven
-message readers are **unwired** - they are exercised by
-`tests/unit/test_messages.cpp` and by the fuzzing seeds, and the server does
-not yet carry a message inside a sealed body. A session's rates are built
-(2026-10-06: 240 sealed datagrams and 8 requests a second, below); a rate per
-address before a session, the cookie reply under load, and refusing an input
-sequence far ahead of the server's are **not built**.
+**Built**: the envelope reader, the readers of all seventeen reliable
+messages, the handshake, the sealing, the replay window, the reliable layer,
+the table of connections, a session's two rates, and a full server's budget
+of initiations. Nothing described here is **unwired** today.
+
+**Not built**: a limit on how often an address may send before it has a
+session, and the cookie reply that would do the same work; silence to a sender
+that has not authenticated; refusing an input sequence far ahead of the
+server's; a session that follows its client to a new address; and a client
+that reads on past an answer or a refusal that is not its server's. Each is
+described where it belongs and listed at the end.
 
 ## What is deliberately not defended
 
@@ -46,248 +52,211 @@ sequence far ahead of the server's are **not built**.
 - **False state is defended by the shape of the thing, not by a check.**
   Clients send inputs, never state (`REQUIREMENTS.md` 6.2), so a client cannot
   claim to be somewhere it is not. **That is not the same as inputs being
-  trustworthy**, and input range and rate checks are owed - see "Inputs"
-  below.
+  trustworthy** - see "Inputs and state updates" below.
 - **Who holds a key is not this transport's business.** It authenticates a
   key, not a person (`docs/TRANSPORT.md`). One person holding four keys is
   four players as far as anything here can tell, and nothing stops them taking
   every slot on a server. An allowlist of keys per server would; none is
-  planned.
+  planned. Nor need the keys be proven: an initiation completed from a made-up
+  address holds its slot until `--timeout`, so a sender who has the server's
+  public key and keeps at it can keep players out of a server with a slot
+  free. Give a server's key to people you trust.
 - **Traffic analysis is not defended.** The envelope is in the clear, so
   anyone watching sees that two machines are speaking glideslope, which
-  version and which kind of datagram. Only a `SEALED` body will be secret.
+  version and which kind of datagram. Only a `SEALED` body is secret.
 - **Nothing is defended against the machine the client runs on.** A player
   can read their own client's memory and see every other aircraft's position.
   With at most four players there is no interest management to hide anything
   behind (`REQUIREMENTS.md` 6.3).
 - **Denial of service by bandwidth is not defended and cannot be here.** A
   flood large enough to fill the link is the network operator's problem. What
-  is defended - or owed - is the far smaller flood that costs the server more
-  than it costs the sender.
+  is defended, or listed below as owed, is the far smaller flood that costs
+  the server more than it costs the sender.
 
 ## Every message the server accepts
 
 ### The four datagram types
 
 Every datagram begins with the same six bytes: four of magic (`GLDS`), one of
-version (`01`), one of type. `read_envelope` in `src/net/protocol.cpp` checks
+version (`2A`), one of type. `read_envelope` in `src/net/protocol.cpp` checks
 them in that order and returns the reason it refused.
 
 **The magic is checked before the version**, so a gearstick client is told it
 is another protocol rather than being told its version is wrong, which would
 be true and useless. A datagram shorter than the six-byte envelope is
-`TOO_SHORT`; a type outside the four is `UNKNOWN_TYPE`. Held by
+`TOO_SHORT`; a type outside the four is `UNKNOWN_TYPE`; one of no bytes, or of
+more than 1,232, is dropped by the socket's reader unanswered. Held by
 `an_envelope_that_is_wrong_is_refused_with_the_reason_it_is_wrong`,
-`every_truncation_of_a_datagram_is_refused_without_running_off_the_end` and
-`no_single_byte_changed_anywhere_in_a_datagram_can_break_the_reader`. **Built
-and wired**: `take()` in `src/frontend/server/main.cpp` calls `read_envelope`
-on every datagram before it does anything else, and sends the reason it
-refused back as a `REFUSAL`. **That reply is real now**, and it is the
-amplifier this document describes below: seven bytes out for one byte in, to
-whatever address the datagram claimed to come from.
+`every_truncation_of_a_datagram_is_refused_without_running_off_the_end`,
+`no_single_byte_changed_anywhere_in_a_datagram_can_break_the_reader` and
+`a_gearstick_client_is_refused_as_not_this_protocol`. **Built**: `take()` in
+`src/frontend/server/main.cpp` calls `read_envelope` on every datagram before
+it does anything else, and sends the reason it refused back as a `REFUSAL` -
+see "Amplification" below.
 
 **`HANDSHAKE_INITIATION` (`01`) is the one datagram a stranger may legitimately
-send, and it is the least defended thing in this document.** It is **built and
-wired**: `Responder::answer` in `src/net/handshake.cpp` reads it, the server
-answers with a `HANDSHAKE_RESPONSE` and admits the key to a slot, and
-`a_client_and_a_server_complete_a_session_over_a_socket` and the end-to-end
-`a_server_lets_go_a_client_it_has_not_heard_from_for_its_timeout` hold it
-through a real socket and a real server. **Its payload is the aeroplane asked
-for** (version `04`), so **a stranger's choice of aeroplane sets what its
-admission costs the server**: the JSBSim model built and initialised for it -
-the heaviest in the catalogue is several times the Cessna's - on top of the
-X25519 operations, for anybody a server with a free slot admits. The id is
-looked up in the catalogue read once when the fleet is made, never on the
+send, and it is the least defended thing in this document.** The server's
+answering of it is built: `Responder::answer` in `src/net/handshake.cpp` reads
+it, and the server answers with a `HANDSHAKE_RESPONSE` and admits the key to a
+slot. `a_client_and_a_server_complete_a_session_over_a_socket` holds the
+exchange through a real socket, and
+`a_server_lets_go_a_client_it_has_not_heard_from_for_its_timeout` through a
+real server.
+
+**Its payload is the layout of the controls the client sends, and the
+aeroplane asked for.** A payload that says another layout than the server's,
+or none, is refused `WRONG_LAYOUT` and admitted to nothing, so that inputs
+meant for other controls never fly an aircraft; held by
+`a_client_of_another_control_layout_is_refused_at_the_handshake_by_name`.
+**A stranger's choice of aeroplane sets what its admission costs the
+server**: the JSBSim model built and initialised for it - the heaviest in the
+catalogue is several times the Cessna's - on the server's one step thread, on
+top of the X25519 operations, for anybody a server with a free slot admits.
+The id is looked up in the catalogue read once when the fleet is made, and
+the loading among those her figures file names, read with it: never on the
 disk per initiation and never joined to a path, so the choice is only among
-the aeroplanes the server ships; an unreadable payload or an unknown id costs
-the plan's aeroplane. **Since `0E` it may ask for a loading too**, by name:
-looked up among the loadings her figures file names, read with the
-catalogue, never per initiation and never joined to a path - so the choice
-is only among the loadings the server ships, and costs no more than the
-aeroplane does; one not named costs her model's own. What bounds it is what
-bounds admissions: the slots.
+what the server ships. An unreadable ask or an unknown id flies the plan's
+aeroplane, and a loading not named flies her model's own; held by
+`the_aeroplane_asked_for_reads_back_and_a_malformed_ask_reads_as_none`. What
+bounds the cost is what bounds admissions: the slots.
 
 **The suite is `Noise_IK_25519_ChaChaPoly_BLAKE2b`, and not the `..._BLAKE2s`
 the brief named.** libsodium, which `REQUIREMENTS.md` 6.7 chooses for the
-primitives, provides BLAKE2b and no BLAKE2s at all; BLAKE2b is a hash the
-Noise specification itself defines, so this is a real suite rather than an
-invention, and the alternative was carrying hand-written cryptography in a
-project that has none. The project owner decided for BLAKE2b on 2026-10-02
-(`REQUIREMENTS.md` section 9).
+primitives, provides no BLAKE2s; BLAKE2b is a hash the Noise specification
+itself defines, and the alternative was carrying hand-written cryptography
+in a project that has none (`REQUIREMENTS.md` section 9).
 
-**What it costs is no longer hypothetical.** The server does an X25519
-operation on a datagram from an address it has never heard of, before it knows
-whose key is talking: that is the cost an attacker can impose for the price of
-one small datagram, and it is being paid on every port this program binds. IK's
-first message carries the initiator's static key encrypted to the server's, so
-the server does learn which key is talking before it commits a slot to it, and
-`a_stranger_on_the_port_cannot_complete_a_session` holds that a sender using
-the wrong server key gets no session at all.
+**What an initiation costs.** The server does an X25519 operation on a
+datagram from an address it has never heard of, before it knows whose key is
+talking: that is the cost anybody can impose for the price of one small
+datagram. IK's first message carries the initiator's static key encrypted to
+the server's, so the server does learn which key is talking before it commits
+a slot to it, and `a_stranger_on_the_port_cannot_complete_a_session` holds
+that a sender using the wrong server key gets no session at all.
 
 **On a full server that cost is bounded, by a budget and by reading no
-further than the key.** A full server once refused `SERVER_FULL` before it
-constructed a `Responder`, and did no asymmetric work for anybody - so a
-player whose client was started again from a new port, the old session not
-yet let go, was refused like a stranger until the old one's `--timeout` ran
-out (2026-10-02). It now reads an initiation as far as the static key, which
-IK seals under `es`, its first X25519 operation, and asks `Slots` whether the
-key is a player's (`Responder::only_for`). A key that is no player's is
-refused `SERVER_FULL` there, at one operation, where answering costs five
-(`es`, `ss`, the answer's ephemeral key, `ee`, `se`); a key that is a
-player's but whose initiation does not complete - a forger who sealed a
-player's public key without its secret - is refused at two, `ss` and the
-payload's tag failing. **And a full server does that reading at most 32 times
-a second** (`net::Budget`, `full_server_reads_per_second`), with as many at
-once: past it an initiation is refused unread, as all were before. So a
-flood can make a full server read **32 initiations a second sustained, and
-double that in a burst** (the bucket starts full and refills as it is
-spent), however fast it sends. Each read costs one X25519 operation for a
-stranger's key, two for a forged claim of a player's, and **up to five for
-a player's own key** - an honest restart, or a replay of a player's captured
-initiation from a new address, either of which is answered in full and
-given a `Connection`. At worst, all replays, that is 160 operations a second
-sustained and about 320 in a burst: a few milliseconds of one core. What a
-flood can make a server with a slot free do is unbounded, as below. Held by
+further than the key.** A full server must still read some initiations, so
+that a player whose client was started again from a new port is let back in
+at once rather than refused like a stranger until the old session's
+`--timeout` runs out (`a_player_started_again_on_a_full_server_flies_again_at_once`).
+It reads one as far as the static key, which IK seals under `es`, its first
+X25519 operation, and asks `Slots` whether the key is a player's
+(`Responder::only_for`). A key that is no player's is refused `SERVER_FULL`
+there, at one operation, where answering costs five (`es`, `ss`, the answer's
+ephemeral key, `ee`, `se`); a key that is a player's but whose initiation does
+not complete - a forger who sealed a player's public key without its secret -
+is refused at two. **And a full server does that reading at most 32 times a
+second** (`net::Budget`, `full_server_reads_per_second`), with as many at
+once: past it an initiation is refused unread. So a flood can make a full
+server read **32 initiations a second sustained, and double that in the first
+second**, however fast it sends. Each costs one X25519 operation for a
+stranger's key, two for a forged claim of a player's, and **up to five for a
+player's own key** - an honest restart, or a replay of a player's captured
+initiation from a new address, either of which is answered in full and given a
+`Connection`. At worst, all replays, that is 160 operations a second sustained
+and about 320 in a burst: a few milliseconds of one core. Held by
 `a_full_server_reads_a_strangers_initiation_no_further_than_its_key`, which
 counts the operations each of the three kinds of initiation cost,
 `a_full_server_reads_at_most_its_budget_of_initiations_a_second`, and the
-end-to-end `a_stranger_on_a_full_server_is_refused_after_reading_no_further_than_its_key`;
-each seen to fail with its check broken.
+end-to-end
+`a_stranger_on_a_full_server_is_refused_after_reading_no_further_than_its_key`.
 
-**What a flood or a forger can now make a full server do, besides.**
+**What a flood or a forger can make a full server do, besides.**
 
 - **Spend the budget**, so that a player started again during the flood is
-  refused `SERVER_FULL` unread and waits out the timeout, as every restarting
-  player did before. That is the price of the bound, and the only new thing a
-  flood buys; it cannot take a slot or a session.
+  refused `SERVER_FULL` unread and waits out the timeout. That is the price of
+  the bound; it cannot take a slot or a session.
 - **Learn nothing from which refusal comes back.** A full server refuses
-  every initiation it does not answer `SERVER_FULL` - never `BAD_HANDSHAKE` -
-  so a forger cannot ask it whether a key is one of its players' by the
-  refusal. **The time it takes still differs**: one X25519 operation for a key
-  that is no player's, two for one that is. A forger on a quiet path who can
-  time a refusal to tens of microseconds can tell a player's public key from
-  another, if it has the key to ask about; it gains nothing that lets it in.
-  Not defended.
+  every initiation that does not complete `SERVER_FULL` - never
+  `BAD_HANDSHAKE` - so a forger cannot ask it whether a key is one of its
+  players' by the refusal. **The time it takes still differs**: one X25519
+  operation for a key that is no player's, two for one that is. A forger on a
+  quiet path who can time a refusal to tens of microseconds can tell a
+  player's public key from another, if it has the key to ask about; it gains
+  nothing that lets it in. Not defended.
 - **Replay a captured initiation of a player's** from a new address, and be
   answered as a server with a slot free answers one: a session sharing the
-  player's slot and aircraft that cannot take them over, since it cannot seal,
-  is sent nothing but its answer, and is let go at `--timeout`, with at most
-  two such on a key (see "Replay"). A full server used to refuse it. It is the
-  same unproven session a server with room has always made for one.
+  player's slot and aircraft that cannot take them over, since it cannot seal
+  - see "An unproven session holds nothing" below.
 
-A server with a free slot reads every initiation in full, unbudgeted.
-**A cookie reply and a per-address handshake budget are still not built**, and
-nothing limits how many initiations one address may send per second. Either
-would do: a stateless cookie the sender must echo before the server does any
-asymmetric work, or a simple budget of handshakes per address per second.
+**A server with a free slot reads every initiation in full, unbudgeted.** A
+cookie reply and a per-address handshake budget are **not built**, and nothing
+limits how many initiations one address may send a second. Either would do: a
+stateless cookie the sender must echo before the server does any asymmetric
+work, or a simple budget of handshakes per address per second.
 
-**A second initiation at a live address is not a second session. Built, and
-it was not always so.** `connections[who] = std::move(c)` in `take()` used to
-be unconditional, so anyone who replayed a captured `HANDSHAKE_INITIATION`
-with the victim's source address gave that address fresh keys, and every
-sealed datagram the victim sent from then on failed to open - a player put off
-a server for the price of one datagram, needing no forgery, because anyone may
-make a valid `IK` initiation to a public key. The same mechanism bit an honest
-client: `connect_to` resends its initiation every 250 ms until it is answered,
-so two answers in flight left the client holding the keys from the first and
-the server those from the second.
+**A second initiation at a live address is not a second session.** Anyone may
+make a valid `IK` initiation to a public key, and anyone may replay a captured
+one, so an initiation that replaced the keys at its address would put a player
+off the server for the price of one datagram. An address that already has a
+session therefore gets no other. The initiation that made the session is kept
+beside it, and **the same bytes get the same answer back** - which is what an
+honest client whose answer was lost needs - while **different bytes are
+dropped in silence**, leaving the live session alone. The address is usable
+again once the old session has been let go. Held by
+`a_repeated_handshake_initiation_does_not_take_a_live_session_away`, which
+runs a real client and a real server at once: the client completes a session,
+sends its initiation again, and must still be answering the server's pings
+three seconds later.
 
-Now an address that already has a session gets no other. The initiation that
-made the session is kept beside it, and **the same bytes get the same answer
-back** - which is what an honest client whose answer was lost needs - while
-**different bytes are dropped in silence**, leaving the live session alone.
-The address is usable again once the timeout sweep has let the old session go.
-Held by `a_repeated_handshake_initiation_does_not_take_a_live_session_away`,
-which runs a real client and a real server at once: the client completes a
-session, sends its initiation again with `--again`, and must still be answering
-the server's pings three seconds later.
-`a_replayed_initiation_makes_a_session_the_replayer_cannot_read` still holds
-that the replayer learns nothing.
+**A key has one aircraft; a second session takes over only once it has sealed
+something.** A client started again from a new port while its old session is
+live makes a session that shares the key's aircraft, and **the take-over waits
+for proof**: the first datagram sealed under the new session that opens. Only
+then are the older sessions on the key told `LEAVING` and let go. Taking over
+at the answer would let anybody who captured a player's initiation replay it
+from an address of their own and end that player's session, because the
+initiation carries no timestamp to show it fresh. Sealing needs the
+initiation's ephemeral secret, which a replayer has not got.
 
-**And a slot goes back only when nobody is left on that key.** The timeout
-sweep used to release from `Slots` whatever key the connection held, so a key
-displaced by a later handshake at the same address stayed in the session for
-the life of the process, and four `connect` runs from one address filled a
-four-player server permanently. With one session per address nothing is
-displaced, and the sweep now releases a key only when no other connection is
-on it - two addresses may share a key, and the first to go quiet must not take
-the slot from the second.
+**An unproven session holds nothing for long and is sent nothing.**
 
-**And a key has one aircraft; a second session takes over only once it has
-sealed something. Built 2026-09-29.** A client started again from a new port
-while its old session was live used to get a second aircraft, and the player
-flew two until the old session timed out. Now an initiation for a key already
-connected elsewhere makes a session that shares the key's aircraft, and
-**the take-over waits for proof**: the first datagram sealed under the new
-session that opens. Only then are the older sessions on the key told
-`LEAVING` and let go. Taking over at the answer would have been the attack
-this section began with in a new form - anybody who captured a player's
-initiation could replay it from an address of their own and end that player's
-session - because the initiation carries no timestamp to show it fresh.
-Sealing needs the initiation's ephemeral secret, which a replayer has not got,
-so a replay's session never takes over: it shares the aircraft, flies nothing,
-and is let go without taking the aircraft or the slot, which go only with the
-key's last proven session.
-
-**An unproven session holds nothing for long and is sent nothing.** From the
-review of PR #53:
-- **A resent initiation keeps nothing alive.** A copy of the initiation used
-  to count as hearing from its session, so a replayer resending one every few
-  seconds could have kept a session - and the player's slot and aircraft - for
-  ever. Now only a sealed datagram that opens counts, so an unproven session
-  goes at `--timeout` after it was admitted, and when the key's last proven
-  session goes, any unproven one goes with it.
+- **A resent initiation keeps nothing alive.** Only a sealed datagram that
+  opens counts as hearing from a session, so an unproven one goes at
+  `--timeout` after it was admitted, and when the key's last proven session
+  goes - its slot and aircraft with it - any unproven one goes too.
 - **No reflection.** An unproven session is sent its handshake answer and
-  nothing else - no state at 25 Hz, no reliable `AIRCRAFT` definitions, no
-  pings - so a replayed initiation makes the server send one answer per copy
-  to an address of the replayer's choosing, no more than it did for any
-  initiation. Clients seal something at once to be sent the rest.
+  nothing else - no state at 25 Hz, no reliable messages, no pings - so a
+  replayed initiation makes the server send one answer per copy to an address
+  of the replayer's choosing. Clients seal something at once to be sent the
+  rest.
 - **At most two unproven sessions per key**, the oldest let go for a newer,
   so an honest restart is never the one refused.
-- **A copy's number is in the clear** (since protocol `25`): each copy of
-  an initiation is numbered after its Noise message, and the answer says,
-  sealed, which copy the server heard first. Whoever can change a datagram
-  in flight can change the number, and with it only where the client
-  begins counting the steps it owes at its join - capped
-  (`sim::most_owed_at_a_join`), put right by the clocks' difference measured
-  after, and no more than holding the datagram back would do. A copy with
-  another number is the same initiation to the server: it is matched on
-  its Noise message alone, so numbering admits no second session.
+- **A copy's number is in the clear**: each copy of an initiation is numbered
+  after its Noise message, and the answer says, sealed, which copy the server
+  heard first. Whoever can change a datagram in flight can change the number,
+  and with it only where the client begins counting the steps it owes at its
+  join - capped (`sim::most_owed_at_a_join`), put right by the clocks'
+  difference measured after, and no more than holding the datagram back would
+  do. A copy with another number is the same initiation to the server: it is
+  matched on its Noise message alone, so numbering admits no second session.
 
-Held by `a_second_session_for_a_key_takes_over_its_players_slot_and_aircraft`
-(two aircraft with the sharing taken out),
+Held by `a_second_session_for_a_key_takes_over_its_players_slot_and_aircraft`,
 `a_replayed_initiation_takes_neither_a_live_players_session_nor_its_aircraft`
-(a live player told to leave with the take-over moved to the answer; the
-copy's session never let go while resent with the refresh put back; 200
-datagrams sent to it with state and pings sent to unproven sessions; the
-player's aircraft gone with the copy's session when any session going took
-it) and
-`a_player_the_operator_drops_is_let_go_from_every_address_their_key_is_at`,
-each watched failing as said.
+and
+`a_player_the_operator_drops_is_let_go_from_every_address_their_key_is_at`.
 
 **What the take-over does not defend.** Two copies of one client running at
 once with one key take the aircraft from each other, the newer winning and
 the older told to leave; that is what a key is.
 
-**The cap of two unproven sessions per key can be used against a restart.** A
-replayer needs no live capture: any initiation of the key ever seen on the
-wire, replayed from new addresses, makes a fresh unproven session each time.
-A steady flood of two or more such replays per round trip pushes out an
-honest restart's session before its first sealed datagram arrives, every
-time it tries - locking the restart out, and holding the key's slot and
-aircraft, for as long as the flood lasts, not only for one round trip. The
-cap is still the right trade: without it the same flood makes unbounded
-sessions for the key, each a table entry and, before this change, each sent
-state; with it the damage is bounded to the one key, is visible, and ends
-when the flood does. A rate limit per address, not built, is what would
-close it. When a player's last proven session goes while their restart's
-session is still unproven, the restart's goes too. A restarted client that
-is refused this way joins again by itself, whichever of this project's two
-clients it is.
+**The cap of two unproven sessions per key can be used against a restart.**
+Any initiation of the key ever seen on the wire, replayed from new addresses,
+makes a fresh unproven session each time. A steady flood of two or more such
+replays per round trip pushes out an honest restart's session before its
+first sealed datagram arrives, every time it tries - locking the restart out
+for as long as the flood lasts. The cap is still the right trade: without it
+the same flood makes unbounded sessions for the key; with it the damage is
+bounded to the one key, is visible, and ends when the flood does. A rate limit
+per address, not built, is what would close it. When a player's last proven
+session goes while their restart's session is still unproven, the restart's
+goes too, and the client, refused, joins again by itself, whichever of this
+project's two clients it is.
 
-**What is still not defended: how many keys one person may mint.** A slot
-belongs to a key, and one person with four keys is four players. That is named
-under "What is deliberately not defended" and no allowlist is planned.
+**A key the operator dropped is refused** `DROPPED` for the rest of the
+server's run, whatever its address, after its initiation has completed; held
+by `a_player_the_operator_drops_is_told_and_kept_out_for_the_rest_of_the_run`.
+It keeps out a key, not a person, who may mint another.
 
 **What the handshake does not claim** is written in its own header and repeated
 here because this is the document that says what is defended: it is not
@@ -296,38 +265,34 @@ that both ends write the Noise community's `cacophony` known-answer vector for
 `Noise_IK_25519_ChaChaPoly_BLAKE2b` byte for byte - the handshake and the
 transport keys it splits into - so it matches the Noise specification as an
 independent implementation reads it; and that two honest ends agree and
-nothing else does - a wrong key, a changed byte, a replayed message and a
-truncated one all fail.
+nothing else does - a wrong key, a changed byte and a truncated message all
+fail, and a replayed initiation makes a session its replayer cannot read.
 
 **`HANDSHAKE_RESPONSE` (`02`) is one a server should never accept at all**,
-because a server never initiates, and **that rule is now in code**: `take()`
-returns without a word on one, in the same arm as `REFUSAL`. Built and wired.
-No test points at that arm on its own; what holds it is that it is a bare
-`return` and the server has nothing else it could do with such a datagram.
+because a server never initiates: `take()` returns without a word on one, in
+the same arm as `REFUSAL`. Built; no test points at that arm on its own.
 
-**The client's side of it is the undefended one.** `connect_to` in
-`src/frontend/cli/main.cpp` reads a `HANDSHAKE_RESPONSE` from whatever address
-it arrives from - it takes the sender's address and never compares it with the
-address it sent to - and if `Initiator::finish` cannot open it, it prints "the
-answer did not open" and gives up. So one forged datagram of type `02`, from
-anywhere, arriving before the real answer, ends a connection attempt. The
-forgery gains nothing else, because it cannot produce an answer that opens.
-**What would defend it: read on until the answer that opens arrives or the five
-seconds run out, rather than give up on the first that does not.** That is not
-built.
+**The client's side of it is the undefended one, at a first join.**
+`ClientSession::join` in `src/net/session.cpp`, by which both clients join,
+takes a `HANDSHAKE_RESPONSE` from whatever address it arrives from, and if
+`Initiator::finish` cannot open it, gives up. So one forged datagram of type
+`02`, from anywhere, arriving before the real answer, ends a connection
+attempt. The forgery gains nothing else, because it cannot produce an answer
+that opens. **What would defend it: read on until the answer that opens
+arrives or the time given runs out, rather than give up on the first that does
+not.** That is not built for a first join. It is how a client let go joins
+again (`Rejoin::hear`, `src/net/rejoin.cpp`), which ignores an answer that
+does not open.
 
-**`SEALED` (`03`) is where every protocol message will live**, and its defence
-is the whole of the authenticated encryption: a body that does not
-authenticate under the handshake's keys is dropped in silence, with no reply of
-any kind, so that a forged datagram is neither an amplifier nor an oracle.
-**Built and wired, and that silence is real**: the `sealed` arm of `take()`
-returns without sending anything when `Unsealer::open` answers nothing.
-
-**libsodium is a dependency.** `vcpkg.json` lists it, `cmake/CesiumNative.cmake`
-names it as this project's own package rather than one of Cesium Native's, and
-the top-level `CMakeLists.txt` links `unofficial-sodium::sodium` into
-`glideslope_net`. The cipher is ChaCha20-Poly1305 under the handshake's keys,
-one key per direction, so a datagram cannot be reflected back at its sender.
+**`SEALED` (`03`) is where every protocol message lives**, and its defence
+is the whole of the authenticated encryption: at an address that has a
+session, a body that does not authenticate under that session's keys is
+dropped in silence, with no reply of any kind, so that a forged datagram is
+neither an amplifier nor an oracle. One from an address with no session is
+refused `BAD_HANDSHAKE`, which is how a client learns it has been let go.
+Built, in the `sealed` arm of `take()`. The cipher is libsodium's
+ChaCha20-Poly1305 under the handshake's keys, one key per direction, so a
+datagram cannot be reflected back at its sender.
 
 **The sequence number and the replay window `REQUIREMENTS.md` 6.7 requires are
 built**, in `src/net/sealing.cpp`. Eight bytes of sequence number ride in the
@@ -342,21 +307,24 @@ refuse than to open. A body that does not open never moves the window.
 `every_order_of_arrival_opens_every_sealed_body_exactly_once`,
 `a_sealed_body_older_than_the_window_is_refused_and_the_limit_is_stated` and
 `every_change_to_a_sealed_body_is_refused` hold it, and the limit is stated
-rather than implied: a datagram delayed by more than 64 is indistinguishable
-from a replay and is refused.
+rather than implied: a datagram 64 or more behind the newest is
+indistinguishable from a replay and is refused.
 
 **Inside the seal, the first byte says which of six kinds the body is**
-(`src/net/inside.hpp`): `reliable`, `inputs`, `state`, `ping`, `pong` and
-`leaving`. All six are built. A `ping` is answered with a `pong` carrying the same
-token, which is how the dashboard's round trip is measured and how a client
-stays alive against `--timeout`; a `pong` is believed only when its token is
-the one outstanding. `inputs` go from each client and are applied to its own
-aircraft only; `state` goes from the server; `reliable` carries the messages
-both ways, and the server acts on a client's `CONTROLLER_SWAP`, `WATCH` and
-`COPILOT_ROUTE` alone (above); `leaving` goes from a client, and lets its own session go (see
-"Ending somebody else's session" below). A first byte the server does not know
-is ignored rather than refused, deliberately, so that a later version's client
-is not dropped for speaking one.
+(`src/net/inside.hpp`), and all six are built:
+
+| kind | what the server does with one from a client |
+| --- | --- |
+| `reliable` | hands each message up once and in order, and acts on the four kinds named below |
+| `inputs` | flies the sender's own aircraft with them, and no other |
+| `state` | ignores it: a server's to send, never a client's |
+| `ping` | sends a `pong` back with the same token |
+| `pong` | believes it only when its token is the one outstanding |
+| `leaving` | lets the sender's own session go (see "Ending somebody else's session") |
+
+A first byte the server does not know is ignored rather than refused,
+deliberately, so that a later version's client is not dropped for speaking
+one.
 
 **A sealed body is matched to a session by its source address**, not by its
 key, so the replay window is per address entry rather than per key - see "An
@@ -370,201 +338,128 @@ session down because an unauthenticated byte told it to, and a server must
 never answer a refusal with a refusal, which is how two spoofed endpoints are
 made to shout at each other for ever.
 
-**The server's half of that rule is written in code; the client's half is half
-written.** `take()` returns without a word on a `REFUSAL`, so a server neither
-acts on one nor answers one - built and wired. In each client, once a session
-exists - `stay()` in the command-line one, `net::ClientSession` in the one
-with the window - it ignores every datagram that is not a `SEALED` one that opens,
-with one exception: **a refusal heard after nothing has opened under the
-session for three seconds** - the server's knocks, and the client's own
-`PING`s, all unanswered - ends that session, and the client joins again with a
-new initiation (`TRANSPORT.md`, "Refusals"). A forged refusal therefore moves
-nothing while the session works; to make a client join again a forger must
-first silence the session for three seconds, and the refusal must come from
-the server's address with the reason `BAD_HANDSHAKE`. Even then it costs
-nothing: while the client tries to join again it knocks on the old session
-under its keys, with a token of the attempt's own, and that knock's answer
-takes it back to that session - a server that still has the session has dropped the new
-initiation from that address without a word, so nothing else changed - the
-client numbers its inputs on from where they were, as the server still
-counts them. Both clients are tested going back, a relay holding the
-server's datagrams for the quiet and forging the refusal (#78). **A held
-update is not the answer.** A party on the path that can delay single
-datagrams can hold a session's updates past the server's `--timeout` and
-release them while the client joins again; until 2026-10-06 the client went
-back to the dead session on one, and the new session the server had admitted
-was a ghost holding a slot and an aircraft until it timed out. Only the
-`PONG` to the attempt's own knock - sealed by a server that had the session
-after the client believed the refusal - takes it back now, so held updates
-are dropped and the client takes its new session; tested with a relay that
-holds the server's datagrams until the server really lets the session go. A
-forged `SERVER_FULL` or `DROPPED` from the server's address during that
-attempt does end it, as either would end a first handshake (below). The
-drop itself is sealed: the server's goodbye opens only under the dropped
-player's session. `connect_to`, before the session
-exists, prints
-the reason and returns 1 on any `REFUSAL` that reaches its socket from any
-address. **A connection attempt is ended by one unauthenticated byte**, which
-is the thing the rule forbids.
+**The server's half of that rule is built**: `take()` returns without a word
+on a `REFUSAL`. **The client's half is built for a session, and not for a
+first join.** Once a session exists (`net::ClientSession`, which both clients
+run) it ignores every datagram that is not a `SEALED` one that opens, with one
+exception: **a `BAD_HANDSHAKE` from the server's address, heard after nothing
+has opened under the session for three seconds** - the server's knocks, and
+the client's own `PING`s, all unanswered - ends that session, and the client
+joins again with a new initiation (`TRANSPORT.md`, "Refusals"). A forged
+refusal therefore moves nothing while the session works
+(`a_refusal_lets_a_session_go_only_from_the_server_for_no_session_after_three_quiet_seconds`),
+and after three seconds' silence it costs nothing: while the client tries to
+join again it knocks on the old session under its keys, with a token of the
+attempt's own, and that knock's answer takes it back to that session -
+held for each client by
+`a_client_refused_by_a_forger_while_its_session_is_quiet_goes_back_to_it` and
+`the_client_with_the_window_refused_by_a_forger_while_its_session_is_quiet_goes_back_to_it`.
+**A held update is not the answer**: a party on the path who delays the old
+session's datagrams and releases them later cannot send the client back to a
+session the server has let go, because only the `PONG` to the attempt's own
+knock does that (`joining_again_goes_back_only_on_the_old_sessions_answer_to_its_own_knock`,
+`a_client_let_go_with_its_last_updates_held_joins_again_without_going_back`).
+A forged `SERVER_FULL`, `DROPPED` or `WRONG_LAYOUT` from the server's address
+during that attempt does end it.
 
-**Seven of the eight reasons are actually sent, and two of those leak.** The
-eight - `UNKNOWN`, `NOT_THIS_PROTOCOL`, `WRONG_VERSION`, `UNKNOWN_TYPE`,
-`TOO_SHORT`, `SERVER_FULL`, `BAD_HANDSHAKE`, `DROPPED` - are defined and held
-against `docs/TRANSPORT.md` by
-`the_transport_document_and_the_code_agree_byte_for_byte`.
-The server sends the four the envelope reader gives it and the handshake's
-three; `UNKNOWN` is sent by nothing. `DROPPED` is sent only after the
-initiation has completed, so only to the holder of the dropped static key -
-or to an address somebody forged an initiation from with that key's secret. `SERVER_FULL` and `BAD_HANDSHAKE`
-each leak something to an unauthenticated sender: that the session is full, and
-that a handshake was attempted and failed. **This document says both should be
-sent only after the far end has authenticated, or not at all, and the server as
-built sends both before.** That is a disagreement between this document's
-advice and the code, named here rather than quietly dropped; nothing in
-`docs/COMPLETION_PLAN.md` carries it yet.
+**A first join is ended by one unauthenticated datagram**, which is the thing
+the rule forbids: `ClientSession::join` gives up on any `REFUSAL` that reaches
+its socket, whatever its reason and from any address. Not defended.
 
-### The eight reliable messages, and which way each goes
+**Eight of the nine reasons are sent, and two of those leak.** The nine -
+`UNKNOWN`, `NOT_THIS_PROTOCOL`, `WRONG_VERSION`, `UNKNOWN_TYPE`, `TOO_SHORT`,
+`SERVER_FULL`, `BAD_HANDSHAKE`, `DROPPED`, `WRONG_LAYOUT` - are held against
+`docs/TRANSPORT.md` by
+`the_transport_document_and_the_code_agree_byte_for_byte`. `UNKNOWN` is sent
+by nothing. `DROPPED` and `WRONG_LAYOUT` are sent only after the initiation
+has completed, so `DROPPED` is said only for an initiation made with the
+dropped key's secret, or a replay of one. `SERVER_FULL` and `BAD_HANDSHAKE`
+each tell an unauthenticated sender something: that the session is full, and
+that a handshake was attempted and failed or that an address has no session.
+**They should be sent only after the far end has authenticated, or not at
+all, and the server sends both before.** Nothing in `docs/COMPLETION_PLAN.md`
+carries that.
 
-**Six of the eight are only ever sent by the server, which is most of the
-answer to "what can a client say".** The server owns the lobby, the session
-clock, the weather, what each aircraft is and which terrain dataset everyone
-agrees on (`REQUIREMENTS.md` 6.3); a client sends none of them and a server
-that is handed one has been handed something with no meaning.
+### The seventeen reliable messages, and which way each goes
 
-| message | who sends it | would a server accept it |
+**Thirteen of the seventeen are only ever sent by the server.** The server
+owns the lobby, the session clock, the weather, what each aircraft is and
+which terrain dataset everyone agrees on (`REQUIREMENTS.md` 6.3); a client
+sends none of them, and a server handed one acknowledges it, so that the
+client stops repeating it, and does nothing with it.
+
+| message | who sends it | would a server act on it |
 | --- | --- | --- |
 | `LOBBY` | server | no |
 | `SESSION` | server | no |
 | `WEATHER` | server | no |
+| `WEATHER_ALOFT` | server | no |
+| `RUNWAY_CONDITIONS` | server | no |
 | `AIRCRAFT` | server | no |
 | `TERRAIN_DATASET` | server | no |
 | `CONTROLLER_SWAP` | server, and a client asking | **yes** |
-| `WEATHER_ALOFT` | server | no |
-| `WATCH` | a client | **yes** |
 | `COPILOT_ROUTE` | a client | **yes** |
-| `TAKE_OVER_REFUSED` | server | no |
-| `LEARNT_LANDING_REFUSED` | server | no |
-| `RUNWAY_CONDITIONS` | server | no |
-| `LAW_STATE` | server | no |
-| `TRAFFIC_INSTRUCTION` | server | no |
+| `WATCH` | a client | **yes** |
 | `ASK_LESSON` | a client | **yes** |
 | `LESSON` | server | no |
+| `TAKE_OVER_REFUSED` | server | no |
+| `LEARNT_LANDING_REFUSED` | server | no |
+| `TRAFFIC_INSTRUCTION` | server | no |
+| `LAW_STATE` | server | no |
 | `GIVEN_STATE` | server | no |
 
-**`LAW_STATE` (protocol `10`) is the server's alone**, and the server drops
-one a client sends, as it drops the other server-only kinds. Its threat is
-the other way: a hostile or broken server could tell a client a law state
-that is nonsense - a stage past hovering, a NaN, a hover law where there is
-none - and the reader refuses every such one (`net::read`, its refusals in
-docs/TRANSPORT.md). A server telling a well-formed but wrong state only
-misleads that client's own prediction of its own aircraft, which the next
-state updates put right; it reaches no other client and no file. It is read
-in `src/net/state.cpp`, not `messages.cpp`, because it carries a client's
-own motion as a state update does.
+**So four have a client-to-server threat surface**, and the readers for the
+rest matter in the opposite direction: they are what defends a client against
+a server that is hostile, broken or a different version. That direction is not
+hypothetical - a client is told a server's host, port and key by whoever ran
+the server: on a command line (`glideslope_cli connect HOST:PORT KEY`,
+`glideslope --server HOST PORT --server-key KEY`) or in the one-line
+`server.txt` of `REQUIREMENTS.md` 6.6.
 
-**`GIVEN_STATE` (protocol `1C`) is the server's alone** too, and dropped
-from a client as `LAW_STATE` is. A hostile or broken server could tell a
-client nonsense - a NaN, a run past its count, more parts than allowed -
-and the reader refuses each (docs/TRANSPORT.md); one well-formed but wrong,
-or of another model, misleads only that client's prediction of its own
-aircraft, which refuses a state of another model and is put right by the
-next state updates. **Her levers in it** (since `1D`) are a server's word
-as a `WATCH` answer is, refused where the state update would refuse them:
-wrong ones put that client's stick where the server said, which its person
-moves on from, and a server that lies about where it holds her can as well
-fly her otherwise - it owns every aircraft.
+**Every request is held to a rate** (`src/net/budget.hpp`): a session may make
+**8 a second, with 8 at once**, whichever of the four they are. One past that
+is acknowledged, as the reliable stream needs, and ignored - a take-over is
+answered `TAKE_OVER_REFUSED` - and the server says how many when it lets the
+session go. Held by
+`a_session_is_held_to_its_stated_rates_on_a_clock_the_test_sets`,
+`a_client_sending_faster_than_its_stated_rates_is_held_to_them` and
+`a_take_over_past_the_servers_rate_of_requests_is_refused_and_said`.
 
-**`TRAFFIC_INSTRUCTION` (protocol `11`) is the server's alone** too. A
-hostile server could tell a person to leave the circuit for traffic that is
-not there; it is words she reads and may ignore, it moves nothing, and its
-reader refuses any byte outside printable ASCII, as a learnt landing's
-refusal's does, since it is printed on her terminal.
-
-**`ASK_LESSON` (protocol `16`) is a client's**, and asks for its own
-aircraft only: the server refuses one naming another's, and looks the
-lesson's id up among the lessons it read at start - never joined to a
-path. The worst a client can do with it is move its own aircraft to where
-a lesson begins, near where she is, and have the AI fly her; it can make
-the server step no more than one instructor an aircraft. **It does cost the
-server work on its step thread**: each one accepted reads her figures files
-again (her lesson's speeds, her loadings, her take-off and approach
-speeds), and loads and initialises her JSBSim instance again where the
-lesson begins - work the step that read it waits for. A client asking over
-and over is bounded only by its rate of requests
-(`net::session_requests_per_second`, 8 a second, as every reliable request
-is), so at worst eight such restarts a second for its own aircraft; nothing
-caches the figures or limits lessons more tightly than that. **Each time a
-lesson loads her it sends her `AIRCRAFT` again to every client** (since
-2026-11-29), as it begins and where it puts her back: asking lessons over
-and over costs each client at most eight more small reliable messages a
-second, from the same bound, and the put-backs no more than one each; only
-the asking client's own prediction is begun again by them. **`LESSON` is the
-server's alone**: a hostile server could tell a client a stage or a
-debrief that is not so, which is words she reads; its reader refuses any
-byte outside printable ASCII and any count past the limits. Since protocol
-`17` it also tells her own flying of the lesson (`FLYING`, `DEBRIEFED`):
-the same fields read by the same rules, so no new surface - and nothing a
-client sends is judged but its inputs, which fly her as any inputs do. Her
-lesson begun on the runway or the approach is put back where it began at
-the hand-over, once a lesson: that is the same move `ASK_LESSON` already
-buys, bounded the same way, and adds no request of its own.
-
-**So `CONTROLLER_SWAP`, `WATCH`, `COPILOT_ROUTE` and `ASK_LESSON` are the
-four with a client-to-server threat surface**, and the readers for the other twelve matter in the opposite
-direction: they are what defends a client against a server that is hostile,
-broken or a different version. That direction is not hypothetical - a client
-is told a server's host, port and key by whoever ran the server: on a command
-line (`glideslope_cli connect HOST:PORT KEY`, `glideslope --server HOST PORT
---server-key KEY`) or in the one-line `server.txt` of `REQUIREMENTS.md` 6.6.
-The two a client acts on are `AIRCRAFT`, which names the model it loads -
-a catalogue id it looks up, never a path it opens - and `CONTROLLER_SWAP`.
-
-**The server drops the other six** (2026-09-25). It reads every reliable
-message a client sends, acts on a `CONTROLLER_SWAP`, a `WATCH`, a
-`COPILOT_ROUTE` or an `ASK_LESSON` and on nothing else: anything else is acknowledged, so that the client stops repeating it,
-and let go. The server's dashboard also builds a `LOBBY` from `Slots` to draw
-its own table, and that one is never written to the wire.
-
-Common to all nine, in `src/net/messages.cpp`, and all built:
+Common to all seventeen, and all built - in `src/net/messages.cpp`, but for
+`LAW_STATE` and `GIVEN_STATE`, which carry a client's own motion as a state
+update does and are read in `src/net/state.cpp`:
 
 - **A body is read as the kind its first byte says and never as another.**
-  `after_kind` refuses at once if the kind byte is not the one being asked
-  for. All sixty-four pairs are tried by `no_message_reads_as_a_kind_it_is_not`,
-  and fifty-six of them are refused.
+  All 289 pairs are tried by `no_message_reads_as_a_kind_it_is_not`, and the
+  272 that do not match are refused.
+- **Text is printable ASCII (`20` to `7E`) or the message is refused**, since
+  a server's words are printed on its player's terminal, where an escape from
+  a hostile one could rewrite the screen. Until 2027-01-02 a session's name, a
+  METAR, a forecast's time, an aircraft's ids and a dataset's name were not
+  held to it. `no_message_with_a_byte_outside_printable_ascii_in_any_of_its_words_is_read`
+  puts each of the 161 other bytes into every text of every message.
 - **A message with anything trailing is refused**, so nothing can be hidden
-  behind one: every reader ends on `r.done()`, which is true only when nothing
-  went wrong and nothing is left unread.
-  `every_message_with_anything_trailing_is_refused` appends one byte to each
-  of the eight.
+  behind one. `every_message_with_anything_trailing_is_refused` appends one
+  byte to each of the seventeen.
 - **A message that has been cut short is refused.** The `Reader` marks itself
   broken on the first read it cannot satisfy, answers zero from then on and
-  never runs off the end of its buffer; `ok()` at the end is the only thing
-  believed. `every_truncation_of_every_message_is_refused` walks every prefix
-  of all seven, more than four hundred of them.
-- **A count above its limit breaks the reader rather than being trimmed**, in
-  `count()`: a sender asking for more than this protocol allows is not one to
-  guess at. A reader that trusted a count could be told to hold four billion
-  slots by six bytes.
+  never runs off the end of its buffer. `every_truncation_of_every_message_is_refused`
+  walks every prefix of each.
+- **A count above its limit breaks the reader rather than being trimmed**: a
+  sender asking for more than this protocol allows is not one to guess at. A
+  reader that trusted a count could be told to hold four billion slots by six
+  bytes.
 - **A text field longer than the caller will accept breaks the reader rather
   than being cut**, in `Reader::text`.
-- **A number that is not a number is refused, in every floating-point field of
-  every message.** A NaN or an infinity is eight bytes like any other, and a
-  NaN position would spread through the floating origin and the terrain query
-  rather than stopping where it arrived. The refusal sits in one wrapping
-  reader that every `f64` of every message passes through, so a field added
-  later is checked without anyone remembering to.
-  `every_floating_point_field_of_every_message_refuses_a_nan_and_an_infinity`
-  walks all nineteen such fields - the other three kinds carry none, and the
-  test names them - putting both infinities and four NaNs in each, and five
-  extreme but real numbers that must still read.
+- **A number that is not a number is refused, in every floating-point field
+  of every message** - see "Numbers that are not numbers" below.
 - **`out` is untouched unless the read succeeded**, so a caller cannot act on
   half a message it has been told not to trust.
 - **Every single-byte change to every message either reads or is refused, and
-  never anything else** - the whole space, each byte against each of the 255
-  other values it could hold, in
-  `every_single_byte_change_to_every_message_is_read_or_refused`.
+  never anything else** - each byte against each of the 255 other values it
+  could hold, in `every_single_byte_change_to_every_message_is_read_or_refused`.
 
-The limits themselves, from `src/net/messages.hpp`, each of which
+The main limits, from `src/net/messages.hpp`, which
 `the_transport_document_and_the_code_agree_about_the_messages` holds against
 `docs/TRANSPORT.md`:
 
@@ -574,331 +469,384 @@ The limits themselves, from `src/net/messages.hpp`, each of which
 | `most_levels` | 24 |
 | `most_near_ground` | 4 |
 | `most_microbursts` | 16 |
+| `most_weather_stations` | 32 |
+| `most_runway_conditions` | 16 |
 | `most_metar_bytes` | 256 |
 | `most_name_bytes` | 64 |
 | `most_time_bytes` | 32 |
 | `sha256_bytes` | 32 |
+| `most_tanks` | 32 |
+| `most_route_waypoints` | 12 |
+| `most_waypoint_name_bytes` | 32 |
+| `most_reason_bytes` | 160 |
+| `most_lesson_id_bytes` | 64 |
+| `most_debrief_lines` | 6 |
 
 **None of those is a generous guess, and that is itself a defence.** Each is
 chosen so that its message fits in one datagram: `most_message_bytes` is 1193,
 being 1232 less the six-byte envelope, the 24 bytes of sealing (its sequence
 number and tag), the inside byte and the reliable layer's eight-byte header,
-and `every_message_filled_to_its_limits_fits_in_one_datagram` fills
-every one of the eight to its limits and holds it under that. A limit set
-loosely is not a harmless limit here - it is a message that cannot be sent at
-all, because nothing fragments.
+and `every_message_filled_to_its_limits_fits_in_one_datagram` fills every kind
+that has anything to fill and holds it under that. A limit set loosely is not
+a harmless limit here - it is a message that cannot be sent at all, because
+nothing fragments.
 
 #### `LOBBY`
 
 Server to client. **Its weakest point is that a slot's index is checked for
-range and for nothing else**: a row whose index is 4 or more is refused, but
-nothing requires the indices to be distinct, to be in order, or to match the
-row's own position, so a lobby of four rows all claiming slot 0 reads cleanly.
-`Slots::lobby()` always writes exactly `players_allowed` rows in slot order,
-so a correct server never sends such a thing. What would defend it: refusing a
-row whose index is not its position, which is the only shape this project ever
-sends. Until then a client must not use the index to decide which row is
-which. Nothing can be made to address memory out of range by it, which is what
-the range check bought.
+range and for nothing else**: nothing requires the indices to be distinct, to
+be in order, or to match the row's own position, so a lobby of four rows all
+claiming slot 0 reads cleanly. `Slots::lobby()` always writes exactly
+`players_allowed` rows in slot order, so a correct server never sends such a
+thing. What would defend it: refusing a row whose index is not its position.
+Until then a client must not use the index to decide which row is which; the
+command-line client prints it, and neither client does anything more with it.
 
 What is checked: the slot count against `most_slots`, so at most four rows;
 each index against `most_slots`; each row's controller against
 `known_controller`, so a value outside `NOBODY`, `PERSON` and `AI` makes the
-message unreadable rather than defaulting to something; each name against
-`most_name_bytes`; and `players_allowed` against 1 to `most_slots`, because a
-player count this protocol does not allow is not a lobby.
+message unreadable rather than defaulting to something; each name's length
+against `most_name_bytes`; and `players_allowed` against 1 to `most_slots`.
 
 #### `SESSION`
 
-Server to client. **Its clock must be a number now, and nothing more than
-that.** `simulation_time_s` is refused if it is a NaN or an infinity and is
-otherwise any finite double the wire holds - a negative clock, or one of 1e300,
-reads cleanly - and `began_unix_ms` is any `u64`. What is checked: the name
-against `most_name_bytes`, the clock for being finite, and nothing trailing.
-What would defend the rest: requiring the clock to be not negative and within a
-sane span at the point the client adopts it, which is the code that knows what
-a session clock is for. Nothing adopts one yet. See "Numbers that are not
-numbers" below.
+Server to client. What is checked: the name's length against
+`most_name_bytes`, the clock for being finite, and nothing trailing. A negative
+clock, or one of 1e300, reads cleanly, and `began_unix_ms` is any `u64`.
+**Neither client flies by either**: the command-line client prints them, and
+the session's clock a client keeps is the state updates'.
 
 #### `WEATHER`
 
-Server to client, and since 2026-09-22 the station's report alone: the
-forecast above it moved to `WEATHER_ALOFT`, because the two together did not
-fit in a datagram.
+Server to client: one station's report, in one of `most_weather_stations`
+slots. The client flies it.
 
-**Half of the check its numbers want is built.** The split this document asked
-for has been made: a NaN or an infinity is not a number at all and no field has
-a use for one, so the reader refuses it and the message with it; a number that
-is real but absurd belongs where the message becomes a `world::WeatherReport`,
-which is the code that knows what a latitude is, **and that half is not
-built**. A latitude of 1e300, a negative microburst radius and a microburst
-lasting minus an hour all still read as a valid `WEATHER`. The METAR needs
-neither, because the server and the client parse the same raw text with the
-same code, which is why it is sent as text; the microbursts are numbers on the
-wire and nothing yet reads them back into anything.
+What is checked: the station's slot; the METAR's length against
+`most_metar_bytes`; the station's latitude and longitude for being on the
+Earth; the microbursts against `most_microbursts`; the turbulence flag against
+0 or 1 exactly, the severity against 7, and **the severity held to `00` when
+the flag says there is none**, so that a byte nobody reads cannot carry
+anything; the moment it took over for not being before the session began; the
+time it blends in over for being between nought and a day; and still air - an
+empty METAR - for saying nothing else. Each refusal is built by
+`every_refusal_the_document_names_for_a_weather_is_refused`.
 
-What is checked: the METAR against `most_metar_bytes` (256); the microbursts
-against `most_microbursts` (16); the turbulence flag against 0 or 1 exactly;
-the severity against 7; and **the severity byte held to `00` when the flag
-says there is none**, so that a byte nobody reads cannot carry anything. At
-its limits the whole message is 1,088 bytes of the 1,193 a datagram leaves.
+**A METAR that reads as a field and not as a METAR** is refused by the client
+before it is flown, and the air before it kept
+(`a_weather_whose_metar_cannot_be_read_is_refused_and_the_air_before_it_kept`).
+**A microburst's own numbers are not checked for range**, by the reader or by
+the code that makes the report of them: a latitude of 1e300 reads, as do a
+downdraught of any speed and a radius below nought. One of no radius or no
+duration moves no air. What is left is that a hostile server can put any wind
+it likes in a client's own prediction, which its state updates then put right.
+
+At its limits the whole message is 1,088 bytes of the 1,193 a datagram leaves.
 
 #### `WEATHER_ALOFT`
 
-Server to client, sent after a `WEATHER`. **A station with no forecast simply
-has no `WEATHER_ALOFT`**, which is how its absence is said: there is no flag
-byte to lie about, and a client must not treat a missing forecast as an error
-worth acting on, because it is the ordinary case at most stations.
+Server to client, sent after a `WEATHER` that says one follows, and dropped
+without it, or for another station's slot. Until it has come, the `WEATHER` it
+completes is not flown.
 
-**Its numbers are checked in the same half-way as `WEATHER`'s**, and there are
-more of them than in any other message - eight of the nineteen floating-point
-fields the seven messages carry between them. A NaN wind is refused; a pressure
-of zero and a height below the centre of the Earth still read cleanly, and
-these are the numbers that would feed the wind a client's prediction flies
-in.
+What is checked: the station's slot; the forecast time's length against
+`most_time_bytes`; the pressure levels against `most_levels`; the near-ground
+winds against `most_near_ground`; and nothing trailing. **Its numbers are
+checked for being numbers and not for range**: a pressure of zero and a height
+below the centre of the Earth read, and these feed the wind a client's
+prediction flies in.
 
-What is checked: the forecast time against `most_time_bytes` (32); the
-pressure levels against `most_levels` (24); the near-ground winds against
-`most_near_ground` (4); and nothing trailing. At its limits it is 1,094 bytes,
-**the largest message this protocol has**, against the 1,193 a datagram
-leaves; the forecast this project actually fetches, nineteen levels and four
-winds, is 878. It is the message with the least room, so it is the one to
-re-measure if any of those limits is ever raised.
+At its limits it is 1,094 bytes, **the largest message this protocol has**,
+against the 1,193 a datagram leaves. It is the message with the least room, so
+it is the one to re-measure if any of those limits is ever raised.
+
+#### `RUNWAY_CONDITIONS`
+
+Server to client: the runways the server's weather lays a condition on, and
+until when those near its station stay wet. What is checked: the station's
+slot; the count of runways against `most_runway_conditions`; each runway for a
+place on the Earth, a heading within a full turn, a length above nought and no
+more than 20 km, and a condition code of 1 to 5; the times for not being below
+nought; and the wet time held to nought when its flag says there is none. Held
+by `every_refusal_the_document_names_for_runway_conditions_is_refused`. One for
+a weather the client is not flying is dropped. A hostile server can still make
+a client's prediction brake as if on ice, which its state updates put right.
 
 #### `AIRCRAFT`
 
-Server to client. **Its worst field is the JSBSim model directory, which is a
-path fragment from the network**, and nothing here checks that it is a name
-rather than a traversal: `../../..` is 64 bytes or fewer and reads cleanly.
-Whatever eventually turns it into a path must refuse a separator and a parent
-reference, and must look the id up in the catalogue rather than joining it to
-a directory. Nothing consumes the message yet, so that check has nowhere to
-live.
+Server to client. **It carries the name of a JSBSim model's directory, which
+is a path fragment from the network, and no client opens it.** Its reader
+checks that it is no longer than `most_name_bytes` and nothing else, so
+`../../..` reads cleanly; what defends it is that both clients look the
+catalogue id up among their own catalogue's and fly the model that entry
+names. An id not in the catalogue is never flown. A loading is looked up
+by name in the aeroplane's own figures, and never joined to a path either.
 
-What is checked: the slot against `most_slots`, so a slot of 4 or more is
-refused; the catalogue id and the model directory each against
-`most_name_bytes`; and nothing trailing.
+What is checked: the id, the model and the loading each against
+`most_name_bytes`; the tanks against `most_tanks`; and nothing trailing. The
+aircraft's number is any byte.
 
-**Her tanks' contents** (since protocol `18`) are numbers a hostile server
-chooses, and a client puts them on its own prediction. The reader refuses
-more than `most_tanks` (32), a NaN or an infinity (the one `f64` check every
-message's reader goes through), and a tank below nought; the client
-(`Flight::put_tanks`) refuses a count that is not her model's count of
-tanks and a tank holding more than her model's capacity for it, and keeps
-the tanks she had, said so. What is left to a hostile server is any weight
-between empty tanks and full - her prediction flown lighter or heavier
-than the server flies her, which drifts her predicted motion from the
-server's, put right by reconciliation as any drift is (a hostile server
-can as well send any motion it likes); nothing it sends can make a
-client's tanks hold more than they can, or less than nothing. Each one
-said begins her prediction again, as a loading told does, which a hostile
-server could repeat as often as it sends reliable messages.
+**Her tanks' contents** are numbers a hostile server chooses, and a client
+puts them on its own prediction. The reader refuses a NaN, an infinity and a
+tank below nought; the client (`Flight::put_tanks` in the one with the window)
+refuses a count that is not her model's count of tanks and a tank holding more
+than her model's capacity for it, and keeps the tanks she had. Held by
+`every_refusal_the_document_names_for_an_aircrafts_tanks_is_refused`. What is
+left to a hostile server is any weight between empty tanks and full - her
+prediction flown lighter or heavier than the server flies her, which
+reconciliation puts right as any drift is. Each one said begins her prediction
+again, which a hostile server could repeat as often as it sends reliable
+messages.
 
 #### `TERRAIN_DATASET`
 
-Server to client. See "A wrong or malicious terrain dataset" below; the reader
-checks the name and the version against `most_name_bytes`, requires exactly
-`sha256_bytes` (32) bytes of hash, and refuses anything trailing.
+Server to client. The reader checks the name's and the version's length
+against `most_name_bytes`, requires exactly `sha256_bytes` (32) bytes of hash,
+and refuses anything trailing. What a client does with it is under "A wrong or
+malicious terrain dataset" below.
 
 #### `CONTROLLER_SWAP`
 
 **A client may ask for its own aircraft, and nothing else.** The message names
 an aircraft by number, and a reader cannot tell whose datagram it is, so the
 check is the server's: it honours a swap only when the number is the one the
-sender's `Connection` flies, and only to `PERSON` or `AI`. A client asking for
-another player's aircraft, an AI's, or one that does not exist is
-acknowledged and nothing more (`Fleet::hand`, 2026-09-25). A player's
-aircraft keeps its number and slot either way, so a swap cannot move anybody
-else. **The one exception is taking over** an aircraft the AI is flying
+sender's `Connection` flies. A client asking to hand over another player's
+aircraft, an AI's, or one that does not exist is acknowledged and nothing
+more. What may be asked for is `PERSON`, `AI`, or the learnt landing, which is
+given only at its gate and otherwise refused with the reason
+(`LEARNT_LANDING_REFUSED`); a controller byte that is none of the four known
+makes the message unreadable. A player's aircraft keeps its number and slot,
+so a swap cannot move anybody else.
+
+**The one exception is taking over** an aircraft the AI is flying
 (`Fleet::take_over`): the sender's slot moves to it, and its own aircraft goes
 to the AI under a new number. It is refused for a player's aircraft, one the
 AI is not flying, or a wreck, so no client can take another player's aircraft
 or be moved by anybody else's request; and a server started with
-`--no-take-over` refuses it outright. What it costs a server is one aircraft
-renumbered and two announcements; like a swap, it is a request, held to
-eight a second (below). `at_simulation_time_s` is refused if it is a NaN or an infinity; from a
-client it is ignored, and the time the server announces is its own clock's.
-**How often a client may ask is limited** (2026-10-06, `net/budget.hpp`):
-every reliable message a client sends - a swap, a take-over, a route, a
-watch - is a request, and a session may make **8 a second, with 8 at once**.
-One past that is acknowledged, as the reliable stream needs, and ignored; the
-server says how many when it lets the session go. So a client asking a
-hundred times a second costs the server eight controller changes and their
-announcements a second, not a hundred.
+`--no-take-over` refuses it outright.
+
+**The time in it is not believed.** `at_simulation_time_s` is refused if it is
+a NaN or an infinity; from a client it is otherwise ignored, and the time the
+server announces is its own clock's.
+
+What one costs the server is a controller changed - for a take-over, an
+aircraft renumbered - and its announcement to every client, at most eight
+times a second a session.
 
 #### `COPILOT_ROUTE`
 
 **A client sends a route for its own aircraft**, which its copilot - a
-language model the client asked with the player's own key - planned
-(2026-09-30). The key never reaches the server, so a server operator cannot
-spend a player's key, and a player's client cannot spend the operator's. The
-threat is a route that would hurt: one that flies into the ground, too slow
-to stay in the air, too tight to follow, or somewhere absurd. **The server
-trusts none of it**: the route is read as a flight plan (`sim::parse_flight_plan`,
-which refuses names, numbers and orbits it cannot fly) and checked against
-the aircraft as the server has it, with the same checks a copilot's answer
-is held to (`copilot::change_refusal`); one that fails is refused, printed,
-and changes nothing. It can be for the sender's own aircraft only, and never
-a wreck. **The ground along the route is not checked**: every height must be 500 ft
+language model the client asked with the player's own key - planned. The key
+never reaches the server, so a server operator cannot spend a player's key,
+and a player's client cannot spend the operator's. The threat is a route that
+would hurt: one that flies into the ground, too slow to stay in the air, too
+tight to follow, or somewhere absurd. **The server trusts none of it.** The
+reader refuses a name that is anything but letters, digits and underscores,
+since it becomes a word on a flight plan's line and in the operator's log, and
+more than `most_route_waypoints`
+(`every_refusal_the_document_names_for_a_copilot_route_is_refused`). The route
+is then read as a flight plan (`sim::parse_flight_plan`, which refuses numbers
+and orbits it cannot fly) and checked against the aircraft as the server has
+it, with the same checks a copilot's answer is held to
+(`copilot::change_refusal`); one that fails is refused, printed, and changes
+nothing (`a_route_the_server_cannot_fly_is_refused_by_it_though_a_client_sent_it`).
+It can be for the sender's own aircraft only, and never a wreck.
+
+**The ground along the route is not checked**: every height must be 500 ft
 above the ground beneath the aircraft as the route is read, and nothing
 looks at the ground between there and each waypoint, so a route at 3,000 ft
 over rising ground is taken and flown into it - as the server's own plans
-and a player's hands can be. **A landing** (since version `0A`) is landed
-only on a runway of the server's own collision ground within 100 m and 5
-degrees of the one named, and on the server's numbers for it, so a route
-cannot put an aircraft down on a made-up runway in a field or at a made-up
-elevation; finding those ends walks every runway the server has, once per
-route read. **A vertical landing** (since version `21`) is flown only by an
-aircraft with a lift system at a weight she hovers at, as the server weighs
-her - one too heavy would sink into the ground slowed to a hover - and on a
-point within 200 km; **its point's ground is not checked**: it may be put
-down on water, a roof's height of terrain the DEM does not hold, or a
-slope, as a player's own STOVL landing may. What it cannot stop is a route that is flyable
-and foolish - over
-the sea until the fuel runs out, say - which is no more than a player
-flying their own aircraft badly. It is a request, held to eight a second as
-`CONTROLLER_SWAP` is: each route read costs the server a plan parsed.
+and a player's hands can be. **A landing** is made only on a runway of the
+server's own collision ground that the route's names, and on the server's
+numbers for it, so a route cannot put an aircraft down on a made-up runway in
+a field or at a made-up elevation
+(`a_copilots_route_landing_on_no_runway_the_server_has_is_refused`); finding
+those ends walks every runway the server has, once per route read. **A
+vertical landing** is flown only by an aircraft with a lift system at a weight
+she hovers at, as the server weighs her
+(`a_copilots_route_ending_in_a_vertical_landing_is_refused_an_f35b_too_heavy_to_hover`),
+and on a point within 200 km; **its point's ground is not checked**: it may be
+put down on water, a roof's height of terrain the DEM does not hold, or a
+slope, as a player's own STOVL landing may. What the server cannot stop is a
+route that is flyable and foolish - over the sea until the fuel runs out, say
+- which is no more than a player flying their own aircraft badly.
 
 #### `WATCH`
 
 **A client says which aircraft it is watching**, by number, or none. It
 changes only what that client is told: the watched aircraft's controls, in its
-own state updates, fourteen bytes. Any number reads; one that is not flying is
-told nothing. It tells a client nothing it could not see already - where every
-aircraft is - beyond the positions of one aircraft's controls, which is what
-riding along is for. Watching another player's aircraft is allowed: its
-controls are no more private than its position.
+own state updates. Any number reads; one that is not flying is told nothing.
+It tells a client nothing it could not see already - where every aircraft is -
+beyond the positions of one aircraft's controls, which is what riding along is
+for. Watching another player's aircraft is allowed: its controls are no more
+private than its position. The number a client gives its asking is carried back
+to it and to nobody else, and means nothing to the server.
 
-What is checked: the slot against `most_slots`; `to` against
-`known_controller`, so the message is unreadable rather than defaulting if the
-controller byte is not `NOBODY`, `PERSON` or `AI`; and nothing trailing.
+#### `ASK_LESSON` and `LESSON`
 
-**What would defend it, and what must be built with Phase 7:**
+**`ASK_LESSON` is a client's**, and asks for its own aircraft only: the server
+refuses one naming another's, and looks the lesson's id up among the lessons
+it read at start - never joined to a path; the reader refuses an id that is
+anything but `a`-`z`, `0`-`9` and `-`. The worst a client can do with it is
+move its own aircraft to where a lesson begins, near where she is, and have
+the AI fly her; her lesson begun on the runway or the approach is put back
+there once at the hand-over.
 
-- The server ignores the slot in the message and uses the slot of the key the
-  datagram authenticated as. A player may hand over their own aircraft and
-  take it back (`REQUIREMENTS.md` 6.5); whether anyone may take over an AI
-  traffic aircraft is a lobby rule that does not exist yet, and until it does
-  the answer is no.
-- The time must be finite and within a bounded window either side of the
-  session clock, or the server simply ignores it and swaps on its own clock.
-  The server owns the clock; a swap timed by a client is a client telling the
-  server when to act.
-- A swap rate limit, because a swap is cheap to ask for and a controller
-  change is not free. Built 2026-10-06: eight requests a second.
+**It does cost the server work.** Where the lesson is taught, and every figure
+it reads, are found on a thread of its own, one at a time, so that the step
+loop does not wait for them
+(`a_lesson_asked_for_the_flying_boat_flies_none_of_her_steps_on_the_servers_step_loop_and_is_handed_over_unwrecked`);
+putting her where the lesson begins, loaded and initialised again, is done on
+the step loop. Each time a lesson loads her, her `AIRCRAFT` goes again to
+every client. **At most two places are being found for one aircraft**: a third
+ask is refused while they are, so a client asking as fast as it may where the
+tiles are slow cannot pile up threads, as it could until 2027-01-02
+(`a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused`).
+The rest is bounded by the client's rate of requests: at most eight a second.
+
+**`LESSON` is the server's alone**: a hostile server could tell a client a
+stage or a debrief that is not so, which is words the player reads; its reader
+refuses any byte outside printable ASCII, any count past the limits, and a
+part that says what it has not
+(`every_refusal_the_document_names_for_a_lesson_is_refused`).
+
+#### `TAKE_OVER_REFUSED`, `LEARNT_LANDING_REFUSED` and `TRAFFIC_INSTRUCTION`
+
+Server to client, and words to a person, or the number of an aircraft. A
+hostile server could refuse what it did not, or tell a person to leave the
+circuit for traffic that is not there; the player reads it and may ignore it,
+and it moves nothing. The text of the last two is printed on the player's
+terminal, so each reader refuses any byte outside printable ASCII
+(`every_refusal_the_document_names_for_a_learnt_landing_refusal_is_refused`,
+`every_refusal_the_document_names_for_a_traffic_instruction_is_refused`), and
+no more than `most_reason_bytes` of it reads.
+
+#### `LAW_STATE` and `GIVEN_STATE`
+
+Server to client: the state of an F-35B's hover law, and an aircraft's engines,
+flight controls, tanks and levers, from which a client begins its prediction of
+its own aircraft. A hostile or broken server could say what is nonsense - a
+stage past hovering, a NaN, a hover law where there is none, a run past its
+count, more parts than allowed - and the readers refuse every such one
+(`a_law_states_every_number_is_read_exactly_or_refused`,
+`every_refusal_the_document_lists_for_a_given_state_is_refused`); parts are
+gathered whole or not at all
+(`her_engines_and_flight_controls_said_in_parts_are_gathered_whole_and_only_whole`).
+One well-formed but wrong misleads only that client's prediction of its own
+aircraft, and puts its stick where the server said, which its person moves on
+from; the next state updates put it right. It reaches no other client and no
+file. A server that lies about where it holds an aircraft can as well fly it
+otherwise - it owns every one.
 
 ### Inputs and state updates
 
-**The input packet is designed and built; nothing sends or receives one over a
-socket.** `src/net/inputs.cpp` holds both ends and they are **unwired**:
-neither `glideslope_server` nor either client mentions `InputSender` or
-`InputReceiver`, and `inputs` is one of the three kinds inside a sealed body
-that are named and not built. The state update is not written at all, in either
-sense.
+**A client's inputs fly its own aircraft, and no other.** The server takes the
+aircraft from the sender's `Connection`, never from the packet, which names
+none. `src/net/inputs.cpp` holds both ends, and both clients and the server run
+them.
 
-**The range half of `REQUIREMENTS.md` 6.2's input validation is answered by the
-encoding.** Every control goes on the wire as a 16-bit fraction of -1 to 1, so
-a control outside that range cannot be expressed; the receiver also refuses a
-frame count of nought or more than `redundancy` (4), refuses a packet whose
-newest sequence is smaller than its own frame count, and refuses anything
-trailing. `an_input_receiver_refuses_anything_that_is_not_an_input_packet`
-holds it.
+**The range is answered by the encoding, as far as -1 to 1.** Every control
+goes on the wire as a 16-bit fraction of that, so nothing outside it, and no
+NaN, can be expressed. **Nothing narrower is checked**: many of the twenty-one
+controls use only 0 to 1, and one sent below nought reaches the flight model as
+it is (`docs/TRANSPORT.md`, "Inputs"). What that can hurt is the sender's own
+aircraft. The receiver also refuses a frame count of nought or more than
+`redundancy` (4), a packet whose newest sequence is smaller than its own frame
+count, and anything trailing;
+`an_input_receiver_refuses_anything_that_is_not_an_input_packet` holds it.
 
-**The rate half is not built, and neither is the rule about a sequence far
-ahead.** `InputReceiver::received` takes whatever sequence arrives as the
-newest it has seen, so one packet claiming sequence 4,294,967,295 would make it
-ignore every real frame for the rest of the session. That is no longer a future
-design to get right - it is a line of code to write: the receiver must refuse a
-sequence further ahead of its own than the session's input rate could account
-for, and something must bound how many packets an address may send per second.
-Neither is written.
+**The rate is held.** A session may send **240 sealed datagrams a second, with
+240 at once**; one past that is opened and then dropped unread (see "An
+unauthenticated datagram from anywhere"). At most 120 inputs wait to be flown
+for a client, the oldest let go past that, and a frame's own step moves only
+how far apart inputs read together are flown, never one before the step the
+server has reached.
 
-**The STOVL mode selector (control 18, since `0C`) makes the server build a
-controller.** A player whose selector reaches 0.5 or more in an aeroplane
-with a lift system is given a `sim::Controller` for the rest of the session
-(server `controller_for`), once: it is read as a threshold, not a value, so
-any frame at or above 0.5 is STOVL mode and any below is conventional
-flight, and an aeroplane without a lift system ignores it; a refused STOVL
-command above her cleared airspeed is flown with the fan's doors closed
-(`sim::apply`), never thrown out of the server's step.
+**The rule about a sequence far ahead is not built.**
+`InputReceiver::received` takes whatever sequence arrives as the newest it has
+seen, so one packet claiming sequence 4,294,967,295 makes it ignore every real
+frame for the rest of the session. Only the session's own client can send one,
+since the packet is sealed, and it is that client's aircraft alone that stops
+listening. What would defend it: refusing a sequence further ahead than the
+session's input rate could account for.
+
+**The STOVL mode selector (control 18) is read as a threshold, not a value**:
+any frame at or above 0.5 is STOVL mode and any below is conventional flight,
+and an aeroplane without a lift system ignores it. A STOVL command above her
+cleared airspeed is flown with the fan's doors closed (`sim::apply`), never
+thrown out of the server's step.
+
+**State updates go from the server to a client**, 25 a second, and a `state`
+body from a client is ignored. Their reader (`read_state`, `src/net/state.cpp`)
+refuses a packet cut short or with anything trailing, more than 20 aircraft, a
+controller or condition it does not know, and a NaN or an infinity; held by
+`every_truncation_of_a_state_packet_is_refused`,
+`every_single_byte_change_to_a_state_packet_is_read_or_refused` and
+`a_state_packet_refuses_a_nan_and_an_infinity_in_every_field`. What one says
+is believed: where every aircraft is, is the server's to say.
 
 ## Amplification
 
-**The server replies now, so it amplifies now.** Two replies go to an address
-that has not authenticated: a `REFUSAL` and a `HANDSHAKE_RESPONSE`.
+**The server replies to addresses that have not authenticated, in two ways**:
+a `REFUSAL` and a `HANDSHAKE_RESPONSE`.
 
-The refusal's ratio is small and fixed: a `REFUSAL` is seven bytes, six of
-envelope and one of reason, and the smallest datagram that can provoke one is a
-single byte, refused as `TOO_SHORT`. Seven bytes out for one in is not much of
-a weapon, but it is not nothing when the source address is forged, and **the
-fix this document proposed is still not built**: say nothing at all to a
-datagram too short to be one of ours, and to a datagram whose magic is not
-ours. A sender that got the magic right deserves an answer; a random byte does
-not. Today every random byte gets seven back.
+The refusal's ratio is small and fixed: a `REFUSAL` is seven bytes, and the
+smallest datagram that can provoke one is a single byte, refused as
+`TOO_SHORT`. Seven bytes out for one in is not much of a weapon, but it is not
+nothing when the source address is forged, and **the fix is not built**: say
+nothing at all to a datagram too short to be one of ours, and to one whose
+magic is not ours. A sender that got the magic right deserves an answer; a
+random byte does not.
 
-The handshake's reply is the one that matters. A `HANDSHAKE_RESPONSE` goes to
-whatever address an initiation claimed to come from, before that address has
-proved it can receive anything, and it costs the server an X25519 operation as
-well as the bytes. **Nothing bounds how often**, which is the same gap named
-under `HANDSHAKE_INITIATION` above.
+**A `HANDSHAKE_RESPONSE` is smaller than what provokes it** - 56 bytes, for an
+initiation of 108 at the least - so it does not amplify. It does go to
+whatever address the initiation claimed to come from, before that address has
+proved it can receive anything, and it costs the server X25519 operations as
+well as the bytes. **On a server with a slot free nothing bounds how often**,
+which is the gap named under `HANDSHAKE_INITIATION` above.
 
-Inside a session the only reply is a `pong` to a `ping`, which is nine bytes of
-plaintext for nine, from a peer that has authenticated. It is not an
-amplifier.
+**The opening burst waits for proof.** What a joining client is told -
+`TERRAIN_DATASET`, `SESSION`, `LOBBY`, each station's `WEATHER`,
+`WEATHER_ALOFT` and `RUNWAY_CONDITIONS`, and every `AIRCRAFT` - is many
+datagrams for one handshake, and is the amplifier that would be worth having.
+None of it is sent until something sealed under the session has opened, which
+only a client that received the answer can do; nor are state updates and
+pings. Held by
+`a_replayed_initiation_takes_neither_a_live_players_session_nor_its_aircraft`.
 
-The 1232-byte cap bounds every single reply, so no one datagram can be an
-amplifier beyond it. The risk is in the number of replies, not the size of one,
-which is why `SERVER_FULL` and `BAD_HANDSHAKE` should wait for a completed
-handshake - **and do not** - and why the opening burst of `LOBBY`, `SESSION`,
-`WEATHER`, `WEATHER_ALOFT`, `AIRCRAFT` and `TERRAIN_DATASET` must. That burst
-is the amplifier worth caring about: several datagrams and, in the weather
-alone, 2,182 bytes across two messages at their limits - 1,088 and 1,094,
-measured by `every_message_filled_to_its_limits_fits_in_one_datagram` -
-provoked by one handshake. **It is not built**, and when it is it must never be
-sent to an address that has not proved it can receive at that address.
+Inside a session a `pong` answers a `ping`, the same size, for a peer that has
+authenticated. The 1232-byte cap bounds every single reply.
 
 ## Replay
 
-**There is a replay defence, and it covers only what is sealed.**
-`REQUIREMENTS.md` 6.7's sequence number and replay window are built and wired,
-in `src/net/sealing.cpp` and in the `sealed` arm of the server's `take()`: a
-sealed body carrying a number already opened, or more than 64 behind the newest
-that opened, is refused before the cipher is run.
+**What is sealed has a replay window, and the handshake does not.** A sealed
+body carrying a number already opened, or 64 or more behind the newest that
+opened, is refused before the cipher is run (`SEALED`, above).
 
 **The handshake is covered by memory, not by the cipher, and only from the
 address that sent it.** The server remembers every initiation that has made a
 session by its first 32 bytes, the initiator's ephemeral key, together with
 the address it came from. It drops a copy from **that same address** in
-silence, whether that session is live or gone, and says so on its log
-(`Taken`, in the server's `main.cpp`). It was built for an honest client, not
-an attacker. CI's four-player test counted six players' aircraft because
-copies of the fourth client's initiation, read after its session had been let
-go, were each taken as a new handshake. Each made a session and an aircraft
-that nobody flew (`PROJECT_STATUS.md`, 2026-09-26). Held by
-`a_copy_of_an_initiation_arriving_after_its_session_was_let_go_makes_no_second_player`,
-seen to fail without the check.
+silence once that session is gone, and says so on its log (`Taken`, in the
+server's `main.cpp`); while the session is live, the copy gets the same answer
+again. Held by
+`a_copy_of_an_initiation_arriving_after_its_session_was_let_go_makes_no_second_player`.
 
-**What a replayed or forged initiation can do now:**
+**What a replayed or forged initiation can do:**
 
-- **A captured initiation replayed from the address it came from** is
-  dropped, before any X25519 work.
-- **Replayed from any other address**, spoofed or not, it is answered as it
-  always was. The replayer gets a session it cannot read (which
-  `a_replayed_initiation_makes_a_session_the_replayer_cannot_read` holds). It
-  shares the victim's key's one aircraft and slot rather than getting its own,
-  cannot take them over, since it cannot seal (`HANDSHAKE_INITIATION`
-  above), is sent nothing but its answer, and is let go `--timeout` after it
-  was admitted however often it is resent.
-- **It cannot be used to keep a player out, and it nearly could.** The first
-  version of this dropped a copy from any address. Anybody who saw a player's
-  initiation on the wire could then inject a byte-for-byte copy from a
-  spoofed address to arrive first. It would be taken and remembered, and the
-  player's own initiation and every resend dropped. The player would get no
-  session at all, where before they had one of their own. Found in review of
-  PR #25. Keyed by address as well, the copy takes only its own address.
+- **Replayed from the address it came from**, it is dropped or answered as
+  before, without any X25519 work.
+- **Replayed from any other address**, spoofed or not, it is answered. The
+  replayer gets a session it cannot read
+  (`a_replayed_initiation_makes_a_session_the_replayer_cannot_read`), which
+  shares the key's one aircraft and slot, cannot take them over, is sent
+  nothing but its answer, and is let go `--timeout` after it was admitted
+  however often it is resent.
+- **It is not dropped from every address, on purpose.** Anybody who saw a
+  player's initiation on the wire could then inject a copy from a spoofed
+  address to arrive first, and the player's own would be dropped. Keyed by
+  address as well, the copy takes only its own address.
   `a_copy_of_an_initiation_from_another_address_arriving_first_does_not_keep_its_client_out`
-  builds that race and was watched failing against the first version: the
-  client was admitted once, from the copy's address, and never from its own.
+  builds that race.
 - **A NAT that rebinds the client's port between resends** makes two
   addresses of one client, and each gets a session; they share the key's one
   aircraft. It is not defended. The session the client does not use goes
@@ -906,79 +854,62 @@ seen to fail without the check.
 - **A forged initiation carrying somebody else's ephemeral key** but sealed
   by the forger fails `Responder::answer` without the ephemeral's secret, so
   it is never remembered.
-- **The memory fills without the attacker's own handshakes.** Anybody with
-  one captured initiation can replay it from as many spoofed addresses as
-  they care to write. Each address is a new entry, answered and remembered,
-  and nothing about it needs the victim's secret or a reply that reaches the
-  attacker. The same flood makes at most two sessions for the key at a
-  time, sharing its one aircraft and sent nothing but their answers; see "Resource exhaustion through the reliable layer". The memory holds the
-  newest 16,384 entries, about 3 MiB, and forgets the oldest first.
-  **Forgetting one only brings back the old, harmless behaviour.** A copy
-  from that address is answered again, with a session nobody can read. It
-  never locks anybody out. A restarted server remembers nothing, with the
-  same result. Refusing an old initiation outright would need a timestamp in
-  it, as WireGuard has, and this protocol has none. What would bound the
-  flood is the per-address rate limit that is not built.
-
-A replayed `SEALED` datagram is refused by the replay window. A replayed
-initiation can no longer take a live session away either; see
-`HANDSHAKE_INITIATION` above.
+- **The memory fills without the attacker's own handshakes.** One captured
+  initiation replayed from many spoofed addresses is a new entry for each. The
+  memory holds the newest 16,384, about 3 MiB, and forgets the oldest first.
+  **Forgetting one only means a copy from that address is answered again**,
+  with a session nobody can read; it never locks anybody out. A restarted
+  server remembers nothing, with the same result. Refusing an old initiation
+  outright would need a timestamp in it, as WireGuard has, and this protocol
+  has none. What would bound the flood is the per-address rate limit that is
+  not built.
 
 The reliable layer throws away a message whose number is at or below the last
-one delivered - `number <= delivered_` in `Reliable::received` - and
-`a_reliable_message_that_arrives_twice_is_handed_up_once` holds it. **That is
-duplicate suppression, not a replay defence**, and the difference matters: it
-exists so that retransmission delivers exactly once, it does not reject a
-replayed message carrying a number that has not been delivered yet, and it
-believes whatever datagram it is handed. It is no substitute for the window the
-sealing has, which is in front of it: since 2026-09-25 the server and both
-clients run a `Reliable` inside the sealed body, and what reaches it has
-already opened under the session's keys and passed the replay window.
+one delivered, and `a_reliable_message_that_arrives_twice_is_handed_up_once`
+holds it. **That is duplicate suppression, not a replay defence**: it exists
+so that retransmission delivers exactly once, and it believes whatever
+datagram it is handed. The window is in front of it: the server and both
+clients run their `Reliable` inside the sealed body, and what reaches it has
+already opened under the session's keys. A `CONTROLLER_SWAP` captured from one
+session opens in no other, and its time is not believed anyway.
 
-The message that would hurt is `CONTROLLER_SWAP`, because it carries its own
-effective time: a swap captured from one session and replayed into another
-would arrive with a stale `at_simulation_time_s`, which is a second reason for
-the server to use its own clock rather than the client's.
-
-**The reliable layer no longer believes an acknowledgement it could not have
+**The reliable layer does not believe an acknowledgement it could not have
 earned.** It keeps the highest number it has actually put on the wire and
-ignores anything above that, so the forged `0xFFFFFFFF` that once flushed a
-sender's whole queue now lets go of nothing;
-`an_acknowledgement_of_a_message_that_was_never_sent_is_not_believed` holds it
-and the item is ticked in `docs/COMPLETION_PLAN.md`. **What is still believed
-is a forged acknowledgement of a message that was sent**, because nothing tells
-`Reliable` a forged datagram from a real one. The sealing is what would: a body
-that does not open reaches nothing. But that remains a convention rather than a
-type - nothing stops a caller feeding `Reliable::received` raw socket bytes -
-and since no `Reliable` is wired to a socket at all, the wiring that would make
-it impossible has not been written.
+ignores anything above that, so an acknowledgement of `0xFFFFFFFF` lets go of
+nothing; `an_acknowledgement_of_a_message_that_was_never_sent_is_not_believed`
+holds it. A forged acknowledgement of a message that *was* sent is what the
+sealing stops. That is how the server and the clients are written rather than
+a type: nothing stops a caller feeding `Reliable::received` raw socket bytes.
 
 ## Numbers that are not numbers
 
-**Every message now rejects a NaN and an infinity in every one of its
-floating-point fields**, and the item is ticked in `docs/COMPLETION_PLAN.md`.
-The refusal is in one wrapping reader in `src/net/messages.cpp` that every
-`f64` of every message passes through - a latitude, a microburst's radius and
-duration, every wind and temperature in a `WEATHER_ALOFT`, the session clock
-and the time a controller swap takes effect - so a field added later is checked
-without anyone remembering to, and the message is refused whole rather than
-handed up with a hole in it, which is the behaviour every other rule here
-already has.
+**Every message rejects a NaN and an infinity in every one of its
+floating-point fields.** In `src/net/messages.cpp` the refusal is in one
+wrapping reader that every `f64` passes through, so a field added later is
+checked without anyone remembering to, and the message is refused whole rather
+than handed up with a hole in it.
+`every_floating_point_field_of_every_message_refuses_a_nan_and_an_infinity`
+walks forty such fields, putting both infinities and four NaNs in each, and
+five extreme but real numbers, which must read but where the field has a range
+of its own. An `AIRCRAFT`'s tanks, and the numbers of `LAW_STATE`,
+`GIVEN_STATE` and the state update, have tests of their own, named above.
+`src/net/state.cpp`, which reads all but the tanks, checks each number where it
+reads it.
 
-**What it would have cost is why it was worth its own section.** World
-positions are double precision and Earth-centred, and a NaN entering there
-propagates through the floating origin and the terrain query rather than
-stopping at the field it arrived in; an infinite microburst duration never
-ends; a NaN session clock poisons every comparison made against it.
+World positions are double precision and Earth-centred, and a NaN entering
+there would spread through the floating origin and the terrain query rather
+than stopping at the field it arrived in; a NaN clock poisons every comparison
+made against it.
 
-**What is still not checked is range**, and that split is deliberate: the
-reader refuses what is not a number, and what is a number but absurd - a
-latitude of 1e300, a negative radius, a pressure of zero, a session clock
-before the Big Bang - belongs in the code that knows what each field is for.
-**No such code exists**, because nothing consumes any of these messages yet. So
-the range half is owed before the server accepts anything, not after. The input
-packet cannot carry either kind of nonsense: its controls are 16-bit fractions
-of -1 to 1, not doubles.
+**Range is checked where a range was known, and not everywhere.** A
+`WEATHER`'s station, its times and its blend, every number of a
+`RUNWAY_CONDITIONS`, and an `AIRCRAFT`'s tanks are held to theirs. **Not
+checked**: a microburst's numbers, every number of a `WEATHER_ALOFT`, and the
+`SESSION`'s clock. All of those go from the server to a client, where the most
+they spoil is that client's own prediction. **From a client to the server**,
+the numbers of a `COPILOT_ROUTE` are held by the plan's reader and the
+copilot's checks, the time of a `CONTROLLER_SWAP` is ignored, and the input
+packet cannot carry either kind of nonsense.
 
 ## Ending somebody else's session
 
@@ -1027,107 +958,81 @@ port can send to it, and nothing filters by source. There is no
 **UDP source addresses are forgeable, and nothing here can tell a datagram that
 came from an address from one that claims to.** Noise does not bind a session
 to an address, which is the right answer for a player whose phone hands over
-between networks - but the server as built does the opposite: its connection
-table is keyed by the address's text, so **a session is identified by its
-address and not by its key**. Two consequences, both read straight off
-`take()`: a client that changes address loses its session, because nothing
-moves a connection from one address to another; and its old session sits in the
-table until the timeout sweep takes it, holding the slot. **The rule this
-document asked for - a session identified by its key, its address updated only
-from a datagram that has already authenticated - is not built**, and the table
-it would live in exists now, so there is no longer any excuse of nowhere to put
-it. What the address keying no longer costs is a live session: an initiation at
-an address that has one is answered from what is already there, or dropped.
+between networks - but the server does the opposite: its connection table is
+keyed by the address's text, so **a session is identified by its address and
+not by its key**. A client whose address changes therefore loses its session:
+nothing it sends from the new one opens, and it must join again, by a
+new initiation, which takes its slot and aircraft over from the old session as
+any restart does. **A session identified by its key, its address updated only
+from a datagram that has already authenticated, is not built.**
 
 An unauthenticated datagram costs the server one `recvfrom`, an envelope read,
-and then whatever its type asks for: a `REFUSAL` written and sent, or - if it
-says `01` and a slot is free - an X25519 operation and a handshake answer.
-On a full server an initiation is read at most 32 times a second (double in
-a burst), and past that costs nothing but a refusal. One that is read costs
-one X25519 operation and a refusal for a stranger's key, two for a forged
-claim of a player's, and five, a handshake answer and a `Connection` for a
-player's own key - an honest restart, or a replay of a player's captured
-initiation from a new address (see `HANDSHAKE_INITIATION` above). **Inside a
-session, a client is held to 240 sealed datagrams a second** (with 240 at
-once): one past that has opened - the client's own, so a forger writing its
-address on garbage spends nothing of its budget - and is dropped unread, so
-that what a session's flood costs is an AEAD open a datagram, not an input
-applied or a `PONG` sent. A goodbye is never dropped for it. 240 is eight
-times this project's clients' input rate of 30 a second, room for their
-knocks and acknowledgements. **There is no rate limit before a session**,
-and the loop sleeps for two
-milliseconds only when nothing was waiting, so a sustained flood keeps a core
-busy for as long as it lasts. That is the honest cost, and it is no longer the
-floor this document once described: **the server does asymmetric work for a
-stranger on every initiation it can find a slot for.**
+and then whatever its type asks for: a `REFUSAL` written and sent; a check of
+the replay window and, past it, one AEAD open that fails, for a `SEALED` one
+written with a player's address; or, if it says `01`, the X25519 operations
+counted under `HANDSHAKE_INITIATION` above - and, for an initiation that
+completes at a server with a slot free, an aircraft loaded. **There is no rate
+limit before a session**, so a sustained flood keeps a core busy for as long
+as it lasts. At most 512 datagrams are read between one look at the
+simulation's steps and the next.
+
+**Inside a session, a client is held to 240 sealed datagrams a second** (with
+240 at once). One past that is opened first - so that a forger writing its
+address on garbage spends nothing of its budget - and dropped unread, so that
+what a session's flood costs is an AEAD open a datagram, not an input applied
+or a `PONG` sent. A goodbye is never dropped for it. 240 is eight times this
+project's clients' input rate of 30 a second, room for their knocks and
+acknowledgements. Held by the tests of the rates named above.
 
 ## Resource exhaustion through the reliable layer
 
-**The queues are bounded; the number of peers is what is not.**
+**The queues are bounded, and so is the number of peers that have one.**
 
 `Reliable::send` refuses once `most_waiting` (4,096) messages are waiting to
-be acknowledged, which bounds the sender's own queue - that is the local
-caller's problem, not an attacker's, and
-`a_reliable_sender_refuses_once_too_many_are_waiting` holds it. At most
-4,096 bodies of at most 1,193 bytes is about 4.7 MiB a peer at worst; a
-join's weather, the most a server queues at once, is a few hundred. Only
-`most_in_flight` (256) of them are on the wire at once, so a peer that
-withholds its acknowledgements gets those 256 repeated and nothing more.
+be acknowledged, and
+`a_reliable_sender_refuses_once_too_many_are_waiting` holds it. At most 4,096
+bodies of at most 1,193 bytes is about 4.7 MiB a peer at worst, for one that
+never acknowledges; a join's weather, the most a server queues at once, is a
+few hundred. Only `most_in_flight` (256) of them are on the wire at once, so a
+peer that withholds its acknowledgements gets those 256 repeated every quarter
+of a second and nothing more.
 
-The receiving side is the one an attacker touches. A peer that sends messages
+The receiving side is the one a client touches. A peer that sends messages
 2 upwards while withholding message 1 makes the receiver hold them:
 `Reliable::received` keeps at most `most_held_back` (256) out-of-order bodies
-and drops the rest, because an endpoint stuck behind one missing message has
-no reason to hold an unbounded number behind it. Each body is bounded by
-`most_message_bytes`, so at most 1193 bytes, which puts the worst case at
-roughly 298 KiB per peer - 256 times 1193 bytes - before the map's own
-overhead.
+and drops the rest. Each is bounded by the datagram it came in, so at most
+1,193 bytes, which puts the worst case at roughly 298 KiB per peer before the
+map's own overhead.
 
 **With at most four players, that is about 1.2 MiB, and the four is the real
 defence.** It comes from `Slots`: `admit` returns nothing once `full()`, and
 `players_allowed` is held to 1 to `most_slots` twice over, by `wrong_with()`
 in the server's argument parsing and again by `std::clamp` in the `Slots`
-constructor. A `Reliable` must therefore be created only for a peer that has
-completed a handshake and been given a slot - never one per address that has
-sent a datagram. **The server's `Connection` follows half of that rule.** It is
-made in the `handshake_initiation` arm only after `Responder::answer` succeeds
-and `Slots::admit` returns a slot, so a datagram that is not a completed
-initiation makes no entry. **But it is made per address, not per key.**
-`Slots::admit` hands a key already in the session the slot it already has,
-and every session on a key shares the key's one aircraft. So one key's
-handshakes from many addresses make one entry per address, each with its own
-pair of cipher states and its own X25519 work. One *captured* initiation
-still does this: a copy is dropped only from the address that first sent it,
-and from every other address it is answered (see "Replay" for why it must
-be), on a full server as on one with a slot free, since a copy of a player's
-initiation carries a player's key, which a full server reads on (see
-`HANDSHAKE_INITIATION` above). **The entries are bounded, per key**: at most
-two unproven sessions on a key are kept, the oldest let go for a newer, and
-the first to prove itself lets every other on the key go. So the server holds
-at most about players x (1 proven + 2 unproven) entries - twelve at four
-players - whatever the flood rate. The cost of that cap: two replays from new
-addresses arriving during an honest restart's unproven round trip can evict
-it, and that player waits out the timeout - the same as a flood spending a
-full server's budget. **No
-`Reliable` follows the rule either, because no `Reliable` exists in the server
-at all.** Getting that wrong when it is wired is how a bounded per-peer cost
-becomes an unbounded one.
+constructor. A `Connection`, and the `Reliable` in it, is made only after
+`Responder::answer` succeeds and `Slots::admit` returns a slot - never for an
+address that has only sent a datagram - and nothing reaches its `Reliable`
+before something sealed has opened.
 
-**`--timeout` is wired; retransmission still gives up on nothing.** A client
+**The entries are per address, and bounded per key.** One key's handshakes
+from many addresses make one entry each, with its own pair of cipher states
+and its own X25519 work, and one *captured* initiation replayed from many
+addresses does the same, on a full server as on one with a slot free (see
+"Replay" for why it must be answered). But at most two unproven sessions on a
+key are kept, the oldest let go for a newer, and the first to prove itself
+lets every other on the key go. So the server holds at most players x (1
+proven + 2 unproven) entries - twelve at four players - whatever the flood
+rate. The cost of that cap is a restart pushed out by replays, described under
+`HANDSHAKE_INITIATION` above.
+
+**A peer that goes quiet is let go; a message is never given up on.** A client
 the server has not heard from for longer than `--timeout` (default 10 seconds)
-is let go each time round the loop and its slot released, and the server knocks
-on every connection once a second so that a client which is there answers and
-stays. `a_server_lets_go_a_client_it_has_not_heard_from_for_its_timeout` runs a
-real server and a real client to hold it. The reliable layer is the part that
-gives
-up on nothing - an unacknowledged message is retransmitted every 0.25 seconds
-for ever - and it is unwired, so nothing retransmits anything today. Three
-smaller gaps, none exploitable today: message numbers are `u32` with no wrap
-handling, which a session would have to send four billion reliable messages to
-reach; and `Reliable` has no notion of a peer, so everything above is
-per-instance, not per-address. **The timeout sweep no longer strands a slot**:
-one session per address means no key is displaced, and a key is released only
-when no other connection is on it.
+is let go each time round the loop, its queues with it and its slot released
+when no other session is on its key, and the server knocks on every proven
+connection once a second so that a client which is there answers and stays
+(`a_server_lets_go_a_client_it_has_not_heard_from_for_its_timeout`). Within a
+session an unacknowledged message is repeated every 0.25 seconds until the
+session ends. Message numbers are `u32` with no wrap handling, which a session
+would have to send four billion reliable messages to reach.
 
 ## A client claiming a slot, or a player count
 
@@ -1136,19 +1041,19 @@ works out a player's slot as the rank of their key among the keys present, so
 connecting the same three people in any of the six orders gives each the same
 slot - `slots_are_the_same_whatever_order_the_players_connect_in` and
 `a_players_slot_is_their_keys_rank_among_those_in_the_session` hold it. There
-is no message in which a client asks for a slot. **A client names an aircraft
-in `CONTROLLER_SWAP`**, and the server honours it only for the aircraft the
-sender's `Connection` flies (above).
+is no message in which a client asks for a slot. A client names an aircraft in
+`CONTROLLER_SWAP`, `COPILOT_ROUTE` and `ASK_LESSON`, and the server honours it
+only for the aircraft the sender's `Connection` flies, or for a take-over of
+one the AI flies (above).
 
 A player count cannot be claimed either: `players_allowed` is the server's
 `--players`, refused outside 1 to 4 before the server starts
 (`a_session_is_never_fewer_than_one_player_or_more_than_four`) and clamped
 again in the `Slots` constructor. The fifth player is refused because
-`admit` returns nothing when the session is full, which is what the
-`SERVER_FULL` reason exists for -
-`a_session_is_full_at_its_player_count_and_the_next_is_refused` holds the rule,
-and the server does now send that refusal - in the clear, to an address that
-has not authenticated, which is the leak named under `REFUSAL` above.
+`admit` returns nothing when the session is full -
+`a_session_is_full_at_its_player_count_and_the_next_is_refused` holds the rule
+- and is told `SERVER_FULL` in the clear, which is the leak named under
+`REFUSAL` above.
 
 In the other direction, the `LOBBY` reader refusing a `players_allowed`
 outside 1 to `most_slots` is what stops a hostile server telling a client it
@@ -1157,42 +1062,56 @@ is in a session of 200.
 **What is not defended: one person, four keys, every slot.** Identity is a key,
 and nothing counts keys per person, per address or per anything. A private
 server's answer is not to give the key out; a public server would need an
-allowlist, and there is no plan for one. **It costs four addresses now, not
-one.** An address with a session gets no second one, so four keys from one
-address take one slot and wait out the timeout for the next; four slots wants
-four sockets, which is four processes or one program written to do it. That
-raises the price and does not defend it.
+allowlist, and there is no plan for one. An address with a session gets no
+second one, so four slots want four addresses. That raises the price and does
+not defend it.
 
 ## A wrong or malicious terrain dataset
 
-**The hash in `TERRAIN_DATASET` defends agreement, not safety, and the check
-it is for is not built.** Its purpose is that the server and every client's
-prediction agree where the ground is: collision terrain is always the open DEM
-at a pinned version and hash, never the visual mesh, so a client predicting
-against a different dataset would drift from the server for a reason no
-measurement would explain. A client that uses the wrong dataset is the failure
-this message exists to prevent, and a 32-byte SHA-256 checked before the
-dataset is used is what prevents it. Nothing consumes the message yet, so
-nothing checks the hash yet.
+**The hash in `TERRAIN_DATASET` defends agreement, not safety.** Its purpose is
+that the server and every client's prediction agree where the ground is:
+collision terrain is always the open DEM at a pinned version and hash, never
+the visual mesh, so a client predicting against a different dataset would
+drift from the server for a reason no measurement would explain. **Built**:
+each client compares the server's hash with the one it makes of its own data,
+and one on other ground says so and leaves; held by
+`a_client_told_the_servers_collision_ground_refuses_other_ground_and_leaves`.
+It never fetches what a server names, so there is nothing a server can make a
+client download with it.
 
-**A matching hash proves the dataset is the one the server meant. It does not
-prove the dataset is harmless.** The bytes still go through a GeoTIFF decoder,
-and that decoder is the attack surface - a larger one than anything in
-`src/net/`, because it is a real file format. "Every network parser fuzzed
-under sanitizers" is done: eleven parsers against eighteen seeds, each seed
-whole, cut to every length and changed a byte at a time, under the sanitizers
-this build already compiles with. **Three readers that take bytes off the wire
-are not among the eleven**: `Responder::answer`, `Unsealer::open` and the
-terrain decoder. The first two are walked by their own tests against every
-single-byte change and every truncation, which is most of what the corpus would
-do to them. The terrain decoder has nothing of the kind, and it is the one that
-most needs it.
+**What the hash covers is what decides the ground**: the list of which tiles
+exist, the runway strips, and the number of the rules the ground is made by
+(`docs/TRANSPORT.md`). It does not cover the tiles' own bytes. Those each
+machine fetches for itself from the open DEM's buckets, and one that arrives
+damaged is refused and not kept
+(`a_dem_tile_that_arrives_damaged_missing_or_not_at_all_is_refused_and_not_kept`);
+what is not defended is the bucket itself serving something else.
 
-**And the name is not a name yet.** `TerrainDataset::name` and `version` are
-checked for length (`most_name_bytes`) and nothing else, so a name containing
-a path separator or a parent reference reads cleanly. Whatever turns either
-into a file path, a cache key or a URL must treat it as hostile: look it up in
-a list of datasets this build knows, rather than joining it to a directory.
+**The name and the version are for a person.** They are checked for length
+(`most_name_bytes`) and nothing else, so one containing a path separator or a
+parent reference reads cleanly; neither is turned into a file path, a cache
+key or a URL, and neither may be. Only the hash is compared.
+
+**A tile goes through a GeoTIFF decoder, and that decoder is an attack
+surface** larger than anything in `src/net/`, because it is a real file format.
+It refuses by name what it does not read
+(`a_geotiff_the_reader_does_not_take_is_refused_saying_why`), and the
+decompression under it refuses a stream cut short at any length or one that
+would grow past its limit (`a_stream_cut_short_at_any_length_is_refused`,
+`a_stream_that_would_decompress_past_its_limit_is_refused`). **It is not
+fuzzed**: nothing changes a tile a byte at a time and reads it.
+
+**What is fuzzed, under the sanitizers of the sanitized debug builds**: seventeen
+parsers against twenty-three seeds, each seed whole, cut to every length,
+changed a byte at a time and mutated at random from a fixed start
+(`the_seed_corpus_goes_through_every_network_parser_under_sanitizers`). **Not
+among the seventeen**: `Responder::answer` and `Unsealer::open`, which their
+own tests walk through every single-byte change; the readers of
+`COPILOT_ROUTE`, `ASK_LESSON`, `LESSON`, `TAKE_OVER_REFUSED`,
+`LEARNT_LANDING_REFUSED`, `TRAFFIC_INSTRUCTION`, `RUNWAY_CONDITIONS` and
+`LAW_STATE`, which the tests of every message walk through every truncation
+and every single-byte change of a good one; the two short ones that take the
+layout and the copy's number off an initiation; and the terrain decoder.
 
 ## Where the weather is asked
 
@@ -1228,111 +1147,36 @@ What it cannot defend: the bucket, or whoever stood in for it over a broken
 TLS chain, choosing the buildings - shapes and heights, drawn and never
 flown into. Nothing of the archive reaches the simulation.
 
-## What writing this document found
-
-Writing it found six disagreements between the code and the documents, which is
-the point of writing it. **All six are now fixed**, and are described above as
-the code now stands:
-
-- a `WEATHER` at its limits was 5,419 bytes against a 1,218-byte budget, so a
-  full one could never have been sent at all; it is now two messages that fit,
-  and a test fills every message to its limits and holds it to the datagram;
-- the turbulence severity byte was free to carry anything when the flag
-  before it said there was none, and is now held to `00`;
-- a slot index was a raw byte with no range check in `LOBBY`, `AIRCRAFT` and
-  `CONTROLLER_SWAP`, and 4 or more is now refused in `LOBBY`; `AIRCRAFT` and
-  `CONTROLLER_SWAP` have since named an aircraft's number instead, any byte,
-  checked by the server against what the sender flies;
-- the server's receive buffer was 1500 bytes where a datagram is 1232, and is
-  now `platform::largest_datagram`;
-- the reliable layer believed any acknowledgement it was told, and now ignores
-  one above the highest number it has actually put on the wire;
-- no message rejected a NaN or an infinity in an `f64`, and all nineteen
-  floating-point fields now do.
-
-The last two were items at the bottom of `docs/COMPLETION_PLAN.md` and are
-ticked there.
-
-A seventh, found re-reading after the fix, was that three places still said
-there were six reliable messages where there are seven - the six the plan item
-names are six *things*, and the weather is two of them. That prose was
-corrected the same day.
-
-**Reading this document again against the server that now exists** found four
-more, described above where each belongs:
-
-- **a `HANDSHAKE_INITIATION` at an address that already had a session replaced
-  that session's keys**, so a replayed initiation was a denial of service
-  against an established peer, and an honest client's own retransmission could
-  leave the two ends holding different keys. **Fixed the day it was found**: an
-  address with a session gets the same answer for the same initiation and
-  nothing at all for a different one, held by
-  `a_repeated_handshake_initiation_does_not_take_a_live_session_away`, which
-  was watched failing against the code as it was;
-- **the key a replaced connection held was never released from `Slots`**, so
-  four handshakes from one address filled a four-player server and left it full
-  until the process restarted. **Fixed with the above**, and the sweep now
-  releases a key only when no connection is left on it;
-- **the connection table is keyed by address rather than by key**, so one
-  captured initiation replayed from many spoofed addresses makes an entry and
-  X25519 work apiece - on a full server too, since 2026-10-02, at most 32
-  reads a second there. Capped since at two unproven entries per key, the
-  oldest let go for a newer; two replays during an honest restart's unproven
-  round trip can evict it, as exhausting a full server's budget can;
-- **`SERVER_FULL` and `BAD_HANDSHAKE` are sent to senders that have not
-  authenticated**, which is what this document says they must not be. Recorded
-  nowhere.
-
-**Nothing else in this document is known to disagree with the code today.**
-That is a statement about a document that changes no code, so it is only as
-good as the next reading of it.
-
 ## The order of the work
 
-Each of these belongs to the Phase 6 transport item or to a Phase 7 item in
-`docs/COMPLETION_PLAN.md`, except the four this document found and named
-above, which belong to no item yet. The order is the order in which each
-defence becomes possible, not a wish list.
+**Done**, and described above with what holds each: the handshake and the
+sealing; the table of connections, a `Connection` and its `Reliable` made only
+for a key that has completed a handshake and been given a slot; `--timeout`;
+the replay window; a NaN or an infinity refused in every floating-point field;
+a server acting on a client's four requests and on nothing else; a session's
+rates; a full server's budget of initiations; and the terrain dataset's hash
+compared by every client.
 
-**Done**, and described above with what holds each:
+**Left**, in the order the work should take it. None of these is an item in
+`docs/COMPLETION_PLAN.md` yet:
 
-1. **The handshake and the sealing**, with libsodium. Both are built, wired and
-   run on every datagram. **The cost of an unauthenticated
-   `HANDSHAKE_INITIATION` was not designed at the same time**, which this
-   document said it must be; item 7 below is the debt that left.
-2. **The peer table**, so that a `Connection` exists only for a key that has
-   completed a handshake and been given a slot by `Slots`. Done for
-   `Connection`; **no `Reliable` is created for anybody yet**, so the half of
-   this rule that names `Reliable` is untested by anything real.
-3. **`--timeout` wired**, so a silent peer is let go and its slot returned.
-4. **The replay window**, per `REQUIREMENTS.md` 6.7, in the sealing and below
-   where the reliable layer will be.
-5. **A NaN or an infinity refused in every floating-point field.**
+1. **A cookie reply or a per-address handshake budget**, so that a flood of
+   initiations to a server with a slot free is bounded as it is to a full one.
+2. **No refusal sent to an address that has not authenticated**, or none to a
+   datagram that is not ours: `SERVER_FULL` and `BAD_HANDSHAKE` before a
+   handshake has completed, and seven bytes for every random one.
+3. **A first join that reads on** past an answer that does not open and a
+   refusal from an address that is not the server's, until the real answer
+   comes or the time runs out.
+4. **An input sequence far ahead of the server's refused.**
+5. **A session identified by its key rather than its address**, so that a
+   client that changes address keeps its session instead of joining again.
+6. **A `LOBBY` row whose index is not its position refused**, and the numbers
+   of a microburst and a `WEATHER_ALOFT` held to a range.
+7. **Fuzzing what the corpus misses**, the terrain decoder first.
 
-**Left**, in the order the work should take them:
-
-6. **A session identified by its key rather than its address**, so that a
-   client that changes address keeps its session instead of leaving one behind
-   to time out. Taking a live session away and stranding a slot were the sharp
-   ends of this and are fixed; what is left is the smaller, honest case.
-7. **A cookie reply or a per-address handshake budget**, and no refusal sent to
-   an address that has not authenticated.
-8. **Direction, on every message.** Done 2026-09-25: the server acts on a
-   client's `CONTROLLER_SWAP` and `WATCH` and on nothing else.
-9. **A rate limit on `CONTROLLER_SWAP` and `WATCH`.** The sender's own
-   aircraft is checked and the server's clock used (2026-09-25); done
-   2026-10-06: eight requests a second.
-10. **Input ranges and rates.** The range is the wire format's already, and
-    the rate is held (240 sealed datagrams a second, 2026-10-06); what is
-    owed is refusing a sequence far ahead of the server's.
-11. **The terrain dataset hash checked before use**, and the dataset name
-    looked up rather than joined to a path.
-12. **Fuzzing the three readers the corpus misses** - the handshake, the
-    sealing and the terrain decoder - under sanitizers, in CI.
-
-The truthful summary of this project's network security is no longer the
-sentence this document used to end on. It is this: **the server authenticates
-every peer it admits, seals both directions and refuses a replay - and one
-unauthenticated datagram can still take an admitted peer's session away and
-keep their slot.** Nothing a client sends reaches an aircraft, which is the
-only reason that is not yet a way to spoil somebody's flight.
+The truthful summary of this project's network security is this: **the server
+authenticates the key of every peer it admits, seals both directions, refuses
+a replay, and lets a client fly its own aircraft and nobody else's. What it
+does not do is bound what a stranger can make it do before that** - and a
+server with a slot free is where that costs most.

@@ -28,6 +28,7 @@ const std::map<std::string, Control>& control_names() {
         {"right_brake", Control::right_brake},
         {"brakes", Control::brakes},
         {"speedbrake", Control::speedbrake},
+        {"gear", Control::gear},
         {"stovl", Control::stovl},
         {"reverse", Control::reverse}};
     return names;
@@ -59,6 +60,7 @@ std::vector<double*> fields(Control c, sim::Controls& controls) {
     case Control::right_brake: return {&controls.right_brake};
     case Control::brakes: return {&controls.left_brake, &controls.right_brake};
     case Control::speedbrake: return {&controls.speedbrake};
+    case Control::gear: return {&controls.gear};
     case Control::stovl: return {&controls.stovl};
     case Control::reverse: return {&controls.reverse};
     }
@@ -347,6 +349,7 @@ const std::vector<KeyboardBinding>& keyboard_bindings() {
         {Control::reverse, Mode::lever, SDL_SCANCODE_BACKSLASH, SDL_SCANCODE_SLASH,
          "BACKSLASH", "/"},
         {Control::flaps, Mode::step, SDL_SCANCODE_R, SDL_SCANCODE_F, "R", "F"},
+        {Control::gear, Mode::toggle, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_G, "", "G"},
         {Control::brakes, Mode::hold, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_B, "", "B"},
         {Control::stovl, Mode::select, SDL_SCANCODE_N, SDL_SCANCODE_H, "N", "H"},
     };
@@ -443,13 +446,14 @@ std::vector<std::string> controls_help(const std::vector<Binding>& bindings) {
         lines.push_back(" " + padded(key.name, 28) + key.does);
     }
     for (const KeyboardBinding& k : keyboard_bindings()) {
-        const std::string keys = k.mode == Mode::hold
+        const std::string keys = k.mode == Mode::hold || k.mode == Mode::toggle
                                      ? std::string(k.more_name)
                                      : std::string(k.less_name) + " " + k.more_name;
         lines.push_back(" " + padded(keys, 28) + help_name(k.control) +
                         (k.mode == Mode::hold     ? " HELD"
                          : k.mode == Mode::step   ? " A NOTCH A PRESS"
                          : k.mode == Mode::select ? " OFF, ON"
+                         : k.mode == Mode::toggle ? " DOWN OR UP"
                                                   : ""));
     }
     for (const DeviceKind device : {DeviceKind::flight_stick, DeviceKind::throttle}) {
@@ -532,6 +536,17 @@ void KeyboardControls::apply(sim::Controls& controls, double seconds,
                 *f = down(k.more) ? 1.0 : down(k.less) ? 0.0 : *f;
             }
             break;
+        case Mode::toggle: {
+            // To the other end on the key going down, and not while held.
+            const bool now = down(k.more);
+            if (now && !gear_) {
+                for (double* f : moved) {
+                    *f = *f >= 0.5 ? 0.0 : 1.0;
+                }
+            }
+            gear_ = now;
+            break;
+        }
         case Mode::hold:
             if (down(k.more) || brakes_) {
                 for (double* f : moved) {
