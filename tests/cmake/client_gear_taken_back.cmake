@@ -74,8 +74,8 @@ foreach(_again 0 1)
         COMMAND "${IMPAIR}" ${_relay} "127.0.0.1:${PORT}" --delay 0 --jitter 0 --loss 0
                 --seed 1 --until-input-ends --seconds 600
         COMMAND "${CLIENT}" ${_plain} --server 127.0.0.1 ${_relay} --server-key "${_key}"
-                --after-ready "${_ready}" --hand-over-after 2 --press-after 6 G
-                --take-back-after 9 ${_later}
+                --after-ready "${_ready}" --press-after 2 A --press-after 6 G
+                --press-after 9 A ${_later}
                 --shot-at 2160 --shot "${WORK}/server-${_again}.bmp"
         RESULTS_VARIABLE _rcs OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     port_listened("${_out}" "${_err}")
@@ -84,6 +84,14 @@ foreach(_again 0 1)
     if(NOT _first_rc EQUAL 0 OR NOT _last_rc EQUAL 0)
         message(FATAL_ERROR "the server exited ${_first_rc} and the client ${_last_rc}:\n"
                             "${_out}\n${_err}")
+    endif()
+    # **The situation built, or the test says not**: every press on one clock,
+    # and G once the AI had her. Handed over on the client's ticks and G
+    # pressed on the session's clock, a slow client pressed G first, and put
+    # the gear down itself (CI run 53268202888, Windows debug).
+    if(NOT _out MATCHES "the server says the AI has aircraft 0\n.*pressed G, [^\n]*\n.*asked for aircraft 0 to be handed to its pilot\n.*the server says the pilot has aircraft 0\n")
+        message(FATAL_ERROR "G was not pressed while the AI flew her, and then she taken "
+                            "back:\n${_out}\n${_err}")
     endif()
     if(_again)
         set(_gear "DOWN")
