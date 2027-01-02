@@ -38,22 +38,28 @@ account. Every picture on this page is a real frame written by the client's
 It is deliberately **not** a scored or competitive game: no leaderboards, no
 replays that prove a result, no deterministic simulation.
 
-> **Status, 2027-01-02.** **507 of the 522 items** of the
-> [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a named
-> verification: Phases 0 to 11 whole, and the rest nearly. Of the 15 left,
-> none is in Phase 15 ([what is coming](#whats-coming)): two
-> are postponed for want of an Apple
-> account and public hosting, six are tests moved to the nightly run, each
-> waiting out its seven clean nights, and seven wait on a week or a month of
-> clean CI runs. The biggest gaps,
-> named first: **the F-35B's approach is the F-35A's**, her lift fitted to an
-> accident report's figure; **the Cessna 172, 182 and Cub fall short of their
-> handbooks' ceilings**, and the F-15C stalls at 110 knots against her
-> manual's 100; **nothing stops you flying into an AI aircraft**; at speed
-> the ground can arrive late ahead of you; and **no public server is
-> running**.
-> [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) is the single source of
-> truth.
+## Download
+
+**[Get the latest release](https://github.com/GavinMGlynn/glideslope/releases/latest)**
+for Windows, Linux or an Apple-silicon Mac. Unpack it and run `glideslope`:
+nothing is installed, and no account is needed. The
+**[player's guide](docs/GUIDE.md)** has the first ten minutes and every
+control. The downloads are not signed, so Windows and macOS may warn you; what
+each says is in [`docs/RELEASES.md`](docs/RELEASES.md).
+
+> **Status, 2027-01-02.** 1.0.0 is the first release. **508 of the 523 items**
+> of the [completion plan](docs/COMPLETION_PLAN.md) are ticked, each against a
+> named verification. Of the 15 left, two are postponed for want of an Apple
+> account and public hosting, and the rest wait on clean nightly or CI runs.
+> The biggest gaps, named first: **the F-35B's approach is the F-35A's**, her
+> lift fitted to an accident report's figure; **the Cessna 172, 182 and Cub
+> fall short of their handbooks' ceilings**, and the F-15C stalls at 110 knots
+> against her manual's 100; **nothing stops you flying into an AI aircraft**;
+> at speed the ground can arrive late ahead of you; on Windows the game can
+> crash as it closes; and **no public server is running**.
+> The [release notes](docs/releases/1.0.0.md#what-it-does-not-do-yet) list the
+> rest, and [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) is the single
+> source of truth.
 
 ---
 
@@ -120,7 +126,7 @@ progress** means much of it runs and the missing part is named.
 | Feature | State |
 |---|---|
 | Checklists for every aircraft, ticking themselves | **Done** |
-| Lessons - take-off, circuit, climbs, turns, stalls, landing - for each of seven classes, with a debrief | In progress - 42 lessons fly, a player flies them herself; the Learjet's take-off lesson cannot catch an early rotation |
+| Lessons - take-off, circuit, climbs, turns, stalls, landing - for each of seven classes, with a debrief | In progress - 42 lessons fly, a player flies them herself; the Learjet's take-off lesson cannot catch an early rotation, and now and then a turns lesson flown well is debriefed to hold the bank steadier |
 | An instructor who demonstrates, then hands over | In progress - some stall demonstrations lose more height than the lesson allows |
 | A flying boat taught on a lake among hills | In progress - refused, and told why, where no lane is clear of the hills: 15% of the places sampled on 54 such lakes, and everywhere on seven narrow ones, Como among them |
 
@@ -162,16 +168,14 @@ progress** means much of it runs and the missing part is named.
 
 ## What's coming
 
-Phase 15 is done; a first release is next.
+Nothing below has a date.
 
-- **Release 1.0.0** - the four downloads (a Linux tarball and AppImage, a
-  Windows zip, a macOS tarball) with their SHA-256 sums, on a GitHub release.
-  Until then the packages are built and run by every pull request and kept
-  as workflow artifacts ([`docs/RELEASES.md`](docs/RELEASES.md)).
-- **After that**: the tests moved to the nightly run come back to pull
-  requests once each has seven clean nights; and, postponed until there is
-  an Apple account and hosting for them, a signed and notarised Mac download
-  and a public server anyone can join.
+- **Tests coming back.** Tests moved to the nightly run return to pull
+  requests once each has seven clean nights.
+- **Postponed**, until there is an Apple account and hosting for them: a signed
+  and notarised Mac download, and a public server anyone can join.
+- **The gaps above**, and whatever
+  [issues](https://github.com/GavinMGlynn/glideslope/issues) turn up.
 
 ---
 
@@ -187,7 +191,7 @@ licence checked, but the Learjet's, from Sketchfab.
 | Piper J-3 Cub | Light aircraft | The slowest in the hangar; the AI lands her three-point; a learnt landing |
 | Cessna 172P Skyhawk | Light aircraft | The reference aircraft: its rated 160 hp, eleven handbook figures, the selftest, and the first landing learnt by reinforcement learning |
 | Piper PA-28-180 Cherokee | Light aircraft | Flies to its handbook; a learnt landing |
-| Cessna 182S Skylane | Light aircraft | Flies to its handbook; a learnt landing from every corner of its gate in nine winds |
+| Cessna 182S Skylane | Light aircraft | Flies to its handbook but for its ceiling, which it falls short of; a learnt landing from every corner of its gate in nine winds |
 | Short S.23 Empire | Flying boat | Takes off from and alights on the sea and lakes, in gusts without skipping; held to *Flight*'s figures of 1936 |
 | de Havilland Mosquito FB Mk VI | Second World War | Written here from its 1943-44 A&AEE trials and Pilot's Notes; fourteen figures |
 | Gates Learjet 35A | Business jet | Written here from its flight manual and NASA's Learjet 23 measurements; drawn from a CC BY model |
@@ -267,19 +271,18 @@ flowchart LR
 
 ## The scale of it
 
-Figures taken from the repository on **2027-01-01**, at the change that
-landed the buildings, the recorded sounds and the kept connections (#608).
+Figures taken from the repository on **2027-01-02**, as 1.0.0 was made ready.
 The first commit was on 2026-09-17.
 
 | | |
 |---|---|
-| Commits | **2,165** (`git rev-list --count HEAD`) |
-| Pull requests merged | **453** (`gh pr list --state merged`) |
-| First-party code | **~284,500 lines**: `src/` 102,400, `tests/` 160,800, `tools/` 21,300 (`wc -l` of tracked files; `ext/` excluded) |
-| Tests | **2,583** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
-| Completion plan | **507 of 522** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
+| Commits | **2,175** (`git rev-list --count HEAD`) |
+| Pull requests merged | **456** (`gh pr list --state merged`) |
+| First-party code | **~286,200 lines**: `src/` 102,800, `tests/` 162,000, `tools/` 21,400 (`wc -l` of tracked files; `ext/` excluded) |
+| Tests | **2,587** registered with ctest on Linux debug: unit tests and scripted end-to-end scenarios - rendered frames read back, servers and clients in separate processes, packages unpacked and run in stock containers |
+| Completion plan | **508 of 523** items ticked, in 23 phases (`docs/COMPLETION_PLAN.md`) |
 | CI, on every pull request | Ubuntu (debug, release), Rocky Linux 9, macOS 15 (debug, release), Windows (MSVC debug and release, clang-cl) - plus cross-platform flight agreement, the server's container image, and the packages run in stock containers. A nightly run repeats the multi-process tests and sweeps every aeroplane's landing through gusts |
-| Living documents | ~82,200 lines across `docs/`, one status file for each item landed |
+| Living documents | ~79,800 lines across `docs/`, one status file for each item landed |
 | Aircraft, lessons | 16 aircraft, all drawn; a checklist for each, nine phases of flight; 42 lessons across 7 classes |
 
 Some of the discipline behind those numbers (see [`CLAUDE.md`](CLAUDE.md)):
@@ -292,6 +295,10 @@ prints a state hash that must not move.
 ---
 
 ## Getting started
+
+To play, [download a release](https://github.com/GavinMGlynn/glideslope/releases/latest)
+and follow the [player's guide](docs/GUIDE.md). To build it from source (a
+compiler's and CMake's versions are in [`CONTRIBUTING.md`](CONTRIBUTING.md)):
 
 ```sh
 git clone --recurse-submodules https://github.com/GavinMGlynn/glideslope.git
@@ -334,7 +341,7 @@ and **X** the rudder, **Page Up** and **Page Down** the throttle, **,** and
 **.** the mixture, **[** and **]** the propeller, **;** and **'** the
 speedbrakes (in and out), **/** and **\\** the reverse thrust (raised and
 stowed), **F** and **R** the flaps (down and up a notch, a third at a press),
-and **B** holds the brakes. A joystick or HOTAS works as
+**G** the landing gear (down or up), and **B** holds the brakes. A joystick or HOTAS works as
 `data/input/bindings.txt` says - the flaps are a stick's sixth axis and
 buttons 1 and 2, or a quadrant's fourth lever, buttons 1 and 2 and its hat;
 on a throttle quadrant the speedbrake is the last lever, pulled back to open
@@ -392,8 +399,16 @@ models' recorded answers, so the copilot is tested with no key at all.
 
 ---
 
+## Taking part
+
+Bug reports, fixes and ideas are welcome: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+says how to build, test and send a change. Report a security problem privately,
+as [`SECURITY.md`](SECURITY.md) says.
+
 ## The documents
 
+- [`docs/GUIDE.md`](docs/GUIDE.md) - the player's guide: the first ten minutes,
+  every control, and what to do when something goes wrong.
 - [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) - the design, and every
   decision made about it, closed and open.
 - [`docs/FEATURES.md`](docs/FEATURES.md) - the menu, at the altitude of "what

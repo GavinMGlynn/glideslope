@@ -649,6 +649,65 @@ GLIDESLOPE_TEST(the_keyboard_sets_the_flaps_a_notch_a_press_to_exactly_full_and_
     check(kinds == 2, "both kinds of device were looked at");
 }
 
+// **The landing gear from the keyboard**: G puts the lever down where it is
+// up and up where it is down, at a press; held, it is one press. Pressed in
+// the air in every aeroplane whose gear retracts, her wheels themselves go
+// down and lock, and come up again at the next press; the others ignore it.
+// Until 2027-01-02 no key moved it, and a player begun in the air with her
+// wheels up could not put them down.
+GLIDESLOPE_TEST(the_keyboard_puts_every_retractable_gear_down_and_up_again_with_g) {
+    std::size_t retract = 0;
+    std::size_t fixed = 0;
+    for (const auto& entry : glideslope::sim::read_catalogue(data())) {
+        glideslope::sim::Aircraft aircraft(data() / "jsbsim", entry.model);
+        glideslope::sim::InitialConditions ic;
+        ic.latitude_deg = -33.9;
+        ic.longitude_deg = 151.2;
+        ic.altitude_ft = 8000.0;
+        ic.airspeed_kts = entry.start_airspeed_kts;
+        ic.engine_running = true;
+        ic.gear = 0.0;
+        aircraft.initialize(ic);
+        if (!aircraft.gear_retracts()) {
+            ++fixed;
+            continue;
+        }
+        KeyboardControls keyboard;
+        Controls c;
+        c.throttle = entry.start_throttle;
+        c.gear = 0.0;
+        Keys keys;
+        // Held for half a second, then let go and flown on hands off for
+        // twenty seconds in all, longer than any of them takes.
+        const auto press = [&] {
+            keys.down(SDL_SCANCODE_G);
+            for (int i = 0; i < 20 * steps_per_second; ++i) {
+                if (i == steps_per_second / 2) {
+                    keys.up(SDL_SCANCODE_G);
+                }
+                keyboard.apply(c, 1.0 / steps_per_second, keys.held, key_count);
+                aircraft.set_controls(c);
+                aircraft.step();
+            }
+            check(aircraft.property("gear/wow") < 0.5, entry.id + " is still in the air");
+            return aircraft.property("gear/gear-pos-norm");
+        };
+        const double down = press();
+        check(c.gear == 1.0 && down > 0.999,
+              entry.id + ": G puts her wheels down: lever " + std::to_string(c.gear) +
+                  ", wheels " + std::to_string(down));
+        const double up = press();
+        check(c.gear == 0.0 && up < 0.001,
+              entry.id + ": G again brings them up: lever " + std::to_string(c.gear) +
+                  ", wheels " + std::to_string(up));
+        ++retract;
+    }
+    std::printf("  %zu aeroplanes' gear put down and up, %zu with none to move\n", retract, fixed);
+    check(retract == 11 && fixed == 5,
+          "eleven retract and five do not: " + std::to_string(retract) + " and " +
+              std::to_string(fixed));
+}
+
 // **The STOVL mode selector from the keyboard**: H selects STOVL mode and N
 // conventional flight, each at a press and left where it is thrown; a key
 // held is one throw. Every key from every position is walked: two

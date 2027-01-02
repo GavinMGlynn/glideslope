@@ -227,6 +227,11 @@ ConnectLearnt connect_learnt;
 struct ConnectLesson {
     double at_s = -1.0;
     std::string id;
+    // How many times at once (`--ask-lesson-times N`), as a client that
+    // floods its server with them: it leaves once all but one have been
+    // refused or ended.
+    std::size_t times = 1;
+    std::size_t told_over = 0;
     bool asked = false;
     bool over = false; // handed over, refused or ended, as told
 };
@@ -876,6 +881,8 @@ void print_usage(std::FILE* out) {
         "                            or --take-over-aircraft N, whichever that is,\n"
         "                            and with --once-the-ai-flies-it, not before an\n"
         "                            update shows the AI flying it\n"
+        "                            --ask-lesson-times N asks for it N times at\n"
+        "                            once, for a test;\n"
         "                            --ask-lesson-at S ID asks, S seconds in, for\n"
         "                            lesson ID for its own aircraft, and leaves once\n"
         "                            told it is handed over, refused or ended\n"
@@ -6948,7 +6955,10 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                 lesson.aircraft = mine;
                 lesson.lesson = connect_lesson.id;
                 const std::vector<std::uint8_t> body = glideslope::net::write(lesson);
-                (void)session.send_message(std::span<const std::uint8_t>(body.data(), body.size()));
+                for (std::size_t n = 0; n < connect_lesson.times; ++n) {
+                    (void)session.send_message(
+                        std::span<const std::uint8_t>(body.data(), body.size()));
+                }
                 say_heard("asked for lesson " + connect_lesson.id);
             }
             const auto hovered = [&](double from_s) {
@@ -7782,7 +7792,7 @@ int stay(glideslope::net::ClientSession& session, const std::function<double()>&
                     if (lesson.aircraft == mine &&
                         (lesson.part == Part::handed_over || lesson.part == Part::refused ||
                          lesson.part == Part::ended)) {
-                        connect_lesson.over = true;
+                        connect_lesson.over = ++connect_lesson.told_over + 1 >= connect_lesson.times;
                     }
                 }
                 glideslope::net::TrafficInstruction instruction;
@@ -9048,6 +9058,12 @@ static int run_program(int argc, char** argv) {
                     connect_lesson.at_s = std::strtod(std::string(args[i + 1]).c_str(), nullptr);
                     connect_lesson.id = std::string(args[i + 2]);
                     i += 2;
+                    continue;
+                }
+                if (args[i] == "--ask-lesson-times" && i + 1 < args.size()) {
+                    connect_lesson.times =
+                        std::strtoul(std::string(args[i + 1]).c_str(), nullptr, 10);
+                    ++i;
                     continue;
                 }
                 if (args[i] == "--hand-over-at" && i + 1 < args.size()) {

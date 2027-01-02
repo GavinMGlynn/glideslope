@@ -340,6 +340,9 @@ struct Options {
     // as a debug server's start does on a loaded machine
     // (`--test-slow-start MS`).
     double test_slow_start_ms = 0.0;
+    // For a test: nowhere to teach a lesson found until the server ends
+    // (`--test-hold-lesson-places`).
+    bool test_hold_lesson_places = false;
     // For a test: a wreck does not fly again until this many players have
     // been given aircraft (`--test-wreck-waits-for-joins N`), so that a
     // join during a wreck is built on that event, not on its five seconds.
@@ -517,6 +520,9 @@ void print_usage(std::FILE* out) {
         "  --test-stopped-once S MS  run nothing for MS milliseconds at S\n"
         "                     seconds on the session's clock, as a machine\n"
         "                     that stops it does, for tests\n"
+        "  --test-hold-lesson-places  find nowhere to teach a lesson until the\n"
+        "                     server ends, as the slowest of tiles would, for\n"
+        "                     tests\n"
         "  --test-slow-start MS  make the fleet's first steps take MS\n"
         "                     milliseconds more, as a slow machine's start\n"
         "                     does, for tests\n"
@@ -904,6 +910,8 @@ std::optional<Options> parse(const std::vector<std::string_view>& args,
                 return std::nullopt;
             }
             o.test_wreck_waits_for_joins = static_cast<int>(*n);
+        } else if (a == "--test-hold-lesson-places") {
+            o.test_hold_lesson_places = true;
         } else if (a == "--test-slow-start") {
             if (!next(value)) return std::nullopt;
             const auto ms = number(value);
@@ -1768,9 +1776,10 @@ public:
         double took_s = 0.0;
     };
     LessonPlaces(std::filesystem::path data, glideslope::world::DemCoverage coverage,
-                 glideslope::world::Fetch fetch, const glideslope::world::Geoid* geoid)
+                 glideslope::world::Fetch fetch, const glideslope::world::Geoid* geoid,
+                 const std::atomic<bool>& held)
         : data_(std::move(data)), coverage_(std::move(coverage)), fetch_(std::move(fetch)),
-          geoid_(geoid) {}
+          geoid_(geoid), held_(held) {}
     LessonPlaces(const LessonPlaces&) = delete;
     LessonPlaces& operator=(const LessonPlaces&) = delete;
 
@@ -1784,6 +1793,7 @@ public:
                                                lesson = std::move(lesson)] {
             const bool seaplane = entry.seaplane;
             const std::lock_guard<std::mutex> alone(one_at_a_time_);
+            held_.wait(true);
             const auto began = std::chrono::steady_clock::now();
             Place out;
             try {
@@ -1860,6 +1870,8 @@ private:
     const glideslope::world::DemCoverage coverage_; // a copy: its Dem reads it
     const glideslope::world::Fetch fetch_;
     const glideslope::world::Geoid* geoid_;
+    // For a test (`--test-hold-lesson-places`): nothing is found while set.
+    const std::atomic<bool>& held_;
     std::mutex one_at_a_time_;
     std::unique_ptr<Ground> ground_;
 };
@@ -2619,9 +2631,21 @@ public:
             refuse_lesson(index, id, "the " + a.catalogue_id + " is not in this server's catalogue");
             return;
         }
+        // **At most `most_places_found_at_once` being found for her**: each
+        // is a thread, and one dropped is found all the same. Unbounded, as
+        // until 2027-01-02, a client asking as fast as it is let to (eight a
+        // second) where the tiles are slow piled up threads for as long as
+        // it asked. The lesson already asked for stands.
+        if (std::count_if(lessons_asked_.begin(), lessons_asked_.end(), [&](const LessonAsked& l) {
+                return l.index == index;
+            }) >= most_places_found_at_once) {
+            refuse_lesson(index, id, "where her last lessons are taught is still being found");
+            return;
+        }
         drop_lesson_asked(a, "another lesson was asked for");
         if (!lesson_places_) {
-            lesson_places_ = std::make_unique<LessonPlaces>(data_, coverage_, fetch_, &geoid_);
+            lesson_places_ = std::make_unique<LessonPlaces>(data_, coverage_, fetch_, &geoid_,
+                                                            lesson_places_held_);
         }
         const glideslope::sim::AircraftState s = a.aircraft->state();
         LessonAsked asked;
@@ -2711,6 +2735,7 @@ public:
     // **Each lesson whose place has been found, begun**, between steps -
     // or refused where there is none - and one dropped meanwhile let go.
     // Said with how many steps the loop flew while it was found.
+    void hold_lesson_places() { lesson_places_held_ = true; }
     void begin_lessons_found() {
         for (auto it = lessons_asked_.begin(); it != lessons_asked_.end();) {
             if (it->place.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
@@ -6426,6 +6451,7 @@ private:
     // **Lessons asked, their places being found** (teach): made at the
     // first, and declared before what is asked of it, so that a find still
     // going when the server ends is waited for before what it reads goes.
+    std::atomic<bool> lesson_places_held_{false};
     std::unique_ptr<LessonPlaces> lesson_places_;
     struct LessonAsked {
         std::uint8_t index = 0;
@@ -6434,7 +6460,18 @@ private:
         std::int64_t at_step = 0;
         std::future<LessonPlaces::Place> place;
     };
+    // Two: the one she waits for, and one she asked for and changed her
+    // mind about.
+    static constexpr std::ptrdiff_t most_places_found_at_once = 2;
     std::vector<LessonAsked> lessons_asked_;
+    // Let go before the futures above are destroyed, which waits for them.
+    struct LetGo {
+        std::atomic<bool>& held;
+        ~LetGo() {
+            held = false;
+            held.notify_all();
+        }
+    } let_lesson_places_go_{lesson_places_held_};
     std::uint64_t lessons_asked_n_ = 0;
     std::vector<Aircraft> flown_;
     // Who has been told to leave a circuit for whom, by number: {the AI
@@ -7787,6 +7824,9 @@ int run(const Options& o) {
         fleet->ai_gear_cycles(o.test_ai_gear_cycles);
         fleet->wrecks_wait_for_joins(o.test_wreck_waits_for_joins);
         fleet->put_back_fails_for_a_test(o.test_put_back_fails);
+        if (o.test_hold_lesson_places) {
+            fleet->hold_lesson_places();
+        }
         if (!o.ai_on_final.empty()) {
             const std::string refused = fleet->ai_on_final(o.ai_on_final);
             if (!refused.empty()) {

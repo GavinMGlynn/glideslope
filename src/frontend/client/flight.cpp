@@ -7,6 +7,7 @@
 
 #include "gfx/terrain_colour.hpp"
 #include "sim/figures.hpp"
+#include "sim/learnt.hpp"
 #include "sim/terrain.hpp"
 #include "world/download.hpp"
 #include "world/geodesy.hpp"
@@ -201,9 +202,19 @@ Flight::Flight(const std::filesystem::path& data, const std::filesystem::path& c
             frontend::air_water(collision_, air_tiles_, geoid_.get()));
         aircraft_->set_weather(weather_);
     }
+    ic.trim = ic.trim_lateral = start.trim && !start.on_ground;
     // **Started once her weather is hers**, so that she is trimmed in it
     // (sim::Aircraft::set_weather).
     aircraft_->initialize(ic);
+    if (ic.trim) {
+        // A trim that failed, said: she starts as she was set.
+        if (const auto why = aircraft_->trim_fallback()) {
+            std::printf("glideslope: not trimmed as asked: %s\n", why->c_str());
+        }
+        if (aircraft_->trimmed()) {
+            held_at_start_ = sim::held_until_moved(*aircraft_);
+        }
+    }
     // Each tank as her flight begins, for what a loading naming no tank
     // leaves burned (`load`).
     for (std::size_t i = 0; i < aircraft_->tank_capacities_lbs().size(); ++i) {

@@ -64,6 +64,11 @@ struct FlightStart {
     // The attitude it starts at in the air, degrees: level by default.
     double pitch_deg = 0.0;
     double roll_deg = 0.0;
+    // **Trimmed level, wings and all, in her own air**, as a server starts a
+    // player: for a start in the air, flown alone, its attitude not given.
+    // Untrimmed, as every flight alone was until 2027-01-02, a C172P left
+    // alone pitched up past 25 degrees in her first five seconds.
+    bool trim = false;
     // The airfield - its ICAO code - whose reported weather the flight is flown
     // in; empty for the standard atmosphere with no wind; or `around`
     // (weather_around), the stations around her wherever she goes.
@@ -203,6 +208,12 @@ public:
 
     const sim::CatalogueEntry& aircraft() const {
         return aircraft_entry_;
+    }
+    // **What her trim at her start found** (FlightStart::trim), for the
+    // pilot's controls to begin at, as a server's are kept: none where she
+    // was not trimmed.
+    const std::optional<sim::Controls>& held_at_start() const {
+        return held_at_start_;
     }
 
     // One step, with the pilot's controls - which fly the aircraft unless the
@@ -639,6 +650,7 @@ private:
         std::optional<double> trim;
     };
     std::optional<Held> held_;
+    std::optional<sim::Controls> held_at_start_;
     bool begun_on_held_ = false;
     // What each prediction let go of went to, said once (let_go_if_lost).
     std::set<std::string> said_lost_;

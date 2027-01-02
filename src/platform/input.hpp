@@ -46,6 +46,8 @@ enum class Control {
     // The speedbrake lever: 0 stowed, 1 fully out. An aircraft without
     // speedbrakes ignores it.
     speedbrake,
+    // The landing gear's lever: 1 down, 0 up. Fixed gear ignores it.
+    gear,
     // The STOVL mode selector (sim::Controls::stovl): 1 STOVL mode, 0
     // conventional flight. An aircraft without a lift system ignores it.
     stovl,
@@ -58,8 +60,9 @@ enum class Control {
 enum class Source { axis, button, hat };
 
 // `select`, the keyboard's alone: one key sets its control to 0 and the
-// other to 1, as a switch is thrown.
-enum class Mode { centred, lever, hold, step, select };
+// other to 1, as a switch is thrown. `toggle`, the keyboard's too: one key
+// throws its control to the other of 0 and 1 at each press.
+enum class Mode { centred, lever, hold, step, select, toggle };
 
 // SDL's hat directions, as bits.
 enum HatDirection : std::uint8_t {
@@ -121,7 +124,8 @@ private:
 // slash, shifted; B holds the brakes; H selects
 // STOVL mode and N conventional flight, in a lift-system aeroplane (the
 // F-35B: sim/controller.hpp), where the up and down arrows then ask her for
-// height. **F lowers
+// height. **G puts the landing gear down, and up again**, a press each.
+// **F lowers
 // the flaps a notch and R raises them one**, a third of their travel a press
 // as a stick's flap buttons do (assets/input/bindings.txt): the landing flap
 // is three presses, and exactly full, which is what the learnt landing's gate
@@ -148,6 +152,7 @@ private:
     bool brakes_ = false;
     bool flaps_down_ = false;
     bool flaps_up_ = false;
+    bool gear_ = false;
 };
 
 // **The keys the keyboard flies with, as a table**, which KeyboardControls
@@ -156,11 +161,11 @@ private:
 // held; a `lever` pair moves it down or up at half its travel a second; a
 // `step` pair (the flaps) moves it a notch, a third, at each press; a `hold`
 // key (`more` alone) holds it at 1; a `select` pair sets it to 0 (`less`) or
-// 1 (`more`) at a press. Scancodes are SDL's.
+// 1 (`more`) at a press; a `toggle` key (`more` alone) throws it to the other. Scancodes are SDL's.
 struct KeyboardBinding {
     Control control = Control::aileron;
     Mode mode = Mode::centred;
-    int less = 0; // none for `hold`
+    int less = 0; // none for `hold` and `toggle`
     int more = 0;
     const char* less_name = ""; // as the help spells it: the font's capitals
     const char* more_name = "";

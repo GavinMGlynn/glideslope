@@ -1,10 +1,18 @@
 # Releases
 
-**No version has been released yet.** (`model-sources-r21588`, on the releases
-page, holds source files of aircraft models, not the program.) 1.0.0 is ready to be tagged: its notes are
-[`releases/1.0.0.md`](releases/1.0.0.md). Until then the packages below are
-built and run by every pull request that could change them, and kept as
-workflow artifacts.
+The downloads are on the
+[releases page](https://github.com/GavinMGlynn/glideslope/releases). What each
+release holds, and what it does not do, is in its notes:
+
+| Release | Notes |
+| --- | --- |
+| 1.0.0, the first | [`releases/1.0.0.md`](releases/1.0.0.md) |
+
+(`model-sources-r21588`, on the same page, is no release of the program: it
+keeps a copy of source files that aircraft models are made from, for when
+FlightGear's server cannot be reached.) Every pull request that
+could change the packages builds and runs them too, and keeps them as workflow
+artifacts.
 
 ## Making one
 

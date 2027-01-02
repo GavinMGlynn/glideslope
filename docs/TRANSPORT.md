@@ -9,9 +9,9 @@ inputs, state updates, the keepalive and the goodbye are built and tested,
 and a client written from this document alone - `tests/doc_client/doc_client.cpp`, by
 somebody who read it and the Noise specification and nothing else of this
 project - completes a session with the server in `ctest`. The
-section "What is not here yet" at the end says exactly what is missing - the
-reliable messages are defined here and do not yet travel - so that nothing in
-this document is mistaken for something a client could talk to today.
+section "What is not here yet" at the end says exactly what is missing, so
+that nothing in this document is mistaken for something a client could talk to
+today.
 
 ## What the transport does not claim
 
@@ -34,10 +34,12 @@ Said first, because a transport's limits matter more than its features.
   secret.
 - **It does not negotiate.** One suite, one version. A datagram of another
   version is refused rather than downgraded to.
-- **It does not keep the version with the layout, yet.** Until a first
-  release, a message's layout changes without the version changing, so a build
-  of another day may not read today's updates - it refuses them as the wrong
-  length, and says nothing more useful. **The one layout said by name is the
+- **It keeps the version with the layout by rule, and not by a check.** From
+  release 1.0.0 a message whose layout changes is a new protocol version, so
+  two releases either understand each other or refuse each other by name.
+  Nothing in the build notices a layout changed without it, and a build made
+  between releases may be of either. Before 1.0.0 layouts changed without the
+  version. **The one layout said by name is the
   controls'** (since `14`): the initiation's payload begins with a
   fingerprint of the controls the client sends - their names and wire types,
   in order - and a server whose own is another refuses it `WRONG_LAYOUT`
@@ -559,7 +561,7 @@ someone else write a client.
 | `i32` | 4 | two's complement |
 | `f64` | 8 | its IEEE-754 bits, written as a `u64`; never a NaN or an infinity |
 | `f32` | 4 | its IEEE-754 bits, written as a `u32`; never a NaN or an infinity |
-| text | 2 + n | a `u16` length, then that many bytes, not terminated |
+| text | 2 + n | a `u16` length, then that many bytes of printable ASCII (`20` to `7E`), not terminated; a reader refuses any other byte, and a writer sends `?` for it |
 | bytes | n | a length agreed by the message, then that many bytes |
 
 **No floating-point number is written as a floating-point number.** A double

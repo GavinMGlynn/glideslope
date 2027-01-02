@@ -4,8 +4,8 @@
 #   cmake -DSERVER=<glideslope_server> -DCLIENT=<glideslope_cli>
 #         -DWORK=<scratch> -DPORT=<a port> -P server_layout_refused.cmake
 #
-# **Why.** Before a first release the version does not move with a message's
-# layout, so a client sending another layout of controls than its server
+# **Why.** Nothing checks that the version moves with a message's layout
+# (from 1.0.0 it is a rule, before that it did not), so a client sending another layout of controls than its server
 # reads was let in, and every input it sent was dropped as the wrong length -
 # or, with the same count in another order, flown as another control - with
 # nothing to say why. The initiation's payload now begins with the layout's

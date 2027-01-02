@@ -1,0 +1,19 @@
+name: Idea
+description: Something you would like it to do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [The menu](https://github.com/GavinMGlynn/glideslope/blob/main/docs/FEATURES.md) says what is planned and what is left out on purpose.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you notice as a player?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: For an aircraft, the published figures and documents you know of, and any model with a free licence.

@@ -322,7 +322,8 @@ GLIDESLOPE_TEST(the_help_on_screen_names_every_binding_in_the_bindings_file_ever
     }
     std::size_t keys = 0;
     for (const auto& k : glideslope::platform::keyboard_bindings()) {
-        const std::string names = k.mode == glideslope::platform::Mode::hold
+        const std::string names = k.mode == glideslope::platform::Mode::hold ||
+                                          k.mode == glideslope::platform::Mode::toggle
                                       ? std::string(k.more_name)
                                       : std::string(k.less_name) + " " + k.more_name;
         const auto it = std::find_if(help.begin(), help.end(), [&](const std::string& l) {
@@ -347,7 +348,7 @@ GLIDESLOPE_TEST(the_help_on_screen_names_every_binding_in_the_bindings_file_ever
                 commands, glideslope::platform::command_keys().size());
     check(bindings.size() == 2 * (8 + 16 + 4) && found == bindings.size(),
           "all 56 bindings of the file are in the help: " + std::to_string(found));
-    check(keys == glideslope::platform::keyboard_bindings().size() && keys == 11 &&
+    check(keys == glideslope::platform::keyboard_bindings().size() && keys == 12 &&
               commands == glideslope::platform::command_keys().size() && commands == 11,
-          "the keyboard's eleven key bindings and the client's eleven keys are in the help");
+          "the keyboard's twelve key bindings and the client's eleven keys are in the help");
 }

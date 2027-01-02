@@ -18,6 +18,7 @@
 #include <iterator>
 #include <functional>
 #include <limits>
+#include <set>
 #include <span>
 #include <string>
 #include <utility>
@@ -1904,6 +1905,63 @@ void refused_as_the_document_says(Message kind, std::string M::*text) {
 GLIDESLOPE_TEST(every_refusal_the_document_names_for_a_learnt_landing_refusal_is_refused) {
     refused_as_the_document_says(Message::learnt_landing_refused,
                                  &glideslope::net::LearntLandingRefused::why);
+}
+
+// **No message's words can carry an escape to a terminal**: every letter of
+// every text a message holds, in every example of every kind, changed to
+// each of the 161 bytes outside printable ASCII, is refused. The letters are
+// found rather than listed - a field's length then its bytes, in an example
+// whose every text is four letters or more - so a text added to a message is
+// walked too. And a server's own words with one in them are written with a
+// '?', and read.
+GLIDESLOPE_TEST(no_message_with_a_byte_outside_printable_ascii_in_any_of_its_words_is_read) {
+    std::size_t words = 0;
+    std::size_t tried = 0;
+    std::set<std::string> kinds;
+    for (const Kind& k : every_kind()) {
+        for (std::size_t at = 1; at + 2 < k.bytes.size(); ++at) {
+            const std::size_t n = k.bytes[at] | static_cast<std::size_t>(k.bytes[at + 1]) << 8;
+            if (n < 4 || at + 2 + n > k.bytes.size() ||
+                !std::all_of(k.bytes.begin() + static_cast<std::ptrdiff_t>(at + 2),
+                             k.bytes.begin() + static_cast<std::ptrdiff_t>(at + 2 + n),
+                             [](std::uint8_t b) { return b >= 0x20 && b <= 0x7E; })) {
+                continue;
+            }
+            ++words;
+            kinds.insert(k.name);
+            for (const std::size_t letter : {std::size_t{0}, n / 2, n - 1}) {
+                for (int c = 0; c < 256; ++c) {
+                    if (c >= 0x20 && c <= 0x7E) {
+                        continue;
+                    }
+                    std::vector<std::uint8_t> body = k.bytes;
+                    body[at + 2 + letter] = static_cast<std::uint8_t>(c);
+                    check(!k.reads(body), k.name + "'s words at byte " + std::to_string(at) +
+                                              " with byte " + std::to_string(c) + " are refused");
+                    ++tried;
+                }
+            }
+            at += 1 + n;
+        }
+    }
+    std::string named;
+    for (const std::string& k : kinds) {
+        named += k + " ";
+    }
+    std::printf("  %zu texts in %zu kinds (%s), %zu bytes tried\n", words, kinds.size(),
+                named.c_str(), tried);
+    check(tried == words * 3 * 161, "every byte in three places of each");
+    // The eleven kinds that carry words, of the seventeen; a text added is
+    // counted here on purpose.
+    check(words == 20 && kinds.size() == 11,
+          "twenty texts in eleven kinds, not " + std::to_string(words) + " in " +
+              std::to_string(kinds.size()));
+    glideslope::net::Session session;
+    session.name = "Caf\xC3\xA9 \x1b[2J";
+    glideslope::net::Session back;
+    check(glideslope::net::read(glideslope::net::write(session), back) &&
+              back.name == "Caf?? ?[2J",
+          "a session named outside ASCII is written with '?' and read: " + back.name);
 }
 
 // **And for `TRAFFIC_INSTRUCTION`**, the same: its words are printed on the

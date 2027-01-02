@@ -1945,6 +1945,9 @@ static int run_program(int argc, char** argv) {
                 start.roll_deg = (*o.attitude)[1];
                 start.heading_deg = (*o.attitude)[2];
             }
+            // Flown alone, as a server would start her; joined, she is put
+            // where the server has her.
+            start.trim = !joined && !o.on_ground && !o.attitude;
             start.weather_station = o.weather_station;
             start.microbursts = o.microbursts;
             start.weather_refresh_s = o.weather_refresh_s;
@@ -2629,6 +2632,7 @@ static int run_program(int argc, char** argv) {
             }
             ride_next_now();
         };
+        const double began_ft = flight ? flight->state().altitude_ft : 0.0;
         glideslope::sim::Controls controls;
         if (o.on_ground) {
             // Standing: idling, its wheels down and braked.
@@ -2640,6 +2644,10 @@ static int run_program(int argc, char** argv) {
             // the flight begins in the air, its wheels up.
             controls.throttle = flight ? flight->aircraft().start_throttle : 0.65;
             controls.gear = 0.0;
+            // And where her trim has them, where she was trimmed.
+            if (flight && flight->held_at_start()) {
+                controls = *flight->held_at_start();
+            }
         }
         // **On a server, the controls are where the server's aircraft has
         // them** - its stick and pedals, pitch trim, throttle, flaps, gear
@@ -5210,6 +5218,13 @@ static int run_program(int argc, char** argv) {
                     }
                 }
                 glideslope::gfx::save_bmp(renderer.capture(), o.shot);
+                // Where she is, flown alone, for a test of how she was started.
+                if (flight && !joined) {
+                    const glideslope::sim::AircraftState at = flight->state();
+                    std::printf("glideslope: alone, %+.0f ft from her start, pitch %.1f, bank %.1f\n",
+                                at.altitude_ft - began_ft,
+                                at.pitch_deg, at.roll_deg);
+                }
                 std::printf("glideslope: wrote tick %lld, frame %ld, to %s\n",
                             static_cast<long long>(ticks), frames, o.shot.c_str());
                 if (window != nullptr) {

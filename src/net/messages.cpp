@@ -53,16 +53,40 @@ public:
         return v;
     }
 
-    std::string text(std::size_t most) { return r_.text(most); }
+    // **Printable ASCII (`20` to `7E`) and nothing else**, here for the
+    // reason a number is refused here: a server's words are printed on its
+    // player's terminal and drawn on the HUD, and an escape from a hostile
+    // one would reach the terminal. Until 2027-01-02 only the fields
+    // somebody had remembered to check refused one: a session's name, a
+    // METAR, an aircraft's id and a dataset's name did not.
+    std::string text(std::size_t most) {
+        std::string s = r_.text(most);
+        if (std::any_of(s.begin(), s.end(), [](char c) { return c < 0x20 || c > 0x7E; })) {
+            unprintable_ = true;
+            return {};
+        }
+        return s;
+    }
     std::vector<std::uint8_t> bytes(std::size_t n) { return r_.bytes(n); }
 
-    bool ok() const { return r_.ok() && !not_a_number_; }
-    bool done() const { return r_.done() && !not_a_number_; }
+    bool ok() const { return r_.ok() && !not_a_number_ && !unprintable_; }
+    bool done() const { return r_.done() && !not_a_number_ && !unprintable_; }
 
 private:
     Reader r_;
     bool not_a_number_ = false;
+    bool unprintable_ = false;
 };
+
+// What a reader above takes: a byte outside printable ASCII written as '?'.
+std::string shown(std::string text) {
+    for (char& c : text) {
+        if (c < 0x20 || c > 0x7E) {
+            c = '?';
+        }
+    }
+    return text;
+}
 
 // Every message begins with its kind.
 Writer begin_message(Message kind) {
@@ -184,7 +208,7 @@ std::vector<std::uint8_t> write(const Lobby& m) {
     for (const Lobby::Slot& s : m.slots) {
         w.u8(s.index);
         w.u8(static_cast<std::uint8_t>(s.controller));
-        w.text(s.name);
+        w.text(shown(s.name));
     }
     return w.take();
 }
@@ -230,7 +254,7 @@ bool read(std::span<const std::uint8_t> body, Lobby& out) {
 std::vector<std::uint8_t> write(const Session& m) {
     Writer w = begin_message(Message::session);
     w.u64(m.id);
-    w.text(m.name);
+    w.text(shown(m.name));
     w.u64(m.began_unix_ms);
     w.f64(m.simulation_time_s);
     return w.take();
@@ -260,7 +284,7 @@ std::vector<std::uint8_t> write(const Weather& m) {
     Writer w = begin_message(Message::weather);
     w.u8(m.station);
     w.f64(m.stations_changed_at_s);
-    w.text(m.metar);
+    w.text(shown(m.metar));
     w.f64(m.latitude_deg);
     w.f64(m.longitude_deg);
     w.f64(m.elevation_m);
@@ -419,7 +443,7 @@ bool read(std::span<const std::uint8_t> body, RunwayConditions& out) {
 std::vector<std::uint8_t> write(const WeatherAloft& m) {
     Writer w = begin_message(Message::weather_aloft);
     w.u8(m.station);
-    w.text(m.time);
+    w.text(shown(m.time));
     w.u8(static_cast<std::uint8_t>(m.levels.size()));
     for (const AloftLevel& l : m.levels) {
         w.f64(l.pressure_hpa);
@@ -485,9 +509,9 @@ bool read(std::span<const std::uint8_t> body, WeatherAloft& out) {
 std::vector<std::uint8_t> write(const AircraftDefinition& m) {
     Writer w = begin_message(Message::aircraft);
     w.u8(m.aircraft);
-    w.text(m.id);
-    w.text(m.model);
-    w.text(m.loading);
+    w.text(shown(m.id));
+    w.text(shown(m.model));
+    w.text(shown(m.loading));
     // **Cut at the most a reader takes**, as a debrief's lines are, never
     // wrapped: 256 tanks written as a count of 0 would be read as none
     // followed by trailing bytes. A client whose model has more tanks than
@@ -536,8 +560,8 @@ bool read(std::span<const std::uint8_t> body, AircraftDefinition& out) {
 
 std::vector<std::uint8_t> write(const TerrainDataset& m) {
     Writer w = begin_message(Message::terrain_dataset);
-    w.text(m.name);
-    w.text(m.version);
+    w.text(shown(m.name));
+    w.text(shown(m.version));
     w.bytes(m.sha256);
     return w.take();
 }
