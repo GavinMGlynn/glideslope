@@ -36,7 +36,7 @@ if(NOT GLIDESLOPE_SERVER_ONLY)
 endif()
 
 project(glideslope
-    VERSION     0.1.0
+    VERSION     1.0.0
     DESCRIPTION "Glideslope - a multiplayer flight simulator in C++"
     # C++ is the project. C is here for JSBSim's bundled copy of expat, the XML
     # parser its model files are read with; nothing of ours is written in C.

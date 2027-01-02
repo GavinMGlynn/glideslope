@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "$comment": "Cesium Native's dependencies, as ext/cesium-native/vcpkg.json lists them, less curl - this project's HTTP is the system's (src/platform/http.hpp) - and with cpp-httplib's core alone, as Cesium Native's own CMake asks for it. cmake/CesiumNative.cmake refuses to configure if the two lists part.",
   "name": "glideslope",
-  "version-semver": "0.1.0",
+  "version-semver": "1.0.0",
   "dependencies": [
     "asyncplusplus",
     "doctest",

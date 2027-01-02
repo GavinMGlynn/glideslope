@@ -164,7 +164,7 @@ progress** means much of it runs and the missing part is named.
 
 Phase 15 is done; a first release is next.
 
-- **Release 0.1.0** - the four downloads (a Linux tarball and AppImage, a
+- **Release 1.0.0** - the four downloads (a Linux tarball and AppImage, a
   Windows zip, a macOS tarball) with their SHA-256 sums, on a GitHub release.
   Until then the packages are built and run by every pull request and kept
   as workflow artifacts ([`docs/RELEASES.md`](docs/RELEASES.md)).
