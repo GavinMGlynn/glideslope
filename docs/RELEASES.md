@@ -1,8 +1,8 @@
 # Releases
 
 **No version has been released yet.** (`model-sources-r21588`, on the releases
-page, holds source files of aircraft models, not the program.) 0.1.0 is ready to be tagged: its notes are
-[`releases/0.1.0.md`](releases/0.1.0.md). Until then the packages below are
+page, holds source files of aircraft models, not the program.) 1.0.0 is ready to be tagged: its notes are
+[`releases/1.0.0.md`](releases/1.0.0.md). Until then the packages below are
 built and run by every pull request that could change them, and kept as
 workflow artifacts.
 
