@@ -1829,12 +1829,15 @@ named in `PROJECT_STATUS.md` as not done, with no item here.
       it runs nightly only. *Verification: it passes seven nights in a row
       and moves back, or its cause is named and fixed.* The 2026-12-31
       nightly failed it again (-353 steps from the server's count, run
-      53048179903), as the plain join's -193 the night before: seven nights
-      from 2027-01-01.
+      53048179903), as the plain join's -193 the night before, and 2027-01-01's
+      (+46, a 769 ms stall, run 53209535782): seven nights from 2027-01-02.
 - [ ] **The lessons-screen test comes back to pull requests**: on CI the
       scripted pilot flying her turns well was debriefed to hold her bank
       steadier, three times (2026-12-25), so it runs nightly
-      only; again on main's Windows debug on 2026-12-29. *Verification: it passes seven nights in a row and moves back,
+      only; again on main's Windows debug on 2026-12-29, and in
+      `every_twenty_first_lesson_from_9...`, still on pull requests, on
+      Windows debug on 2027-01-01 (run 53182995262): a second there moves it
+      too. *Verification: it passes seven nights in a row and moves back,
       or its cause is named and fixed.*
 - [ ] **The quit-mid-refresh tests come back to pull requests**: on CI's
       runners a quit during a refused or stalled weather refresh ended more
