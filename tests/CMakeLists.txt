@@ -4622,7 +4622,7 @@ add_test(NAME an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_wh
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope> -DDATA=${GLIDESLOPE_DATA_DIR}
         -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR} -DDRIVER=${GLIDESLOPE_CLIENT_DRIVER}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_gear_taken_back -DPORT=25162
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/client_gear_taken_back -DPORT=25170
         -DIMPAIR=$<TARGET_FILE:glideslope_impair>
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/client_gear_taken_back.cmake)
 set_tests_properties(an_aircraft_taken_back_from_the_ai_in_the_window_keeps_her_gear_where_it_has_it_until_g_is_pressed
@@ -4634,7 +4634,7 @@ add_test(NAME a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_t
     COMMAND ${CMAKE_COMMAND} -DSERVER=$<TARGET_FILE:glideslope_server>
         -DCLIENT=$<TARGET_FILE:glideslope_cli> -DDATA=${GLIDESLOPE_DATA_DIR}
         -DCACHE=${GLIDESLOPE_DOWNLOADS_DIR}
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_lesson_flood -DPORT=25161
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/server_lesson_flood -DPORT=25172
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/server_lesson_flood.cmake)
 set_tests_properties(a_client_asking_for_eight_lessons_at_once_has_two_looked_for_and_the_rest_refused
     PROPERTIES SKIP_RETURN_CODE 77 FIXTURES_REQUIRED downloads)
